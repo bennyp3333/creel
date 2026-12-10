@@ -20,6 +20,7 @@ LICENSE                GPL-2.0 text (project is GPL-2.0-or-later)
 project-plan.md        full requirements: data model, public site, mapping, environmental data, architecture
 next-steps.md          step-by-step route from plan to code using the mattpocock-skills workflow
 CLAUDE.md              "Agent skills" section pointing at docs/agents/
+GLOSSARY.md            domain language, filled in as wayfinder tickets settle terms
 docs/agents/
   OVERVIEW.md          this file
   CHANGELOG.md         one dated line per structural change
@@ -27,11 +28,11 @@ docs/agents/
   triage-labels.md     the five triage labels (default names)
   domain.md            how skills read GLOSSARY.md and docs/adr/ (single-context)
 ```
-`GLOSSARY.md` and `docs/adr/` don't exist yet. `/domain-modeling` creates them as terms and decisions get settled.
+`docs/adr/` doesn't exist yet. `/domain-modeling` creates it when the first ADR is needed. Research findings live on unmerged `research/<name>` branches under `docs/research/`, linked from their tickets, not on `main`.
 
 ## Planned domain (from project-plan.md)
-These are the plan's entity names. Use them in code and issues until `GLOSSARY.md` takes over.
-- **Fishing session**: one outing. It can have zero or more catches.
+These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authoritative wherever it defines a term.
+- **Fishing session**: one continuous stretch of fishing. It can have zero or more catches. ("Trip" is not a synonym, and trips are out of scope.)
 - **Catch**: one fish, with species, size, time, coordinates, location, photos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post.
 - **Post**: an editorial piece (report, story, review, guide) that can reference sessions and catches. Posts and catches are separate content types.
 - **Location**: a named, reusable spot with coordinates.
@@ -40,19 +41,17 @@ These are the plan's entity names. Use them in code and issues until `GLOSSARY.m
 - **Owner profile**: a simple bio for the site. There's no multi-angler model.
 
 ## Open design decisions
-These come from the plan's "Development approach". None is settled yet.
-- Custom post types versus custom database tables for each entity. The plan leans towards tables for relational and geographic data and against piling it into post meta.
-- The database schema, how schema versions are tracked, and how migrations and upgrades work. The plugin must not modify WordPress core tables.
-- The REST API design, and how the frontend splits between PHP templates, JS/TS and React (React only where it's justified).
-- Shortcodes versus Gutenberg blocks for embedding components. Template overrides must work with any theme.
-- How the plugin's directory structure is laid out.
-- The scope of the first release. The plan's list is sessions, catches, the map and the public pages.
+These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
+
+Settled while charting (2026-12-10):
+- The first release covers sessions, catches, locations, species, a basic equipment catalog, posts that reference them, the catch database, catch pages, the map, location privacy, phone logging, and an importer for the owner's Fishbrain catches through a separate extraction tool.
+- It's distributed as a GitHub release zip, not through WordPress.org.
 
 ## Workflow / where things stand
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
-- Not started: `/wayfinder`. There are no GitHub issues yet.
-- Pending: committing `project-plan.md`, `next-steps.md`, `CLAUDE.md`, `LICENSE` and `docs/`. They were untracked as of 2026-12-10.
+- Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
+- In progress: the wayfinder map (#1) was charted on 2026-12-10 with 16 child tickets (#2 to #17), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
