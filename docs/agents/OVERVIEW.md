@@ -44,14 +44,14 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
 
 Settled while charting (2026-12-10):
-- The first release covers sessions, catches, locations, species, a basic equipment catalog, posts that reference them, the catch database, catch pages, the map, location privacy, phone logging, and an importer for the owner's Fishbrain catches through a separate extraction tool.
+- The first release covers sessions, catches, locations, species, a basic equipment catalog, posts that reference them, the catch database, catch pages, the map, location privacy, phone logging, and back-filling the owner's 300+ past catches from camera-roll photos (date, time and GPS read from photo metadata). Importing from Fishbrain was dropped: scraping risks a ban, and the official export takes up to 30 days.
 - It's distributed as a GitHub release zip, not through WordPress.org.
 
 ## Workflow / where things stand
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
-- In progress: the wayfinder map (#1) was charted on 2026-12-10 with 16 child tickets (#2 to #17), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #19, linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
