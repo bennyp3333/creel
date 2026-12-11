@@ -16,6 +16,10 @@ _Avoid_: Entry, log, record
 A catch the angler has picked to show off, such as at the top of their site's home page. Any published catch can be featured, and featuring one changes nothing else about it.
 _Avoid_: Highlight, pinned, sticky, cover (that's a record's lead photo)
 
+**Cover**:
+The photo that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. It's the record's first photo.
+_Avoid_: Featured image (clashes with featured catch), thumbnail
+
 **Conditions**:
 The weather and water while the angler fished: sky, air and water temperature, wind, and water clarity and level.
 _Avoid_: Weather (it's only part of it), environment
@@ -31,6 +35,10 @@ _Avoid_: Location, spot, coordinates
 **Photo import**:
 Making catches from photos, with each catch's date, time and position read from its photos. One fish after a fishing session and hundreds of past catches when back-filling are both photo imports.
 _Avoid_: Back-fill (that's one use of it), bulk upload, logging
+
+**Still**:
+A photo grabbed afterwards from a video of a catch, such as a frame of a fish too big to hold for a selfie. It belongs with the video it came from.
+_Avoid_: Screenshot, frame grab
 
 ### Location privacy
 

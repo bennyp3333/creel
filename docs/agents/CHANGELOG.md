@@ -14,3 +14,4 @@
 - 2026-12-11: phone logging decided (ticket #16 closed): no app or offline logging, which moves to Out of scope; glossary gains Photo import; back-filling ticket #19 renamed "Photo import" and widened to phone and PC
 - 2026-12-11: public map and catch database decided (ticket #17 closed): prototype kept on the unmerged prototype/map-and-catch-database branch; map-customisation prototype ticket #26 added; length↔weight estimates moved to the map's Out of scope
 - 2026-12-11: photo sample checked (ticket #18 closed): the phone browser strips GPS, so photo imports with positions run on the PC; photo and video findings posted to Photo import #19 and Videos #25, and #19 is now unblocked
+- 2026-12-11: photo import decided (ticket #19 closed): drafts made as files arrive, 5-minute grouping, duplicates skipped but fill empty positions, one catch per screen; glossary gains Still and Cover; prototype ticket #27 "Photo import screens" added; outcomes posted to Videos #25
