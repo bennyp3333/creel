@@ -12,6 +12,10 @@ _Avoid_: Trip, outing
 One fish the angler caught, recorded on its own: what it was, how big, when and where, and what it bit. Fifteen perch logged from a pier are fifteen catches. A catch belongs to one fishing session or to none.
 _Avoid_: Entry, log, record
 
+**Featured catch**:
+A catch the angler has picked to show off, such as at the top of their site's home page. Any published catch can be featured, and featuring one changes nothing else about it.
+_Avoid_: Highlight, pinned, sticky, cover (that's a record's lead photo)
+
 **Conditions**:
 The weather and water while the angler fished: sky, air and water temperature, wind, and water clarity and level.
 _Avoid_: Weather (it's only part of it), environment

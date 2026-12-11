@@ -35,7 +35,7 @@ Research findings live on unmerged `research/<name>` branches under `docs/resear
 ## Planned domain (from project-plan.md)
 These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authoritative wherever it defines a term.
 - **Fishing session**: one continuous stretch of fishing. It can have zero or more catches. ("Trip" is not a synonym, and trips are out of scope.) Decided 2026-12-11: it needs only a date, and it has its own notes and photos.
-- **Catch**: one fish, with species, size, time, coordinates, location, photos and videos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post. Decided 2026-12-11: a catch belongs to one fishing session or none, and it needs a date and a species to be published. Times are the local time at the water, units come from one imperial/metric setting, and there are no conditions fields until automatic lookups arrive.
+- **Catch**: one fish, with species, size, time, coordinates, location, photos and videos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post. Decided 2026-12-11: a catch belongs to one fishing session or none, and it needs a date and a species to be published. Times are the local time at the water, units come from one imperial/metric setting, and there are no conditions fields until automatic lookups arrive. The angler can mark any catch as a featured catch for their home page.
 - **Post**: an editorial piece (report, story, review, guide) that can reference sessions and catches. Posts and catches are separate content types.
 - **Location**: a named, reusable place such as a river or marina. Decided 2026-12-10: it has no coordinates or boundary of its own. A catch's exact GPS point is its **position**.
 - **Gear** (the plan calls it equipment): a catalog of products the angler fishes with, not a stock list. It covers combos, rods, reels, lines, baits and terminal tackle, and each item can carry shop links (often affiliate). Decided 2026-12-11: a catch records a combo with its own copy of the parts, plus one bait and optional tackle. There's one public gear page and no page per item.
@@ -43,6 +43,8 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Owner profile**: a simple bio for the site. There's no multi-angler model.
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
+
+**Public pages (decided 2026-12-11, map ticket "Themes and public pages", #15):** creel supports block themes only and is embedded with blocks only. There are no shortcodes or classic-theme layouts, but every block renders in PHP, so either can be added later. creel registers Site Editor layouts for catch, session, species and location pages and for the `/catches/` and `/sessions/` lists. Each layout is built from section blocks the owner can rearrange. creel creates ordinary Map and Gear pages once, when it's activated, and ships a "Journal home" pattern. Addresses are `/catches/<species>-<date>/` and `/sessions/<date>/`, and never name a location. creel's blocks take the theme's look.
 
 ## Open design decisions
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
@@ -56,7 +58,7 @@ Settled while charting (2026-12-10):
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
-- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21, linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (more added as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).

@@ -10,3 +10,4 @@
 - 2026-12-11: gear decided (ticket #11 closed): glossary gains Gear, Combo, Bait, Terminal tackle, Shop link and Retired gear; affiliate-links research ticket #22 added
 - 2026-12-11: catch and session fields decided (ticket #13 closed): glossary gains Catch and Conditions; hand-typed conditions moved to the map's Out of scope
 - 2026-12-11: storage decided (ticket #14 closed): docs/adr/ created with ADR 0001 (WordPress-native storage, no creel tables); uploaded videos join the first release, with video research #24 and grilling #25 added (#25 now blocks install script #21)
+- 2026-12-11: video research #24 closed (findings on research/videos); themes and public pages decided (ticket #15 closed): block themes and blocks only; glossary gains Featured catch
