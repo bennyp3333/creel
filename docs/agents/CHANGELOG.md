@@ -5,3 +5,5 @@
 - 2026-12-10: GLOSSARY.md added (fishing session); wayfinder map #1 charted on GitHub with 16 tickets; research findings go on unmerged research/* branches
 - 2026-12-10: .gitignore added (ignores .claude/worktrees/)
 - 2026-12-10: Fishbrain import dropped from the map; past catches will be back-filled from camera-roll photos (tickets #18, #19)
+- 2026-12-10: install script for fresh Debian/Raspberry Pi OS machines added to first-release scope (tickets #20, #21); overview's dev-environment line corrected
+- 2026-12-10: local Local (WP Engine) site creel.local set up with the repo junctioned in; uncommitted creel.php placeholder header (ticket #9 closed)

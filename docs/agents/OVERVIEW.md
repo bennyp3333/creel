@@ -10,7 +10,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
 - License: GPL-2.0-or-later. [`LICENSE`](../../LICENSE) holds the GPL-2.0 text. The "or later" part goes in the plugin header (`License: GPL-2.0-or-later`) and in file headers, not in `LICENSE`.
 - Target platform: WordPress with MySQL or MariaDB. Minimum WordPress and PHP versions haven't been decided.
-- Dev environment (per the user): a native WordPress install in a Proxmox LXC, whose plugin folder is a clone of this repo updated with `git pull`. Docker isn't used.
+- Dev environment: a local WordPress site on the owner's Windows PC, made with Local (WP Engine) and kept outside the Nextcloud folder. It runs at `http://creel.local` from `%USERPROFILE%\Local Sites\creel`, on WordPress 7.2, PHP 8.4, MariaDB 10.11 and nginx. Its `wp-content\plugins\creel` is a directory junction to this working copy. The home-server Proxmox LXC isn't built yet. It will be a fresh Debian machine set up by creel's own install script. Docker isn't used.
 - Local working copy: inside a Nextcloud-synced folder. No sync problems so far.
 
 ## Structure
@@ -46,12 +46,13 @@ These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-relea
 Settled while charting (2026-12-10):
 - The first release covers sessions, catches, locations, species, a basic equipment catalog, posts that reference them, the catch database, catch pages, the map, location privacy, phone logging, and back-filling the owner's 300+ past catches from camera-roll photos (date, time and GPS read from photo metadata). Importing from Fishbrain was dropped: scraping risks a ban, and the official export takes up to 30 days.
 - It's distributed as a GitHub release zip, not through WordPress.org.
+- An install script is in scope: it sets up WordPress and creel on a fresh Debian or Raspberry Pi OS machine and must not require Proxmox.
 
 ## Workflow / where things stand
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
-- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #19, linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21, linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
@@ -60,5 +61,6 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 
 ## Gotchas
 - **Two `gh` accounts.** `bennyp3333` (the repo owner) and `benjamin-subtropic` are both logged in. Only one is active at a time, and gh doesn't switch between them on its own. Before working on issues, run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" or permission error usually means the wrong account is active.
+- **`creel.php` is a local-only placeholder.** It holds just the plugin header, so WordPress lists the plugin, and it's listed in `.git/info/exclude`, so `git status` never shows it. Replace it when real plugin code starts.
 - **Plugin skill names carry a prefix.** For example, `/wayfinder` is typed as `/mattpocock-skills:wayfinder`.
 - **Don't hardcode personal data** (locations, equipment, species). Other anglers have to be able to install the plugin as it ships.
