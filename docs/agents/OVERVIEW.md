@@ -63,6 +63,13 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 
 **Affiliate links (decided 2026-12-11, map ticket "Affiliate disclosure", #23):** a shop link that earns a commission is an **affiliate link** (glossary), ticked per link. A new link starts unticked, unless its address looks like Amazon's (`tag=`, `amzn.to`) or the last link to the same shop was ticked. Affiliate links get a "(paid link)" label (editable, never off) and `rel="sponsored"`. All shop links open in a new tab, with no redirects, and the address is printed exactly as pasted. One editable **disclosure** is shown once per gear block that has an affiliate link: at the top of the Gear list, and at the bottom of Gear used and of gear cards in posts. Its default is "I earn a commission on purchases made through paid links here.", and the owner adds Amazon's sentence to it. Shop links appear only in creel's gear blocks, never in feeds, public REST or email.
 
+**Videos (decided 2026-12-11, map ticket "Videos", #25):**
+- **ffmpeg is required.** Without it, creel refuses every video upload on the site, so no location can leak. Site Health shows "Video: ready" or "Video: off". creel finds ffmpeg on the system path or through a `CREEL_FFMPEG` constant in `wp-config.php`. The owner's PC already has it (`C:\Program Files\ffmpeg\bin`, with libx264).
+- **Upload:** every video upload on the site (catches, sessions, posts, pages) has its time and position read first. Then it's rewrapped as MP4 with all metadata dropped.
+- **Web version:** a background job makes an H.264 web version, 1080p at about 6 Mbit/s by default, with 720p as a setting. It replaces the upload unless "Keep uploaded video originals" is on. Visitors see a video only once its web version is ready.
+- **Limits:** creel's uploader sends 16 MB pieces, up to 500 MB a clip (a setting). WordPress's own uploader, used for videos in posts, stops at the server's 128 MB.
+- **Showing:** videos play only on catch and session pages. Everywhere else the cover is a plain image, and a video-only catch's cover is its **poster** (glossary), which the owner can set with "Use this frame". creel doesn't trim or mute videos.
+
 ## Open design decisions
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
 
@@ -79,7 +86,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
-- Planned: Leaflet with OpenStreetMap tiles and a heat layer (the prototype used Leaflet.heat) for the map, Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
+- Planned: Leaflet with OpenStreetMap tiles and a heat layer (the prototype used Leaflet.heat) for the map, ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
 - Tooling: the `gh` CLI and the mattpocock-skills Claude Code plugin.
 
 ## Gotchas

@@ -17,8 +17,12 @@ A catch the angler has picked to show off, such as at the top of their site's ho
 _Avoid_: Highlight, pinned, sticky, cover (that's a record's lead photo)
 
 **Cover**:
-The photo that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. It's the record's first photo.
+The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. It's the record's first photo, or its video's poster when it has no photo. A cover never plays.
 _Avoid_: Featured image (clashes with featured catch), thumbnail
+
+**Poster**:
+The image a video shows before it plays: one frame of the video, picked by creel or by the angler. It's the cover of a catch that has only videos.
+_Avoid_: Thumbnail, still (that's the angler's own photo grabbed from a video), cover
 
 **Conditions**:
 The weather and water while the angler fished: sky, air and water temperature, wind, and water clarity and level.
