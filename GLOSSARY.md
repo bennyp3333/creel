@@ -28,6 +28,10 @@ _Avoid_: Spot, water, area
 The exact GPS point where a catch was made.
 _Avoid_: Location, spot, coordinates
 
+**Photo import**:
+Making catches from photos, with each catch's date, time and position read from its photos. One fish after a fishing session and hundreds of past catches when back-filling are both photo imports.
+_Avoid_: Back-fill (that's one use of it), bulk upload, logging
+
 ### Location privacy
 
 **Privacy level**:

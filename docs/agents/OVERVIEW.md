@@ -46,6 +46,8 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 
 **Public pages (decided 2026-12-11, map ticket "Themes and public pages", #15):** creel supports block themes only and is embedded with blocks only. There are no shortcodes or classic-theme layouts, but every block renders in PHP, so either can be added later. creel registers Site Editor layouts for catch, session, species and location pages and for the `/catches/` and `/sessions/` lists. Each layout is built from section blocks the owner can rearrange. creel creates ordinary Map and Gear pages once, when it's activated, and ships a "Journal home" pattern. Addresses are `/catches/<species>-<date>/` and `/sessions/<date>/`, and never name a location. creel's blocks take the theme's look.
 
+**Phone logging (decided 2026-12-11, map ticket "Phone logging", #16):** there's no app and no offline logging. The owner uploads at home after a fishing session, using wp-admin in the phone's browser with WordPress's normal 14-day login. **Photo import** is the one way to make catches from photos, from one fish on the phone to 300+ past catches on the PC, and all of it must work at phone size. Its design is the map ticket "Photo import" (#19, formerly the back-filling ticket). Photos added on a catch's edit screen fill only its empty date, time and position. The owner's phone is Android, with photos backed up to Nextcloud. If its browser removes GPS from picked photos, the owner imports from the PC instead.
+
 ## Open design decisions
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
 
