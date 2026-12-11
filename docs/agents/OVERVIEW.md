@@ -30,7 +30,7 @@ docs/agents/
 docs/adr/
   0001-wordpress-native-storage.md   why there are no creel database tables
 ```
-Research findings live on unmerged `research/<name>` branches under `docs/research/`, linked from their tickets, not on `main`.
+Research findings live on unmerged `research/<name>` branches under `docs/research/`, and throwaway prototypes on unmerged `prototype/<name>` branches under `prototype/`. Both are linked from their tickets, not kept on `main`. A prototype page is served by the local site at `http://creel.local/wp-content/plugins/creel/prototype/<name>/` while its branch is checked out.
 
 ## Planned domain (from project-plan.md)
 These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authoritative wherever it defines a term.
@@ -48,6 +48,8 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 
 **Phone logging (decided 2026-12-11, map ticket "Phone logging", #16):** there's no app and no offline logging. The owner uploads at home after a fishing session, using wp-admin in the phone's browser with WordPress's normal 14-day login. **Photo import** is the one way to make catches from photos, from one fish on the phone to 300+ past catches on the PC, and all of it must work at phone size. Its design is the map ticket "Photo import" (#19, formerly the back-filling ticket). Photos added on a catch's edit screen fill only its empty date, time and position. The owner's phone is Android, with photos backed up to Nextcloud. If its browser removes GPS from picked photos, the owner imports from the PC instead.
 
+**Public map and catches list (decided 2026-12-11, map ticket "Public map and catch database", #17):** there are two pages. The Map page holds a full-page map with Soft heat shading only, coloured Classic (the default) or a custom colour. Clicking a cell opens a popup that links to catch pages and to the Catches page filtered to that cell. The Catches page shows photo cards (3:4 by default, a setting) with a Load more button, which the Sessions list also uses. Both pages filter by species, location and year only, and the filters carry over between them. Sorts are newest, oldest, heaviest and longest. The Catch list block offers Photo cards and List layouts, and the home page's featured catches use Photo cards. Map customisation is the map ticket "Map look" (#26).
+
 ## Open design decisions
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
 
@@ -64,7 +66,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
-- Planned: Leaflet with OpenStreetMap tiles for the map, Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
+- Planned: Leaflet with OpenStreetMap tiles and a heat layer (the prototype used Leaflet.heat) for the map, Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
 - Tooling: the `gh` CLI and the mattpocock-skills Claude Code plugin.
 
 ## Gotchas

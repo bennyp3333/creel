@@ -12,3 +12,4 @@
 - 2026-12-11: storage decided (ticket #14 closed): docs/adr/ created with ADR 0001 (WordPress-native storage, no creel tables); uploaded videos join the first release, with video research #24 and grilling #25 added (#25 now blocks install script #21)
 - 2026-12-11: video research #24 closed (findings on research/videos); themes and public pages decided (ticket #15 closed): block themes and blocks only; glossary gains Featured catch
 - 2026-12-11: phone logging decided (ticket #16 closed): no app or offline logging, which moves to Out of scope; glossary gains Photo import; back-filling ticket #19 renamed "Photo import" and widened to phone and PC
+- 2026-12-11: public map and catch database decided (ticket #17 closed): prototype kept on the unmerged prototype/map-and-catch-database branch; map-customisation prototype ticket #26 added; length↔weight estimates moved to the map's Out of scope
