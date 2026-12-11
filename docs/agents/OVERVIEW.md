@@ -27,18 +27,22 @@ docs/agents/
   issue-tracker.md     gh commands for issues, sub-issues, blocking and wayfinder maps
   triage-labels.md     the five triage labels (default names)
   domain.md            how skills read GLOSSARY.md and docs/adr/ (single-context)
+docs/adr/
+  0001-wordpress-native-storage.md   why there are no creel database tables
 ```
-`docs/adr/` doesn't exist yet. `/domain-modeling` creates it when the first ADR is needed. Research findings live on unmerged `research/<name>` branches under `docs/research/`, linked from their tickets, not on `main`.
+Research findings live on unmerged `research/<name>` branches under `docs/research/`, linked from their tickets, not on `main`.
 
 ## Planned domain (from project-plan.md)
 These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authoritative wherever it defines a term.
 - **Fishing session**: one continuous stretch of fishing. It can have zero or more catches. ("Trip" is not a synonym, and trips are out of scope.) Decided 2026-12-11: it needs only a date, and it has its own notes and photos.
-- **Catch**: one fish, with species, size, time, coordinates, location, photos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post. Decided 2026-12-11: a catch belongs to one fishing session or none, and it needs a date and a species to be published. Times are the local time at the water, units come from one imperial/metric setting, and there are no conditions fields until automatic lookups arrive.
+- **Catch**: one fish, with species, size, time, coordinates, location, photos and videos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post. Decided 2026-12-11: a catch belongs to one fishing session or none, and it needs a date and a species to be published. Times are the local time at the water, units come from one imperial/metric setting, and there are no conditions fields until automatic lookups arrive.
 - **Post**: an editorial piece (report, story, review, guide) that can reference sessions and catches. Posts and catches are separate content types.
 - **Location**: a named, reusable place such as a river or marina. Decided 2026-12-10: it has no coordinates or boundary of its own. A catch's exact GPS point is its **position**.
 - **Gear** (the plan calls it equipment): a catalog of products the angler fishes with, not a stock list. It covers combos, rods, reels, lines, baits and terminal tackle, and each item can carry shop links (often affiliate). Decided 2026-12-11: a catch records a combo with its own copy of the parts, plus one bait and optional tackle. There's one public gear page and no page per item.
-- **Species**: a reusable catalog with common and scientific names.
+- **Species**: a reusable catalog with common and scientific names. Decided 2026-12-11: each species has a public page.
 - **Owner profile**: a simple bio for the site. There's no multi-angler model.
+
+**Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
 ## Open design decisions
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
