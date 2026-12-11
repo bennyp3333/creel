@@ -8,3 +8,4 @@
 - 2026-12-10: install script for fresh Debian/Raspberry Pi OS machines added to first-release scope (tickets #20, #21); overview's dev-environment line corrected
 - 2026-12-10: local Local (WP Engine) site creel.local set up with the repo junctioned in; uncommitted creel.php placeholder header (ticket #9 closed)
 - 2026-12-11: gear decided (ticket #11 closed): glossary gains Gear, Combo, Bait, Terminal tackle, Shop link and Retired gear; affiliate-links research ticket #22 added
+- 2026-12-11: catch and session fields decided (ticket #13 closed): glossary gains Catch and Conditions; hand-typed conditions moved to the map's Out of scope

@@ -5,8 +5,16 @@ A self-hosted fishing journal: one angler's record of when and where they fished
 ## Language
 
 **Fishing session**:
-One continuous stretch of fishing at one time. A three-day lake trip with fishing every morning and evening is six fishing sessions.
+One continuous stretch of fishing at one time. A three-day lake trip with fishing every morning and evening is six fishing sessions. A fishing session with no catches still counts.
 _Avoid_: Trip, outing
+
+**Catch**:
+One fish the angler caught, recorded on its own: what it was, how big, when and where, and what it bit. Fifteen perch logged from a pier are fifteen catches. A catch belongs to one fishing session or to none.
+_Avoid_: Entry, log, record
+
+**Conditions**:
+The weather and water while the angler fished: sky, air and water temperature, wind, and water clarity and level.
+_Avoid_: Weather (it's only part of it), environment
 
 **Location**:
 A named place the angler fishes, such as a river, part of a lake or a marina ("Milwaukee River", "McKinley Marina"). It's a name with no boundary or coordinates of its own: it sits wherever its catches are.
