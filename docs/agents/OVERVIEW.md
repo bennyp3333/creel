@@ -35,7 +35,7 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Fishing session**: one continuous stretch of fishing. It can have zero or more catches. ("Trip" is not a synonym, and trips are out of scope.)
 - **Catch**: one fish, with species, size, time, coordinates, location, photos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post.
 - **Post**: an editorial piece (report, story, review, guide) that can reference sessions and catches. Posts and catches are separate content types.
-- **Location**: a named, reusable spot with coordinates.
+- **Location**: a named, reusable place such as a river or marina. Decided 2026-12-10: it has no coordinates or boundary of its own. A catch's exact GPS point is its **position**.
 - **Equipment**: a reusable personal catalog (rods, reels, line, lures, hooks, tackle).
 - **Species**: a reusable catalog with common and scientific names.
 - **Owner profile**: a simple bio for the site. There's no multi-angler model.
