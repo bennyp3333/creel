@@ -7,3 +7,4 @@
 - 2026-12-10: Fishbrain import dropped from the map; past catches will be back-filled from camera-roll photos (tickets #18, #19)
 - 2026-12-10: install script for fresh Debian/Raspberry Pi OS machines added to first-release scope (tickets #20, #21); overview's dev-environment line corrected
 - 2026-12-10: local Local (WP Engine) site creel.local set up with the repo junctioned in; uncommitted creel.php placeholder header (ticket #9 closed)
+- 2026-12-11: gear decided (ticket #11 closed): glossary gains Gear, Combo, Bait, Terminal tackle, Shop link and Retired gear; affiliate-links research ticket #22 added

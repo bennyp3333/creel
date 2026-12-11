@@ -15,3 +15,29 @@ _Avoid_: Spot, water, area
 **Position**:
 The exact GPS point where a catch was made.
 _Avoid_: Location, spot, coordinates
+
+### Gear
+
+**Gear**:
+The angler's catalog of what they fish with: combos, rods, reels, lines, baits, terminal tackle and other gear. Each entry is a product the angler uses ("Z-Man TRD Green Pumpkin"), not a counted item in stock.
+_Avoid_: Equipment, tackle, inventory
+
+**Combo**:
+A rod and reel the angler keeps rigged with a main line and usually a leader, such as "Combo 4". Its parts change over time, and a catch keeps the parts it was caught with.
+_Avoid_: Setup, rig, outfit
+
+**Bait**:
+What the fish bit: a lure (a soft plastic, a hard bait…) or a natural bait (a nightcrawler, a minnow…).
+_Avoid_: Lure, for bait in general
+
+**Terminal tackle**:
+The gear between the line and the bait: jig heads, hooks, snaps, sinkers and swivels.
+_Avoid_: Hardware
+
+**Shop link**:
+A link to where a gear item can be bought, labelled with the shop's name ("Bass Pro Shops"). It's often an affiliate link.
+_Avoid_: Buy link, product link
+
+**Retired gear**:
+Gear the angler no longer uses. It's gone from the pick lists and the public gear page but still shows on the catches made with it.
+_Avoid_: Deleted, archived

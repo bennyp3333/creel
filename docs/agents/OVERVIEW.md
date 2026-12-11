@@ -1,5 +1,5 @@
 # creel: Overview
-Last verified: 2026-12-10
+Last verified: 2026-12-11
 
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
@@ -36,7 +36,7 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Catch**: one fish, with species, size, time, coordinates, location, photos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post.
 - **Post**: an editorial piece (report, story, review, guide) that can reference sessions and catches. Posts and catches are separate content types.
 - **Location**: a named, reusable place such as a river or marina. Decided 2026-12-10: it has no coordinates or boundary of its own. A catch's exact GPS point is its **position**.
-- **Equipment**: a reusable personal catalog (rods, reels, line, lures, hooks, tackle).
+- **Gear** (the plan calls it equipment): a catalog of products the angler fishes with, not a stock list. It covers combos, rods, reels, lines, baits and terminal tackle, and each item can carry shop links (often affiliate). Decided 2026-12-11: a catch records a combo with its own copy of the parts, plus one bait and optional tackle. There's one public gear page and no page per item.
 - **Species**: a reusable catalog with common and scientific names.
 - **Owner profile**: a simple bio for the site. There's no multi-angler model.
 
