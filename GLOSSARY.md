@@ -80,6 +80,14 @@ _Avoid_: Hardware
 A link to where a gear item can be bought, labelled with the shop's name ("Bass Pro Shops"). It's often an affiliate link.
 _Avoid_: Buy link, product link
 
+**Affiliate link**:
+A shop link that earns the angler a commission when a reader buys through it, such as an Amazon Associates or Bass Pro Shops link. Readers see it marked "(paid link)" by default.
+_Avoid_: Paid link (that's only the label readers see), sponsored link
+
+**Disclosure**:
+The sentence telling readers that the angler earns from the affiliate links in a list of gear. It's shown once with each list of gear that has an affiliate link.
+_Avoid_: Disclaimer, tagline
+
 **Retired gear**:
 Gear the angler no longer uses. It's gone from the pick lists and the public gear page but still shows on the catches made with it.
 _Avoid_: Deleted, archived

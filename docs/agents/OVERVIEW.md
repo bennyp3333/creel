@@ -61,6 +61,8 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Cover:** photos go in the order taken (the first is the **cover**), and a video is the cover only when there's no photo.
 - **Layout:** the screens' layout is the prototype ticket "Photo import screens" (#27).
 
+**Affiliate links (decided 2026-12-11, map ticket "Affiliate disclosure", #23):** a shop link that earns a commission is an **affiliate link** (glossary), ticked per link. A new link starts unticked, unless its address looks like Amazon's (`tag=`, `amzn.to`) or the last link to the same shop was ticked. Affiliate links get a "(paid link)" label (editable, never off) and `rel="sponsored"`. All shop links open in a new tab, with no redirects, and the address is printed exactly as pasted. One editable **disclosure** is shown once per gear block that has an affiliate link: at the top of the Gear list, and at the bottom of Gear used and of gear cards in posts. Its default is "I earn a commission on purchases made through paid links here.", and the owner adds Amazon's sentence to it. Shop links appear only in creel's gear blocks, never in feeds, public REST or email.
+
 ## Open design decisions
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
 
