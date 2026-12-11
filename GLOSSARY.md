@@ -16,6 +16,24 @@ _Avoid_: Spot, water, area
 The exact GPS point where a catch was made.
 _Avoid_: Location, spot, coordinates
 
+### Location privacy
+
+**Privacy level**:
+How much the public sees of where a catch was made: Exact, Approximate, Location name only or Hidden. The site, each location and each catch can set one, and the most private applies.
+_Avoid_: Precision, visibility (whether a catch is published at all)
+
+**Cell**:
+A fixed patch of the map, about 1 km across by default. An Approximate catch is shown publicly as the cell its position falls in, never as its position.
+_Avoid_: Grid square, area, zone
+
+**Exact period**:
+How long after it was caught a catch may show its exact position publicly. After that it fades to a coarser privacy level.
+_Avoid_: Delay, freshness window
+
+**Overview map**:
+Any map that shows more than one catch, such as the public map or a location's page. It shows cells only, never a position; only a catch's own page can show its position.
+_Avoid_: Heatmap (that's how it looks, not what it is)
+
 ### Gear
 
 **Gear**:
