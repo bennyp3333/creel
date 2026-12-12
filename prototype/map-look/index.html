@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE: throwaway, never merge into main.
+  Question (creel map ticket "Map look: what can the owner customise about creel's maps?", #26):
+  which base maps does creel offer and which is the default, what else about a map can the owner change,
+  and where is each thing set?
+
+  Three answers to "where", on one page, switchable with ?variant=A|B|C (or the bar at the bottom, or the left/right arrow keys):
+    A  On each Map block: every map setting is in the Site Editor's block panel
+    B  Once, in creel's settings: Settings > creel > Maps, with every base map shown live under the shading
+    C  Site default, block can override: base map, keys and legend wording are site-wide; layout is on each block
+  ?screen=editor|settings|visitor picks the screen, ?tpl=map|species the page, ?set=base:otm,water:bold presets settings.
+  "Base map < >" on the bar (or the [ and ] keys) cycles the base map wherever the current variant keeps it.
+
+  Run it from http://localhost (python -m http.server), not creel.local: Stadia's maps work without an account only on localhost.
+  Every catch is fake, generated in the browser around Madison, Wisconsin. Leaflet, Leaflet.heat and MapLibre come from a CDN
+  here; creel would bundle them.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · creel map look</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<style>
+:root{--bg:#fbfaf7;--fg:#1f2328;--muted:#646b73;--line:#e2e0da;--accent:#1d5c7a;--accent2:#e6f0f4;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--serif:Georgia,"Times New Roman",serif;--wpfont:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{font:16px/1.5 var(--font);color:var(--fg);background:var(--bg)}
+.grow{flex:1}
+.muted{color:var(--muted)}
+.help{color:#646970;font-size:12px;margin:6px 0 0;line-height:1.45}
+.help a{color:#2271b1}
+.linkbtn{border:0;background:none;color:var(--accent);cursor:pointer;font:inherit;font-size:.85rem;padding:2px 4px;text-decoration:underline}
+
+/* ---------- form controls (shared by the block panel and the settings page) ---------- */
+.fld{margin:0 0 16px}
+.fl{font:600 11px/1.3 var(--wpfont);text-transform:uppercase;letter-spacing:.03em;margin-bottom:6px;color:#1e1e1e}
+select,input[type=text],input[type=number],textarea{font:13px var(--wpfont);padding:5px 7px;border:1px solid #949494;border-radius:3px;background:#fff;color:#1e1e1e}
+select.wide{width:100%}
+input[type=number]{width:90px}
+textarea{width:100%;resize:vertical;margin-top:6px}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid #949494;border-radius:4px;overflow:hidden}
+.seg button{border:0;border-right:1px solid #949494;background:#fff;padding:5px 9px;font:12.5px var(--wpfont);cursor:pointer;color:#1e1e1e}
+.seg button:last-child{border-right:0}
+.seg button.on{background:#1e1e1e;color:#fff}
+.tog{display:flex;gap:8px;align-items:center;font:13px var(--wpfont);margin:5px 0;cursor:pointer}
+.num{display:inline-flex;gap:6px;align-items:center;margin-top:8px;font:13px var(--wpfont)}
+.keyf{display:block;margin-top:10px;font:12.5px var(--wpfont)}
+.keyf>span:first-child{display:block;font-weight:600;margin-bottom:3px}
+.keyf input{width:100%}
+.bdg{display:inline-block;font-size:11px;line-height:1.2;padding:2px 6px;border-radius:3px;background:#f0f0f1;color:#50575e;margin:0 4px 3px 0}
+.bdg.ok{background:#edfaef;color:#00631f}
+.bdg.warn{background:#fcf9e8;color:#7a5b00}
+.pinfo{margin-top:8px}
+.rangerow{display:flex;gap:8px;align-items:center}
+.rangerow input{flex:1}
+.btn{border:1px solid #2271b1;color:#2271b1;background:#fff;border-radius:3px;padding:4px 10px;font:13px var(--wpfont);cursor:pointer;margin-top:8px}
+
+/* ---------- the public site (a block theme's header, page and footer) ---------- */
+.site{background:var(--bg);color:var(--fg);font:16px/1.5 var(--font);min-height:100%}
+.site-h{height:64px;display:flex;align-items:center;gap:24px;padding:0 24px;border-bottom:1px solid var(--line);background:var(--bg)}
+.site-title{font:1.35rem var(--serif);color:var(--fg);text-decoration:none}
+.site-h nav{display:flex;gap:18px;margin-left:auto}
+.site-h nav a{color:var(--fg);text-decoration:none;font-size:.95rem}
+.site-h nav a.on{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 24px}
+.ptitle{font:500 2.2rem/1.2 var(--serif);margin:28px 0 6px}
+.sci{margin:0 0 4px;color:var(--muted)}
+.lede{margin:0 0 18px;color:var(--muted)}
+.site h2{font:500 1.5rem var(--serif);margin:28px 0 12px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card img{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+.card div{padding:8px 10px;font-size:.9rem}
+.site-f{border-top:1px solid var(--line);padding:24px 24px 110px;text-align:center;color:var(--muted);font-size:.85rem;margin-top:48px}
+
+/* ---------- the map ---------- */
+.mapwrap{position:relative;background:#e8eef0}
+.mapwrap .mapel{position:absolute;inset:0}
+.mapwrap.fill{height:var(--fill-h)}
+.wrap .mapwrap{border-radius:10px;overflow:hidden}
+.mapwrap:fullscreen{height:100vh!important;border-radius:0}
+.selected-block::after{content:'';position:absolute;inset:0;border:2px solid #3858e9;pointer-events:none;z-index:1100}
+.tone-muted .leaflet-tile-pane{filter:saturate(.3) brightness(1.06) contrast(.9)}
+.tone-grey .leaflet-tile-pane{filter:grayscale(1) brightness(1.1) contrast(.85)}
+.leaflet-heatmap-layer{pointer-events:none;opacity:var(--heat-op,.85)!important}
+.water-bold .leaflet-tile-pane{filter:none!important}
+.water-bold .leaflet-tile,.water-bold .leaflet-tile-pane canvas{filter:url(#wb-full)}
+.water-bold.tone-muted .leaflet-tile,.water-bold.tone-muted .leaflet-tile-pane canvas{filter:url(#wb-muted)}
+.water-bold.tone-grey .leaflet-tile,.water-bold.tone-grey .leaflet-tile-pane canvas{filter:url(#wb-grey)}
+.fl2{font:600 11px/1.3 var(--wpfont);text-transform:uppercase;letter-spacing:.03em;margin:12px 0 6px;color:#1e1e1e}
+.legend{background:rgba(255,255,255,.92);padding:6px 10px;border-radius:8px;font:12px/1.35 var(--font);color:var(--fg);box-shadow:0 1px 6px rgba(0,0,0,.15);max-width:230px;white-space:pre-line}
+.legend .ramp{display:flex;align-items:center;gap:4px;margin-bottom:3px}
+.legend .ramp i{display:inline-block;width:70px;height:12px}
+.missing{position:absolute;inset:0;z-index:650;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;background:repeating-linear-gradient(45deg,#eceae4,#eceae4 10px,#e3e1db 10px,#e3e1db 20px);color:#555;font:13px/1.4 var(--wpfont)}
+.fpanel{position:absolute;top:12px;left:12px;z-index:900;width:240px;max-height:calc(100% - 24px);overflow:auto;background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);padding:6px 14px 12px;font-size:14px}
+.fp-h{display:flex;justify-content:space-between;align-items:center;padding:4px 0 6px;border-bottom:1px solid var(--line)}
+.fpanel h4{margin:10px 0 4px;font:600 .72rem var(--font);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.fpanel label{display:flex;gap:8px;align-items:center;padding:2px 0;cursor:pointer}
+.fpanel .cnt{margin-left:auto;color:var(--muted);font-size:.8rem}
+.chipset{display:flex;flex-wrap:wrap;gap:5px}
+.chipbtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:2px 9px;font:inherit;font-size:.82rem;cursor:pointer;color:var(--fg)}
+.chipbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fbtn{position:absolute;top:12px;left:12px;z-index:900;border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:.92rem;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.2)}
+a.fsbtn{display:block;width:30px;height:30px;line-height:30px;text-align:center;background:#fff;color:#333;font-size:17px;cursor:pointer;text-decoration:none}
+.cpop{font:14px/1.35 var(--font);min-width:220px}
+.cpop-h{font-weight:600;margin-bottom:6px}
+.cpop-row{display:flex;gap:8px;align-items:center;padding:4px 0;color:var(--fg)!important;text-decoration:none;border-top:1px solid var(--line)}
+.cpop-row img{width:52px;height:39px;object-fit:cover;border-radius:4px;flex:none}
+.cpop-all{display:block;margin-top:6px;font-weight:600}
+
+/* ---------- Site Editor ---------- */
+.ed{display:grid;grid-template-rows:52px minmax(0,1fr);height:100vh;font:13px/1.4 var(--wpfont)}
+.ed-top{background:#1e1e1e;color:#fff;display:flex;align-items:center;gap:12px;padding:0 12px 0 0}
+.wlogo{width:52px;height:52px;display:grid;place-items:center;background:#000;font:700 20px var(--serif)}
+.ed-top select{background:#2f2f2f;color:#fff;border:1px solid #555}
+.dim{color:#aaa}
+.ed-save{background:#3858e9;color:#fff;border:0;border-radius:2px;padding:8px 14px;font:inherit;cursor:pointer}
+.ed-body{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:0}
+.ed-canvas{overflow:auto;background:#2f2f2f;padding:18px}
+.ed-frame{background:var(--bg);min-height:100%}
+.ed-side{background:#fff;border-left:1px solid #e0e0e0;overflow:auto;padding-bottom:110px;color:#1e1e1e}
+.ed-tabs{display:flex;border-bottom:1px solid #e0e0e0}
+.ed-tabs span{padding:12px 16px;color:#757575}
+.ed-tabs span.on{color:#1e1e1e;box-shadow:inset 0 -3px #3858e9;font-weight:600}
+.ed-card{display:flex;gap:10px;padding:16px;border-bottom:1px solid #e0e0e0}
+.bicon{width:28px;height:28px;display:grid;place-items:center;border:1px solid #1e1e1e;border-radius:3px;flex:none}
+.panel{border-bottom:1px solid #e0e0e0}
+.panel summary{padding:14px 16px;font-weight:600;cursor:pointer}
+.panel .pb{padding:0 16px 6px}
+.notice{margin:12px 16px;padding:10px 12px;background:#f0f6fc;border-left:4px solid #2271b1;font-size:12.5px}
+
+/* ---------- wp-admin settings page ---------- */
+.wp{display:grid;grid-template-columns:160px minmax(0,1fr);grid-template-rows:32px minmax(0,1fr);height:100vh;font:13px/1.4 var(--wpfont);background:#f0f0f1;color:#1d2327}
+.wp-bar{grid-column:1/3;background:#1d2327;color:#c3c4c7;display:flex;align-items:center;gap:18px;padding:0 12px}
+.wp-menu{background:#1d2327;overflow:auto;padding-top:8px}
+.wp-menu a{display:block;padding:7px 12px;color:#f0f0f1;text-decoration:none;font-size:14px}
+.wp-menu a.cur{background:#2271b1;color:#fff}
+.wp-menu .sub{background:#2c3338;padding:6px 0}
+.wp-menu .sub a{padding:4px 12px 4px 14px;font-size:13px;color:#c3c4c7}
+.wp-menu .sub a.cur{background:none;color:#fff;font-weight:600}
+.wp-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,38%);min-height:0}
+.wp-form{overflow:auto;padding:10px 22px 120px}
+.wp-form h1{font:400 23px/1.3 var(--wpfont);margin:12px 0}
+.nav-tabs{display:flex;gap:6px;border-bottom:1px solid #c3c4c7;margin:0 0 12px}
+.nav-tabs span{padding:6px 12px;border:1px solid #c3c4c7;border-bottom:0;background:#dcdcde;font-weight:600;font-size:14px;margin-bottom:-1px}
+.nav-tabs span.on{background:#f0f0f1}
+.intro{max-width:720px;color:#50575e;margin:0 0 4px}
+.wp-sec{display:grid;grid-template-columns:190px minmax(0,1fr);gap:16px;padding:14px 0;border-bottom:1px solid #dcdcde}
+.wp-sec>h2{font:600 14px/1.4 var(--wpfont);margin:4px 0 0}
+.wp-sec.full{display:block}
+.wp-sec.full>h2{margin-bottom:4px}
+.wp-sec .fld{max-width:560px}
+.button-primary{background:#2271b1;border:1px solid #2271b1;color:#fff;border-radius:3px;padding:6px 14px;font:13px var(--wpfont);cursor:pointer;margin-top:18px}
+.wp-prev{background:#fff;border-left:1px solid #dcdcde;padding:14px;display:flex;flex-direction:column;gap:8px;min-height:0}
+.pv-h{display:flex;align-items:center;gap:8px}
+.mapwrap.pv{flex:1;min-height:280px;border-radius:6px;overflow:hidden}
+
+/* ---------- base map gallery (variant B) ---------- */
+.gal-h{font:600 13px var(--wpfont);margin:16px 0 8px;color:#1d2327}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.gcard{background:#fff;border:1px solid #c3c4c7;border-radius:6px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column}
+.gcard.on{border-color:#2271b1;box-shadow:0 0 0 2px #2271b1}
+.gmap{height:150px;position:relative;background:#e8eef0}
+.gbody{padding:8px 10px 10px}
+.gname{display:flex;gap:6px;align-items:center;font-weight:600;font-size:13px;margin-bottom:4px;cursor:pointer}
+.gattr{font-size:10.5px;color:#8c8f94;margin-top:4px;line-height:1.35}
+.gattr a{color:inherit}
+.gal-keys{background:#fff;border:1px solid #c3c4c7;border-radius:6px;padding:2px 12px 12px;margin-bottom:10px;max-width:560px}
+
+/* ---------- prototype chrome: not part of the design ---------- */
+#proto-bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:5000;background:#111;color:#fff;border-radius:999px;padding:6px 10px;display:flex;align-items:center;gap:8px;font:13px/1.2 var(--font);box-shadow:0 6px 24px rgba(0,0,0,.35);flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 20px)}
+#proto-bar button{background:#2c2c2c;color:#fff;border:0;border-radius:999px;padding:5px 10px;cursor:pointer;font:inherit}
+#proto-bar button.on{background:#f5c542;color:#111}
+#proto-bar .lbl{min-width:230px;text-align:center;font-weight:600}
+#proto-bar .bname{min-width:210px;text-align:center}
+#proto-bar .bname i{color:#aaa;font-style:normal}
+#proto-bar .grp{display:flex;gap:3px;align-items:center}
+#proto-bar .grp>span:first-child{color:#aaa;margin-right:3px}
+#proto-bar .sep{width:1px;height:20px;background:#444}
+#proto-note{position:fixed;left:14px;bottom:70px;z-index:5000;max-width:380px;background:#fff8d6;border:1px solid #e8d27a;border-radius:10px;padding:10px 14px;font:13px/1.45 var(--font);color:#1f2328;box-shadow:0 4px 18px rgba(0,0,0,.2)}
+#proto-note p{margin:0 0 6px}
+#proto-note p:last-child{margin:0}
+#proto-note .x{float:right;border:0;background:none;font-size:1.2rem;cursor:pointer;line-height:1}
+#toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:6000;background:#111;color:#fff;padding:8px 14px;border-radius:8px;font:13px/1.3 var(--font);opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="wdefs"></defs></svg>
+<div id="app"></div>
+<div id="proto-note" hidden></div>
+<div id="proto-bar"></div>
+<div id="toast"></div>
+<script>
+// ======================================================================
+// Fake data (seeded, the same catches as the "map and catch database" prototype)
+// ======================================================================
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd = mulberry32(17);
+const pick = a => a[Math.floor(rnd()*a.length)];
+const between = (a,b) => a + rnd()*(b-a);
+function gauss(){let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function wpick(obj){const e=Object.entries(obj);let t=e.reduce((s,[,w])=>s+w,0)*rnd();for(const [k,w] of e){if((t-=w)<0)return k}return e[0][0]}
+
+const REF_LAT = 43.07;
+const TODAY = new Date(2026, 11, 11, 12);
+const DAY = 864e5;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTH_W = [0.25,0.25,0.08,0.6,1,1,0.9,0.9,1,1,0.55,0.08];
+const PRIV = { defaultLevel: 1, exactPeriodDays: 30, fadeTo: 1 };
+
+const SPECIES = [
+  {name:'Smallmouth Bass', len:[10,21], k:1900, color:'#8a6d3b', group:'bass'},
+  {name:'Largemouth Bass', len:[10,22], k:1600, color:'#5b7f3a', group:'bass'},
+  {name:'Walleye',         len:[14,28], k:2700, color:'#b59a3c', group:'walleye'},
+  {name:'Northern Pike',   len:[18,38], k:3500, color:'#4f6b4a', group:'pike'},
+  {name:'Yellow Perch',    len:[7,13],  k:1900, color:'#c9a227', group:'pan'},
+  {name:'Bluegill',        len:[5,10],  k:1100, color:'#3f6f8f', group:'pan'},
+  {name:'Black Crappie',   len:[7,14],  k:1700, color:'#6b6b6b', group:'pan'},
+  {name:'Muskellunge',     len:[30,48], k:3600, color:'#6f7d55', group:'pike'},
+  {name:'Rock Bass',       len:[6,11],  k:1300, color:'#7a4b3a', group:'bass'},
+  {name:'Freshwater Drum', len:[12,26], k:1900, color:'#8f9aa3', group:'walleye'},
+];
+SPECIES.forEach(s => s.slug = s.name.toLowerCase().replace(/[^a-z]+/g,'-'));
+const S_ = Object.fromEntries(SPECIES.map(s => [s.name, s]));
+
+const LOCATIONS = [
+  {name:'Lake Mendota', level:null, spots:[[43.112,-89.445],[43.099,-89.412],[43.127,-89.398],[43.094,-89.457],[43.140,-89.430]],
+   fish:{'Smallmouth Bass':6,'Walleye':3,'Yellow Perch':4,'Muskellunge':1,'Northern Pike':2,'Bluegill':2,'Largemouth Bass':1,'Rock Bass':1}},
+  {name:'Lake Monona', level:0, spots:[[43.071,-89.366],[43.058,-89.362],[43.067,-89.345]],
+   fish:{'Largemouth Bass':5,'Smallmouth Bass':2,'Walleye':2,'Northern Pike':2,'Bluegill':3,'Black Crappie':2}},
+  {name:'Yahara River', level:null, spots:[[43.090,-89.366],[43.0855,-89.361],[43.046,-89.336]],
+   fish:{'Walleye':4,'Freshwater Drum':3,'Black Crappie':2,'Smallmouth Bass':2,'Largemouth Bass':1,'Northern Pike':1}},
+  {name:'Lake Wingra', level:2, spots:[[43.054,-89.418],[43.052,-89.405]],
+   fish:{'Bluegill':5,'Black Crappie':3,'Largemouth Bass':3,'Northern Pike':1,'Muskellunge':0.5}},
+  {name:'Lake Waubesa', level:null, spots:[[43.016,-89.331],[43.000,-89.318]],
+   fish:{'Walleye':4,'Yellow Perch':3,'Northern Pike':2,'Muskellunge':1,'Bluegill':2,'Largemouth Bass':1}},
+  {name:'Six Mile Creek', level:3, spots:[[43.155,-89.420]],
+   fish:{'Northern Pike':3,'Bluegill':2,'Largemouth Bass':2}},
+];
+const LOC_W = {0:30,1:20,2:15,3:6,4:15,5:3};
+const LOOSE_FISH = {'Walleye':2,'Largemouth Bass':2,'Bluegill':2,'Northern Pike':1};
+const BAITS = {bass:['a','b','c','d','e'], walleye:['a','b','c','d'], pike:['a','b','c','d'], pan:['a','b','c','d']};
+const COMBOS_BY = {bass:['1','2'], walleye:['1','4'], pike:['3'], pan:['4']};
+
+const catches = [];
+function genDate(){for(;;){const d=new Date(2023,3,1+Math.floor(rnd()*1345));if(d>TODAY-5*DAY)continue;if(rnd()<MONTH_W[d.getMonth()])return d}}
+function makeCatch(day, minutes, loc, spot){
+  const sp = S_[wpick(loc ? loc.fish : LOOSE_FISH)];
+  const date = new Date(day); date.setHours(0, Math.min(minutes, 1430));
+  const len = rnd() < 0.94 ? Math.round((sp.len[0] + (rnd()+rnd())/2*(sp.len[1]-sp.len[0]))*4)/4 : null;
+  const wt = len && rnd() < 0.4 ? Math.round(len**3/sp.k*10)/10 : null;
+  const keepy = sp.group === 'pan' || sp.group === 'walleye';
+  const kr = rnd();
+  const kept = kr < (keepy ? 0.5 : 0.78) ? 'Released' : kr < 0.9 ? 'Kept' : '';
+  const hasPos = rnd() > 0.03;
+  const lr = rnd();
+  catches.push({
+    id: catches.length, sp, date, len, wt, kept, loc,
+    lat: hasPos ? spot[0] + gauss()*0.0022 : null, lon: hasPos ? spot[1] + gauss()*0.003 : null,
+    level: lr < 0.92 ? null : lr < 0.96 ? 2 : lr < 0.98 ? 3 : 1,
+    bait: pick(BAITS[sp.group]), combo: pick(COMBOS_BY[sp.group]), photo: rnd() > 0.07, bg: Math.floor(rnd()*3),
+  });
+}
+function genSession(date, loc){
+  const spot = pick(loc.spots), spot2 = pick(loc.spots);
+  const n = [0,1,1,2,2,2,3,3,3,4,4,5,5,6,7,8][Math.floor(rnd()*16)];
+  let t = Math.round(between(5.5, 17.5)*60) + Math.round(between(5,40));
+  for (let k = 0; k < n; k++){ makeCatch(date, t, loc, rnd() < 0.75 ? spot : spot2); t += Math.round(between(6,55)); }
+}
+for (let k = 0; k < 100; k++) genSession(genDate(), LOCATIONS[+wpick(LOC_W)]);
+genSession(new Date(2026,10,14), LOCATIONS[1]);
+genSession(new Date(2026,10,22), LOCATIONS[0]);
+genSession(new Date(2026,11,6), LOCATIONS[2]);
+for (let k = 0; k < 24; k++){
+  const loc = rnd() < 0.7 ? LOCATIONS[+wpick(LOC_W)] : null;
+  const spot = loc ? pick(loc.spots) : [43.165 + gauss()*0.006, -89.39 + gauss()*0.008];
+  makeCatch(genDate(), Math.round(between(6,19)*60), loc, spot);
+}
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const fmtDate = d => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const fmtLen = v => `${+v.toFixed(2)} in`;
+const fmtWt = lb => { let L_ = Math.floor(lb), oz = Math.round((lb-L_)*16); if (oz === 16){ L_++; oz = 0; } return L_ ? (oz ? `${L_} lb ${oz} oz` : `${L_} lb`) : `${oz} oz`; };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : (/(ch|sh|s)$/.test(w) ? 'es' : 's')}`;
+const sizeText = c => [c.len && fmtLen(c.len), c.wt && fmtWt(c.wt)].filter(Boolean).join(' · ');
+function effLevel(c){
+  const locLvl = c.loc ? (c.loc.level ?? PRIV.defaultLevel) : PRIV.defaultLevel;
+  let lvl = Math.max(locLvl, c.level ?? 0);
+  if (PRIV.exactPeriodDays && (TODAY - c.date)/DAY > PRIV.exactPeriodDays) lvl = Math.max(lvl, PRIV.fadeTo);
+  return lvl;
+}
+catches.sort((a,b) => a.date - b.date);
+const slugCount = {};
+for (const c of catches){
+  c.eff = effLevel(c);
+  c.pubLoc = c.eff <= 2 && c.loc ? c.loc.name : '';
+  const base = `${c.sp.slug}-${ymd(c.date)}`; slugCount[base] = (slugCount[base]||0) + 1;
+  c.slug = slugCount[base] > 1 ? `${base}-${slugCount[base]}` : base;
+  c.title = c.len ? `${c.sp.name} · ${fmtLen(c.len)}` : c.sp.name;
+}
+const BGS = [['#d7e8ef','#8db4c6'],['#e9e2d0','#b9a67c'],['#dfe8d6','#93ab7f']];
+const svgCache = {};
+function fishSvg(color, bg){
+  const s = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 160' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='g' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='${bg[0]}'/><stop offset='1' stop-color='${bg[1]}'/></linearGradient></defs><rect width='160' height='160' fill='url(#g)'/><g transform='translate(60 82) rotate(-72) translate(-88 -60)'><path d='M28 60 C52 32 102 34 122 58 C102 86 52 88 28 60 Z' fill='${color}'/><path d='M120 58 L148 38 L141 60 L148 82 Z' fill='${color}'/><path d='M70 40 L86 26 L96 42 Z' fill='${color}' opacity='.85'/><circle cx='44' cy='55' r='4.5' fill='#fff'/><circle cx='44' cy='55' r='2.2' fill='#222'/></g></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(s);
+}
+const NOPHOTO = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 160'><rect width='120' height='160' fill='#ecebe7'/><text x='60' y='84' font-family='sans-serif' font-size='13' fill='#999' text-anchor='middle'>No photo</text></svg>`);
+const thumb = c => c.photo ? (svgCache[c.sp.name + c.bg] ||= fishSvg(c.sp.color, BGS[c.bg])) : NOPHOTO;
+const href = c => `/catches/${c.slug}/`;
+
+function countOpts(get, order){
+  const m = new Map(); for (const c of catches){ const v = get(c); if (v == null || v === '') continue; m.set(v, (m.get(v)||0) + 1); }
+  return [...m].map(([value,count]) => ({value, label:String(value), count})).sort(order || ((a,b) => b.count - a.count));
+}
+const OPT = { species: countOpts(c => c.sp.name), years: countOpts(c => c.date.getFullYear(), (a,b) => b.value - a.value) };
+const F = { species: new Set(), years: new Set() };
+const results = tp => catches.filter(c => (tp !== 'species' || c.sp.name === 'Walleye')
+  && (!F.species.size || F.species.has(c.sp.name)) && (!F.years.size || F.years.has(c.date.getFullYear())));
+
+// ======================================================================
+// Base map presets (from the map tiles research, ticket #6; checked 2026-12-11)
+// ======================================================================
+const OSM_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const USGS_ATTR = 'Map services and data available from <a href="https://www.usgs.gov/">U.S. Geological Survey</a>, National Geospatial Program';
+const USGS = n => `https://basemap.nationalmap.gov/arcgis/rest/services/${n}/MapServer/tile/{z}/{y}/{x}`;
+const STADIA_ATTR = '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> ' + OSM_ATTR;
+const TF_ATTR = '&copy; <a href="https://www.thunderforest.com/">Thunderforest</a>, ' + OSM_ATTR;
+const MT_ATTR = '<a href="https://www.maptiler.com/copyright/">&copy; MapTiler</a> ' + OSM_ATTR;
+const OFM_ATTR = '<a href="https://openfreemap.org">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ' + OSM_ATTR;
+const OTM_ATTR = 'Map data: ' + OSM_ATTR + ', SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)';
+const GROUPS = {free:'Free, no account', us:'Free, United States only', acct:'Needs your own account with the provider', custom:'Your own tile address'};
+const PRESETS = [
+  {id:'osm', g:'free', name:'OpenStreetMap', url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attr:OSM_ATTR, note:'The standard street map. Run by volunteers on a best-effort basis.'},
+  {id:'otm', g:'free', name:'OpenTopoMap', url:'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', max:17, attr:OTM_ATTR, note:'Contour lines and terrain. One small volunteer server.'},
+  {id:'ofm-positron', g:'free', name:'OpenFreeMap Positron', vector:'https://tiles.openfreemap.org/styles/positron', attr:OFM_ATTR, note:'Pale grey vector map. Needs MapLibre: about 1 MB more JavaScript.'},
+  {id:'ofm-liberty', g:'free', name:'OpenFreeMap Liberty', vector:'https://tiles.openfreemap.org/styles/liberty', attr:OFM_ATTR, note:'Colourful vector map. Needs MapLibre: about 1 MB more JavaScript.'},
+  {id:'ofm-bright', g:'free', name:'OpenFreeMap Bright', vector:'https://tiles.openfreemap.org/styles/bright', attr:OFM_ATTR, note:'Bright vector map. Needs MapLibre: about 1 MB more JavaScript.'},
+  {id:'usgs-topo', g:'us', name:'USGS Topo', url:USGS('USGSTopo'), attr:USGS_ATTR, note:'US government topo map: contours, water, public land. Public domain.'},
+  {id:'usgs-img', g:'us', name:'USGS Imagery', url:USGS('USGSImageryOnly'), attr:USGS_ATTR, note:'Aerial photos. Public domain.'},
+  {id:'usgs-imgwater', g:'us', name:'USGS Imagery + water', url:USGS('USGSImageryOnly'), overlay:USGS('USGSHydroCached'), attr:USGS_ATTR, note:'Aerial photos with rivers and lakes outlined in blue.'},
+  {id:'stadia-smooth', g:'acct', prov:'stadia', name:'Stadia Alidade Smooth', url:'https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png', attr:STADIA_ATTR, note:'Quiet, light map. The free plan is for non-commercial sites only.'},
+  {id:'stadia-dark', g:'acct', prov:'stadia', name:'Stadia Alidade Smooth Dark', url:'https://tiles.stadiamaps.com/tiles/alidade_smooth_dark/{z}/{x}/{y}{r}.png', attr:STADIA_ATTR, note:'Dark map. The free plan is for non-commercial sites only.'},
+  {id:'stadia-outdoors', g:'acct', prov:'stadia', name:'Stadia Outdoors', url:'https://tiles.stadiamaps.com/tiles/outdoors/{z}/{x}/{y}{r}.png', attr:STADIA_ATTR, note:'Trails, terrain and water. The free plan is for non-commercial sites only.'},
+  {id:'stadia-terrain', g:'acct', prov:'stadia', name:'Stamen Terrain (Stadia)', url:'https://tiles.stadiamaps.com/tiles/stamen_terrain/{z}/{x}/{y}{r}.png', attr:STADIA_ATTR + ' &copy; <a href="https://stamen.com/">Stamen Design</a>', note:'Hill shading and natural colours. The free plan is for non-commercial sites only.'},
+  {id:'tf-outdoors', g:'acct', prov:'tf', name:'Thunderforest Outdoors', url:'https://{s}.tile.thunderforest.com/outdoors/{z}/{x}/{y}{r}.png?apikey={key}', attr:TF_ATTR, note:'Hiking-style map. Free hobby plan, commercial use allowed.'},
+  {id:'tf-landscape', g:'acct', prov:'tf', name:'Thunderforest Landscape', url:'https://{s}.tile.thunderforest.com/landscape/{z}/{x}/{y}{r}.png?apikey={key}', attr:TF_ATTR, note:'Terrain and land cover. Free hobby plan, commercial use allowed.'},
+  {id:'mt-outdoor', g:'acct', prov:'mt', name:'MapTiler Outdoor', url:'https://api.maptiler.com/maps/outdoor-v2/256/{z}/{x}/{y}{r}.png?key={key}', attr:MT_ATTR, note:'Outdoor map. The free plan is non-commercial and pauses for the month if it runs out.'},
+  {id:'mt-sat', g:'acct', prov:'mt', name:'MapTiler Satellite', url:'https://api.maptiler.com/maps/satellite/256/{z}/{x}/{y}{r}.jpg?key={key}', attr:MT_ATTR, note:'Worldwide aerial photos. The free plan is non-commercial.'},
+  {id:'custom', g:'custom', name:'Custom tile address', note:'Any {z}/{x}/{y} tile address, with the attribution its provider asks for.'},
+];
+const PRESET = Object.fromEntries(PRESETS.map(p => [p.id, p]));
+const WATER_BLUE = '#6ea8e8';
+document.getElementById('wdefs').innerHTML = Object.entries({full:[1,1,0], muted:[0.3,0.954,0.053], grey:[0,0.935,0.0825]}).map(([id,[sat,sl,ic]]) =>
+  `<filter id="wb-${id}" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  -7 0 7 0 -0.1" result="m1"/>
+    <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  6 0 0 0 -3" result="m2"/>
+    <feComposite in="m1" in2="m2" operator="arithmetic" k1="1" k2="0" k3="0" k4="0" result="mask"/>
+    <feFlood flood-color="${WATER_BLUE}" result="blue"/>
+    <feComposite in="blue" in2="mask" operator="in" result="water"/>
+    <feColorMatrix in="SourceGraphic" type="saturate" values="${sat}" result="sat"/>
+    <feComponentTransfer in="sat" result="toned"><feFuncR type="linear" slope="${sl}" intercept="${ic}"/><feFuncG type="linear" slope="${sl}" intercept="${ic}"/><feFuncB type="linear" slope="${sl}" intercept="${ic}"/></feComponentTransfer>
+    <feMerge><feMergeNode in="toned"/><feMergeNode in="water"/></feMerge>
+  </filter>`).join('');
+const PROVIDERS = {
+  stadia:{name:'Stadia Maps', auth:'domain', how:'No key to paste: you add your site’s address to a free Stadia account. It works without an account on localhost, which is why it shows here.'},
+  tf:{name:'Thunderforest', auth:'key', how:'From your Thunderforest account. Without one, every tile carries a watermark.'},
+  mt:{name:'MapTiler', auth:'key', how:'From your MapTiler account. Limit it to your site’s address there, since visitors can see it.'},
+};
+
+// ======================================================================
+// State: one copy per variant, in memory only
+// ======================================================================
+const DEFAULT_LEGEND = 'Each square is about {size}. Catches are never shown at their exact spot.';
+function freshState(){
+  const block = tp => ({base:null, second:'', tone:null, water:null, colour:'classic', customColour:'#2a7de1', strength:85,
+    height: tp === 'map' ? 'fill' : 'px', heightPx: tp === 'map' ? 560 : 360, view:'fit', savedView:null,
+    filters: tp === 'map' ? 'open' : 'none', legendOn:true, legendText:DEFAULT_LEGEND,
+    zoomBtns:true, scrollZoom: tp === 'map', fullscreen: tp !== 'map', keys:{}, custom:{url:'', attr:'', max:19}});
+  return {site:{base:'osm', second:'', tone:'full', water:'normal', strength:85, height:'fill', heightPx:560, otherPx:360, view:'fit', savedView:null,
+    filters:'open', legendOn:true, legendText:DEFAULT_LEGEND, zoomBtns:true, scrollZoom:true, scrollMode:'map', fullscreen:true,
+    keys:{}, custom:{url:'', attr:'', max:19}}, blocks:{map:block('map'), species:block('species')}};
+}
+const STATES = {};
+const S = () => STATES[variant] ||= freshState();
+
+// Where each setting lives, per variant: on the block, on the settings page, or a site default the block can override.
+const HOME = {
+  A:{base:'block', second:'block', tone:'block', colour:'block', strength:'block', height:'block', view:'block', filters:'block', legend:'block', controls:'block'},
+  B:{base:'site',  second:'site',  tone:'site',  colour:'block', strength:'site',  height:'site',  view:'site',  filters:'site',  legend:'site',  controls:'site'},
+  C:{base:'both',  second:'site',  tone:'both',  colour:'block', strength:'block', height:'block', view:'block', filters:'block', legend:'site',  controls:'block'},
+};
+const FIELDS = {base:['base'], second:['second'], tone:['tone','water'], colour:['colour','customColour'], strength:['strength'], height:['height','heightPx'],
+  view:['view','savedView'], filters:['filters'], legend:['legendOn','legendText'], controls:['zoomBtns','scrollZoom','fullscreen']};
+const DEF = {base:'osm', tone:'full', water:'normal'};
+function eff(tp){
+  const st = S(), s = st.site, b = st.blocks[tp], H = HOME[variant], cfg = {};
+  for (const [k, fields] of Object.entries(FIELDS)) for (const f of fields)
+    cfg[f] = H[k] === 'site' ? s[f] : H[k] === 'block' ? (b[f] ?? DEF[f]) : (b[f] ?? s[f]);
+  const keyHome = H.base === 'block' ? b : s;
+  cfg.keys = keyHome.keys; cfg.custom = keyHome.custom;
+  if (variant === 'B'){
+    if (tp === 'species'){ cfg.height = 'px'; cfg.heightPx = s.otherPx; cfg.filters = 'none'; cfg.view = 'fit'; }
+    cfg.scrollZoom = s.scrollMode === 'all' || (s.scrollMode === 'map' && tp === 'map');
+  }
+  return cfg;
+}
+function baseOwner(){
+  const st = S(), H = HOME[variant];
+  if (H.base === 'site') return st.site;
+  const b = st.blocks[tpl];
+  if (H.base === 'block') return b;
+  return b.base != null ? b : st.site;
+}
+
+// ======================================================================
+// Helpers
+// ======================================================================
+const $ = s => document.querySelector(s);
+const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600); }
+const hex = c => [1,3,5].map(i => parseInt(c.slice(i, i+2), 16));
+const mix = (c, to, t) => '#' + hex(c).map((v, k) => Math.round(v + (to[k] - v)*t).toString(16).padStart(2,'0')).join('');
+function stops(cfg){
+  if (cfg.colour === 'custom'){ const c = cfg.customColour; return {0.0:mix(c,[255,255,255],0.75), 0.5:c, 1.0:mix(c,[0,0,0],0.5)}; }
+  return {0.0:'#3b4cc0', 0.35:'#22b8cf', 0.55:'#7bd34f', 0.75:'#ffd23f', 1.0:'#e4261b'};
+}
+const rampCss = cfg => `linear-gradient(90deg,${Object.entries(stops(cfg)).map(([k,v]) => `${v} ${k*100}%`).join(',')})`;
+
+// ======================================================================
+// Base map layers
+// ======================================================================
+let mlPromise = null;
+function loadMapLibre(){
+  return mlPromise ||= new Promise((res, rej) => {
+    const css = h('link'); css.rel = 'stylesheet'; css.href = 'https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css'; document.head.append(css);
+    const s1 = h('script'); s1.src = 'https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js';
+    s1.onload = () => { const s2 = h('script'); s2.src = 'https://unpkg.com/@maplibre/maplibre-gl-leaflet/leaflet-maplibre-gl.js'; s2.onload = res; s2.onerror = rej; document.head.append(s2); };
+    s1.onerror = rej; document.head.append(s1);
+  });
+}
+const tileOpts = (max, attr) => ({subdomains:'abc', maxZoom:20, maxNativeZoom:max || 19, attribution:attr, referrerPolicy:'strict-origin-when-cross-origin'});
+function baseLayer(p, keys, custom, water){
+  const r = baseLayer0(p, keys, custom);
+  if (water !== 'outline' || !r.layer || p.overlay) return r;
+  return {layer: L.layerGroup([r.layer, L.tileLayer(USGS('USGSHydroCached'), tileOpts(19, USGS_ATTR))])};
+}
+function baseLayer0(p, keys, custom){
+  if (p.id === 'custom'){
+    if (!/\{z\}/.test(custom.url || '')) return {missing:'Type a tile address with {z}, {x} and {y} in it.'};
+    return {layer: L.tileLayer(custom.url, tileOpts(+custom.max || 19, esc(custom.attr || '')))};
+  }
+  if (p.prov === 'mt' && !keys.mt) return {missing:`${p.name} needs your MapTiler key.`};
+  if (p.vector){
+    const g = L.layerGroup();
+    loadMapLibre().then(() => g.addLayer(L.maplibreGL({style:p.vector, attribution:p.attr}))).catch(() => toast('MapLibre didn’t load.'));
+    return {layer: g};
+  }
+  const url = p.url.replace('{key}', encodeURIComponent(keys[p.prov] || ''));
+  const t = L.tileLayer(url, tileOpts(p.max, p.attr));
+  if (!p.overlay) return {layer: t};
+  return {layer: L.layerGroup([t, L.tileLayer(p.overlay, tileOpts(p.max, ''))])};
+}
+
+// ======================================================================
+// Overview map: Soft shading from 1 km cells (decided on the map and catch database ticket)
+// ======================================================================
+const CELL = 1000;
+const dLat = CELL/111320, dLon = CELL/(111320*Math.cos(REF_LAT*Math.PI/180));
+const onMap = c => c.lat != null && c.eff <= 1;
+const baseCell = c => [Math.floor(c.lat/dLat), Math.floor(c.lon/dLon)];
+const cellBounds = cl => [[cl.i*cl.f*dLat, cl.j*cl.f*dLon], [(cl.i+1)*cl.f*dLat, (cl.j+1)*cl.f*dLon]];
+function cellPopup(cell){
+  const list = cell.catches.slice().sort((a,b) => b.date - a.date), n = list.length;
+  return `<div class="cpop"><div class="cpop-h">${plural(n,'catch')} in this square</div>${list.slice(0,4).map(c =>
+    `<a class="cpop-row" href="${href(c)}" data-proto><img src="${thumb(c)}" alt=""><span><b>${c.title}</b><br><span class="muted">${fmtDate(c.date)}${c.pubLoc ? ' · ' + c.pubLoc : ''}</span></span></a>`).join('')}
+    <a class="cpop-all" href="/catches/" data-proto>${n > 4 ? `See all ${n} in the list →` : 'Show in the list →'}</a></div>`;
+}
+function attachHeat(map, cfg, getList, interactive){
+  const group = L.layerGroup().addTo(map); let heat = null;
+  const mpp = () => 156543.03*Math.cos(REF_LAT*Math.PI/180)/Math.pow(2, map.getZoom());
+  const factor = () => { const px = CELL/mpp(); return px >= 10 ? 1 : Math.pow(2, Math.ceil(Math.log2(10/px))); };
+  function draw(){
+    group.clearLayers(); if (heat){ map.removeLayer(heat); heat = null; }
+    const f = factor(), cells = new Map();
+    for (const c of getList()){
+      if (!onMap(c)) continue;
+      const [i,j] = baseCell(c), ci = Math.floor(i/f), cj = Math.floor(j/f), key = ci + ':' + cj;
+      let cell = cells.get(key); if (!cell){ cell = {f, i:ci, j:cj, catches:[]}; cells.set(key, cell); }
+      cell.catches.push(c);
+    }
+    const max = Math.max(1, ...[...cells.values()].map(c => c.catches.length));
+    const px = CELL*f/mpp(), pts = [];
+    for (const cell of cells.values()){
+      const n = cell.catches.length, t = Math.log(1+n)/Math.log(1+max), b = cellBounds(cell);
+      pts.push([(b[0][0]+b[1][0])/2, (b[0][1]+b[1][1])/2, 0.3 + 0.7*t]);
+      if (!interactive) continue;
+      const r = L.rectangle(b, {stroke:false, fill:true, fillOpacity:0}).addTo(group);
+      r.on('mouseover', () => r.setStyle({stroke:true, weight:2, opacity:1, color:'#0b2a38'}));
+      r.on('mouseout', () => r.setStyle({stroke:false}));
+      r.bindTooltip(plural(n, 'catch') + ' · click to see them', {sticky:true, direction:'top'});
+      r.bindPopup(() => cellPopup(cell), {maxWidth:300, minWidth:230});
+    }
+    if (pts.length){ const radius = Math.max(12, px*0.75); heat = L.heatLayer(pts, {radius, blur:radius*0.9, max:1, minOpacity:0.2, maxZoom:map.getZoom(), gradient:stops(cfg)}).addTo(map); }
+  }
+  map.on('zoomend', draw);
+  return draw;
+}
+function fitList(map, list){
+  const pts = list.filter(onMap).map(c => { const [i,j] = baseCell(c); return [(i+.5)*dLat, (j+.5)*dLon]; });
+  if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.1), {maxZoom:13, animate:false}); else map.setView([REF_LAT, -89.4], 11, {animate:false});
+}
+function filterPanel(wrap, mode, onChange){
+  const p = h('div','fpanel', `<div class="fp-h"><b>Filter the map</b><button class="linkbtn" type="button">Hide</button></div>`);
+  const sp = h('div', null, '<h4>Species</h4>');
+  for (const o of OPT.species.slice(0, 6)){
+    const l = h('label'), cb = h('input'); cb.type = 'checkbox'; cb.checked = F.species.has(o.value);
+    cb.onchange = () => { cb.checked ? F.species.add(o.value) : F.species.delete(o.value); onChange(); };
+    l.append(cb, o.label, h('span','cnt', String(o.count))); sp.append(l);
+  }
+  const yr = h('div', null, '<h4>Year</h4>'), cs = h('div','chipset');
+  for (const o of OPT.years){
+    const b = h('button','chipbtn' + (F.years.has(o.value) ? ' on' : ''), o.label); b.type = 'button';
+    b.onclick = () => { F.years.has(o.value) ? F.years.delete(o.value) : F.years.add(o.value); b.classList.toggle('on'); onChange(); };
+    cs.append(b);
+  }
+  yr.append(cs); p.append(sp, yr);
+  const btn = h('button','fbtn','Filters'); btn.type = 'button';
+  const setOpen = o => { p.hidden = !o; btn.hidden = o; };
+  setOpen(mode === 'open'); btn.onclick = () => setOpen(true); p.querySelector('.linkbtn').onclick = () => setOpen(false);
+  wrap.append(p, btn);
+}
+const viewMemo = {};
+const maps = [];
+function makeMap(wrap, cfg, tp, opt = {}){
+  [...wrap.children].forEach(e => e.remove());
+  const el = h('div','mapel'); wrap.append(el);
+  if (cfg.tone && cfg.tone !== 'full') el.classList.add('tone-' + cfg.tone);
+  if (cfg.water === 'bold') el.classList.add('water-bold');
+  el.style.setProperty('--heat-op', cfg.strength/100);
+  const map = L.map(el, {maxZoom:15, minZoom:3, zoomControl:false, scrollWheelZoom:!!cfg.scrollZoom, keyboard:false});
+  maps.push(map);
+  if (cfg.zoomBtns) L.control.zoom({position:'topright'}).addTo(map);
+  if (cfg.fullscreen){
+    const fc = L.control({position:'topright'});
+    fc.onAdd = () => { const d = h('div','leaflet-bar'), a = h('a','fsbtn','⛶'); a.href = '#'; a.title = 'Full screen';
+      a.onclick = e => { e.preventDefault(); e.stopPropagation(); document.fullscreenElement ? document.exitFullscreen() : wrap.requestFullscreen(); };
+      d.append(a); return d; };
+    fc.addTo(map);
+  }
+  const P1 = PRESET[cfg.base] || PRESET.osm, r1 = baseLayer(P1, cfg.keys, cfg.custom, cfg.water);
+  if (r1.layer) r1.layer.addTo(map); else wrap.append(h('div','missing', `<div><b>${P1.name}</b><br>${r1.missing}</div>`));
+  if (cfg.second && cfg.second !== P1.id && r1.layer){
+    const P2 = PRESET[cfg.second], r2 = baseLayer(P2, cfg.keys, cfg.custom, cfg.water);
+    if (r2.layer) L.control.layers({[P1.name]: r1.layer, [P2.name]: r2.layer}, null, {position:'bottomleft', collapsed:false}).addTo(map);
+  }
+  if (cfg.legendOn){
+    const lg = L.control({position:'bottomright'});
+    lg.onAdd = () => h('div','legend', `<div class="ramp">Fewer <i style="background:${rampCss(cfg)}"></i> More</div>${esc(cfg.legendText).replace(/\{size\}/g, '1 km')}`);
+    lg.addTo(map);
+  }
+  let list = results(tp);
+  const draw = attachHeat(map, cfg, () => list, true);
+  if (cfg.filters !== 'none') filterPanel(wrap, cfg.filters, () => { list = results(tp); draw(); });
+  const memo = opt.memoKey && viewMemo[opt.memoKey];
+  if (memo) map.setView(memo.c, memo.z, {animate:false});
+  else if (cfg.view === 'saved' && cfg.savedView) map.setView(cfg.savedView.c, cfg.savedView.z, {animate:false});
+  else fitList(map, list);
+  draw();
+  if (opt.memoKey) map.on('moveend', () => viewMemo[opt.memoKey] = {c:map.getCenter(), z:map.getZoom()});
+  return {map};
+}
+let slots = [], post = [], minis = [];
+const slot = (wrap, tp, opt) => ({wrap, tp, opt, api: makeMap(wrap, eff(tp), tp, opt)});
+function redrawMaps(){
+  for (const s of slots){ const i = maps.indexOf(s.api.map); if (i >= 0) maps.splice(i, 1); s.api.map.remove(); s.api = makeMap(s.wrap, eff(s.tp), s.tp, s.opt); }
+  renderBar();
+}
+let redrawT;
+const redrawSoon = () => { clearTimeout(redrawT); redrawT = setTimeout(redrawMaps, 250); };
+
+// Gallery previews (variant B): small live maps that pan and zoom together
+let galView = {c:[43.075, -89.39], z:11}, syncing = false;
+function makeMini(el, p, s){
+  const cfg = {...eff('map'), base:p.id};
+  if (cfg.tone !== 'full') el.classList.add('tone-' + cfg.tone);
+  if (cfg.water === 'bold') el.classList.add('water-bold');
+  el.style.setProperty('--heat-op', cfg.strength/100);
+  const map = L.map(el, {zoomControl:true, attributionControl:false, scrollWheelZoom:false, keyboard:false, maxZoom:15, minZoom:3});
+  maps.push(map); minis.push(map);
+  const r = baseLayer(p, s.keys, s.custom, cfg.water);
+  if (r.layer) r.layer.addTo(map); else el.append(h('div','missing', r.missing));
+  const draw = attachHeat(map, cfg, () => results('map'), false);
+  map.setView(galView.c, galView.z, {animate:false}); draw();
+  map.on('moveend', () => {
+    if (syncing) return;
+    galView = {c:map.getCenter(), z:map.getZoom()}; syncing = true;
+    minis.forEach(m => { if (m !== map) m.setView(galView.c, galView.z, {animate:false}); });
+    syncing = false;
+  });
+}
+
+// ======================================================================
+// Settings controls (the same ones appear in the block panel or on the settings page)
+// ======================================================================
+function set(obj, k, v, level){
+  obj[k] = v;
+  if (k === 'view') for (const m in viewMemo) delete viewMemo[m];
+  if (k === 'strength'){ document.querySelectorAll('.mapel,.gmap').forEach(e => e.style.setProperty('--heat-op', v/100)); return; }
+  if (level === 'soon') redrawSoon(); else render();
+}
+function fld(label, nodes, help){
+  const d = h('div','fld'); if (label) d.append(h('div','fl', label));
+  [].concat(nodes).filter(Boolean).forEach(n => d.append(n));
+  if (help) d.append(h('p','help', help));
+  return d;
+}
+function seg(opts, val, onPick){
+  const d = h('div','seg');
+  for (const [v,l] of opts){ const b = h('button', v === val ? 'on' : '', l); b.type = 'button'; b.onclick = () => onPick(v); d.append(b); }
+  return d;
+}
+function tog(label, val, onChange){ const l = h('label','tog'), i = h('input'); i.type = 'checkbox'; i.checked = !!val; i.onchange = () => onChange(i.checked); l.append(i, label); return l; }
+function num(val, min, max, step, onChange, suffix){
+  const l = h('label','num'), i = h('input'); i.type = 'number'; i.min = min; i.max = max; i.step = step; i.value = val;
+  i.onchange = () => onChange(+i.value); l.append(i, suffix || ''); return l;
+}
+function badges(p){
+  const b = [];
+  if (p.g === 'free') b.push(['ok','Free, no account']);
+  if (p.g === 'us') b.push(['ok','Free'], ['warn','US only']);
+  if (p.g === 'acct') b.push(['warn', PROVIDERS[p.prov].auth === 'domain' ? 'Account: register your site' : 'Account: paste your key']);
+  if (p.vector) b.push(['warn','+1 MB JavaScript']);
+  if (p.g === 'custom') b.push(['','Advanced']);
+  return b.map(([c,t]) => `<span class="bdg ${c}">${t}</span>`).join('');
+}
+function keyField(keys, prov){
+  const pr = PROVIDERS[prov];
+  if (pr.auth === 'domain') return h('div','keyf', `<span>${pr.name}</span><span class="help">${pr.how}</span>`);
+  const l = h('label','keyf', `<span>${pr.name} API key</span>`), i = h('input');
+  i.type = 'text'; i.value = keys[prov] || ''; i.placeholder = 'Paste your key';
+  i.onchange = () => { keys[prov] = i.value.trim(); render(); };
+  l.append(i, h('span','help', pr.how)); return l;
+}
+function customFields(cu){
+  const d = h('div');
+  const mk = (label, key, ph, type) => {
+    const l = h('label','keyf', `<span>${label}</span>`), i = h('input'); i.type = type || 'text'; i.value = cu[key] ?? ''; i.placeholder = ph;
+    i.onchange = () => { cu[key] = i.type === 'number' ? +i.value : i.value.trim(); render(); }; l.append(i); return l;
+  };
+  d.append(mk('Tile address', 'url', 'https://example.com/tiles/{z}/{x}/{y}.png'), mk('Attribution shown on the map', 'attr', '© The map’s provider'), mk('Highest zoom', 'max', '19', 'number'));
+  return d;
+}
+function presetInfo(p, keys, custom, editKeys, editCustom){
+  const d = h('div','pinfo', `<div>${badges(p)}</div><p class="help">${p.note}</p>`);
+  if (p.prov){
+    const pr = PROVIDERS[p.prov];
+    if (pr.auth === 'domain') d.append(h('p','help', pr.how));
+    else if (editKeys === 'below') d.append(h('p','help', `Its key goes under API keys, below.`));
+    else if (editKeys) d.append(keyField(keys, p.prov));
+    else d.append(h('p','help', keys[p.prov] ? `Uses the ${pr.name} key from creel settings.` : `<b>No ${pr.name} key yet.</b> Add it in <a href="#" data-screen="settings">Settings › creel › Maps</a>.`));
+  }
+  if (p.id === 'custom'){ if (editCustom) d.append(customFields(custom)); else d.append(h('p','help', 'Uses the custom address from creel settings.')); }
+  return d;
+}
+function baseSelect(selected, withDefault){
+  const sel = h('select','wide');
+  let html = withDefault ? `<option value="">Site default: ${PRESET[S().site.base].name}</option>` : '';
+  for (const [g, label] of Object.entries(GROUPS)) html += `<optgroup label="${label}">${PRESETS.filter(p => p.g === g).map(p => `<option value="${p.id}">${p.name}</option>`).join('')}</optgroup>`;
+  sel.innerHTML = html; sel.value = selected || ''; return sel;
+}
+// mode: 'own' (A: the block keeps its own keys), 'site' (C settings page), 'override' (C block)
+function fBase(obj, mode){
+  const s = S().site, override = mode === 'override';
+  const sel = baseSelect(obj.base ?? (override ? '' : 'osm'), override);
+  sel.onchange = () => set(obj, 'base', sel.value || null);
+  const p = PRESET[obj.base ?? (override ? '' : 'osm')];
+  const keys = mode === 'own' ? obj.keys : s.keys, custom = mode === 'own' ? obj.custom : s.custom;
+  const info = p ? presetInfo(p, keys, custom, mode === 'own' ? true : mode === 'site' ? 'below' : false, mode !== 'override') : h('p','help','Follows the site’s base map.');
+  return fld('Base map', [sel, info], mode === 'own' ? 'Each Map block has its own. A key typed here is saved inside this page’s content.' : null);
+}
+function fSecond(obj){
+  const sel = h('select','wide');
+  sel.innerHTML = `<option value="">No switch: one base map only</option>` + PRESETS.filter(p => p.id !== 'custom').map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  sel.value = obj.second || ''; sel.onchange = () => set(obj, 'second', sel.value);
+  return fld('Visitors can also switch to', sel, 'Adds a small switch to the map’s corner, for example street map or aerial photos.');
+}
+function fTone(obj, override){
+  const opts = [['full','Full colour'],['muted','Muted'],['grey','Grey']];
+  const wopts = [['normal','As drawn'],['bold','Bolder blue'],['outline','Outlined (US only)']];
+  if (override){ opts.unshift([null,'Site default']); wopts.unshift([null,'Site default']); }
+  return fld('Base map colours', [seg(opts, override ? (obj.tone ?? null) : (obj.tone ?? 'full'), v => set(obj, 'tone', v)),
+    h('div','fl2','Water'), seg(wopts, override ? (obj.water ?? null) : (obj.water ?? 'normal'), v => set(obj, 'water', v))],
+    'Muted and Grey fade the land so the shading stands out. Bolder blue repaints the map’s own pale-blue water. Outlined draws the US government’s rivers and lakes on top of any base map.');
+}
+function fColour(obj){
+  const n = [seg([['classic','Classic'],['custom','Custom colour']], obj.colour, v => set(obj, 'colour', v))];
+  if (obj.colour === 'custom'){ const c = h('input'); c.type = 'color'; c.value = obj.customColour; c.style.marginLeft = '8px'; c.oninput = () => set(obj, 'customColour', c.value, 'soon'); n.push(c); }
+  return fld('Shading colour', n, 'Already decided: Classic, or one colour of your own.');
+}
+function fStrength(obj){
+  const r = h('input'), out = h('span', null, obj.strength + '%'), d = h('div','rangerow');
+  r.type = 'range'; r.min = 40; r.max = 100; r.step = 5; r.value = obj.strength;
+  r.oninput = () => { out.textContent = r.value + '%'; set(obj, 'strength', +r.value); };
+  d.append(r, out);
+  return fld('Shading strength', d, 'How solid the shading is. Lower lets the base map show through.');
+}
+function fHeight(obj){
+  const n = [seg([['fill','Fill the screen'],['px','Fixed height']], obj.height, v => set(obj, 'height', v))];
+  if (obj.height === 'px') n.push(h('br'), num(obj.heightPx, 200, 1200, 20, v => set(obj, 'heightPx', v), 'px'));
+  return fld('Height', n, 'Fill the screen takes all the space below the site’s header.');
+}
+function fView(obj, tp, label, help){
+  const n = [seg([['fit','Fit all catches'],['saved','A view I choose']], obj.view, v => set(obj, 'view', v))];
+  if (obj.view === 'saved'){
+    const b = h('button','btn','Use the map’s current view'); b.type = 'button';
+    b.onclick = () => { const m = viewMemo[tp]; if (!m) return toast('Pan or zoom the map first.'); obj.savedView = {c:[m.c.lat, m.c.lng], z:m.z}; toast('View saved.'); render(); };
+    n.push(h('br'), b, h('p','help', obj.savedView ? `Saved: zoom level ${obj.savedView.z}.` : 'No view saved yet, so it still fits all catches.'));
+  }
+  return fld(label || 'Starting view', n, help || 'Fit all catches zooms to wherever the shading is, so a new spot is never off the edge.');
+}
+function fFilters(obj, label, help){
+  return fld(label || 'Filter panel', seg([['open','Open'],['closed','Behind a Filters button'],['none','No filters']], obj.filters, v => set(obj, 'filters', v)), help || 'The panel floats over the map’s top-left corner.');
+}
+function fLegend(obj){
+  const n = [tog('Show the legend', obj.legendOn, v => set(obj, 'legendOn', v))];
+  if (obj.legendOn){ const t = h('textarea'); t.rows = 3; t.value = obj.legendText; t.oninput = () => set(obj, 'legendText', t.value, 'soon'); n.push(t); }
+  return fld('Legend', n, '{size} becomes the square size, for example “1 km”.');
+}
+function fControls(obj){
+  return fld('Buttons and zooming', [tog('Zoom buttons', obj.zoomBtns, v => set(obj, 'zoomBtns', v)), tog('Zoom with the mouse wheel', obj.scrollZoom, v => set(obj, 'scrollZoom', v)), tog('Full-screen button', obj.fullscreen, v => set(obj, 'fullscreen', v))],
+    'Mouse-wheel zoom on a map in the middle of a long page catches people scrolling past it.');
+}
+
+// ======================================================================
+// Screens
+// ======================================================================
+function siteHeader(tp, mode){
+  const items = [['Home'],['Catches'],['Sessions'],['Map','map'],['Species','species']];
+  return `<header class="site-h"><a class="site-title" href="/" data-proto>Angler’s Journal</a><nav>${items.map(([l,k]) =>
+    `<a href="/${l.toLowerCase()}/" ${k && mode === 'visitor' ? `data-tpl="${k}"` : 'data-proto'} class="${k === tp ? 'on' : ''}">${l}</a>`).join('')}</nav></header>`;
+}
+const siteFooter = () => `<footer class="site-f">Angler’s Journal · Powered by WordPress and creel</footer>`;
+function sitePage(tp, mode){
+  const cfg = eff(tp), d = h('div','site');
+  d.style.setProperty('--fill-h', mode === 'visitor' ? 'calc(100vh - 64px)' : 'calc(100vh - 52px - 36px - 64px)');
+  d.innerHTML = siteHeader(tp, mode);
+  const mw = h('div','mapwrap' + (cfg.height === 'fill' ? ' fill' : '') + (mode === 'editor' ? ' selected-block' : ''));
+  if (cfg.height !== 'fill') mw.style.height = cfg.heightPx + 'px';
+  if (tp === 'map' && cfg.height === 'fill') d.append(mw);
+  else if (tp === 'map'){ const w = h('div','wrap', '<h1 class="ptitle">Map</h1>'); w.append(mw); d.append(w); d.insertAdjacentHTML('beforeend', siteFooter()); }
+  else {
+    const w = h('div','wrap', `<h1 class="ptitle">Walleye</h1><p class="sci"><i>Sander vitreus</i></p><p class="lede">A species page: its notes, a map of its catches, then the catches themselves.</p>`);
+    w.append(mw);
+    const wall = catches.filter(c => c.sp.name === 'Walleye').sort((a,b) => b.date - a.date).slice(0, 8);
+    w.insertAdjacentHTML('beforeend', `<h2>Walleye catches</h2><div class="cards">${wall.map(c => `<div class="card"><img src="${thumb(c)}" alt=""><div><b>${sizeText(c) || 'Walleye'}</b><br><span class="muted">${fmtDate(c.date)}${c.pubLoc ? ' · ' + c.pubLoc : ''}</span></div></div>`).join('')}</div>`);
+    d.append(w); d.insertAdjacentHTML('beforeend', siteFooter());
+  }
+  post.push(() => slots.push(slot(mw, tp, {memoKey: tp})));
+  return d;
+}
+function panel(title, nodes){
+  const p = h('details','panel'); p.open = true; p.append(h('summary', null, title));
+  const b = h('div','pb'); nodes.filter(Boolean).forEach(n => b.append(n)); p.append(b); return p;
+}
+function inspector(tp){
+  const st = S(), b = st.blocks[tp], H = HOME[variant];
+  const side = h('div','ed-side scroller'); side.id = 'ed-side-' + tp;
+  side.innerHTML = `<div class="ed-tabs"><span>Template</span><span class="on">Block</span></div><div class="ed-card"><div class="bicon">▦</div><div><b>Map</b><div class="help">Shows catches as shading on a map.${tp === 'species' ? ' In this template it shows only the page’s species.' : ''}</div></div></div>`;
+  if (variant === 'B') side.append(h('div','notice', `Everything else about maps is set once for the whole site, in <a href="#" data-screen="settings">Settings › creel › Maps</a>.`));
+  if (variant === 'C') side.append(h('div','notice', `The site’s base map, API keys, the visitors’ switch and the legend’s wording are in <a href="#" data-screen="settings">Settings › creel › Maps</a>. This block can still pick its own base map and colours.`));
+  const P = [];
+  if (H.base !== 'site') P.push(['Base map', [fBase(b, H.base === 'block' ? 'own' : 'override'), H.tone !== 'site' && fTone(b, H.tone === 'both'), H.second === 'block' && fSecond(b)]]);
+  P.push(['Shading', [fColour(b), H.strength === 'block' && fStrength(b)]]);
+  if (H.height === 'block') P.push(['Size', [fHeight(b)]]);
+  if (H.view === 'block') P.push(['Starting view', [fView(b, tp)]]);
+  if (H.filters === 'block') P.push(['Filters', [fFilters(b)]]);
+  if (H.legend === 'block') P.push(['Legend', [fLegend(b)]]);
+  if (H.controls === 'block') P.push(['Buttons and zooming', [fControls(b)]]);
+  P.forEach(([t, n]) => side.append(panel(t, n)));
+  return side;
+}
+function editor(app){
+  const d = h('div','ed', `<div class="ed-top"><span class="wlogo">W</span><select id="ed-tpl"><option value="map">Page: Map</option><option value="species">Template: Single species (previewing Walleye)</option></select><span class="grow"></span><span class="dim">Site Editor · Map block selected</span><button class="ed-save" data-save>Save</button></div><div class="ed-body"><div class="ed-canvas scroller" id="ed-canvas"><div class="ed-frame"></div></div></div>`);
+  app.append(d);
+  const sel = d.querySelector('#ed-tpl'); sel.value = tpl; sel.onchange = () => setParam('tpl', sel.value);
+  d.querySelector('.ed-frame').append(sitePage(tpl, 'editor'));
+  d.querySelector('.ed-body').append(inspector(tpl));
+}
+function fGallery(s){
+  const d = h('div');
+  d.append(h('p','help', 'Every base map below shows the same catches under the same shading. Drag or zoom one (+ and −) and the rest follow. Click a card to choose it.'));
+  for (const [g, label] of Object.entries(GROUPS)){
+    d.append(h('div','gal-h', label));
+    if (g === 'acct'){ const k = h('div','gal-keys'); ['stadia','tf','mt'].forEach(p => k.append(keyField(s.keys, p))); d.append(k); }
+    const grid = h('div','gal');
+    for (const p of PRESETS.filter(p => p.g === g)){
+      const on = s.base === p.id;
+      const card = h('div','gcard' + (on ? ' on' : ''), `<div class="gmap"></div><div class="gbody"><label class="gname"><input type="radio" name="gbase" ${on ? 'checked' : ''}> ${p.name}</label><div>${badges(p)}</div><p class="help">${p.note}</p>${p.attr ? `<div class="gattr">${p.attr}</div>` : ''}</div>`);
+      card.dataset.id = p.id;
+      if (p.id === 'custom') card.querySelector('.gbody').append(customFields(s.custom));
+      card.onclick = e => {
+        if (e.target.closest('input:not([type=radio]),textarea,a')) return;
+        s.base = p.id;
+        d.querySelectorAll('.gcard').forEach(c => { c.classList.toggle('on', c.dataset.id === p.id); c.querySelector('input[type=radio]').checked = c.dataset.id === p.id; });
+        redrawMaps();
+      };
+      grid.append(card);
+      post.push(() => makeMini(card.querySelector('.gmap'), p, s));
+    }
+    d.append(grid);
+  }
+  return d;
+}
+function settingsForm(){
+  const s = S().site;
+  const f = h('div','wp-form scroller', `<h1>creel Settings</h1><div class="nav-tabs"><span>General</span><span>Privacy</span><span class="on">Maps</span><span>Gear links</span></div><p class="intro">${variant === 'B'
+    ? 'These settings apply to every map on the site. The Map block in the Site Editor only picks its shading colour.'
+    : 'Site-wide defaults for every map. Each Map block can pick its own base map and colours, and sets its own size, starting view, filters and buttons in the Site Editor.'}</p>`);
+  f.id = 'wp-form';
+  const sec = (title, nodes, full) => { const d = h('div','wp-sec' + (full ? ' full' : '')); d.append(h('h2', null, title)); const c = h('div'); [].concat(nodes).filter(Boolean).forEach(n => c.append(n)); d.append(c); f.append(d); };
+  if (variant === 'B') sec('Base map', fGallery(s), true);
+  else sec('Base map', fBase(s, 'site'));
+  sec('Base map colours', fTone(s, false));
+  sec('Visitors’ switch', fSecond(s));
+  if (variant === 'C') sec('API keys', ['stadia','tf','mt'].map(p => keyField(s.keys, p)));
+  if (variant === 'B'){
+    sec('Shading', [fStrength(s), h('p','help','The shading colour is set on each Map block, as already decided.')]);
+    sec('Size', [
+      fld('Map page', [seg([['fill','Fill the screen'],['px','Fixed height']], s.height, v => set(s, 'height', v)), s.height === 'px' && h('br'), s.height === 'px' && num(s.heightPx, 200, 1200, 20, v => set(s, 'heightPx', v), 'px')]),
+      fld('Maps on session, species and location pages', num(s.otherPx, 200, 1000, 20, v => set(s, 'otherPx', v), 'px'), 'They all share this one height.')]);
+    sec('Starting view', fView(s, 'map', 'Map page', 'Maps on other pages always fit their own catches.'));
+    sec('Filters', fFilters(s, 'Filter panel on the Map page', 'Maps on other pages never have filters.'));
+  }
+  sec('Legend', fLegend(s));
+  if (variant === 'B') sec('Buttons and zooming', [tog('Zoom buttons', s.zoomBtns, v => set(s, 'zoomBtns', v)),
+    fld('Zoom with the mouse wheel', seg([['map','On the Map page only'],['all','On every map'],['none','Never']], s.scrollMode, v => set(s, 'scrollMode', v))),
+    tog('Full-screen button', s.fullscreen, v => set(s, 'fullscreen', v))]);
+  const save = h('button','button-primary','Save Changes'); save.dataset.save = ''; f.append(save);
+  return f;
+}
+function previewPane(){
+  const p = h('div','wp-prev', `<div class="pv-h"><b>Preview</b><span class="grow"></span></div>`);
+  p.querySelector('.pv-h').append(seg([['map','Map page'],['species','Species page']], tpl, v => setParam('tpl', v)));
+  const mw = h('div','mapwrap pv'); p.append(mw);
+  p.append(h('p','help', `The preview ignores height. <a href="#" data-screen="visitor">See the page as visitors do →</a>`));
+  post.push(() => slots.push(slot(mw, tpl, {memoKey: tpl})));
+  return p;
+}
+function settings(app){
+  const menu = ['Dashboard','Posts','Catches','Sessions','Gear','Media','Pages','Comments','Appearance','Plugins','Users','Tools'];
+  const d = h('div','wp', `<div class="wp-bar"><span>⌂ Angler’s Journal</span><span>+ New</span><span class="grow"></span><span>Howdy, angler</span></div>
+    <nav class="wp-menu">${menu.map(m => `<a href="#" data-proto>${m}</a>`).join('')}<a class="cur">Settings</a><div class="sub">${['General','Writing','Reading','Discussion','Media','Permalinks','Privacy'].map(m => `<a href="#" data-proto>${m}</a>`).join('')}<a class="cur">creel</a></div></nav><div class="wp-main"></div>`);
+  app.append(d);
+  d.querySelector('.wp-main').append(settingsForm(), previewPane());
+}
+function visitor(app){ app.append(sitePage(tpl, 'visitor')); }
+
+// ======================================================================
+// Prototype chrome: variant switcher, screens, base map cycler, notes
+// ======================================================================
+const VNAMES = {A:'On each Map block', B:'Once, in creel’s settings', C:'Site default, block can override'};
+const SCREENS = {editor:'Site Editor', settings:'creel settings', visitor:'Visitor view'};
+const VSCREENS = {A:['editor','visitor'], B:['settings','editor','visitor'], C:['settings','editor','visitor']};
+const NOTES = {
+  A: `<p><b>A · On each Map block.</b> Every map setting is in the Site Editor’s right-hand panel, on the block itself. The Map page’s block and the species template’s block each have their own (switch with the menu at the top left). There’s no creel settings screen for maps.</p><p>Try: change the base map or colours, then open the species template and see that it didn’t follow.</p>`,
+  B: `<p><b>B · Once, in creel’s settings.</b> Settings › creel › Maps sets every map on the site. Every base map is shown live under the same shading, so you can compare them side by side: pan or zoom one and the rest follow. The Map block keeps only its shading colour. The Map page and the other pages’ maps need a few separate settings.</p>`,
+  C: `<p><b>C · Site default, block can override.</b> Settings › creel › Maps holds the site’s base map and colours, the API keys, the visitors’ switch and the legend’s wording. Each Map block can pick a different base map or colours (aerial photos on species pages, say) and holds its own layout: height, starting view, filters, buttons and shading.</p>`,
+};
+let variant = 'A', screen = 'editor', tpl = 'map', noteOpen = true;
+function readParams(){
+  const p = new URLSearchParams(location.search);
+  variant = VNAMES[p.get('variant')] ? p.get('variant') : 'A';
+  screen = VSCREENS[variant].includes(p.get('screen')) ? p.get('screen') : VSCREENS[variant][0];
+  tpl = p.get('tpl') === 'species' ? 'species' : 'map';
+}
+function setParam(k, v){
+  const p = new URLSearchParams(location.search);
+  if (v == null) p.delete(k); else p.set(k, v);
+  if (k === 'variant') p.delete('screen');
+  history.replaceState(null, '', '?' + p.toString());
+  readParams(); render();
+}
+function cycleVariant(d){ const ks = Object.keys(VNAMES); setParam('variant', ks[(ks.indexOf(variant) + d + ks.length) % ks.length]); }
+function cycleBase(d){
+  const ids = PRESETS.map(p => p.id), owner = baseOwner(), i = ids.indexOf(eff(tpl).base);
+  owner.base = ids[(i + d + ids.length) % ids.length]; render();
+}
+function renderBar(){
+  const p = PRESET[eff(tpl).base] || PRESET.osm, H = HOME[variant];
+  const where = H.base === 'site' ? 'site setting' : H.base === 'block' ? 'this block' : (S().blocks[tpl].base != null ? 'block override' : 'site default');
+  $('#proto-bar').innerHTML = `<button data-go="-1" title="Previous layout (← key)">‹</button><span class="lbl">${variant} · ${VNAMES[variant]}</span><button data-go="1" title="Next layout (→ key)">›</button><span class="sep"></span>
+    <span class="grp"><span>Screen</span>${VSCREENS[variant].map(s => `<button data-screen="${s}" class="${s === screen ? 'on' : ''}">${SCREENS[s]}</button>`).join('')}</span><span class="sep"></span>
+    <span class="grp"><span>Base map</span><button data-base="-1" title="Previous base map ([ key)">‹</button><span class="bname">${p.name} <i>· ${where}</i></span><button data-base="1" title="Next base map (] key)">›</button></span><span class="sep"></span>
+    <button data-note title="What am I looking at?">?</button>`;
+}
+function renderNote(){
+  const n = $('#proto-note'); n.hidden = !noteOpen;
+  n.innerHTML = `<button class="x" title="Close">×</button>${NOTES[variant]}<p class="muted">The bar’s <b>Base map ‹ ›</b> (or the [ and ] keys) flips the base map wherever this layout keeps it. All ${catches.length} catches are fake, around Madison, Wisconsin, so the US-only USGS maps have something to show. Stadia’s maps work here without an account only because this page runs on localhost. Thunderforest is watermarked until a key is added, and MapTiler shows nothing without one.</p>`;
+  n.querySelector('.x').onclick = () => { noteOpen = false; renderNote(); };
+}
+function render(){
+  const saved = {}; document.querySelectorAll('.scroller[id]').forEach(e => saved[e.id] = e.scrollTop);
+  maps.splice(0).forEach(m => m.remove()); slots = []; post = []; minis = [];
+  const app = $('#app'); app.innerHTML = '';
+  ({editor, settings, visitor})[screen](app);
+  post.splice(0).forEach(f => f());
+  document.querySelectorAll('.scroller[id]').forEach(e => { if (saved[e.id] != null) e.scrollTop = saved[e.id]; });
+  renderBar(); renderNote();
+}
+$('#proto-bar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.go) cycleVariant(+b.dataset.go);
+  else if (b.dataset.base) cycleBase(+b.dataset.base);
+  else if ('note' in b.dataset){ noteOpen = !noteOpen; renderNote(); }
+});
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-screen],[data-tpl],[data-proto],[data-save]'); if (!a) return;
+  e.preventDefault();
+  if (a.dataset.screen) setParam('screen', a.dataset.screen);
+  else if (a.dataset.tpl) setParam('tpl', a.dataset.tpl);
+  else if ('save' in a.dataset) toast('Prototype: nothing is saved. Settings stay in memory until you reload.');
+  else toast(`Prototype: this link would open ${a.getAttribute('href')}`);
+}, true);
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') cycleVariant(e.key === 'ArrowRight' ? 1 : -1);
+  else if (e.key === '[' || e.key === ']') cycleBase(e.key === ']' ? 1 : -1);
+});
+document.addEventListener('fullscreenchange', () => maps.forEach(m => m.invalidateSize()));
+readParams();
+// ?set=base:usgs-topo,water:bold presets settings on load (on the block in A, on the site in B and C)
+for (const kv of (new URLSearchParams(location.search).get('set') || '').split(',').filter(Boolean)){
+  const [k, v] = kv.split(':'); (HOME[variant].base === 'block' ? S().blocks[tpl] : S().site)[k] = v;
+}
+render();
+</script>
+</body>
+</html>
