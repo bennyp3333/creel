@@ -44,6 +44,16 @@ _Avoid_: Back-fill (that's one use of it), bulk upload, logging
 A photo grabbed afterwards from a video of a catch, such as a frame of a fish too big to hold for a selfie. It belongs with the video it came from.
 _Avoid_: Screenshot, frame grab
 
+### Species
+
+**Species**:
+A kind of fish the angler has caught, with a public page of their catches of it. It's usually picked from the species list, but it can be any name the angler gives it, such as a hybrid ("Tiger Muskie") or a guess ("Unknown bass").
+_Avoid_: Fish type, kind
+
+**Species list**:
+The list of the world's fish species that comes with creel. A fish on it is only a suggestion until the angler picks it, and then it becomes one of their species.
+_Avoid_: Species catalog, fish database, starting list
+
 ### Location privacy
 
 **Privacy level**:
