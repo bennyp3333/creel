@@ -62,6 +62,10 @@ _Avoid_: Delay, freshness window
 Any map that shows more than one catch, such as the public map or a location's page. It shows cells only, never a position; only a catch's own page can show its position.
 _Avoid_: Heatmap (that's how it looks, not what it is)
 
+**Base map**:
+The map drawn underneath creel's shading: streets, terrain or aerial photos from an outside provider. It's only a background, so changing it never changes a catch.
+_Avoid_: Tiles, map style, background map
+
 ### Gear
 
 **Gear**:
