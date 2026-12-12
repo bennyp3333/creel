@@ -5,8 +5,12 @@ A self-hosted fishing journal: one angler's record of when and where they fished
 ## Language
 
 **Fishing session**:
-One continuous stretch of fishing at one time. A three-day lake trip with fishing every morning and evening is six fishing sessions. A fishing session with no catches still counts.
+One continuous stretch of fishing at one time. A three-day lake trip with fishing every morning and evening is six fishing sessions. A fishing session with no catches still counts. Its notes are where the angler tells the story of that day.
 _Avoid_: Trip, outing
+
+**Post**:
+A piece of writing the angler publishes that goes beyond one day's fishing, such as a season recap, a gear review or a guide. It can show catches, fishing sessions and gear, but it isn't one of them.
+_Avoid_: Article, report (a day's story belongs in its fishing session)
 
 **Catch**:
 One fish the angler caught, recorded on its own: what it was, how big, when and where, and what it bit. Fifteen perch logged from a pier are fifteen catches. A catch belongs to one fishing session or to none.
@@ -17,7 +21,7 @@ A catch the angler has picked to show off, such as at the top of their site's ho
 _Avoid_: Highlight, pinned, sticky, cover (that's a record's lead photo)
 
 **Cover**:
-The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. It's the record's first photo, or its video's poster when it has no photo. A cover never plays.
+The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. A catch's cover is its first photo, or its video's poster when it has no photo. A fishing session's cover is the one the angler picks, or else the first photo in its story, or else its first catch's cover. A cover never plays.
 _Avoid_: Featured image (clashes with featured catch), thumbnail
 
 **Poster**:
@@ -69,7 +73,7 @@ How long after it was caught a catch may show its exact position publicly. After
 _Avoid_: Delay, freshness window
 
 **Overview map**:
-Any map that shows more than one catch, such as the public map or a location's page. It shows cells only, never a position; only a catch's own page can show its position.
+Any map except the one on a catch's own page, such as the public map, a location's page or a map in a post, even one showing a single catch. It shows cells only, never a position; only a catch's own page can show its position.
 _Avoid_: Heatmap (that's how it looks, not what it is)
 
 **Base map**:

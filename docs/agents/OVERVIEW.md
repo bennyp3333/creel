@@ -35,13 +35,13 @@ Research findings live on unmerged `research/<name>` branches under `docs/resear
 
 ## Planned domain (from project-plan.md)
 These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authoritative wherever it defines a term.
-- **Fishing session**: one continuous stretch of fishing. It can have zero or more catches. ("Trip" is not a synonym, and trips are out of scope.) Decided 2026-12-11: it needs only a date, and it has its own notes and photos.
+- **Fishing session**: one continuous stretch of fishing. It can have zero or more catches. ("Trip" is not a synonym, and trips are out of scope.) Decided 2026-12-11: it needs only a date, and it has its own notes and photos. Decided 2026-12-12: its notes are the **story** of that day, with its photos and videos placed inline (see "Posts and session stories" below).
 - **Catch**: one fish, with species, size, time, coordinates, location, photos and videos, equipment and bait. Each catch is a record you can address and query on its own, not text inside a post. Decided 2026-12-11: a catch belongs to one fishing session or none, and it needs a date and a species to be published. Times are the local time at the water, units come from one imperial/metric setting, and there are no conditions fields until automatic lookups arrive. The angler can mark any catch as a featured catch for their home page.
-- **Post**: an editorial piece (report, story, review, guide) that can reference sessions and catches. Posts and catches are separate content types.
+- **Post**: writing that goes beyond one day's fishing, such as a season recap, a gear review or a guide (glossary). It can show catches, sessions and gear. Posts and catches are separate content types. Decided 2026-12-12: a day's story goes in its fishing session, not a post.
 - **Location**: a named, reusable place such as a river or marina. Decided 2026-12-10: it has no coordinates or boundary of its own. A catch's exact GPS point is its **position**.
 - **Gear** (the plan calls it equipment): a catalog of products the angler fishes with, not a stock list. It covers combos, rods, reels, lines, baits and terminal tackle, and each item can carry shop links (often affiliate). Decided 2026-12-11: a catch records a combo with its own copy of the parts, plus one bait and optional tackle. There's one public gear page and no page per item.
 - **Species**: a reusable catalog with common and scientific names. Decided 2026-12-11: each species has a public page. Decided 2026-12-12: a species is picked from creel's built-in **species list** (glossary) or added under any name (see "Species catalog" below).
-- **Owner profile**: a simple bio for the site. There's no multi-angler model.
+- **Owner profile**: a simple bio for the site. There's no multi-angler model. Decided 2026-12-12: it's a plain WordPress About page, and creel keeps no profile data.
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
@@ -105,6 +105,22 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Picker:** one picker serves the catch edit screen, photo import and the Species screen. It shows recent-species chips over a search that runs in the browser on the list file (about 0.5 MB, kept until creel's next version). The angler's own species come first, then by how well the name matches, and ties go to the better-known fish. "Add "…" as a new species" appears when nothing matches.
 - **Research:** the `research/fish-species-lists` branch.
 
+**Posts and session stories (decided 2026-12-12, map ticket "Posts", #32):**
+- **Session story:** a session's public notes are its story, in WordPress's classic formatting box with its Add Media button. Photos and videos go inline in the story, which replaces the session's Photos & videos section. The media window lists the session's uploads and its catches' media first, and catch media is placed without uploading it again. Uploads there use WordPress's uploader, which stops at 128 MB. A Cover box picks the session's cover, falling back to the story's first photo and then the first catch's cover. Catch notes and private notes stay plain text.
+- **Post blocks:**
+  - **Catch list** gains a "Chosen catches" source, also offered as "Catch". It still uses one source at a time.
+  - **Session list** (new) shows the latest sessions or chosen ones.
+  - **Gear card** (new) holds one or more items, and a combo keeps its parts as they were when inserted.
+  - **Map** gets Catch list's sources and shows cells everywhere except on a catch's own page.
+  - Section blocks stay in the layouts.
+  - Drafts can be picked, but visitors see only published records.
+- **Links back:** catch and session pages have a Posts section listing posts that mention them by block or text link. A catch also lists posts that mention its session. Mentions are worked out when a post is saved.
+- **Feeds and REST:** gear cards drop their shop links and disclosure, and maps become links. Sessions join the main feed, and catches don't.
+- **Home:** the Journal home pattern gains a "Latest fishing sessions" row.
+- **Comments and likes:** WordPress's own comments on posts, sessions and catches, with no spam filter from creel. creel adds its own Like block (anonymous, once per browser, count only) to catch and session pages.
+- **About and post kinds:** About is a plain page, and kinds of post are WordPress categories.
+- **Phone:** everything still works at phone size, but small rough edges are accepted, since the owner now mostly uploads and writes from the PC.
+
 **Affiliate links (decided 2026-12-11, map ticket "Affiliate disclosure", #23):** a shop link that earns a commission is an **affiliate link** (glossary), ticked per link. A new link starts unticked, unless its address looks like Amazon's (`tag=`, `amzn.to`) or the last link to the same shop was ticked. Affiliate links get a "(paid link)" label (editable, never off) and `rel="sponsored"`. All shop links open in a new tab, with no redirects, and the address is printed exactly as pasted. One editable **disclosure** is shown once per gear block that has an affiliate link: at the top of the Gear list, and at the bottom of Gear used and of gear cards in posts. Its default is "I earn a commission on purchases made through paid links here.", and the owner adds Amazon's sentence to it. Shop links appear only in creel's gear blocks, never in feeds, public REST or email.
 
 **Videos (decided 2026-12-11, map ticket "Videos", #25):**
@@ -136,7 +152,7 @@ Settled while charting (2026-12-10):
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
-- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #34 since, as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #35 since, as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
