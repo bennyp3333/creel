@@ -65,7 +65,15 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Sessions:** one session is suggested per day, or adding to that day's existing session.
 - **Fill-in:** one catch per screen, with recent-species chips and "Same as previous". "Finish catches" steps through every draft, and catches are published one at a time or with "Publish all ready".
 - **Cover:** photos go in the order taken (the first is the **cover**), and a video is the cover only when there's no photo.
-- **Layout:** the screens' layout is the prototype ticket "Photo import screens" (#27).
+- **Layout:** see "Photo import screens" below.
+
+**Photo import screens (decided 2026-12-11, map ticket "Photo import screens", #27):**
+- **Steps:** three, under a step bar: Upload, Groups, Fill in. The Catches menu has "Import photos" and "Finish catches", with a count bubble of unpublished catches.
+- **Upload:** files that need a look come first (failed with Retry, too big, already in creel), then files still uploading. The rest fold into one line, "283 added ✓ · Show". Groups can be opened while files upload.
+- **Groups:** a timeline per day, with a session switch (add to an existing session, New or None) and "Second session starts here" between catches. "Split here" and "Join" sit on the gaps, and ⋯ moves, splits off or deletes one file. There's no Confirm, and tapping a catch opens it in Fill in.
+- **Fill in:** one catch per screen. The top row holds the earlier steps as ✓ circles, "Fill in: catch 3 of 12" and Publish. The whole photo sits in a full-width 3:4 box, swiped, with a hold-and-drag strip for the order. On the phone it scrolls away with the page; on the PC it stays in a left column beside the form. The main fields are species, size, kept or released, location and gear, with the rest behind "More" (a missing date or position comes out). A bottom bar holds ‹, "Same as previous" and Next. On the PC, Tab skips the species chips and Enter means Next. The last Next opens Finish catches.
+- **Finish catches:** a list of every unpublished catch, oldest first, with "Go through all" and "Publish all ready". It opens catches in the same fill-in screen, headed "‹ Finish catches · 3 of 14".
+- **Prototype:** the `prototype/photo-import-screens` branch (throwaway).
 
 **Affiliate links (decided 2026-12-11, map ticket "Affiliate disclosure", #23):** a shop link that earns a commission is an **affiliate link** (glossary), ticked per link. A new link starts unticked, unless its address looks like Amazon's (`tag=`, `amzn.to`) or the last link to the same shop was ticked. Affiliate links get a "(paid link)" label (editable, never off) and `rel="sponsored"`. All shop links open in a new tab, with no redirects, and the address is printed exactly as pasted. One editable **disclosure** is shown once per gear block that has an affiliate link: at the top of the Gear list, and at the bottom of Gear used and of gear cards in posts. Its default is "I earn a commission on purchases made through paid links here.", and the owner adds Amazon's sentence to it. Shop links appear only in creel's gear blocks, never in feeds, public REST or email.
 
@@ -98,7 +106,7 @@ Settled while charting (2026-12-10):
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
-- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #27 since, as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #29 since, as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
