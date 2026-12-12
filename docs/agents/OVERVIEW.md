@@ -9,8 +9,8 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
 - License: GPL-2.0-or-later. [`LICENSE`](../../LICENSE) holds the GPL-2.0 text. The "or later" part goes in the plugin header (`License: GPL-2.0-or-later`) and in file headers, not in `LICENSE`.
-- Target platform: WordPress with MySQL or MariaDB. Minimum WordPress and PHP versions haven't been decided.
-- Dev environment: a local WordPress site on the owner's Windows PC, made with Local (WP Engine) and kept outside the Nextcloud folder. It runs at `http://creel.local` from `%USERPROFILE%\Local Sites\creel`, on WordPress 7.2, PHP 8.4, MariaDB 10.11 and nginx. Its `wp-content\plugins\creel` is a directory junction to this working copy. The home-server Proxmox LXC isn't built yet. It will be a fresh Debian machine set up by creel's own install script. Docker isn't used.
+- Target platform: WordPress with MySQL or MariaDB. creel's code must run on PHP 8.2 to 8.4 and MariaDB 10.11 to 11.8, because the install script supports Debian 12 until June 2028. creel's own minimum WordPress and PHP versions (`Requires at least`, `Requires PHP`) haven't been decided.
+- Dev environment: a local WordPress site on the owner's Windows PC, made with Local (WP Engine) and kept outside the Nextcloud folder. It runs at `http://creel.local` from `%USERPROFILE%\Local Sites\creel`, on WordPress 7.2, PHP 8.4, MariaDB 10.11 and nginx. Its `wp-content\plugins\creel` is a directory junction to this working copy. The home-server Proxmox LXC isn't built yet. It will be a fresh Debian machine set up by creel's own install script, behind a Cloudflare Tunnel and a reverse proxy on other machines (the script's "proxy or tunnel" route). Docker isn't used on the owner's PC; containers in GitHub Actions are fine.
 - Local working copy: inside a Nextcloud-synced folder. No sync problems so far.
 
 ## Structure
@@ -70,6 +70,16 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Limits:** creel's uploader sends 16 MB pieces, up to 500 MB a clip (a setting). WordPress's own uploader, used for videos in posts, stops at the server's 128 MB.
 - **Showing:** videos play only on catch and session pages. Everywhere else the cover is a plain image, and a video-only catch's cover is its **poster** (glossary), which the owner can set with "Use this frame". creel doesn't trim or mute videos.
 
+**Install script (decided 2026-12-11, map ticket "Install script", #21):**
+- **Systems:** fresh machines running Debian 13 or 12, or 64-bit Raspberry Pi OS (accepted but untested), on amd64 or arm64. Debian 12 is supported until June 2028. Other systems are refused unless `--force` is given. Existing WordPress sites use the release zip plus a README checklist. Hardware limits only warn.
+- **Stack:** Debian's own nginx, PHP-FPM, MariaDB, ffmpeg and fail2ban. Files are owned by `www-data` under `/srv/creel/` (`wordpress/`, `tmp/`, `backups/`). WP-CLI is pinned and hash-checked. creel is the release zip for the checked-out tag.
+- **Routes:** a proxy or tunnel on another machine (trusted by IP), its own Let's Encrypt certificate, or home network only. Running cloudflared or Tailscale on the same machine is a README recipe.
+- **Running:** clone a release tag and run it as root. It asks 8 questions first, then one "Go ahead?". Answers are saved to `/etc/creel/install.conf`, and a re-run repairs the setup. `--url` moves the site, and `--yes` runs it unattended. There's no uninstall mode and no `curl | bash`.
+- **Updates:** a question offers security fixes only (the default), everything, or off. creel is always updated by hand.
+- **Backups and security:** nightly database dumps, wp-admin's code editor off, a login rate limit, `xmlrpc.php` blocked, and fail2ban blocks enforced in nginx, so they work behind proxies.
+- **Email:** an optional FluentSMTP plugin, set up in wp-admin.
+- **Home and tests:** one Bash script in `install/`, checked by ShellCheck and by full unattended installs on Debian 12 and 13 (amd64 and arm64) in GitHub Actions.
+
 ## Open design decisions
 These are tracked on the wayfinder map, GitHub issue #1, "Map: creel first-release spec". The map's Destination, Notes, "Decisions so far", "Not yet specified" and "Out of scope" sections are the source of truth; this overview doesn't copy them.
 
@@ -86,7 +96,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
-- Planned: Leaflet with OpenStreetMap tiles and a heat layer (the prototype used Leaflet.heat) for the map, ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
+- Planned: Leaflet with OpenStreetMap tiles and a heat layer (the prototype used Leaflet.heat) for the map, ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), the install script's nginx, PHP-FPM, MariaDB, WP-CLI, fail2ban and certbot (certificate route only), FluentSMTP for email (optional), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
 - Tooling: the `gh` CLI and the mattpocock-skills Claude Code plugin.
 
 ## Gotchas
