@@ -1,5 +1,5 @@
 # creel: Overview
-Last verified: 2026-12-11
+Last verified: 2026-12-12
 
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
@@ -9,7 +9,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
 - License: GPL-2.0-or-later. [`LICENSE`](../../LICENSE) holds the GPL-2.0 text. The "or later" part goes in the plugin header (`License: GPL-2.0-or-later`) and in file headers, not in `LICENSE`.
-- Target platform: WordPress with MySQL or MariaDB. creel's code must run on PHP 8.2 to 8.4 and MariaDB 10.11 to 11.8, because the install script supports Debian 12 until June 2028. creel's own minimum WordPress and PHP versions (`Requires at least`, `Requires PHP`) haven't been decided.
+- Target platform: WordPress with MySQL or MariaDB. creel's code must run on PHP 8.2 to 8.4 and MariaDB 10.11 to 11.8, because the install script supports Debian 12 until June 2028. creel's own minimum WordPress and PHP versions (`Requires at least`, `Requires PHP`) haven't been decided, but PHP-only blocks put WordPress 7.0 as the floor at least. They're settled on the map ticket "Build, test and release" (#31).
 - Dev environment: a local WordPress site on the owner's Windows PC, made with Local (WP Engine) and kept outside the Nextcloud folder. It runs at `http://creel.local` from `%USERPROFILE%\Local Sites\creel`, on WordPress 7.2, PHP 8.4, MariaDB 10.11 and nginx. Its `wp-content\plugins\creel` is a directory junction to this working copy. The home-server Proxmox LXC isn't built yet. It will be a fresh Debian machine set up by creel's own install script, behind a Cloudflare Tunnel and a reverse proxy on other machines (the script's "proxy or tunnel" route). Docker isn't used on the owner's PC; containers in GitHub Actions are fine.
 - Local working copy: inside a Nextcloud-synced folder. No sync problems so far.
 
@@ -29,6 +29,7 @@ docs/agents/
   domain.md            how skills read GLOSSARY.md and docs/adr/ (single-context)
 docs/adr/
   0001-wordpress-native-storage.md   why there are no creel database tables
+  0002-front-end-toolchain.md        one build tool, plain JavaScript by default, React only in the editor and photo import
 ```
 Research findings live on unmerged `research/<name>` branches under `docs/research/`, and throwaway prototypes on unmerged `prototype/<name>` branches under `prototype/`. Both are linked from their tickets, not kept on `main`. A prototype page is served by the local site at `http://creel.local/wp-content/plugins/creel/prototype/<name>/` while its branch is checked out.
 
@@ -75,6 +76,16 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Finish catches:** a list of every unpublished catch, oldest first, with "Go through all" and "Publish all ready". It opens catches in the same fill-in screen, headed "‹ Finish catches · 3 of 14".
 - **Prototype:** the `prototype/photo-import-screens` branch (throwaway).
 
+**Front-end toolchain (decided 2026-12-12, map ticket "Front-end toolchain", #29, [ADR 0002](../adr/0002-front-end-toolchain.md)):**
+- **Languages and build:** PHP, JavaScript and CSS only. `@wordpress/scripts` builds all of creel's JavaScript (`npm start` while editing) and runs the JavaScript tests and the licence check. GitHub Actions builds the release zip, so `build/` and `node_modules/` aren't committed and the server never needs Node.
+- **Blocks:** the section blocks are WordPress 7.0 PHP-only blocks (`block.json` plus `render.php`, no JavaScript). The Catch list adds a small JavaScript sidebar with proper, translatable labels. The Map block is drawn by PHP on the site. In the editors it shows a still picture, with a "Choose starting view" button that opens a pan-and-zoom map in a pop-up window outside the editor's iframe.
+- **Public pages:** plain JavaScript laid over forms and links that PHP draws. There's no Interactivity API and no React on the site.
+- **wp-admin:** photo import is a React app with WordPress's components, using creel's own controls where those look wrong at phone size. Its uploader, grouping rule and metadata reader are plain JavaScript modules. Everything else is PHP with small plain-JavaScript additions: the Maps settings preview, the private map, the meta boxes' uploader and "Use this frame", and the affiliate tick. Uploads resume from the last 16 MB piece held on the server, which keeps unfinished uploads for 24 hours.
+- **Photo metadata:** the browser takes a first look (ExifReader for photos, a small creel reader of the MP4 header for videos), so groups form and duplicates are skipped before files are sent. The server reads each file again (`exif_read_data()`, ffprobe), and its values are saved and win any disagreement. Files without a capture time or image ID are checked for identical contents on the server.
+- **HEIC:** converted to JPEG through Imagick, and only the stripped JPEG is kept. Servers without HEIC support refuse HEIC uploads, and Site Health shows "HEIC photos: ready" or "off".
+- **Libraries (bundled):** Leaflet 1.9.4 (moving to 2.0 once it's stable), Leaflet.heat 1.0.1, ExifReader 4.x, and Leaflet.markercluster on the private map only. All are GPL-compatible, and CI runs `wp-scripts check-licenses --prod --gpl2`.
+- **Research:** the `research/front-end-toolchain` branch.
+
 **Affiliate links (decided 2026-12-11, map ticket "Affiliate disclosure", #23):** a shop link that earns a commission is an **affiliate link** (glossary), ticked per link. A new link starts unticked, unless its address looks like Amazon's (`tag=`, `amzn.to`) or the last link to the same shop was ticked. Affiliate links get a "(paid link)" label (editable, never off) and `rel="sponsored"`. All shop links open in a new tab, with no redirects, and the address is printed exactly as pasted. One editable **disclosure** is shown once per gear block that has an affiliate link: at the top of the Gear list, and at the bottom of Gear used and of gear cards in posts. Its default is "I earn a commission on purchases made through paid links here.", and the owner adds Amazon's sentence to it. Shop links appear only in creel's gear blocks, never in feeds, public REST or email.
 
 **Videos (decided 2026-12-11, map ticket "Videos", #25):**
@@ -86,7 +97,7 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 
 **Install script (decided 2026-12-11, map ticket "Install script", #21):**
 - **Systems:** fresh machines running Debian 13 or 12, or 64-bit Raspberry Pi OS (accepted but untested), on amd64 or arm64. Debian 12 is supported until June 2028. Other systems are refused unless `--force` is given. Existing WordPress sites use the release zip plus a README checklist. Hardware limits only warn.
-- **Stack:** Debian's own nginx, PHP-FPM, MariaDB, ffmpeg and fail2ban. Files are owned by `www-data` under `/srv/creel/` (`wordpress/`, `tmp/`, `backups/`). WP-CLI is pinned and hash-checked. creel is the release zip for the checked-out tag.
+- **Stack:** Debian's own nginx, PHP-FPM, MariaDB, ffmpeg, PHP's Imagick extension (for HEIC photos, added 2026-12-12 by the front-end toolchain decision) and fail2ban. Files are owned by `www-data` under `/srv/creel/` (`wordpress/`, `tmp/`, `backups/`). WP-CLI is pinned and hash-checked. creel is the release zip for the checked-out tag.
 - **Routes:** a proxy or tunnel on another machine (trusted by IP), its own Let's Encrypt certificate, or home network only. Running cloudflared or Tailscale on the same machine is a README recipe.
 - **Running:** clone a release tag and run it as root. It asks 8 questions first, then one "Go ahead?". Answers are saved to `/etc/creel/install.conf`, and a re-run repairs the setup. `--url` moves the site, and `--yes` runs it unattended. There's no uninstall mode and no `curl | bash`.
 - **Updates:** a question offers security fixes only (the default), everything, or off. creel is always updated by hand.
@@ -106,12 +117,12 @@ Settled while charting (2026-12-10):
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
-- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #29 since, as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #34 since, as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
-- Planned: Leaflet with a heat layer (the prototype used Leaflet.heat) for the map, with base maps from OpenStreetMap, OpenTopoMap and USGS The National Map (USGS also supplies the optional water outline), ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), the install script's nginx, PHP-FPM, MariaDB, WP-CLI, fail2ban and certbot (certificate route only), FluentSMTP for email (optional), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
-- Tooling: the `gh` CLI and the mattpocock-skills Claude Code plugin.
+- Planned: Leaflet 1.9.4 with Leaflet.heat for the map (plus Leaflet.markercluster on the private map), ExifReader for reading photo metadata in the browser, React and `@wordpress/components` from WordPress core for photo import, PHP's Imagick extension for HEIC photos, with base maps from OpenStreetMap, OpenTopoMap and USGS The National Map (USGS also supplies the optional water outline), ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), the install script's nginx, PHP-FPM, MariaDB, WP-CLI, fail2ban and certbot (certificate route only), FluentSMTP for email (optional), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
+- Tooling: the `gh` CLI, the mattpocock-skills Claude Code plugin, and Node with `@wordpress/scripts` (build, JavaScript tests, licence check).
 
 ## Gotchas
 - **Two `gh` accounts.** `bennyp3333` (the repo owner) and `benjamin-subtropic` are both logged in. Only one is active at a time, and gh doesn't switch between them on its own. Before working on issues, run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" or permission error usually means the wrong account is active.
