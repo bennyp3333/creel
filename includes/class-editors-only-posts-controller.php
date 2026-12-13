@@ -39,12 +39,12 @@ final class Editors_Only_Posts_Controller extends \WP_REST_Posts_Controller {
 	}
 
 	/**
-	 * Refuses users who can't edit this type of record.
+	 * Refuses users who aren't this type's editors.
 	 *
 	 * @return \WP_Error|null Why the request is refused, or null for one of creel's editors.
 	 */
 	private function refuse_non_editors(): ?\WP_Error {
-		if ( current_user_can( get_post_type_object( $this->post_type )->cap->edit_posts ) ) {
+		if ( Permissions::is_editor_of( $this->post_type ) ) {
 			return null;
 		}
 

@@ -106,29 +106,29 @@ final class Catches {
 		register_post_type(
 			self::POST_TYPE,
 			array(
-				'labels'                => array(
+				'labels'           => array(
 					'name'          => __( 'Catches', 'creel' ),
 					'singular_name' => __( 'Catch', 'creel' ),
 				),
-				'public'                => true,
-				'show_in_rest'          => true,
-				'rest_base'             => 'catches',
-				'rest_controller_class' => Editors_Only_Posts_Controller::class,
-				'supports'              => array( 'title' ),
-				'has_archive'           => false,
-				'rewrite'               => array(
+				'public'           => true,
+				'show_in_rest'     => true,
+				// Its REST route answers only creel's editors (Rest_Lockdown).
+				'rest_base'        => 'catches',
+				'supports'         => array( 'title' ),
+				'has_archive'      => false,
+				'rewrite'          => array(
 					'slug'       => 'catches',
 					'with_front' => false,
 					'feeds'      => false,
 				),
 				// One permission covers everything done to catches.
-				'capability_type'       => array( 'creel_catch', 'creel_catches' ),
-				'capabilities'          => array_fill_keys(
+				'capability_type'  => array( 'creel_catch', 'creel_catches' ),
+				'capabilities'     => array_fill_keys(
 					array( 'edit_posts', 'edit_others_posts', 'edit_private_posts', 'edit_published_posts', 'publish_posts', 'read_private_posts', 'delete_posts', 'delete_private_posts', 'delete_published_posts', 'delete_others_posts', 'create_posts' ),
 					Permissions::EDIT_CATCHES
 				),
-				'map_meta_cap'          => true,
-				'delete_with_user'      => false,
+				'map_meta_cap'     => true,
+				'delete_with_user' => false,
 			)
 		);
 
@@ -136,21 +136,20 @@ final class Catches {
 			self::SPECIES,
 			self::POST_TYPE,
 			array(
-				'labels'                => array(
+				'labels'            => array(
 					'name'          => __( 'Species', 'creel' ),
 					'singular_name' => __( 'Species', 'creel' ),
 				),
 				// Species pages come later, so for now species are seen only in wp-admin.
-				'public'                => false,
-				'show_ui'               => true,
-				'show_admin_column'     => true,
-				'show_in_rest'          => true,
-				'rest_base'             => 'species',
-				'rest_controller_class' => Editors_Only_Terms_Controller::class,
-				'hierarchical'          => false,
-				'rewrite'               => false,
-				'query_var'             => false,
-				'capabilities'          => array_fill_keys( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ), Permissions::EDIT_CATCHES ),
+				'public'            => false,
+				'show_ui'           => true,
+				'show_admin_column' => true,
+				'show_in_rest'      => true,
+				'rest_base'         => 'species',
+				'hierarchical'      => false,
+				'rewrite'           => false,
+				'query_var'         => false,
+				'capabilities'      => array_fill_keys( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ), Permissions::EDIT_CATCHES ),
 			)
 		);
 

@@ -39,6 +39,11 @@ final class Permissions {
 	public const SEE_EXACT_POSITIONS = 'creel_see_exact_positions';
 
 	/**
+	 * The permissions creel's types are looked after with.
+	 */
+	private const EDITING = array( self::EDIT_CATCHES, self::EDIT_SESSIONS, self::EDIT_GEAR );
+
+	/**
 	 * The roles that get creel's permissions on activation.
 	 */
 	private const EDITOR_ROLES = array( 'administrator', 'editor' );
@@ -52,9 +57,30 @@ final class Permissions {
 			if ( ! $role ) {
 				continue;
 			}
-			foreach ( array( self::EDIT_CATCHES, self::EDIT_SESSIONS, self::EDIT_GEAR, self::SEE_EXACT_POSITIONS ) as $permission ) {
+			foreach ( array( ...self::EDITING, self::SEE_EXACT_POSITIONS ) as $permission ) {
 				$role->add_cap( $permission );
 			}
 		}
+	}
+
+	/**
+	 * Whether the signed-in user is one of the editors of a creel post type or taxonomy: has the
+	 * creel permission it's looked after with. A type looked after with any other permission, such
+	 * as WordPress's own, has no editors, so a type registered without creel's stays closed.
+	 *
+	 * @param string $type The post type's or taxonomy's name.
+	 */
+	public static function is_editor_of( string $type ): bool {
+		$post_type = get_post_type_object( $type );
+		$taxonomy  = get_taxonomy( $type );
+		if ( $post_type ) {
+			$permission = $post_type->cap->edit_posts;
+		} elseif ( $taxonomy ) {
+			$permission = $taxonomy->cap->assign_terms;
+		} else {
+			return false;
+		}
+
+		return in_array( $permission, self::EDITING, true ) && current_user_can( $permission );
 	}
 }

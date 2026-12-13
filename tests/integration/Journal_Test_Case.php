@@ -15,6 +15,18 @@ use Creel\Catches;
 abstract class Journal_Test_Case extends WP_UnitTestCase {
 
 	/**
+	 * Starts each test as a request starts on a site.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+
+		// WordPress's test case gives each test a new $wp, without the query vars that registering
+		// creel's types gave the site's, so a catch's address couldn't be read back from a link
+		// (as the embed route does) until a page is requested. A real request always has them.
+		_cleanup_query_vars();
+	}
+
+	/**
 	 * Signs in as a new user with the given role.
 	 *
 	 * @param string $role A role, such as editor.
@@ -319,7 +331,8 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Requests one of the site's RSS feeds, as a feed reader does.
+	 * Requests one of the site's feeds, as a feed reader does: RSS 2.0, Atom, RSS 0.92 or RDF, of
+	 * posts or of comments.
 	 *
 	 * @param string $url The feed's full address.
 	 * @return string The feed's XML.
@@ -328,11 +341,50 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		$this->go_to( $url );
 		$this->assertTrue( is_feed(), "{$url} should be a feed." );
 
+		// The template do_feed() loads for the feed's format. Only RSS 2.0 and Atom have comment feeds.
+		$format    = get_query_var( 'feed' );
+		$format    = 'feed' === $format ? get_default_feed() : $format;
+		$templates = array(
+			'rss2' => 'feed-rss2',
+			'atom' => 'feed-atom',
+			'rss'  => 'feed-rss',
+			'rdf'  => 'feed-rdf',
+		);
+		$this->assertArrayHasKey( $format, $templates, "{$url} should be a feed WordPress makes." );
+		$template = $templates[ $format ] . ( is_comment_feed() && in_array( $format, array( 'rss2', 'atom' ), true ) ? '-comments' : '' );
+
 		ob_start();
 		// As WordPress's own feed tests do: the feed sends HTTP headers, which a test can't.
-		@require ABSPATH . WPINC . '/feed-rss2.php'; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Headers only.
+		@require ABSPATH . WPINC . "/{$template}.php"; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Headers only.
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Requests one of the site's sitemaps, as a search engine does.
+	 *
+	 * @param string $url The sitemap's full address, such as the index's (/wp-sitemap.xml).
+	 * @return string The sitemap's XML, or '' if WordPress has nothing there.
+	 */
+	protected function request_sitemap( string $url ): string {
+		// WordPress's test case drops the sitemaps after each test. Loading them again gives the
+		// site their query vars back.
+		$sitemaps = wp_sitemaps_get_server();
+		$this->go_to( $url );
+
+		// What WP_Sitemaps::render_sitemaps() does on a sitemap's address, without the headers and exit.
+		$sitemap = (string) get_query_var( 'sitemap' );
+		$this->assertNotSame( '', $sitemap, "{$url} should be a sitemap." );
+		if ( 'index' === $sitemap ) {
+			return (string) $sitemaps->renderer->get_sitemap_index_xml( $sitemaps->index->get_sitemap_list() );
+		}
+		$provider = $sitemaps->registry->get_provider( $sitemap );
+		if ( ! $provider ) {
+			return '';
+		}
+		$addresses = $provider->get_url_list( max( 1, (int) get_query_var( 'paged' ) ), (string) get_query_var( 'sitemap-subtype' ) );
+
+		return $addresses ? (string) $sitemaps->renderer->get_sitemap_xml( $addresses ) : '';
 	}
 
 	/**

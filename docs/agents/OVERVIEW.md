@@ -4,7 +4,7 @@ Last verified: 2026-12-13
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
 
-**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39), metadata stripped from every image upload (#40), and privacy levels, positions and the catch page's map (#41). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
+**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39), metadata stripped from every image upload (#40), privacy levels, positions and the catch page's map (#41), and the REST lockdown with the leak check (#42). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
 
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
@@ -23,7 +23,10 @@ includes/              PHP classes in the Creel namespace, one per file
   class-lifecycle.php    activation: refuses network activation ("one journal per site"), grants Permissions, seeds Settings, registers the types and flushes addresses
   class-admin-notices.php  wp-admin notices: missing build/ (to activate_plugins users), classic theme (to switch_themes users)
   class-built-files.php  Built_Files::present(): build/ exists and isn't empty
-  class-permissions.php  creel's four capabilities; grant() gives them to Administrators and Editors
+  class-permissions.php  creel's four capabilities; grant() gives them to Administrators and Editors; is_editor_of() a type: has the creel
+                         permission it's looked after with (a type looked after with anything else has no editors)
+  class-rest-lockdown.php  Rest_Lockdown: every creel_ post type and taxonomy gets the editors-only REST controllers as it's registered,
+                         is left out of /wp/v2/search except for its editors, and loses the REST link in its pages' heads (see "Leak check")
   class-catches.php      the catch data layer: the post type, the species taxonomy, create/update/publish/get/validate, the publish rule,
                          and the hooks that derive the WordPress date, address, title and notes and write the meta (see "Saving a catch");
                          position(), cell(), effective_level() and remake_cells() (see "Location privacy")
@@ -58,6 +61,7 @@ includes/              PHP classes in the Creel namespace, one per file
   class-position.php     Position: a latitude and longitude in decimal degrees; degrees() writes them to 7 decimals
   class-unreadable-image.php   Unreadable_Image, thrown for a damaged image or one creel can't strip
   class-editors-only-posts-controller.php, class-editors-only-terms-controller.php   REST controllers that refuse reads to non-editors
+                         (Permissions::is_editor_of()); Rest_Lockdown sets them, so types don't name them
   class-blocks.php       registers blocks/*; is_editor_preview() is true while the block-renderer route draws a creel block
   class-layouts.php      registers templates/*.html as Site Editor layouts (block themes only)
 blocks/                PHP-only blocks (block.json + render.php, no JavaScript), one folder each
@@ -82,18 +86,23 @@ tests/
                            and trailers; GD draws the picture (red left, blue right) so tests can check it shows upright
   integration/           WordPress's PHPUnit test suite with a real database (composer test:integration); creel is loaded at muplugins_loaded
     bootstrap.php          sets /%postname%/ addresses and the creel-test-block theme, loads creel, then runs its activation
-    Journal_Test_Case.php  base class: sign_in_as(), rest(), publish_catch(), submit_catch_form() (renders and posts the real edit form),
-                           request_page() (runs template-loader and returns status, redirect and HTML), request_feed(), section() (one creel block's HTML),
+    Journal_Test_Case.php  base class: set_up() gives $wp the query vars of creel's types back (see Gotchas), sign_in_as(), rest(), publish_catch(),
+                           submit_catch_form() (renders and posts the real edit form), request_page() (runs template-loader and returns status,
+                           redirect and HTML), request_feed() (RSS 2.0, Atom, RSS 0.92 or RDF, posts or comments), request_sitemap() (what
+                           render_sitemaps() sends, without its exit), section() (one creel block's HTML),
                            quick_edit_catch() (sends the catch list's Quick Edit through admin-ajax's handler), catch_edit_screen_boxes(),
                            set_privacy(), map_data() (a page's map data), run_background_jobs() (runs creel's due WP-Cron jobs as wp-cron.php does)
     Redirect_Exception.php thrown from wp_redirect so tests can read a redirect
     Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access, sizes, titles, notes, featured,
-                           position and privacy level (Catch_Position_Test), the catch page's map (Catch_Map_Test)
+                           position and privacy level (Catch_Position_Test), the catch page's map (Catch_Map_Test), embed cards, sitemaps
+    Leak_Check_Test.php    the leak check (see "Leak check"): seeds a journal with every kind of private data and requests every public output
+    Rest_Lockdown_Test.php REST routes of types added later, editors only and fail-closed; the search route; REST links in page heads
     Cell_Size_Test.php     changing the cell size remakes every catch's cell, in background batches for big journals
     Settings_Test.php      Settings › creel: the unit system's default, the screen and what it accepts
     Image_Upload_Test.php  uploads through REST, the Media Library and wp_upload_bits: every stored copy stripped, the facts kept, refusals,
                            and sideways photos upright with GD and Imagick (the Imagick cases skip where it isn't installed)
-    fixtures/themes/       a classic and a block theme (creel-test-block, with header and footer parts) for the theme and page tests
+    fixtures/themes/       a classic and a block theme (creel-test-block, with header and footer parts, and home and search templates
+                           that list their results with a query loop) for the theme and page tests
 bin/
   install-wp-tests.sh    downloads WordPress and its matching test library (sparse git checkout of wordpress-develop) and writes wp-tests-config.php
   build-zip.sh           builds creel.zip from an explicit list of release files under a creel/ top folder
@@ -158,6 +167,10 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Left alone:** images on the site before creel, and, for now, files the WordPress Importer downloads into uploads itself (#77 handles moving a journal).
 
 **Location privacy (built 2026-12-13, #41):** a catch has an optional position (`_creel_latitude`, `_creel_longitude`, plain decimals to 7 places) and its own privacy level (`_creel_privacy_level`: Approximate, Location name only or Hidden, never Exact, since it can only make the catch more private). Both go through `Catches` like every field (`position` takes a `Position` or null). Editors read the position with `Catches::position()`, never through `Catches::get()`. REST carries it only in the edit context, and the Where box and REST show or change it only for users with "see exact positions" (`Permissions::SEE_EXACT_POSITIONS`); others get null, a 403, or a Where box without the pin. On save the catch also keeps the cell its position falls in, at the site's cell size, as `_creel_cell` (a `Cell` ID such as `1km-8321-11873`; the grid is ADR 0003). Changing the cell size runs `Catches::remake_cells()`: one batch of 100 in the request that saves the settings, then the WP-Cron job `creel_remake_cells` until none is left. Meanwhile `Public_View` shows a cell saved at a smaller size as the bigger cell holding it. The effective level is worked out when read (`Catches::effective_level()`, with today's date in the site's time zone; location levels join in #45). **Public code reads catches only through `Public_View::catch()`** (the Catch facts, Notes and Map blocks do). It returns nothing for a catch that isn't published unless it's that catch's own page (WordPress shows drafts there only to those who may preview them). It never depends on who's reading, so the logged-in owner gets what visitors get. The exact period ends once a catch is older than it: a catch of 1 November is 30 days old on 1 December, so a 30-day period fades it on 2 December. Settings › creel › Privacy seeds Approximate, about 1 km cells, no exact period and fade to Approximate; a site whose settings lack them goes by the same values.
+
+**Leak check (built 2026-12-13, #42):** visitors get pages, not data.
+- **REST lockdown:** `Rest_Lockdown` filters `register_post_type_args` and `register_taxonomy_args`, so every type named `creel_…` gets the editors-only controllers without asking. Those controllers let in only users with the creel permission the type is looked after with (`Permissions::is_editor_of()`), so a type registered with WordPress's own capabilities answers no one rather than Authors. creel's types are left out of `/wp/v2/search` for everyone but their editors (the post editor's link picker still finds catches), and `rest_queried_resource_route` drops the REST link from their pages' `<head>` and `Link` header. Embed cards (title, excerpt from the notes, the featured image once catches have covers) and sitemaps (published only, addresses only) are WordPress's own, checked by `Catch_Embed_Test` and `Catch_Sitemap_Test`.
+- **`Leak_Check_Test`:** every later ticket that adds a public output or a kind of private data extends it, in two places. `seed_journal()` adds the private data and notes its **secrets** (patterns: positions as whole degrees plus three decimals without the sign, private notes, and an unpublished record's title, notes, species, `p=ID` address and REST route). `public_outputs()` lists the outputs (`page`, `feed`, `sitemaps` or `rest`), each with what it `shows` when the check reaches the journal. Every GET REST route is crawled by itself, with its path parts filled from the seeded records, creel's types, blocks and layouts, in the view and edit contexts and with links embedded. A new route needs no entry. Each output is requested logged out, and then as the signed-in owner if visitors got it (status 200), except an unpublished record's addresses (`preview`), where editors get a preview. Only the Exact catch's own page may hold its position (`may_hold`). WordPress's incorrect-usage notices are ignored on crawled routes only (`guessed`), since guessed path parts set some off (an unknown ability). Not covered yet: the cover in embed cards (no media until the media tickets), and positions written other than as decimal degrees (an output that writes them so adds that form to the secrets).
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
@@ -293,7 +306,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #39, catch details: sizes, units, kept or released, titles, notes and featured (committed to `main`).
 - Done (2026-12-13): #40, metadata stripped from every image upload (pushed, CI green, closed).
 - Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block, with Ctrl + scroll and two-finger map gestures added after the owner tried it (pushed, CI green, closed).
-- Next: `/implement 42`, then one ticket per session, clearing between tickets.
+- Done (2026-12-13): #42, the REST lockdown and the leak check (committed to `main`).
+- Next: `/implement 43`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access), including its `wp-i18n` script for the maps' translatable text (`@wordpress/i18n` in package.json, never bundled). Leaflet 1.9.4 (bundled into build/ with its licence in build/licenses/), with OpenStreetMap's tiles loaded by readers' browsers (readme.txt's "External services").
@@ -312,6 +326,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - **The Local site's PHP writes JSON floats with 17 digits** (`12.345678899999999` for 12.3456789), where the PC's CLI PHP writes the shortest form. Both decode to the same number; tests that look for a position's digits should look for a shorter prefix.
 - **Plugin skill names carry a prefix.** For example, `/wayfinder` is typed as `/mattpocock-skills:wayfinder`.
 - **WordPress's test case unregisters every registered meta key after each test,** so nothing in creel may depend on meta being registered: catch meta is registered only to declare it (ADR 0001), and REST carries it through `register_rest_field()`s. The test case doesn't reset post types or addresses in a plugin's tests, which is why the integration bootstrap runs creel's activation (rules flushed with the catch type known).
+- **WordPress's test case gives each test a new `$wp`** without the query vars that registering creel's types added, so `url_to_postid()` (the oEmbed route uses it) can't read a catch's address until a page is requested. `Journal_Test_Case::set_up()` adds them back, as a real request has them. It also drops the sitemaps after each test, so `request_sitemap()` loads them before reading a sitemap's address.
+- **A password-protected or Private catch isn't kept private yet** (found 2026-12-13): `Public_View` checks only that a catch is published, and the catch layout has no post-content block, so WordPress never asks for the password and the page shows the notes and an Exact position. The leak check doesn't seed one yet.
 - **Page tests need `wp_using_themes` filtered true;** otherwise `template-loader.php` prints nothing. `request_page()` does it.
 - **The Site Editor's Reset (WordPress 7.0)** loads the layout with `GET /wp/v2/templates/<id>?source=plugin` and saves that content over the customised copy; it doesn't delete it. The test copies that.
 - **A block's preview in the Site Editor has no post,** since the block-renderer route only gets a post ID from a post editor. creel's blocks check `Blocks::is_editor_preview()` and show what goes where.

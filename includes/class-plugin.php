@@ -19,6 +19,13 @@ final class Plugin {
 	 * Hooks creel into WordPress. Called once, when creel.php loads.
 	 */
 	public static function boot(): void {
+		// Visitors get pages, not data: creel's types answer only its editors in REST.
+		add_filter( 'register_post_type_args', array( Rest_Lockdown::class, 'lock_post_type' ), 10, 2 );
+		add_filter( 'register_taxonomy_args', array( Rest_Lockdown::class, 'lock_taxonomy' ), 10, 2 );
+		add_filter( 'rest_post_search_query', array( Rest_Lockdown::class, 'leave_out_of_post_search' ) );
+		add_filter( 'rest_term_search_query', array( Rest_Lockdown::class, 'leave_out_of_term_search' ) );
+		add_filter( 'rest_queried_resource_route', array( Rest_Lockdown::class, 'leave_out_of_head_links' ) );
+
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( Catches::class, 'derive_post_fields' ), 10, 2 );

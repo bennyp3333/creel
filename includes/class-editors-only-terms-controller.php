@@ -39,12 +39,12 @@ final class Editors_Only_Terms_Controller extends \WP_REST_Terms_Controller {
 	}
 
 	/**
-	 * Refuses users who can't put this taxonomy's terms on records.
+	 * Refuses users who aren't this taxonomy's editors.
 	 *
 	 * @return \WP_Error|null Why the request is refused, or null for one of creel's editors.
 	 */
 	private function refuse_non_editors(): ?\WP_Error {
-		if ( current_user_can( get_taxonomy( $this->taxonomy )->cap->assign_terms ) ) {
+		if ( Permissions::is_editor_of( $this->taxonomy ) ) {
 			return null;
 		}
 
