@@ -52,6 +52,36 @@ _Avoid_: Back-fill (that's one use of it), bulk upload, logging
 A photo grabbed afterwards from a video of a catch, such as a frame of a fish too big to hold for a selfie. It belongs with the video it came from.
 _Avoid_: Screenshot, frame grab
 
+### Catch details
+
+**Size**:
+A catch's length and weight, either of which may be missing. Where one figure stands for the fish, such as in its title, it's the length, or the weight when there's no length.
+_Avoid_: Measurements, dimensions
+
+**Unit system**:
+Imperial (inches, pounds and ounces) or Metric (centimetres and kilograms): how a journal shows sizes and how the angler types them. A journal uses one unit system everywhere, and switching it changes how sizes read, never the fish.
+_Avoid_: Units, measurement system
+
+**Kept or released**:
+Whether the angler let the fish go (Released) or took it home (Kept). A catch may leave it unrecorded.
+_Avoid_: Harvested, catch and release, C&R
+
+**Made title**:
+A catch's title as creel makes it from the species and size, such as "Smallmouth Bass · 17.25 in". It follows any correction to them.
+_Avoid_: Auto title, generated title, default title
+
+**Given title**:
+A title the angler types for a catch in place of the made title. It stays until the angler clears it, and then the made title comes back.
+_Avoid_: Override, custom title
+
+**Notes**:
+What the angler writes about a catch or fishing session for readers, in their own words. They're shown as written, with paragraphs and links.
+_Avoid_: Description, caption, comments (those are readers')
+
+**Private note**:
+What the angler writes about a catch or fishing session for themselves alone, such as the exact spot. Readers never see it.
+_Avoid_: Hidden notes, secret notes, internal notes
+
 ### Species
 
 **Species**:
