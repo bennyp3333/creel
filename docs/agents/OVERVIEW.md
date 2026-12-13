@@ -306,7 +306,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #39, catch details: sizes, units, kept or released, titles, notes and featured (committed to `main`).
 - Done (2026-12-13): #40, metadata stripped from every image upload (pushed, CI green, closed).
 - Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block, with Ctrl + scroll and two-finger map gestures added after the owner tried it (pushed, CI green, closed).
-- Done (2026-12-13): #42, the REST lockdown and the leak check (committed to `main`).
+- Done (2026-12-13): #42, the REST lockdown and the leak check (pushed, CI green on every set-up including WordPress nightly, closed). Follow-up: #78.
 - Next: `/implement 43`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
