@@ -45,3 +45,4 @@ do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );
 
 require __DIR__ . '/Redirect_Exception.php';
 require __DIR__ . '/Journal_Test_Case.php';
+require dirname( __DIR__ ) . '/support/Sample_Image.php';

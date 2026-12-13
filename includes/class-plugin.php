@@ -43,6 +43,14 @@ final class Plugin {
 		add_action( 'admin_post_' . Catch_List_Screen::FEATURE, array( Catch_List_Screen::class, 'set_featured' ) );
 		add_action( 'wp_ajax_inline-save', array( Catch_List_Screen::class, 'declare_quick_edit' ), 0 );
 
+		// Every image uploaded to the site: what creel needs read, then stripped before it reaches the uploads folder.
+		add_action( 'init', array( Media_Pipeline::class, 'register' ) );
+		add_filter( 'wp_handle_upload_prefilter', array( Media_Pipeline::class, 'check_upload' ) );
+		add_filter( 'wp_handle_sideload_prefilter', array( Media_Pipeline::class, 'check_upload' ) );
+		add_filter( 'pre_move_uploaded_file', array( Media_Pipeline::class, 'strip_upload' ), 0, 3 );
+		add_filter( 'wp_upload_bits', array( Media_Pipeline::class, 'check_bits' ) );
+		add_action( 'add_attachment', array( Media_Pipeline::class, 'record_facts' ) );
+
 		// Public pages: blocks, and the layouts made from them.
 		add_action( 'init', array( Blocks::class, 'register' ) );
 		add_filter( 'rest_request_before_callbacks', array( Blocks::class, 'note_preview_start' ), 10, 3 );

@@ -13,3 +13,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 require_once dirname( __DIR__, 2 ) . '/vendor/autoload.php';
 require_once dirname( __DIR__, 2 ) . '/includes/autoload.php';
+require_once dirname( __DIR__ ) . '/support/Sample_Image.php';

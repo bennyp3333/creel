@@ -3,7 +3,7 @@ An open-source, self-hosted fishing journal for WordPress. Log catches and fishi
 
 ## Installing
 
-Install creel from `creel.zip` on its [latest release](https://github.com/bennyp3333/creel/releases/latest). A copy of this repository lacks the built JavaScript and won't work as it is. creel needs WordPress 7.0+, PHP 8.2+ and a block theme.
+Install creel from `creel.zip` on its [latest release](https://github.com/bennyp3333/creel/releases/latest). A copy of this repository lacks the built JavaScript and won't work as it is. creel needs WordPress 7.0+, PHP 8.2+ and a block theme. PHP's `exif` extension lets creel read when and where photos were taken; without it, photos are still stripped of their metadata, but their dates and positions aren't read.
 
 ## Development
 

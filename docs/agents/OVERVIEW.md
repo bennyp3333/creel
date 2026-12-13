@@ -4,7 +4,7 @@ Last verified: 2026-12-13
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
 
-**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), and catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
+**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39), and metadata stripped from every image upload (#40). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
 
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
@@ -37,6 +37,14 @@ includes/              PHP classes in the Creel namespace, one per file
   class-units.php        Units: imperial and metric display ("17.25 in", "3 lb 5 oz", "43.82 cm", "1.5 kg"), typed values to metric and back
   class-plain-text.php   Plain_Text: notes to HTML (escaped, links made, brackets as entities, paragraphs); escapes catch content in the_content
                          at priority 0, before embeds, blocks and shortcodes, for feeds and other outputs
+  class-media-pipeline.php   every image upload on the site: refuses what creel can't strip, reads the file's facts, strips it before
+                         WordPress moves it into uploads, and saves the facts as attachment meta (see "Stripping uploads")
+  class-image-file.php   Image_File (pure): tells an image's format from its first bytes, and strips JPEG, PNG, GIF and WebP losslessly,
+                         keeping only rotation and colour profile
+  class-file-facts.php   File_Facts (pure): what creel reads from a file before stripping it (capture moment, UTC offset, position,
+                         camera's image ID, content hash)
+  class-position.php     Position: a latitude and longitude in decimal degrees
+  class-unreadable-image.php   Unreadable_Image, thrown for a damaged image or one creel can't strip
   class-editors-only-posts-controller.php, class-editors-only-terms-controller.php   REST controllers that refuse reads to non-editors
   class-blocks.php       registers blocks/*; is_editor_preview() is true while the block-renderer route draws a creel block
   class-layouts.php      registers templates/*.html as Site Editor layouts (block themes only)
@@ -48,6 +56,8 @@ src/                   JavaScript sources, built by @wordpress/scripts into buil
   test/sample.test.js    sample Vitest test (replace once there's a real JS module)
 tests/
   unit/                  PHPUnit tests without WordPress (composer test); files and classes named Foo_Bar_Test
+  support/Sample_Image.php   builds made-up JPEG, PNG, GIF and WebP samples with fake EXIF (GPS out at sea), XMP, IPTC, comments
+                           and trailers; GD draws the picture (red left, blue right) so tests can check it shows upright
   integration/           WordPress's PHPUnit test suite with a real database (composer test:integration); creel is loaded at muplugins_loaded
     bootstrap.php          sets /%postname%/ addresses and the creel-test-block theme, loads creel, then runs its activation
     Journal_Test_Case.php  base class: sign_in_as(), rest(), publish_catch(), submit_catch_form() (renders and posts the real edit form),
@@ -56,6 +66,8 @@ tests/
     Redirect_Exception.php thrown from wp_redirect so tests can read a redirect
     Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access, sizes, titles, notes, featured
     Settings_Test.php      Settings › creel: the unit system's default, the screen and what it accepts
+    Image_Upload_Test.php  uploads through REST, the Media Library and wp_upload_bits: every stored copy stripped, the facts kept, refusals,
+                           and sideways photos upright with GD and Imagick (the Imagick cases skip where it isn't installed)
     fixtures/themes/       a classic and a block theme (creel-test-block, with header and footer parts) for the theme and page tests
 bin/
   install-wp-tests.sh    downloads WordPress and its matching test library (sparse git checkout of wordpress-develop) and writes wp-tests-config.php
@@ -109,6 +121,14 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 **Saving a catch (built 2026-12-13, #38):** everything goes through `Catches`. Screens and routes call `Catches::declare_changes()` before WordPress writes the post. Then `wp_insert_post_data` works out the WordPress date (the catch moment in the site's time zone, with an unknown time counting as noon at the water), the address (`<species>-<date>`, keeping a `-2` it already has) and the status (publish falls back to draft if the species or date is missing), and `save_post_creel_catch` writes the meta and the one species. A catch without its species and date keeps the address it had, so a title WordPress turns into a slug never sticks. An offset is stored only when one is given; otherwise it comes from the site's time zone, which is stored the first time the catch is dated, so a corrected date follows daylight saving and a later change to the site's time zone doesn't move old catches. On the edit screen, Publish pressed (or Update with the status left at Published) on a catch that ends up a draft brings back a notice saying what's missing. WordPress's old-slug redirects cover corrected addresses. Meta keys are `_creel_local_date`, `_creel_local_time`, `_creel_utc_offset` and `_creel_time_zone`, registered but kept out of REST meta, and nothing outside `Catches` touches them.
 
 **Catch details (built 2026-12-13, #39):** length and weight are typed and shown in the site's unit system (Settings › creel, Imperial when the site language is US English at activation, Metric otherwise) and stored in metric as text with up to 4 decimals (`_creel_length_cm`, `_creel_weight_kg`). The edit screen declares a size only when the typed value differs from the one it showed, so saving a form untouched never rounds a stored size. Kept or released is `_creel_kept_or_released` (`released`, `kept`, or absent for not recorded). The title is made from the species and size (`Smallmouth Bass · 17.25 in`; the weight when there's no length) and remade whenever they change; a title the angler types is kept, flagged by `_creel_title_given`, and emptying it brings the made one back. The edit screen and the catch list's Quick Edit count the title as typed only when it differs from the stored one (`Catch_Edit_Screen::title_change()`). Switching the unit system remakes every made title (`Catches::remake_titles()`), on the settings' first save (an `add_option`) as well as later ones. Public notes are plain text in post_content, so WordPress search finds them; they're stored as typed and escaped on every output (`Plain_Text`), so any new place that prints a catch's content must go through it. The private note is `_creel_private_note`, read only through `Catches::private_note()` and shown in REST only in the edit context. Like all catch meta it has no `auth_callback`, so WordPress refuses direct writes to it (XML-RPC's custom fields, for one) and every change goes through `Catches`. Featured is `_creel_featured`, set from the edit screen's Publish box or the catch list.
+
+**Stripping uploads (built 2026-12-13, #40):** every image uploaded anywhere on the site goes through `Media_Pipeline`.
+- **Refused first:** `wp_handle_upload_prefilter` and `wp_handle_sideload_prefilter` refuse TIFF, HEIC/HEIF, AVIF and JPEG XL (creel can't strip them yet; #51 converts HEIC) and damaged images, with a message saying why. Other files (PDFs, videos for now) pass untouched; videos are #52.
+- **Stripped before the move:** `pre_move_uploaded_file` (priority 0), which every upload passes through whatever its action, reads the facts and rewrites the temporary file stripped, so the first copy in uploads is already clean and WordPress makes its `-scaled`/`-rotated` copies and sizes from it. An image it can't strip there (an upload path of another plugin's own, which skips the prefilters) has its temporary file deleted, so WordPress fails the move. Only the file's first 512 bytes are read to tell what it is; the whole file only for an image creel strips.
+- **What's kept in the file:** JPEG keeps JFIF, the ICC profile, Adobe's colour transform and a minimal EXIF with only Orientation (when it isn't 1); PNG keeps a whitelist of chunks, with eXIf rebuilt the same way; GIF keeps its looping and colour profile extensions; WebP keeps VP8X (flags fixed), ICCP, animation, alpha and a rebuilt EXIF. Stray bytes between JPEG segments and anything after the end are dropped.
+- **The facts:** `_creel_content_hash` (sha256 of the file as uploaded), `_creel_capture_moment` (`YYYY-MM-DD HH:MM:SS.hh`), `_creel_utc_offset`, `_creel_latitude`, `_creel_longitude` (7 decimals) and `_creel_image_id`, saved on `add_attachment` only for files received in that request; what a file didn't say isn't stored. They're registered but kept out of REST; read them with `Media_Pipeline::facts()`. The spec calls them "creel's notes on the file", but the code says facts, since **notes** (glossary) is the angler's writing. Without PHP's exif extension, files are still stripped but no time or position is read.
+- **`wp_upload_bits`** (XML-RPC's media upload) can't change the bytes, so an image with metadata sent that way is refused, saying to use the Media Library.
+- **Left alone:** images on the site before creel, and, for now, files the WordPress Importer downloads into uploads itself (#77 handles moving a journal).
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
@@ -242,7 +262,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #37, plugin skeleton, build and CI. creel activates on the Local site and shows only its two notices. Code checks, unit tests, integration tests on the three set-ups (plus WordPress nightly, allowed to fail), the zip build and Plugin Check run in GitHub Actions.
 - Done (2026-12-13): #38, a catch with a species and a date gets its own page (pushed, CI green, closed).
 - Done (2026-12-13): #39, catch details: sizes, units, kept or released, titles, notes and featured (committed to `main`).
-- Next: `/implement 40`, then one ticket per session, clearing between tickets.
+- Done (2026-12-13): #40, metadata stripped from every image upload (committed to `main`).
+- Next: `/implement 41`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
@@ -263,4 +284,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - **A block's preview in the Site Editor has no post,** since the block-renderer route only gets a post ID from a post editor. creel's blocks check `Blocks::is_editor_preview()` and show what goes where.
 - **Admin screen tests run outside wp-admin's request,** so a Settings screen test removes the `wp_admin_headers` and `send_frame_options_header` actions from `admin_init` (headers are already sent) and sets `$GLOBALS['pagenow']` and `$GLOBALS['plugin_page']` as `admin.php` would, or `get_admin_page_title()` warns.
 - **Feed tests load `feed-rss2.php` themselves** (`request_feed()`), as WordPress's own feed tests do; `go_to()` only sets up the query.
+- **`exif_read_data()` names `OffsetTimeOriginal` only from PHP 8.5;** before that it comes back as `UndefinedTag:0x9011`. `File_Facts` reads both, and the same goes for the other offset tags.
+- **Imagick isn't installed on the PC,** so the Imagick cases in `Image_Upload_Test` skip there. CI runs them on Debian 12 and 13, which install `php-imagick`.
+- **Test images are made up** (`tests/support/Sample_Image.php`), with fake GPS out at sea. Never commit the owner's photos or a real position: the repo is public.
 - **Don't hardcode personal data** (locations, equipment, species). Other anglers have to be able to install the plugin as it ships.
