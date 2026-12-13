@@ -292,7 +292,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #38, a catch with a species and a date gets its own page (pushed, CI green, closed).
 - Done (2026-12-13): #39, catch details: sizes, units, kept or released, titles, notes and featured (committed to `main`).
 - Done (2026-12-13): #40, metadata stripped from every image upload (pushed, CI green, closed).
-- Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block (committed to `main`).
+- Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block, with Ctrl + scroll and two-finger map gestures added after the owner tried it (pushed, CI green, closed).
 - Next: `/implement 42`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
