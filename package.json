@@ -20,6 +20,7 @@
 		"url": "https://github.com/bennyp3333/creel/issues"
 	},
 	"dependencies": {
+		"@wordpress/i18n": "7.3.0",
 		"leaflet": "1.9.4"
 	},
 	"devDependencies": {

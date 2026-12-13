@@ -14,9 +14,43 @@
 	margin: 0.5em 0;
 }
 
+/* The zoom hint, over Leaflet's panes and controls (z-index 1000). */
+.creel-map-hint {
+	position: absolute;
+	inset: 0;
+	z-index: 1001;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1em;
+	background: rgba(0, 0, 0, 0.5);
+	color: #fff;
+	font-size: 1rem;
+	text-align: center;
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 0.3s;
+}
+
+.creel-map-hint.is-shown {
+	opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.creel-map-hint {
+		transition: none;
+	}
+}
+
 .creel-map-caption {
 	font-size: 0.875em;
 	margin-top: 0.5em;
+}
+
+/* A pin that can be moved follows one finger, not the page. */
+.creel-map-pin.leaflet-marker-draggable {
+	touch-action: none;
 }
 
 .creel-map-pin svg {

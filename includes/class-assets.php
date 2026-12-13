@@ -59,6 +59,7 @@ final class Assets {
 					'strategy'  => 'defer',
 				)
 			);
+			wp_set_script_translations( $handle, 'creel' );
 			wp_register_style( $handle, plugins_url( 'build/' . $file . '.css', __DIR__ ), array(), $asset['version'] );
 		}
 	}

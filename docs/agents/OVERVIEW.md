@@ -45,7 +45,7 @@ includes/              PHP classes in the Creel namespace, one per file
   class-public-view.php  Public_View::catch(): the only way public code reads a catch; applies the effective level, gives the position only on
                          the catch's own page while Exact, the cell while Exact or Approximate
   class-public-catch.php Public_Catch, the read model Public_View gives (no private note; position and cell only as allowed)
-  class-assets.php       registers creel's built scripts and styles from build/ (one handle each for script and style)
+  class-assets.php       registers creel's built scripts and styles from build/ (one handle each for script and style), with their translations
   class-units.php        Units: imperial and metric display ("17.25 in", "3 lb 5 oz", "43.82 cm", "1.5 kg"), typed values to metric and back
   class-plain-text.php   Plain_Text: notes to HTML (escaped, links made, brackets as entities, paragraphs); escapes catch content in the_content
                          at priority 0, before embeds, blocks and shortcodes, for feeds and other outputs
@@ -69,7 +69,9 @@ blocks/                PHP-only blocks (block.json + render.php, no JavaScript),
                          Prints the data and a caption, and loads the catch-map script and style only when it draws
 templates/             Site Editor layouts creel registers: single-creel_catch.html (title, Catch facts, Map set to "catch", Notes)
 src/                   JavaScript sources, built by @wordpress/scripts into build/; the entries are listed in package.json's build and start scripts
-  map/base-map.js, map/map.css   the shared Leaflet map code: createMap() on the base map (OpenStreetMap until #67), pinIcon(), map sizes
+  map/base-map.js, map/map.css   the shared Leaflet map code: createMap() on the base map (OpenStreetMap until #67), pinIcon(), map sizes;
+                         a map never catches the page's scrolling: the wheel zooms it only with Ctrl (⌘ on a Mac) held, fingers move
+                         it only two at a time (a tap and a movable pin still take one), and a plain scroll or swipe shows a hint
   catch-map.js           draws the Map block's pin or cell from its data-creel-map attribute
   catch-position.js      the Where box's pin map: click to place, drag to move, Remove pin; keeps the latitude and longitude fields in step
   test/sample.test.js    sample Vitest test (replace once there's a real JS module)
@@ -294,7 +296,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Next: `/implement 42`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
-- Runtime: WordPress core (CMS, auth, media, REST, database access). Leaflet 1.9.4 (bundled into build/ with its licence in build/licenses/), with OpenStreetMap's tiles loaded by readers' browsers (readme.txt's "External services").
+- Runtime: WordPress core (CMS, auth, media, REST, database access), including its `wp-i18n` script for the maps' translatable text (`@wordpress/i18n` in package.json, never bundled). Leaflet 1.9.4 (bundled into build/ with its licence in build/licenses/), with OpenStreetMap's tiles loaded by readers' browsers (readme.txt's "External services").
 - Planned: Leaflet.heat for the map (plus Leaflet.markercluster on the private map), ExifReader for reading photo metadata in the browser, React and `@wordpress/components` from WordPress core for photo import, PHP's Imagick extension for HEIC photos, with base maps from OpenStreetMap, OpenTopoMap and USGS The National Map (USGS also supplies the optional water outline), ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), ITIS and Wikidata as build-time sources of the species list (never contacted by a site), the install script's nginx, PHP-FPM, MariaDB, WP-CLI, fail2ban and certbot (certificate route only), FluentSMTP for email (optional), the WordPress Importer plugin (Tools › Import, for moving a journal by export), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
 - Tooling: the `gh` CLI, the mattpocock-skills Claude Code plugin, Node 24 with `@wordpress/scripts` 37 (build, lint, licence check) and `copy-webpack-plugin` (licences into build/) and Vitest 5 with Vite 8 (JavaScript tests), PHP and Composer on the PC (PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, since WordPress's test library still targets PHPUnit 9; WPCS 3.4; PHPCompatibilityWP 2.1), WP-CLI's `i18n make-pot`, ShellCheck, `WordPress/plugin-check-action` and, later, Playwright in GitHub Actions.
 
