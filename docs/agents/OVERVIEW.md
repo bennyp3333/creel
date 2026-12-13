@@ -262,7 +262,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #37, plugin skeleton, build and CI. creel activates on the Local site and shows only its two notices. Code checks, unit tests, integration tests on the three set-ups (plus WordPress nightly, allowed to fail), the zip build and Plugin Check run in GitHub Actions.
 - Done (2026-12-13): #38, a catch with a species and a date gets its own page (pushed, CI green, closed).
 - Done (2026-12-13): #39, catch details: sizes, units, kept or released, titles, notes and featured (committed to `main`).
-- Done (2026-12-13): #40, metadata stripped from every image upload (committed to `main`).
+- Done (2026-12-13): #40, metadata stripped from every image upload (pushed, CI green, closed).
 - Next: `/implement 41`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
