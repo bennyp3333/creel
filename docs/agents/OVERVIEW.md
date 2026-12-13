@@ -170,7 +170,9 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
 - Done (2026-12-13): the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #35 were added as decisions raised them), linked with GitHub's native blocked-by dependencies. Every ticket is closed and nothing is left in "Not yet specified", so the way to the spec is clear. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
-- Next: `/to-spec` from the map (#1).
+- Done (2026-12-13): `/to-spec` posted the first-release spec as issue #36 ("Spec: creel's first release", `ready-for-agent`). Its test seams: a journal seam (PHP integration tests in CI that build a journal and check every public output, including a leak check), PC unit tests for the pure modules (privacy rules, photo import's grouping rule and metadata reader, the uploader, species search), Playwright browser tests, and install-script runs. It settles three small gaps as defaults (see its Further Notes).
+- Done (2026-12-13): `/to-tickets` split #36 into 41 build tickets, #37 to #77, each a sub-issue of #36 labelled `ready-for-agent`, linked with GitHub's native blocked-by dependencies. They're posted in dependency order with the photo import path first (the owner's choice), so the first unblocked ticket in number order is the next to build. #37 (plugin skeleton, build and CI) blocks everything. Every ticket after the leak check (#42) extends that test for any new public output.
+- Next: `/implement 37`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
