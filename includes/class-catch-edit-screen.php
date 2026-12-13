@@ -25,12 +25,21 @@ final class Catch_Edit_Screen {
 	private const NONCE = 'creel_catch_nonce';
 
 	/**
-	 * The fields of the When box: form field names by catch field.
+	 * The form's fields sent as typed or picked: form field names by catch field.
 	 */
 	private const FIELDS = array(
-		'local_date' => 'creel_local_date',
-		'local_time' => 'creel_local_time',
-		'utc_offset' => 'creel_utc_offset',
+		'local_date'       => 'creel_local_date',
+		'local_time'       => 'creel_local_time',
+		'utc_offset'       => 'creel_utc_offset',
+		'kept_or_released' => 'creel_kept_or_released',
+	);
+
+	/**
+	 * The sizes of the Details box: form field names by catch field.
+	 */
+	private const SIZE_FIELDS = array(
+		'length_cm' => 'creel_length',
+		'weight_kg' => 'creel_weight',
 	);
 
 	/**
@@ -49,10 +58,50 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
+	 * What a title box sent with a form means for a catch's title. A title typed over the one shown
+	 * is the angler's own, and emptying the box brings back the one made from the species and size.
+	 * A title left as shown stays as it was, made or given.
+	 *
+	 * @param string       $typed  What the title box held.
+	 * @param Catch_Fields $stored The catch as it was shown.
+	 * @return array<string, string> The title to declare, or nothing.
+	 */
+	public static function title_change( string $typed, Catch_Fields $stored ): array {
+		return $typed === $stored->title ? array() : array( 'title' => $typed );
+	}
+
+	/**
+	 * Says what an empty title box means on a catch's edit screen. Hooked to enter_title_here.
+	 *
+	 * @param string   $placeholder The title box's placeholder.
+	 * @param \WP_Post $post        The post being edited.
+	 */
+	public static function title_placeholder( string $placeholder, \WP_Post $post ): string {
+		return Catches::POST_TYPE === $post->post_type ? __( 'Made from the species and size', 'creel' ) : $placeholder;
+	}
+
+	/**
+	 * Says under the title box how a catch's title is made. Hooked to edit_form_after_title.
+	 *
+	 * @param \WP_Post $post The post being edited.
+	 */
+	public static function render_title_help( \WP_Post $post ): void {
+		if ( Catches::POST_TYPE !== $post->post_type ) {
+			return;
+		}
+		?>
+		<p class="description"><?php esc_html_e( 'The title is made from the species and size, and follows them. Type your own to keep it, or empty the box to have it made again.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
 	 * Adds creel's boxes to a catch's edit screen. Hooked to add_meta_boxes_creel_catch.
 	 */
 	public static function add_meta_boxes(): void {
 		add_meta_box( 'creel-catch-when', __( 'When', 'creel' ), array( self::class, 'render_when_box' ), Catches::POST_TYPE, 'normal', 'high' );
+		add_meta_box( 'creel-catch-details', __( 'Details', 'creel' ), array( self::class, 'render_details_box' ), Catches::POST_TYPE, 'normal', 'high' );
+		add_meta_box( 'creel-catch-notes', __( 'Notes', 'creel' ), array( self::class, 'render_notes_box' ), Catches::POST_TYPE, 'normal' );
+		add_meta_box( 'creel-catch-private-note', __( 'Private note', 'creel' ), array( self::class, 'render_private_note_box' ), Catches::POST_TYPE, 'normal' );
 	}
 
 	/**
@@ -98,6 +147,94 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
+	 * Prints the Details box: the fish's length and weight, in the site's unit system, and whether
+	 * it was released or kept.
+	 *
+	 * @param \WP_Post $post The catch.
+	 */
+	public static function render_details_box( \WP_Post $post ): void {
+		$fields = Catches::get( $post->ID );
+		$units  = Settings::units();
+		?>
+		<p>
+			<label for="creel-length">
+				<?php
+				/* translators: %s: a unit of length, such as in or cm. */
+				echo esc_html( sprintf( __( 'Length (%s)', 'creel' ), Units::length_unit( $units ) ) );
+				?>
+			</label><br>
+			<input type="number" id="creel-length" name="<?php echo esc_attr( self::SIZE_FIELDS['length_cm'] ); ?>" value="<?php echo esc_attr( Units::length_for_input( $fields->length_cm, $units ) ); ?>" min="0" step="any" inputmode="decimal">
+		</p>
+		<p>
+			<label for="creel-weight">
+				<?php
+				/* translators: %s: a unit of weight, such as lb or kg. */
+				echo esc_html( sprintf( __( 'Weight (%s)', 'creel' ), Units::weight_unit( $units ) ) );
+				?>
+			</label><br>
+			<input type="number" id="creel-weight" name="<?php echo esc_attr( self::SIZE_FIELDS['weight_kg'] ); ?>" value="<?php echo esc_attr( Units::weight_for_input( $fields->weight_kg, $units ) ); ?>" min="0" step="any" inputmode="decimal"<?php echo Units::IMPERIAL === $units ? ' aria-describedby="creel-weight-help"' : ''; ?>>
+			<?php if ( Units::IMPERIAL === $units ) : ?>
+				<span id="creel-weight-help" class="description"><?php esc_html_e( 'In pounds, with decimals: 3.3 is 3 lb 5 oz.', 'creel' ); ?></span>
+			<?php endif; ?>
+		</p>
+		<fieldset>
+			<legend><?php esc_html_e( 'Kept or released', 'creel' ); ?></legend>
+			<?php foreach ( Catches::kept_or_released_choices() + array( '' => __( 'Not recorded', 'creel' ) ) as $value => $label ) : ?>
+				<label>
+					<input type="radio" name="<?php echo esc_attr( self::FIELDS['kept_or_released'] ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" <?php checked( $fields->kept_or_released, (string) $value ); ?>>
+					<?php echo esc_html( $label ); ?>
+				</label><br>
+			<?php endforeach; ?>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Prints the Featured tick in the Publish box. Hooked to post_submitbox_misc_actions.
+	 *
+	 * @param \WP_Post $post The post being edited.
+	 */
+	public static function render_featured_tick( \WP_Post $post ): void {
+		if ( Catches::POST_TYPE !== $post->post_type ) {
+			return;
+		}
+		?>
+		<div class="misc-pub-section">
+			<label>
+				<input type="checkbox" name="creel_featured" value="1" <?php checked( Catches::get( $post->ID )->featured ); ?>>
+				<?php esc_html_e( 'Featured', 'creel' ); ?>
+			</label>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Prints the Notes box: the catch's public notes, as plain text.
+	 *
+	 * @param \WP_Post $post The catch.
+	 */
+	public static function render_notes_box( \WP_Post $post ): void {
+		?>
+		<label for="creel-notes" class="screen-reader-text"><?php esc_html_e( 'Notes', 'creel' ); ?></label>
+		<textarea id="creel-notes" name="creel_notes" rows="6" class="large-text" aria-describedby="creel-notes-help"><?php echo esc_textarea( Catches::get( $post->ID )->notes ); ?></textarea>
+		<p id="creel-notes-help" class="description"><?php esc_html_e( 'Shown on the catch\'s page. A blank line starts a new paragraph, and a web address becomes a link.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Private note box: the angler's own note, never shown on the site.
+	 *
+	 * @param \WP_Post $post The catch.
+	 */
+	public static function render_private_note_box( \WP_Post $post ): void {
+		?>
+		<label for="creel-private-note" class="screen-reader-text"><?php esc_html_e( 'Private note', 'creel' ); ?></label>
+		<textarea id="creel-private-note" name="creel_private_note" rows="3" class="large-text" aria-describedby="creel-private-note-help"><?php echo esc_textarea( Catches::private_note( $post->ID ) ); ?></textarea>
+		<p id="creel-private-note-help" class="description"><?php esc_html_e( 'Only for you: it\'s seen here and nowhere on the site.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
 	 * Declares the When box's fields to the data layer as the form is sent, before WordPress saves
 	 * the catch. Hooked to load-post.php, which runs before wp-admin/post.php handles the form.
 	 */
@@ -115,15 +252,55 @@ final class Catch_Edit_Screen {
 
 		$changes = array();
 		foreach ( self::FIELDS as $field => $form_field ) {
+			if ( isset( $_POST[ $form_field ] ) ) {
+				$changes[ $field ] = sanitize_text_field( wp_unslash( $_POST[ $form_field ] ) );
+			}
+		}
+
+		// Notes are plain text, kept as typed and escaped wherever they're shown.
+		foreach ( array(
+			'notes'        => 'creel_notes',
+			'private_note' => 'creel_private_note',
+		) as $field => $form_field ) {
+			if ( isset( $_POST[ $form_field ] ) ) {
+				$changes[ $field ] = wp_unslash( $_POST[ $form_field ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Plain text, escaped wherever it's shown.
+			}
+		}
+
+		// The form always holds the Featured tick, so a tick that isn't sent was taken off.
+		$changes['featured'] = isset( $_POST['creel_featured'] );
+
+		$stored = Catches::get( $catch_id );
+
+		if ( isset( $_POST['post_title'] ) ) {
+			$changes += self::title_change( sanitize_text_field( wp_unslash( $_POST['post_title'] ) ), $stored );
+		}
+
+		// Sizes are typed in the site's unit system. One left as the form showed it keeps its stored
+		// value exactly, so saving a catch never rounds its sizes.
+		$units = Settings::units();
+		foreach ( self::SIZE_FIELDS as $field => $form_field ) {
 			if ( ! isset( $_POST[ $form_field ] ) ) {
 				continue;
 			}
-			$value = sanitize_text_field( wp_unslash( $_POST[ $form_field ] ) );
-			// A field the browser sent malformed keeps its stored value.
-			if ( true === Catches::validate( array( $field => $value ) ) ) {
-				$changes[ $field ] = $value;
+			$typed = str_replace( ',', '.', sanitize_text_field( wp_unslash( $_POST[ $form_field ] ) ) );
+			$shown = 'length_cm' === $field ? Units::length_for_input( $stored->length_cm, $units ) : Units::weight_for_input( $stored->weight_kg, $units );
+			if ( $typed === $shown ) {
+				continue;
 			}
+			if ( '' === $typed || ! is_numeric( $typed ) ) {
+				$changes[ $field ] = '' === $typed ? null : $typed;
+				continue;
+			}
+			$changes[ $field ] = 'length_cm' === $field ? Units::length_to_cm( (float) $typed, $units ) : Units::weight_to_kg( (float) $typed, $units );
 		}
+
+		// A field the browser sent malformed keeps its stored value.
+		$changes = array_filter(
+			$changes,
+			static fn( mixed $value, string $field ): bool => true === Catches::validate( array( $field => $value ) ),
+			ARRAY_FILTER_USE_BOTH
+		);
 
 		Catches::declare_changes( $catch_id, $changes );
 	}

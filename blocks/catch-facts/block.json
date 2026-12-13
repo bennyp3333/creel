@@ -4,7 +4,7 @@
 	"name": "creel/catch-facts",
 	"title": "Catch facts",
 	"category": "widgets",
-	"description": "The species, date and time of the catch shown on the page.",
+	"description": "The species, size, kept or released, date and time of the catch shown on the page.",
 	"keywords": [ "fishing", "catch", "species" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId", "postType" ],

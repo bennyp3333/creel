@@ -33,12 +33,28 @@ final class Plugin {
 		add_action( 'load-post.php', array( Catch_Edit_Screen::class, 'declare_form_changes' ) );
 		add_filter( 'redirect_post_location', array( Catch_Edit_Screen::class, 'flag_refused_publish' ), 10, 2 );
 		add_action( 'admin_notices', array( Catch_Edit_Screen::class, 'render_notices' ) );
+		add_action( 'post_submitbox_misc_actions', array( Catch_Edit_Screen::class, 'render_featured_tick' ) );
+		add_filter( 'enter_title_here', array( Catch_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
+		add_action( 'edit_form_after_title', array( Catch_Edit_Screen::class, 'render_title_help' ) );
+
+		// The catch list.
+		add_filter( 'post_row_actions', array( Catch_List_Screen::class, 'add_row_actions' ), 10, 2 );
+		add_filter( 'display_post_states', array( Catch_List_Screen::class, 'add_states' ), 10, 2 );
+		add_action( 'admin_post_' . Catch_List_Screen::FEATURE, array( Catch_List_Screen::class, 'set_featured' ) );
+		add_action( 'wp_ajax_inline-save', array( Catch_List_Screen::class, 'declare_quick_edit' ), 0 );
 
 		// Public pages: blocks, and the layouts made from them.
 		add_action( 'init', array( Blocks::class, 'register' ) );
 		add_filter( 'rest_request_before_callbacks', array( Blocks::class, 'note_preview_start' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( Blocks::class, 'note_preview_end' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );
+		add_filter( 'the_content', array( Plain_Text::class, 'catch_content' ), 0 );
+
+		// Settings › creel.
+		add_action( 'admin_menu', array( Settings::class, 'add_page' ) );
+		add_action( 'admin_init', array( Settings::class, 'register' ) );
+		add_action( 'update_option_' . Settings::OPTION, array( Settings::class, 'after_change' ), 10, 2 );
+		add_action( 'add_option_' . Settings::OPTION, array( Settings::class, 'after_first_save' ), 10, 2 );
 
 		add_action( 'admin_notices', array( new Admin_Notices( CREEL_DIR ), 'render' ) );
 	}

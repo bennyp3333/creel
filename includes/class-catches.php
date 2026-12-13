@@ -35,15 +35,25 @@ final class Catches {
 	 * Where each field is stored: post meta keys, hidden from WordPress's Custom Fields box.
 	 */
 	private const META_KEYS = array(
-		'local_date' => '_creel_local_date',
-		'local_time' => '_creel_local_time',
-		'utc_offset' => '_creel_utc_offset',
+		'local_date'       => '_creel_local_date',
+		'local_time'       => '_creel_local_time',
+		'utc_offset'       => '_creel_utc_offset',
+		'length_cm'        => '_creel_length_cm',
+		'weight_kg'        => '_creel_weight_kg',
+		'kept_or_released' => '_creel_kept_or_released',
+		'private_note'     => '_creel_private_note',
+		'featured'         => '_creel_featured',
 	);
 
 	/**
 	 * Where a catch's time zone is stored: the site's, taken when the catch is first dated.
 	 */
 	private const TIME_ZONE_KEY = '_creel_time_zone';
+
+	/**
+	 * Where a catch notes that its title was given, rather than made from its species and size.
+	 */
+	private const TITLE_GIVEN_KEY = '_creel_title_given';
 
 	/**
 	 * Changes declared for saves that WordPress is about to make, by catch ID (0 for a new catch).
@@ -115,8 +125,10 @@ final class Catches {
 		);
 
 		// The meta is registered so WordPress knows the catch's facts (ADR 0001), and kept out of its
-		// REST meta: only this class reads and writes it, and Catch_Rest's fields carry it.
-		foreach ( array( ...array_values( self::META_KEYS ), self::TIME_ZONE_KEY ) as $meta_key ) {
+		// REST meta: only this class reads and writes it, and Catch_Rest's fields carry it, the
+		// private note only for editing. WordPress refuses direct writes to these protected keys
+		// (XML-RPC's custom fields, for one), so every change goes through this class.
+		foreach ( array( ...array_values( self::META_KEYS ), self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY ) as $meta_key ) {
 			register_post_meta(
 				self::POST_TYPE,
 				$meta_key,
@@ -229,12 +241,42 @@ final class Catches {
 		}
 
 		return new Catch_Fields(
-			is_array( $species ) ? reset( $species ) : null,
-			$local_date,
-			$local_time,
-			$utc_offset,
-			'' !== $given,
-			$time_zone
+			species: is_array( $species ) ? reset( $species ) : null,
+			local_date: $local_date,
+			local_time: $local_time,
+			utc_offset: $utc_offset,
+			utc_offset_given: '' !== $given,
+			time_zone: $time_zone,
+			length_cm: self::stored_size( $catch_id, 'length_cm' ),
+			weight_kg: self::stored_size( $catch_id, 'weight_kg' ),
+			kept_or_released: (string) get_post_meta( $catch_id, self::META_KEYS['kept_or_released'], true ),
+			title: (string) get_post_field( 'post_title', $catch_id, 'raw' ),
+			title_given: '1' === get_post_meta( $catch_id, self::TITLE_GIVEN_KEY, true ),
+			notes: (string) get_post_field( 'post_content', $catch_id, 'raw' ),
+			featured: '1' === get_post_meta( $catch_id, self::META_KEYS['featured'], true ),
+		);
+	}
+
+	/**
+	 * A catch's private note: the angler's own, seen only in wp-admin. It's kept out of get(), which
+	 * public pages read, so no page can show it by mistake.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return string The note, or '' if there's none.
+	 */
+	public static function private_note( int $catch_id ): string {
+		return self::POST_TYPE === get_post_type( $catch_id ) ? (string) get_post_meta( $catch_id, self::META_KEYS['private_note'], true ) : '';
+	}
+
+	/**
+	 * What became of a fish, as a catch records it: its stored value, and how it's shown.
+	 *
+	 * @return array<string, string> Labels by value. A catch with neither wasn't recorded.
+	 */
+	public static function kept_or_released_choices(): array {
+		return array(
+			'released' => __( 'Released', 'creel' ),
+			'kept'     => __( 'Kept', 'creel' ),
 		);
 	}
 
@@ -251,6 +293,13 @@ final class Catches {
 				'local_date' => self::is_date( $value ) ? '' : __( 'A catch\'s date must be a real date written as YYYY-MM-DD, or empty.', 'creel' ),
 				'local_time' => self::is_time( $value ) ? '' : __( 'A catch\'s time of day must be written as HH:MM on a 24-hour clock, or empty.', 'creel' ),
 				'utc_offset' => self::is_offset( $value ) ? '' : __( 'A catch\'s UTC offset must be written as +HH:MM or -HH:MM, from -12:00 to +14:00, or empty.', 'creel' ),
+				'length_cm'  => self::is_size( $value ) ? '' : __( 'A catch\'s length must be a number of centimetres above 0 and up to 1000, or empty.', 'creel' ),
+				'weight_kg'  => self::is_size( $value ) ? '' : __( 'A catch\'s weight must be a number of kilograms above 0 and up to 1000, or empty.', 'creel' ),
+				'kept_or_released' => '' === $value || isset( self::kept_or_released_choices()[ $value ] ) ? '' : __( 'Whether a catch was kept or released must be kept, released, or empty if it wasn\'t recorded.', 'creel' ),
+				'title'      => is_string( $value ) ? '' : __( 'A catch\'s title must be text, or empty to make it from the species and size.', 'creel' ),
+				'notes'      => is_string( $value ) ? '' : __( 'A catch\'s notes must be text.', 'creel' ),
+				'private_note' => is_string( $value ) ? '' : __( 'A catch\'s private note must be text.', 'creel' ),
+				'featured'   => is_bool( $value ) ? '' : __( 'Whether a catch is featured must be true or false.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default      => sprintf( __( 'Catches have no field called %s.', 'creel' ), $field ),
 			};
@@ -358,6 +407,13 @@ final class Catches {
 			$data['post_status'] = 'draft';
 		}
 
+		$data['post_title'] = wp_slash( $fields['title_given'] ? $fields['title'] : self::made_title( $fields ) );
+
+		// The public notes are the post's content, as plain text, so WordPress search finds them.
+		if ( array_key_exists( 'notes', $changes ) ) {
+			$data['post_content'] = wp_slash( self::clean_text( $changes['notes'] ) );
+		}
+
 		if ( '' !== $fields['local_date'] ) {
 			$moment                = self::moment( $fields );
 			$data['post_date']     = $moment->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
@@ -392,10 +448,19 @@ final class Catches {
 			if ( ! array_key_exists( $field, $changes ) ) {
 				continue;
 			}
-			if ( '' === $changes[ $field ] ) {
+			$value = self::meta_value( $field, $changes[ $field ] );
+			if ( '' === $value ) {
 				delete_post_meta( $catch_id, $meta_key );
 			} else {
-				update_post_meta( $catch_id, $meta_key, $changes[ $field ] );
+				update_post_meta( $catch_id, $meta_key, wp_slash( $value ) );
+			}
+		}
+
+		if ( array_key_exists( 'title', $changes ) ) {
+			if ( '' !== trim( $changes['title'] ) ) {
+				update_post_meta( $catch_id, self::TITLE_GIVEN_KEY, '1' );
+			} else {
+				delete_post_meta( $catch_id, self::TITLE_GIVEN_KEY );
 			}
 		}
 
@@ -407,6 +472,41 @@ final class Catches {
 		if ( '' !== (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true )
 			&& '' === (string) get_post_meta( $catch_id, self::TIME_ZONE_KEY, true ) ) {
 			update_post_meta( $catch_id, self::TIME_ZONE_KEY, wp_timezone_string() );
+		}
+	}
+
+	/**
+	 * Makes again the titles that were made from species and size, such as after the site's unit
+	 * system changes. Given titles stay. Only the titles change, so the catches' modified dates and
+	 * save hooks are left alone.
+	 */
+	public static function remake_titles(): void {
+		global $wpdb;
+
+		$catch_ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => 'any',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Run only when the unit system changes.
+				'meta_query'     => array(
+					array(
+						'key'     => self::TITLE_GIVEN_KEY,
+						'compare' => 'NOT EXISTS',
+					),
+				),
+			)
+		);
+
+		foreach ( $catch_ids as $catch_id ) {
+			$title = self::made_title( self::fields_after( $catch_id, array() ) );
+			if ( get_post_field( 'post_title', $catch_id, 'raw' ) !== $title ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Only the title changes; the cache is cleared next.
+				$wpdb->update( $wpdb->posts, array( 'post_title' => $title ), array( 'ID' => $catch_id ) );
+				clean_post_cache( $catch_id );
+			}
 		}
 	}
 
@@ -451,24 +551,125 @@ final class Catches {
 	 *
 	 * @param int                  $catch_id The catch's ID, or 0 for a new catch.
 	 * @param array<string, mixed> $changes  The fields that change.
-	 * @return array{species_slug: string, local_date: string, local_time: string, utc_offset: string, time_zone: string}
-	 *         The offset is the one given for the catch, or '' to take it from the time zone.
+	 * @return array{species_slug: string, species_name: string, local_date: string, local_time: string, utc_offset: string, time_zone: string, length_cm: float|null, weight_kg: float|null, title: string, title_given: bool}
+	 *         The offset is the one given for the catch, or '' to take it from the time zone. The
+	 *         title is the one given, if title_given says it was.
 	 */
 	private static function fields_after( int $catch_id, array $changes ): array {
 		$stored = $catch_id ? self::get( $catch_id ) : null;
 
-		$species_slug = $stored && $stored->species ? $stored->species->slug : '';
+		$species = array(
+			'slug' => $stored?->species ? $stored->species->slug : '',
+			'name' => $stored?->species ? $stored->species->name : '',
+		);
 		if ( array_key_exists( 'species', $changes ) ) {
-			$species_slug = self::species_slug( $changes['species'] );
+			$species = self::species_given( $changes['species'] );
 		}
 
 		return array(
-			'species_slug' => $species_slug,
+			'species_slug' => $species['slug'],
+			'species_name' => $species['name'],
 			'local_date'   => (string) ( $changes['local_date'] ?? $stored?->local_date ?? '' ),
 			'local_time'   => (string) ( $changes['local_time'] ?? $stored?->local_time ?? '' ),
 			'utc_offset'   => (string) ( $changes['utc_offset'] ?? ( $stored?->utc_offset_given ? $stored->utc_offset : '' ) ),
 			'time_zone'    => $stored ? $stored->time_zone : wp_timezone_string(),
+			'length_cm'    => array_key_exists( 'length_cm', $changes ) ? self::size_or_none( $changes['length_cm'] ) : $stored?->length_cm,
+			'weight_kg'    => array_key_exists( 'weight_kg', $changes ) ? self::size_or_none( $changes['weight_kg'] ) : $stored?->weight_kg,
+			'title'        => array_key_exists( 'title', $changes ) ? trim( $changes['title'] ) : (string) $stored?->title,
+			'title_given'  => array_key_exists( 'title', $changes ) ? '' !== trim( $changes['title'] ) : (bool) $stored?->title_given,
 		);
+	}
+
+	/**
+	 * Text as a catch keeps it: as typed, with one kind of line break and nothing that isn't UTF-8.
+	 * It's escaped wherever it's shown.
+	 *
+	 * @param string $text The text given.
+	 */
+	private static function clean_text( string $text ): string {
+		return wp_check_invalid_utf8( str_replace( array( "\r\n", "\r" ), "\n", $text ), true );
+	}
+
+	/**
+	 * A length or weight as it's given, or null for none.
+	 *
+	 * @param mixed $size The size given, already validated.
+	 */
+	private static function size_or_none( mixed $size ): ?float {
+		return null === $size || '' === $size ? null : (float) $size;
+	}
+
+	/**
+	 * The title made from a catch's species and size, such as "Smallmouth Bass · 17.25 in". The size
+	 * is its length, or its weight if it wasn't measured, in the site's unit system.
+	 *
+	 * @param array{species_name: string, length_cm: float|null, weight_kg: float|null} $fields The catch's fields.
+	 */
+	private static function made_title( array $fields ): string {
+		$units = Settings::units();
+		$size  = '';
+		if ( null !== $fields['length_cm'] ) {
+			$size = Units::length( $fields['length_cm'], $units );
+		} elseif ( null !== $fields['weight_kg'] ) {
+			$size = Units::weight( $fields['weight_kg'], $units );
+		}
+
+		if ( '' === $fields['species_name'] || '' === $size ) {
+			return '' !== $fields['species_name'] ? $fields['species_name'] : $size;
+		}
+
+		/* translators: 1: a species, such as Smallmouth Bass. 2: the fish's size, such as 17.25 in. */
+		return sprintf( __( '%1$s · %2$s', 'creel' ), $fields['species_name'], $size );
+	}
+
+	/**
+	 * A field's value as it's stored in meta: text, or '' to remove it.
+	 *
+	 * @param string $field The field.
+	 * @param mixed  $value The value it's given, already validated.
+	 */
+	private static function meta_value( string $field, mixed $value ): string {
+		if ( in_array( $field, array( 'length_cm', 'weight_kg' ), true ) ) {
+			// Sizes keep four decimals: enough for a length or weight typed in either system to come back as typed.
+			return null === $value || '' === $value ? '' : rtrim( rtrim( number_format( (float) $value, 4, '.', '' ), '0' ), '.' );
+		}
+
+		if ( 'private_note' === $field ) {
+			return self::clean_text( $value );
+		}
+		if ( 'featured' === $field ) {
+			return $value ? '1' : '';
+		}
+
+		return (string) $value;
+	}
+
+	/**
+	 * A stored length or weight.
+	 *
+	 * @param int    $catch_id The catch's ID.
+	 * @param string $field    length_cm or weight_kg.
+	 * @return float|null The size, or null if there's none.
+	 */
+	private static function stored_size( int $catch_id, string $field ): ?float {
+		$stored = (string) get_post_meta( $catch_id, self::META_KEYS[ $field ], true );
+
+		return '' === $stored ? null : (float) $stored;
+	}
+
+	/**
+	 * Whether a value can be a length in centimetres or a weight in kilograms: a number above 0 and up
+	 * to 1000, or '' or null for none.
+	 *
+	 * @param mixed $value The value.
+	 */
+	private static function is_size( mixed $value ): bool {
+		if ( null === $value || '' === $value ) {
+			return true;
+		}
+
+		return ( is_int( $value ) || is_float( $value ) || ( is_string( $value ) && is_numeric( $value ) ) )
+			&& (float) $value > 0 && (float) $value <= 1000;
 	}
 
 	/**
@@ -556,22 +757,37 @@ final class Catches {
 	}
 
 	/**
-	 * The address slug of the species a catch is given: an existing species' slug, or the slug a new
-	 * species of that name will get.
+	 * The species a catch is given, by its address slug and name: an existing species', or those a
+	 * new species of that name will get.
 	 *
 	 * @param int|string|null $species A species' term ID or name, or null for none.
+	 * @return array{slug: string, name: string} Both '' for none.
 	 */
-	private static function species_slug( int|string|null $species ): string {
+	private static function species_given( int|string|null $species ): array {
+		$none = array(
+			'slug' => '',
+			'name' => '',
+		);
 		if ( ! $species ) {
-			return '';
+			return $none;
 		}
 
 		$existing = term_exists( $species, self::SPECIES );
 		if ( is_array( $existing ) ) {
-			return get_term( (int) $existing['term_id'], self::SPECIES )->slug;
+			$term = get_term( (int) $existing['term_id'], self::SPECIES );
+
+			return array(
+				'slug' => $term->slug,
+				'name' => $term->name,
+			);
 		}
 
-		return is_string( $species ) ? sanitize_title( $species ) : '';
+		return is_string( $species )
+			? array(
+				'slug' => sanitize_title( $species ),
+				'name' => trim( $species ),
+			)
+			: $none;
 	}
 
 	/**

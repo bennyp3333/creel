@@ -1,6 +1,7 @@
 <?php
 /**
- * Renders the Catch facts block: the species, date and time of the catch whose page it's on.
+ * Renders the Catch facts block: the species, size, whether it was released or kept, and the date
+ * and time of the catch whose page it's on.
  *
  * The date and time are shown as the clock read where the fish was caught, wherever the visitor or
  * the site is.
@@ -23,6 +24,12 @@ if ( ! $creel_catch && Creel\Blocks::is_editor_preview() ) {
 		<dl>
 			<dt><?php esc_html_e( 'Species', 'creel' ); ?></dt>
 			<dd><?php esc_html_e( 'The species of the catch', 'creel' ); ?></dd>
+			<dt><?php esc_html_e( 'Length', 'creel' ); ?></dt>
+			<dd><?php esc_html_e( 'Its length, if measured', 'creel' ); ?></dd>
+			<dt><?php esc_html_e( 'Weight', 'creel' ); ?></dt>
+			<dd><?php esc_html_e( 'Its weight, if weighed', 'creel' ); ?></dd>
+			<dt><?php esc_html_e( 'Kept or released', 'creel' ); ?></dt>
+			<dd><?php esc_html_e( 'Released or Kept, if recorded', 'creel' ); ?></dd>
 			<dt><?php esc_html_e( 'Date', 'creel' ); ?></dt>
 			<dd><?php esc_html_e( 'The day it was caught', 'creel' ); ?></dd>
 			<dt><?php esc_html_e( 'Time', 'creel' ); ?></dt>
@@ -39,12 +46,28 @@ if ( ! $creel_catch || ( ! $creel_catch->species && '' === $creel_catch->local_d
 
 // The stored date and time are already that clock's, so they're formatted without conversion.
 $creel_as_stored = new DateTimeZone( 'UTC' );
+$creel_units     = Creel\Settings::units();
 ?>
 <div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 	<dl>
 		<?php if ( $creel_catch->species ) : ?>
 			<dt><?php esc_html_e( 'Species', 'creel' ); ?></dt>
 			<dd><?php echo esc_html( $creel_catch->species->name ); ?></dd>
+		<?php endif; ?>
+
+		<?php if ( null !== $creel_catch->length_cm ) : ?>
+			<dt><?php esc_html_e( 'Length', 'creel' ); ?></dt>
+			<dd><?php echo esc_html( Creel\Units::length( $creel_catch->length_cm, $creel_units ) ); ?></dd>
+		<?php endif; ?>
+
+		<?php if ( null !== $creel_catch->weight_kg ) : ?>
+			<dt><?php esc_html_e( 'Weight', 'creel' ); ?></dt>
+			<dd><?php echo esc_html( Creel\Units::weight( $creel_catch->weight_kg, $creel_units ) ); ?></dd>
+		<?php endif; ?>
+
+		<?php if ( '' !== $creel_catch->kept_or_released ) : ?>
+			<dt><?php esc_html_e( 'Kept or released', 'creel' ); ?></dt>
+			<dd><?php echo esc_html( Creel\Catches::kept_or_released_choices()[ $creel_catch->kept_or_released ] ?? '' ); ?></dd>
 		<?php endif; ?>
 
 		<?php if ( '' !== $creel_catch->local_date ) : ?>

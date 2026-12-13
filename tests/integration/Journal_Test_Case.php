@@ -64,10 +64,10 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * The form is the edit screen's own: its meta boxes are drawn, and every field they hold is
 	 * sent with its value, as typed over by the user.
 	 *
-	 * @param int                   $catch_id The catch's ID.
-	 * @param array<string, string> $typed    What the user types or picks, by field name, such as
-	 *                                        creel_local_date or tax_input[creel_species].
-	 * @param string                $button   The button pressed: publish (Publish) or save (Save Draft).
+	 * @param int                    $catch_id The catch's ID.
+	 * @param array<string, ?string> $typed    What the user types or picks, by field name, such as
+	 *                                         creel_local_date or tax_input[creel_species]. Null unticks a box.
+	 * @param string                 $button   The button pressed: publish (Publish) or save (Save Draft).
 	 * @return string The notices on the edit screen WordPress returns to.
 	 */
 	protected function submit_catch_form( int $catch_id, array $typed, string $button = 'publish' ): string {
@@ -82,10 +82,13 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 				'post_ID'              => (string) $catch_id,
 				'post_type'            => Catches::POST_TYPE,
 				'original_post_status' => (string) get_post_status( $catch_id ),
+				'post_title'           => get_post( $catch_id )->post_title,
 			),
 			$typed,
 			array( $button => 'Pressed' )
 		);
+		// A box the user unticks isn't sent at all.
+		$form  = array_filter( $form, static fn( ?string $value ): bool => null !== $value );
 		$query = implode(
 			'&',
 			array_map(
@@ -120,6 +123,60 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		do_action( 'admin_notices' );
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Changes a catch with the catch list's Quick Edit as the signed-in user and presses Update, as
+	 * wp-admin's script sends it to admin-ajax.php.
+	 *
+	 * @param int                   $catch_id The catch's ID.
+	 * @param array<string, string> $typed    What the user types over, by field name, such as post_title.
+	 */
+	protected function quick_edit_catch( int $catch_id, array $typed ): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+
+		$catch    = get_post( $catch_id );
+		$_POST    = wp_slash(
+			array_merge(
+				array(
+					'action'        => 'inline-save',
+					'_inline_edit'  => wp_create_nonce( 'inlineeditnonce' ),
+					'post_ID'       => (string) $catch_id,
+					'post_type'     => $catch->post_type,
+					'screen'        => 'edit-' . $catch->post_type,
+					'post_view'     => 'list',
+					// The Quick Edit fields, filled in as the list shows the catch.
+					'post_title'    => $catch->post_title,
+					'post_name'     => $catch->post_name,
+					'post_password' => '',
+					'_status'       => $catch->post_status,
+					'aa'            => mysql2date( 'Y', $catch->post_date ),
+					'mm'            => mysql2date( 'm', $catch->post_date ),
+					'jj'            => mysql2date( 'd', $catch->post_date ),
+					'hh'            => mysql2date( 'H', $catch->post_date ),
+					'mn'            => mysql2date( 'i', $catch->post_date ),
+					'ss'            => mysql2date( 's', $catch->post_date ),
+					'tax_input'     => array( Catches::SPECIES => implode( ',', wp_get_object_terms( $catch_id, Catches::SPECIES, array( 'fields' => 'names' ) ) ) ),
+				),
+				$typed
+			)
+		);
+		$_REQUEST = $_POST;
+
+		// What wp-admin/admin-ajax.php does with the request. WordPress's handler ends with wp_die().
+		add_action( 'wp_ajax_inline-save', 'wp_ajax_inline_save', 1 );
+		ob_start();
+		try {
+			do_action( 'wp_ajax_inline-save' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
+			$this->fail( 'Quick Edit should end the request.' );
+		} catch ( WPDieException $end ) {
+			$this->assertSame( '', $end->getMessage(), 'Quick Edit should save the catch.' );
+		} finally {
+			ob_end_clean();
+			$_POST    = array();
+			$_REQUEST = array();
+		}
 	}
 
 	/**
@@ -188,6 +245,37 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		}
 
 		return $fields;
+	}
+
+	/**
+	 * One of creel's sections on a page, such as its Catch facts.
+	 *
+	 * @param string $block The section block's name without creel/, such as catch-facts.
+	 * @param string $html  The page.
+	 * @return string The section's HTML.
+	 */
+	protected function section( string $block, string $html ): string {
+		$found = preg_match( '#<div[^>]*class="[^"]*wp-block-creel-' . preg_quote( $block, '#' ) . '\b.*?</div>#s', $html, $section );
+		$this->assertSame( 1, $found, "The page should have a {$block} section." );
+
+		return $section[0];
+	}
+
+	/**
+	 * Requests one of the site's RSS feeds, as a feed reader does.
+	 *
+	 * @param string $url The feed's full address.
+	 * @return string The feed's XML.
+	 */
+	protected function request_feed( string $url ): string {
+		$this->go_to( $url );
+		$this->assertTrue( is_feed(), "{$url} should be a feed." );
+
+		ob_start();
+		// As WordPress's own feed tests do: the feed sends HTTP headers, which a test can't.
+		@require ABSPATH . WPINC . '/feed-rss2.php'; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Headers only.
+
+		return (string) ob_get_clean();
 	}
 
 	/**

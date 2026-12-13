@@ -17,8 +17,8 @@ final class Lifecycle {
 
 	/**
 	 * Runs when creel is activated. Refuses multisite's network activation, because creel is
-	 * one journal per site. Otherwise gives Administrators and Editors creel's permissions and
-	 * registers creel's addresses.
+	 * one journal per site. Otherwise gives Administrators and Editors creel's permissions, gives a
+	 * fresh install its starting settings and registers creel's addresses.
 	 *
 	 * @param bool $network_wide Whether creel is being activated for a whole multisite network.
 	 */
@@ -32,6 +32,7 @@ final class Lifecycle {
 		}
 
 		Permissions::grant();
+		Settings::seed();
 
 		// WordPress activates a plugin after init has run, so creel's types aren't registered yet.
 		if ( ! post_type_exists( Catches::POST_TYPE ) ) {

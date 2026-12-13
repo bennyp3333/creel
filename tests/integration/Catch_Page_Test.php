@@ -21,19 +21,14 @@ final class Catch_Page_Test extends Journal_Test_Case {
 				'local_date' => '2026-06-14',
 				'local_time' => '07:10',
 				'utc_offset' => '-05:00',
-			)
-		);
-		wp_update_post(
-			array(
-				'ID'         => $catch_id,
-				'post_title' => 'First smallie of the year',
+				'title'      => 'First smallie of the year',
 			)
 		);
 
 		$page = $this->request_page( get_permalink( $catch_id ) );
 
 		$this->assertMatchesRegularExpression( '#<h1[^>]*wp-block-post-title[^>]*>First smallie of the year</h1>#', $page['html'] );
-		$facts = $this->catch_facts( $page['html'] );
+		$facts = $this->section( 'catch-facts', $page['html'] );
 		$this->assertStringContainsString( 'Smallmouth Bass', $facts );
 		$this->assertStringContainsString( 'June 14, 2026', $facts );
 		$this->assertStringContainsString( '7:10 am', $facts );
@@ -47,10 +42,31 @@ final class Catch_Page_Test extends Journal_Test_Case {
 			)
 		);
 
-		$facts = $this->catch_facts( $this->request_page( get_permalink( $catch_id ) )['html'] );
+		$facts = $this->section( 'catch-facts', $this->request_page( get_permalink( $catch_id ) )['html'] );
 
 		$this->assertStringContainsString( 'Bluegill', $facts );
 		$this->assertStringNotContainsString( 'Time', $facts );
+	}
+
+	public function test_catch_facts_say_whether_the_fish_was_released_or_kept(): void {
+		$this->sign_in_as( 'editor' );
+		$released     = $this->publish_catch(
+			array(
+				'species'    => 'Muskellunge',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$not_recorded = $this->publish_catch(
+			array(
+				'species'    => 'Muskellunge',
+				'local_date' => '2026-06-14',
+			)
+		);
+
+		$this->submit_catch_form( $released, array( 'creel_kept_or_released' => 'released' ), 'save' );
+
+		$this->assertStringContainsString( 'Released', $this->section( 'catch-facts', $this->request_page( get_permalink( $released ) )['html'] ) );
+		$this->assertStringNotContainsString( 'Kept or released', $this->section( 'catch-facts', $this->request_page( get_permalink( $not_recorded ) )['html'] ) );
 	}
 
 	public function test_catch_facts_print_nothing_outside_a_catch(): void {
@@ -118,17 +134,6 @@ final class Catch_Page_Test extends Journal_Test_Case {
 
 		$reset = $this->request_page( get_permalink( $catch_id ) )['html'];
 		$this->assertStringNotContainsString( 'My own catch page', $reset );
-		$this->catch_facts( $reset );
-	}
-
-	/**
-	 * The Catch facts section of a page.
-	 *
-	 * @param string $html The page.
-	 */
-	private function catch_facts( string $html ): string {
-		$this->assertSame( 1, preg_match( '#<div[^>]*class="[^"]*wp-block-creel-catch-facts.*?</div>#s', $html, $section ), 'The page should have a Catch facts section.' );
-
-		return $section[0];
+		$this->section( 'catch-facts', $reset );
 	}
 }

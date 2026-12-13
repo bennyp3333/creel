@@ -4,7 +4,7 @@ Last verified: 2026-12-13
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
 
-**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), and catches with a species and a date that get their own page (#38). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
+**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), and catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
 
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
@@ -20,21 +20,30 @@ creel.php              main plugin file: header, CREEL_FILE/CREEL_DIR, autoloade
 includes/              PHP classes in the Creel namespace, one per file
   autoload.php           maps Creel\Foo_Bar to class-foo-bar.php (sub-namespaces to lower-case folders)
   class-plugin.php       Plugin::boot(): every add_action/add_filter lives here (only the activation hook stays in creel.php)
-  class-lifecycle.php    activation: refuses network activation ("one journal per site"), grants Permissions, registers the types and flushes addresses
+  class-lifecycle.php    activation: refuses network activation ("one journal per site"), grants Permissions, seeds Settings, registers the types and flushes addresses
   class-admin-notices.php  wp-admin notices: missing build/ (to activate_plugins users), classic theme (to switch_themes users)
   class-built-files.php  Built_Files::present(): build/ exists and isn't empty
   class-permissions.php  creel's four capabilities; grant() gives them to Administrators and Editors
   class-catches.php      the catch data layer: the post type, the species taxonomy, create/update/publish/get/validate, the publish rule,
-                         and the hooks that derive the WordPress date and address and write the meta (see "Saving a catch")
-  class-catch-fields.php   Catch_Fields, the read model Catches::get() returns (species term, local date and time, the offset in effect, whether it was given, time zone)
-  class-catch-edit-screen.php  the classic edit screen: no block editor, the "When" box, the refused-publish notice
-  class-catch-rest.php   the catch REST fields (local_date, local_time, utc_offset) and the publish check on REST saves
+                         and the hooks that derive the WordPress date, address, title and notes and write the meta (see "Saving a catch")
+  class-catch-fields.php   Catch_Fields, the read model Catches::get() returns (species term, local date and time, the offset in effect, whether it was given,
+                         time zone, length and weight in metric, kept or released, title and whether it was given, notes, featured; never the private note)
+  class-catch-edit-screen.php  the classic edit screen: no block editor; the When, Details, Notes and Private note boxes, the Featured tick, the refused-publish notice
+  class-catch-list-screen.php  the wp-admin catch list: the Feature / Stop featuring row action (through admin-post.php), the "Featured" state,
+                         and the title typed in Quick Edit (declared on wp_ajax_inline-save before WordPress's handler)
+  class-catch-rest.php   the catch REST fields (local_date, local_time, utc_offset, length_cm, weight_kg, kept_or_released, notes, featured,
+                         private_note in the edit context only) and the publish check on REST saves
+  class-settings.php     Settings › creel (Settings API, one `creel_settings` option): the unit system, seeded on activation from the site language
+  class-units.php        Units: imperial and metric display ("17.25 in", "3 lb 5 oz", "43.82 cm", "1.5 kg"), typed values to metric and back
+  class-plain-text.php   Plain_Text: notes to HTML (escaped, links made, brackets as entities, paragraphs); escapes catch content in the_content
+                         at priority 0, before embeds, blocks and shortcodes, for feeds and other outputs
   class-editors-only-posts-controller.php, class-editors-only-terms-controller.php   REST controllers that refuse reads to non-editors
   class-blocks.php       registers blocks/*; is_editor_preview() is true while the block-renderer route draws a creel block
   class-layouts.php      registers templates/*.html as Site Editor layouts (block themes only)
 blocks/                PHP-only blocks (block.json + render.php, no JavaScript), one folder each
-  catch-facts/           Catch facts: species, date and time; a placeholder in editor previews without a catch
-templates/             Site Editor layouts creel registers: single-creel_catch.html (title + Catch facts)
+  catch-facts/           Catch facts: species, length, weight, kept or released, date and time; a placeholder in editor previews without a catch
+  notes/                 Notes: the catch's public notes as paragraphs with links; nothing when there are none
+templates/             Site Editor layouts creel registers: single-creel_catch.html (title, Catch facts, Notes)
 src/                   JavaScript sources, built by @wordpress/scripts into build/ (index.js is an empty entry for now)
   test/sample.test.js    sample Vitest test (replace once there's a real JS module)
 tests/
@@ -42,9 +51,11 @@ tests/
   integration/           WordPress's PHPUnit test suite with a real database (composer test:integration); creel is loaded at muplugins_loaded
     bootstrap.php          sets /%postname%/ addresses and the creel-test-block theme, loads creel, then runs its activation
     Journal_Test_Case.php  base class: sign_in_as(), rest(), publish_catch(), submit_catch_form() (renders and posts the real edit form),
-                           request_page() (runs template-loader and returns status, redirect and HTML)
+                           request_page() (runs template-loader and returns status, redirect and HTML), request_feed(), section() (one creel block's HTML),
+                           quick_edit_catch() (sends the catch list's Quick Edit through admin-ajax's handler)
     Redirect_Exception.php thrown from wp_redirect so tests can read a redirect
-    Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access
+    Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access, sizes, titles, notes, featured
+    Settings_Test.php      Settings › creel: the unit system's default, the screen and what it accepts
     fixtures/themes/       a classic and a block theme (creel-test-block, with header and footer parts) for the theme and page tests
 bin/
   install-wp-tests.sh    downloads WordPress and its matching test library (sparse git checkout of wordpress-develop) and writes wp-tests-config.php
@@ -96,6 +107,8 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Owner profile**: a simple bio for the site. There's no multi-angler model. Decided 2026-12-12: it's a plain WordPress About page, and creel keeps no profile data.
 
 **Saving a catch (built 2026-12-13, #38):** everything goes through `Catches`. Screens and routes call `Catches::declare_changes()` before WordPress writes the post. Then `wp_insert_post_data` works out the WordPress date (the catch moment in the site's time zone, with an unknown time counting as noon at the water), the address (`<species>-<date>`, keeping a `-2` it already has) and the status (publish falls back to draft if the species or date is missing), and `save_post_creel_catch` writes the meta and the one species. A catch without its species and date keeps the address it had, so a title WordPress turns into a slug never sticks. An offset is stored only when one is given; otherwise it comes from the site's time zone, which is stored the first time the catch is dated, so a corrected date follows daylight saving and a later change to the site's time zone doesn't move old catches. On the edit screen, Publish pressed (or Update with the status left at Published) on a catch that ends up a draft brings back a notice saying what's missing. WordPress's old-slug redirects cover corrected addresses. Meta keys are `_creel_local_date`, `_creel_local_time`, `_creel_utc_offset` and `_creel_time_zone`, registered but kept out of REST meta, and nothing outside `Catches` touches them.
+
+**Catch details (built 2026-12-13, #39):** length and weight are typed and shown in the site's unit system (Settings › creel, Imperial when the site language is US English at activation, Metric otherwise) and stored in metric as text with up to 4 decimals (`_creel_length_cm`, `_creel_weight_kg`). The edit screen declares a size only when the typed value differs from the one it showed, so saving a form untouched never rounds a stored size. Kept or released is `_creel_kept_or_released` (`released`, `kept`, or absent for not recorded). The title is made from the species and size (`Smallmouth Bass · 17.25 in`; the weight when there's no length) and remade whenever they change; a title the angler types is kept, flagged by `_creel_title_given`, and emptying it brings the made one back. The edit screen and the catch list's Quick Edit count the title as typed only when it differs from the stored one (`Catch_Edit_Screen::title_change()`). Switching the unit system remakes every made title (`Catches::remake_titles()`), on the settings' first save (an `add_option`) as well as later ones. Public notes are plain text in post_content, so WordPress search finds them; they're stored as typed and escaped on every output (`Plain_Text`), so any new place that prints a catch's content must go through it. The private note is `_creel_private_note`, read only through `Catches::private_note()` and shown in REST only in the edit context. Like all catch meta it has no `auth_callback`, so WordPress refuses direct writes to it (XML-RPC's custom fields, for one) and every change goes through `Catches`. Featured is `_creel_featured`, set from the edit screen's Publish box or the catch list.
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
@@ -227,8 +240,9 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): `/to-spec` posted the first-release spec as issue #36 ("Spec: creel's first release", `ready-for-agent`). Its test seams: a journal seam (PHP integration tests in CI that build a journal and check every public output, including a leak check), PC unit tests for the pure modules (privacy rules, photo import's grouping rule and metadata reader, the uploader, species search), Playwright browser tests, and install-script runs. It settles three small gaps as defaults (see its Further Notes).
 - Done (2026-12-13): `/to-tickets` split #36 into 41 build tickets, #37 to #77, each a sub-issue of #36 labelled `ready-for-agent`, linked with GitHub's native blocked-by dependencies. They're posted in dependency order with the photo import path first (the owner's choice), so the first unblocked ticket in number order is the next to build. #37 (plugin skeleton, build and CI) blocks everything. Every ticket after the leak check (#42) extends that test for any new public output.
 - Done (2026-12-13): #37, plugin skeleton, build and CI. creel activates on the Local site and shows only its two notices. Code checks, unit tests, integration tests on the three set-ups (plus WordPress nightly, allowed to fail), the zip build and Plugin Check run in GitHub Actions.
-- Done (2026-12-13): #38, a catch with a species and a date gets its own page (committed to `main`).
-- Next: `/implement 39` (#40 is also unblocked), then one ticket per session, clearing between tickets.
+- Done (2026-12-13): #38, a catch with a species and a date gets its own page (pushed, CI green, closed).
+- Done (2026-12-13): #39, catch details: sizes, units, kept or released, titles, notes and featured (committed to `main`).
+- Next: `/implement 40`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
@@ -247,4 +261,6 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - **Page tests need `wp_using_themes` filtered true;** otherwise `template-loader.php` prints nothing. `request_page()` does it.
 - **The Site Editor's Reset (WordPress 7.0)** loads the layout with `GET /wp/v2/templates/<id>?source=plugin` and saves that content over the customised copy; it doesn't delete it. The test copies that.
 - **A block's preview in the Site Editor has no post,** since the block-renderer route only gets a post ID from a post editor. creel's blocks check `Blocks::is_editor_preview()` and show what goes where.
+- **Admin screen tests run outside wp-admin's request,** so a Settings screen test removes the `wp_admin_headers` and `send_frame_options_header` actions from `admin_init` (headers are already sent) and sets `$GLOBALS['pagenow']` and `$GLOBALS['plugin_page']` as `admin.php` would, or `get_admin_page_title()` warns.
+- **Feed tests load `feed-rss2.php` themselves** (`request_feed()`), as WordPress's own feed tests do; `go_to()` only sets up the query.
 - **Don't hardcode personal data** (locations, equipment, species). Other anglers have to be able to install the plugin as it ships.
