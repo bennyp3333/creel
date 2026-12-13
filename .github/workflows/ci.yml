@@ -213,9 +213,14 @@ jobs:
       - name: Unpack creel.zip for Plugin Check
         run: unzip -q creel.zip -d dist
 
+      # Plugin Check's page checks load a published post of each public post type. Its demo catch
+      # has no species or date, so creel keeps it a draft and those checks stop with "Unable to
+      # retrieve post URL for post type: creel_catch". They're left out until CI publishes a real
+      # catch for them, which matters once creel ships front-end scripts and styles.
       - uses: WordPress/plugin-check-action@v1
         with:
           build-dir: dist/creel
+          exclude-checks: enqueued_scripts_size,enqueued_styles_size,enqueued_scripts_scope,enqueued_styles_scope,non_blocking_scripts
 
       - uses: actions/upload-artifact@v7
         with:
