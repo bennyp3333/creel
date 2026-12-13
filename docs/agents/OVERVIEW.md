@@ -1,5 +1,5 @@
 # creel: Overview
-Last verified: 2026-12-12
+Last verified: 2026-12-13
 
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
@@ -130,6 +130,14 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Tests:** a test per upgrade step, an "upgrade from the last release" run and an export-then-import round trip, all in GitHub Actions.
 - **Multisite:** out of scope. creel refuses network activation.
 
+**REST API (decided 2026-12-13, map ticket "REST API", #35):**
+- **Visitors get pages, not data.** WordPress's REST routes for catches, sessions, species, locations and gear answer only creel's editors. creel's photos and videos (posters and kept originals included) are left out of the public media list, and creel's types are left out of the public search route and the REST links in page heads. Pages, feeds, WordPress's embed cards and the Like routes stay public, and so does WordPress's posts route (with Gear cards and Maps as "Posts and session stories" says). A public data route can be added later. Closing one later would break whatever relies on it.
+- **Editors:** Administrators and Editors. creel gives these two roles its own permissions on activation (edit catches, sessions and gear, and "see exact positions"). Other roles can't open creel's screens or routes. Editor routes check that permission and WordPress's REST nonce.
+- **Map data:** each Map block, and the private map, prints its data into the page: cells with counts and each cell's four newest catches. Merged cells are worked out in the browser. Filters fetch the page's new address. Popups on maps of all catches, a species or a location end with "See all N in the list →", which opens the Catches page with an "In one map square ×" chip. Session, featured and chosen-catch maps show four, then "and N more".
+- **Public routes (likes only):** `GET creel/v1/likes?ids=…` (counts, uncacheable), `POST` and `DELETE creel/v1/likes/<id>` (like and unlike). There's no sign-in and no nonce. They work on published catches, sessions and posts only. The install script's nginx caps likes per address, and creel stores nothing about who liked.
+- **Editor routes (`creel/v1`):** `uploads/check`, `uploads` and `uploads/<id>` (16 MB pieces, resume, cancel), `import/merge`, `import/split` and `import/move`, `species/mine` and `POST species`, and `locations/suggest` (the 2 km nearest-catch rule). Everything else uses WordPress's own routes with creel's fields added for editors: catches and sessions (including picker search with drafts and the Finish catches list), gear (retired left out) and media (deleting).
+- **No route:** map data, mentions (worked out on save), the session story's media window (WordPress's Add Media list, reordered), and Try again, export, import and deleting (ordinary wp-admin buttons). Video and upgrade status update by themselves through WordPress's Heartbeat.
+
 **Affiliate links (decided 2026-12-11, map ticket "Affiliate disclosure", #23):** a shop link that earns a commission is an **affiliate link** (glossary), ticked per link. A new link starts unticked, unless its address looks like Amazon's (`tag=`, `amzn.to`) or the last link to the same shop was ticked. Affiliate links get a "(paid link)" label (editable, never off) and `rel="sponsored"`. All shop links open in a new tab, with no redirects, and the address is printed exactly as pasted. One editable **disclosure** is shown once per gear block that has an affiliate link: at the top of the Gear list, and at the bottom of Gear used and of gear cards in posts. Its default is "I earn a commission on purchases made through paid links here.", and the owner adds Amazon's sentence to it. Shop links appear only in creel's gear blocks, never in feeds, public REST or email.
 
 **Videos (decided 2026-12-11, map ticket "Videos", #25):**
@@ -145,7 +153,7 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Routes:** a proxy or tunnel on another machine (trusted by IP), its own Let's Encrypt certificate, or home network only. Running cloudflared or Tailscale on the same machine is a README recipe.
 - **Running:** clone a release tag and run it as root. It asks 8 questions first, then one "Go ahead?". Answers are saved to `/etc/creel/install.conf`, and a re-run repairs the setup. `--url` moves the site, and `--yes` runs it unattended. There's no uninstall mode and no `curl | bash`.
 - **Updates:** a question offers security fixes only (the default), everything, or off. creel is always updated by hand.
-- **Backups and security:** nightly database dumps, wp-admin's code editor off, a login rate limit, `xmlrpc.php` blocked, and fail2ban blocks enforced in nginx, so they work behind proxies.
+- **Backups and security:** nightly database dumps, wp-admin's code editor off, a login rate limit, a cap on likes per address (added 2026-12-13 by the REST API decision), `xmlrpc.php` blocked, and fail2ban blocks enforced in nginx, so they work behind proxies.
 - **Email:** an optional FluentSMTP plugin, set up in wp-admin.
 - **Home and tests:** one Bash script in `install/`, checked by ShellCheck and by full unattended installs on Debian 12 and 13 (amd64 and arm64) in GitHub Actions.
 
@@ -161,7 +169,8 @@ Settled while charting (2026-12-10):
 The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](../../next-steps.md): `/wayfinder` → `/to-spec` → `/to-tickets` → `/implement` → `/retro`.
 - Done (2026-12-10): `/setup-matt-pocock-skills` (GitHub tracker, default labels, single-context domain docs), and the four missing triage labels were created on GitHub.
 - Done (2026-12-10): the plan, next-steps, license and agent docs were committed and pushed (`93daea5`). That completes next-steps step 1.
-- In progress: the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #35 since, as decisions surface them), linked with GitHub's native blocked-by dependencies. Work through it with `/mattpocock-skills:wayfinder 1`. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- Done (2026-12-13): the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #35 were added as decisions raised them), linked with GitHub's native blocked-by dependencies. Every ticket is closed and nothing is left in "Not yet specified", so the way to the spec is clear. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
+- Next: `/to-spec` from the map (#1).
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
