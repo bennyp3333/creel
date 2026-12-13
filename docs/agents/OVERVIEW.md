@@ -4,23 +4,48 @@ Last verified: 2026-12-13
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
 
-**Status: planning, no code yet.** The project is in the design phase. The full requirements are in [`project-plan.md`](../../project-plan.md); this overview doesn't repeat them.
+**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. The plugin skeleton, build and CI (#37) exist; creel activates and shows only its notices. The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
 
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
 - License: GPL-2.0-or-later. [`LICENSE`](../../LICENSE) holds the GPL-2.0 text. The "or later" part goes in the plugin header (`License: GPL-2.0-or-later`) and in file headers, not in `LICENSE`.
 - Target platform: WordPress with MySQL or MariaDB. creel's code must run on PHP 8.2 to 8.4 and MariaDB 10.11 to 11.8, because the install script supports Debian 12 until June 2028. creel requires WordPress 7.0+ and PHP 8.2+, and it supports MariaDB 10.11+ and MySQL 8.0+ (see "Build, test and release" below).
-- Dev environment: a local WordPress site on the owner's Windows PC, made with Local (WP Engine) and kept outside the Nextcloud folder. It runs at `http://creel.local` from `%USERPROFILE%\Local Sites\creel`, on WordPress 7.2, PHP 8.4, MariaDB 10.11 and nginx. Its `wp-content\plugins\creel` is a directory junction to this working copy. The home-server Proxmox LXC isn't built yet. It will be a fresh Debian machine set up by creel's own install script, behind a Cloudflare Tunnel and a reverse proxy on other machines (the script's "proxy or tunnel" route). Docker isn't used on the owner's PC; containers in GitHub Actions are fine.
-- Local working copy: inside a Nextcloud-synced folder. No sync problems so far.
+- Dev environment: a local WordPress site on the owner's Windows PC, made with Local (WP Engine) and kept outside the Nextcloud folder. It runs at `http://creel.local` from `%USERPROFILE%\Local Sites\creel`, on WordPress 7.2, PHP 8.4, MariaDB 10.11 and nginx. Its `wp-content\plugins\creel` is a directory junction to this working copy. Local's PHP doesn't see ffmpeg on the PATH (checked 2026-12-13), so its `wp-config.php` defines `CREEL_FFMPEG` as `C:\Program Files\ffmpeg\bin\ffmpeg.exe`, which Local's PHP can run. The home-server Proxmox LXC isn't built yet. It will be a fresh Debian machine set up by creel's own install script, behind a Cloudflare Tunnel and a reverse proxy on other machines (the script's "proxy or tunnel" route). Docker isn't used on the owner's PC; containers in GitHub Actions are fine.
+- Local working copy: inside a Nextcloud-synced folder (sync root `D:/Nextcloud/`). Nextcloud's ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`) holds `node_modules/`, `vendor/` and the creel-only pattern `Projects/2026/Q4 (10-12)/Fishing Journal/creel/build/`, added 2026-12-13 before the first install. `.git/` was already ignored. Moving the working copy means updating the `build/` pattern, and the client must restart to read the list.
+- PC tools (installed 2026-12-13): PHP 8.4 (winget `PHP.PHP.NTS.8.4`, in `%LOCALAPPDATA%\Microsoft\WinGet\Packages\PHP.PHP.NTS.8.4_…`, with a hand-made `php.ini` enabling curl, exif, fileinfo, gd, intl, mbstring, mysqli, openssl, pdo_mysql, sodium and zip), Composer 2 (`%LOCALAPPDATA%\Programs\Composer`, with `composer.bat` and a `composer` shell wrapper), and Node 24 (replacing Node 20, which `@wordpress/scripts` 37 no longer supports). All three are on the user PATH, so shells opened before 2026-12-13 need restarting.
 
 ## Structure
 ```text
-README.md              one-paragraph project description
+creel.php              main plugin file: header, CREEL_FILE/CREEL_DIR, autoloader, activation hook (it needs the main file's path), Plugin::boot()
+includes/              PHP classes in the Creel namespace, one per file
+  autoload.php           maps Creel\Foo_Bar to class-foo-bar.php (sub-namespaces to lower-case folders)
+  class-plugin.php       Plugin::boot(): every add_action/add_filter lives here (only the activation hook stays in creel.php)
+  class-lifecycle.php    activation: refuses network activation ("one journal per site")
+  class-admin-notices.php  wp-admin notices: missing build/ (to activate_plugins users), classic theme (to switch_themes users)
+  class-built-files.php  Built_Files::present(): build/ exists and isn't empty
+src/                   JavaScript sources, built by @wordpress/scripts into build/ (index.js is an empty entry for now)
+  test/sample.test.js    sample Vitest test (replace once there's a real JS module)
+tests/
+  unit/                  PHPUnit tests without WordPress (composer test); files and classes named Foo_Bar_Test
+  integration/           WordPress's PHPUnit test suite with a real database (composer test:integration); creel is loaded at muplugins_loaded
+    fixtures/themes/       a classic and a block theme for the theme tests
+bin/
+  install-wp-tests.sh    downloads WordPress and its matching test library (sparse git checkout of wordpress-develop) and writes wp-tests-config.php
+  build-zip.sh           builds creel.zip from an explicit list of release files under a creel/ top folder
+.github/workflows/ci.yml  every push, pull request, Monday 06:00 UTC and manual run (see "Build, test and release")
+composer.json          PHP dev tools and scripts: test, test:integration, lint, lint:fix
+package.json           JS dev tools and scripts: build, start, lint, test, check-licenses
+.phpcs.xml.dist        WordPress coding standards + PHPCompatibilityWP (testVersion 8.2-, minimum_wp_version 7.0)
+phpunit.xml.dist, phpunit-integration.xml.dist, vitest.config.mjs   test runner settings
+readme.txt             WordPress-format readme (shipped in the zip; Stable tag must match the plugin Version)
+.nvmrc                 Node 24, used by CI
+.gitattributes         *.sh stay LF so Bash can run them from a Windows working copy
+README.md              project description, installing from the release zip, development commands
 LICENSE                GPL-2.0 text (project is GPL-2.0-or-later)
-project-plan.md        full requirements: data model, public site, mapping, environmental data, architecture
+project-plan.md        original requirements (superseded by the spec, #36, where they differ)
 next-steps.md          step-by-step route from plan to code using the mattpocock-skills workflow
 CLAUDE.md              "Agent skills" section pointing at docs/agents/
-GLOSSARY.md            domain language, filled in as wayfinder tickets settle terms
+GLOSSARY.md            domain language
 docs/agents/
   OVERVIEW.md          this file
   CHANGELOG.md         one dated line per structural change
@@ -32,6 +57,16 @@ docs/adr/
   0002-front-end-toolchain.md        one build tool, plain JavaScript by default, React only in the editor and photo import
 ```
 Research findings live on unmerged `research/<name>` branches under `docs/research/`, and throwaway prototypes on unmerged `prototype/<name>` branches under `prototype/`. Both are linked from their tickets, not kept on `main`. A prototype page is served by the local site at `http://creel.local/wp-content/plugins/creel/prototype/<name>/` while its branch is checked out.
+
+Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot` and `creel.zip`. The translation template and the zip are made only in CI.
+
+## Commands
+Run from the repo root after `composer install` and `npm install`:
+- `composer test`: PHP unit tests. `npm test`: JavaScript unit tests (`wp-scripts test-unit-js`, which runs **Vitest 5**, not Jest, since `@wordpress/scripts` 36).
+- `composer lint` (PHPCS) and `npm run lint` (JS, CSS and `package.json`). `npm run check-licenses`.
+- `npm run build`, or `npm start` to rebuild while editing.
+- Integration tests on the PC: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0` (in Git Bash) puts WordPress and its test library under the temp folder, then `composer test:integration`. Use the `creel_tests` database on Local's MariaDB (port 10004 while the site runs, user `root`/`root`), never `local`, because the tests empty their database on every run. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them, since PHP on Windows can't read `/tmp/...`.
+- WP-CLI isn't installed on the PC. A hash-checked `wp-cli.phar` can be run against the Local site with `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`, because its `wp-config.php` says `localhost` without the port.
 
 ## Planned domain (from project-plan.md)
 These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authoritative wherever it defines a term.
@@ -172,15 +207,19 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): the wayfinder map (#1) was charted on 2026-12-10 with child tickets #2 to #21 (#22 to #35 were added as decisions raised them), linked with GitHub's native blocked-by dependencies. Every ticket is closed and nothing is left in "Not yet specified", so the way to the spec is clear. Issues use `wayfinder:map`, `wayfinder:research`, `wayfinder:grilling`, `wayfinder:task` and `wayfinder:prototype` labels.
 - Done (2026-12-13): `/to-spec` posted the first-release spec as issue #36 ("Spec: creel's first release", `ready-for-agent`). Its test seams: a journal seam (PHP integration tests in CI that build a journal and check every public output, including a leak check), PC unit tests for the pure modules (privacy rules, photo import's grouping rule and metadata reader, the uploader, species search), Playwright browser tests, and install-script runs. It settles three small gaps as defaults (see its Further Notes).
 - Done (2026-12-13): `/to-tickets` split #36 into 41 build tickets, #37 to #77, each a sub-issue of #36 labelled `ready-for-agent`, linked with GitHub's native blocked-by dependencies. They're posted in dependency order with the photo import path first (the owner's choice), so the first unblocked ticket in number order is the next to build. #37 (plugin skeleton, build and CI) blocks everything. Every ticket after the leak check (#42) extends that test for any new public output.
-- Next: `/implement 37`, then one ticket per session, clearing between tickets.
+- Done (2026-12-13): #37, plugin skeleton, build and CI. creel activates on the Local site and shows only its two notices. Code checks, unit tests, integration tests on the three set-ups (plus WordPress nightly, allowed to fail), the zip build and Plugin Check run in GitHub Actions.
+- Next: `/implement 38` (#40 is also unblocked), then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
 - Planned: Leaflet 1.9.4 with Leaflet.heat for the map (plus Leaflet.markercluster on the private map), ExifReader for reading photo metadata in the browser, React and `@wordpress/components` from WordPress core for photo import, PHP's Imagick extension for HEIC photos, with base maps from OpenStreetMap, OpenTopoMap and USGS The National Map (USGS also supplies the optional water outline), ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), ITIS and Wikidata as build-time sources of the species list (never contacted by a site), the install script's nginx, PHP-FPM, MariaDB, WP-CLI, fail2ban and certbot (certificate route only), FluentSMTP for email (optional), the WordPress Importer plugin (Tools › Import, for moving a journal by export), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
-- Tooling: the `gh` CLI, the mattpocock-skills Claude Code plugin, Node with `@wordpress/scripts` (build, JavaScript tests, lint, licence check), PHP and Composer on the PC (PHPUnit, PHPCS with WordPress's coding standards and a PHP compatibility check), Playwright and Plugin Check in GitHub Actions.
+- Tooling: the `gh` CLI, the mattpocock-skills Claude Code plugin, Node 24 with `@wordpress/scripts` 37 (build, lint, licence check) and Vitest 5 with Vite 8 (JavaScript tests), PHP and Composer on the PC (PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, since WordPress's test library still targets PHPUnit 9; WPCS 3.4; PHPCompatibilityWP 2.1), WP-CLI's `i18n make-pot`, ShellCheck, `WordPress/plugin-check-action` and, later, Playwright in GitHub Actions.
 
 ## Gotchas
 - **Two `gh` accounts.** `bennyp3333` (the repo owner) and `benjamin-subtropic` are both logged in. Only one is active at a time, and gh doesn't switch between them on its own. Before working on issues, run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" or permission error usually means the wrong account is active.
-- **`creel.php` is a local-only placeholder.** It holds just the plugin header, so WordPress lists the plugin, and it's listed in `.git/info/exclude`, so `git status` never shows it. Replace it when real plugin code starts.
+- **Plugin Check fails when WordPress ships a new major version** (`outdated_tested_upto_header` is an error): run the integration tests on it, then bump `Tested up to` in `readme.txt`. The Monday run is meant to catch this.
+- **The PHP compatibility check is PHPCompatibility 9.3.5** (the stable line; 10.0 is still alpha in December 2026), which knows nothing newer than about PHP 7.4. CI adds `php -l` over every file on PHP 8.2, which catches PHP 8.3+ syntax but not 8.3+ functions; only the PHP 8.2 test runs catch those. Move to PHPCompatibilityWP 3 once PHPCompatibility 10 is stable.
+- **Git Bash rewrites leading-slash arguments** passed to Windows programs (`/tests/...` became `C:/Program Files/Git/tests/...` in a `git sparse-checkout` call). Avoid leading slashes in arguments, or set `MSYS_NO_PATHCONV=1`.
+- **The Local site runs the working copy through a junction,** so it also sees `vendor/`, `node_modules/` and `tests/`. They're harmless there, but don't take that site as a check of what the zip ships.
 - **Plugin skill names carry a prefix.** For example, `/wayfinder` is typed as `/mattpocock-skills:wayfinder`.
 - **Don't hardcode personal data** (locations, equipment, species). Other anglers have to be able to install the plugin as it ships.

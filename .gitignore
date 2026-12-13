@@ -1,2 +1,12 @@
 # Git worktrees created by Claude Code subagents
 .claude/worktrees/
+
+# Installed tools and built files (GitHub Actions builds the release zip)
+/node_modules/
+/vendor/
+/build/
+/languages/*.pot
+/creel.zip
+
+# Test runner caches
+.phpunit.result.cache

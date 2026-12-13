@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!--
+	creel's integration tests: WordPress's own PHPUnit test suite with a real database.
+	Set up WordPress and its test library with bin/install-wp-tests.sh, then run
+	`composer test:integration`. They run in GitHub Actions on every push.
+
+	License: GPL-2.0-or-later
+-->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="tests/integration/bootstrap.php"
+	colors="true"
+	beStrictAboutTestsThatDoNotTestAnything="true"
+	convertDeprecationsToExceptions="true"
+	failOnRisky="true"
+	failOnWarning="true"
+>
+	<testsuites>
+		<testsuite name="integration">
+			<directory suffix="_Test.php">tests/integration</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

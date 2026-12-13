@@ -1,0 +1,222 @@
+# creel's checks: code standards, unit tests, integration tests on three server set-ups,
+# and the release zip with WordPress's Plugin Check. Runs on every push and pull request,
+# and every Monday so changes in WordPress, PHP or the databases show up between pushes.
+#
+# License: GPL-2.0-or-later
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-checks:
+    name: PHP checks and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+          coverage: none
+
+      - run: composer install --no-interaction --no-progress
+
+      # PHPCS's compatibility sniffs (PHPCompatibility 9.3) don't know PHP 8.3+ syntax,
+      # so every file is also parsed by PHP 8.2 itself.
+      - name: Every PHP file parses on PHP 8.2
+        run: find . -name '*.php' -not -path './vendor/*' -not -path './node_modules/*' -print0 | xargs -0 -n 1 php -l -n
+
+      - name: Coding standards and PHP 8.2 compatibility (PHPCS)
+        run: composer lint
+
+      - name: PHP unit tests
+        run: composer test
+
+      - name: Shell scripts (ShellCheck)
+        run: shellcheck bin/*.sh
+
+  js-checks:
+    name: JavaScript checks and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Licences of bundled packages
+        run: npm run check-licenses
+
+      - name: JavaScript unit tests
+        run: npm test
+
+  integration-debian:
+    name: Integration (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    # The run on WordPress's next version warns early about changes coming in WordPress.
+    # It's allowed to fail.
+    continue-on-error: ${{ matrix.wp == 'nightly' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Debian 12, PHP 8.2, MariaDB 10.11, WordPress 7.0
+            image: debian:12
+            db: mariadb:10.11
+            wp: '7.0'
+          - name: Debian 13, PHP 8.4, MariaDB 11.8, newest WordPress
+            image: debian:13
+            db: mariadb:11.8
+            wp: latest
+          - name: Debian 13, PHP 8.4, MariaDB 11.8, WordPress nightly (allowed to fail)
+            image: debian:13
+            db: mariadb:11.8
+            wp: nightly
+    services:
+      db:
+        image: ${{ matrix.db }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: wordpress_tests
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      WP_CORE_DIR: /tmp/wordpress
+      WP_TESTS_DIR: /tmp/wordpress-tests-lib
+    steps:
+      - name: Install Debian's PHP, Composer, ffmpeg and Imagick
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git unzip \
+            php-cli php-curl php-gd php-imagick php-intl php-mbstring php-mysql php-xml php-zip \
+            composer ffmpeg
+          php --version
+          php -r 'echo Imagick::getVersion()["versionString"], PHP_EOL;'
+          ffmpeg -hide_banner -version | head -n 1
+
+      - uses: actions/checkout@v7
+
+      - run: composer install --no-interaction --no-progress
+
+      - name: Set up WordPress ${{ matrix.wp }} and its test library
+        run: bash bin/install-wp-tests.sh wordpress_tests root root db ${{ matrix.wp }}
+
+      - name: Integration tests
+        run: composer test:integration
+
+  integration-ubuntu:
+    name: Integration (Ubuntu, newest PHP, MySQL 8.4, newest WordPress)
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_tests
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      WP_CORE_DIR: /tmp/wordpress
+      WP_TESTS_DIR: /tmp/wordpress-tests-lib
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: latest
+          extensions: mysqli, mbstring, intl, gd, zip
+          tools: composer
+          coverage: none
+
+      - run: composer install --no-interaction --no-progress
+
+      - name: Set up the newest WordPress and its test library
+        run: bash bin/install-wp-tests.sh wordpress_tests root root 127.0.0.1:3306 latest
+
+      - name: Integration tests
+        run: composer test:integration
+
+  zip:
+    name: Build creel.zip and run Plugin Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: wp-cli
+          coverage: none
+
+      - run: npm ci
+
+      - name: Build the JavaScript
+        run: npm run build
+
+      - name: Make the translation template
+        run: >-
+          wp i18n make-pot . languages/creel.pot
+          --exclude=bin,node_modules,src,tests,vendor
+          --headers='{"Report-Msgid-Bugs-To":"https://github.com/bennyp3333/creel/issues"}'
+
+      - name: Build creel.zip
+        run: bash bin/build-zip.sh
+
+      - name: Check the zip's contents
+        run: |
+          unzip -Z1 creel.zip | tee zip-files.txt
+          if grep -v '^creel/' zip-files.txt; then
+            echo "::error::Everything in creel.zip must sit in its creel/ folder."; exit 1
+          fi
+          for required in creel/creel.php creel/readme.txt creel/LICENSE creel/languages/creel.pot creel/build/index.asset.php; do
+            grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
+          done
+          if grep -E '^creel/(bin|node_modules|src|tests|vendor)/|/(package(-lock)?|composer)\.(json|lock)$|/\.' zip-files.txt; then
+            echo "::error::creel.zip holds development files."; exit 1
+          fi
+
+      - name: Unpack creel.zip for Plugin Check
+        run: unzip -q creel.zip -d dist
+
+      - uses: WordPress/plugin-check-action@v1
+        with:
+          build-dir: dist/creel
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: creel.zip
+          path: creel.zip

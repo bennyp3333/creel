@@ -1,0 +1,4 @@
+# License: GPL-2.0-or-later
+
+# Shell scripts keep LF line endings, even in a Windows working copy, so Bash can run them.
+*.sh text eol=lf

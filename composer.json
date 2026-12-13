@@ -1,0 +1,38 @@
+{
+	"name": "bennyp3333/creel",
+	"description": "A self-hosted fishing journal for WordPress.",
+	"type": "wordpress-plugin",
+	"license": "GPL-2.0-or-later",
+	"require": {
+		"php": ">=8.2"
+	},
+	"config": {
+		"platform": {
+			"php": "8.2.0"
+		},
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true
+		},
+		"process-timeout": 0,
+		"sort-packages": true
+	},
+	"scripts": {
+		"test": "phpunit",
+		"test:integration": "phpunit --configuration phpunit-integration.xml.dist",
+		"lint": "phpcs",
+		"lint:fix": "phpcbf"
+	},
+	"scripts-descriptions": {
+		"test": "Run the PHP unit tests (no WordPress or database needed).",
+		"test:integration": "Run the integration tests against WordPress's test suite and a real database (see bin/install-wp-tests.sh).",
+		"lint": "Check the PHP code against WordPress's coding standards and PHP 8.2 compatibility.",
+		"lint:fix": "Fix what the coding-standards check can fix by itself."
+	},
+	"require-dev": {
+		"dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+		"phpcompatibility/phpcompatibility-wp": "^2.1",
+		"phpunit/phpunit": "^9.6",
+		"wp-coding-standards/wpcs": "^3.4",
+		"yoast/phpunit-polyfills": "^4.0"
+	}
+}

@@ -1,0 +1,27 @@
+=== creel ===
+Contributors: bennyp3333
+Tags: fishing, journal, catches, map
+Requires at least: 7.0
+Tested up to: 7.2
+Requires PHP: 8.2
+Stable tag: 0.0.0
+License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+A self-hosted fishing journal: log your fishing sessions and catches, map them and publish them on your own site.
+
+== Description ==
+
+creel is a fishing journal for one angler's own WordPress site. It records fishing sessions and catches, keeps a catalog of the gear you fish with, maps your catches and publishes them as pages on your site. Everything works without outside services.
+
+creel is still being built. This version sets up the plugin and does nothing visible yet.
+
+creel's pages need a block theme, and creel is one journal per site, so it can't be network activated on multisite.
+
+== Installation ==
+
+1. Download creel.zip from creel's latest release: https://github.com/bennyp3333/creel/releases/latest
+2. In wp-admin, go to Plugins › Add New Plugin › Upload Plugin, choose creel.zip and click Install Now.
+3. Activate creel.
+
+Install creel from its release zip, not from a copy of its git repository, which lacks the built files.

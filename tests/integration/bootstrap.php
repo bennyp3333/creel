@@ -1,0 +1,34 @@
+<?php
+/**
+ * Bootstrap for creel's integration tests: WordPress's own PHPUnit test suite with a real database.
+ *
+ * Set up WordPress and its test library first with bin/install-wp-tests.sh.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+$creel_tests_dir = getenv( 'WP_TESTS_DIR' );
+if ( ! $creel_tests_dir ) {
+	$creel_tests_dir = rtrim( sys_get_temp_dir(), '/\\' ) . '/wordpress-tests-lib';
+}
+
+if ( ! file_exists( $creel_tests_dir . '/includes/functions.php' ) ) {
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Command-line message, not a page.
+	echo "WordPress's test library isn't in {$creel_tests_dir}. Run bin/install-wp-tests.sh first, or set WP_TESTS_DIR." . PHP_EOL;
+	exit( 1 );
+}
+
+define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' );
+
+require_once $creel_tests_dir . '/includes/functions.php';
+
+// Load creel the way WordPress loads an active plugin, before the tests start.
+tests_add_filter(
+	'muplugins_loaded',
+	static function () {
+		require dirname( __DIR__, 2 ) . '/creel.php';
+	}
+);
+
+require $creel_tests_dir . '/includes/bootstrap.php';

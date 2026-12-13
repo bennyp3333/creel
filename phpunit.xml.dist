@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<!--
+	creel's unit tests: pure modules, run without WordPress or a database.
+	Run them with `composer test`. The integration tests use phpunit-integration.xml.dist.
+
+	License: GPL-2.0-or-later
+-->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="tests/unit/bootstrap.php"
+	colors="true"
+	beStrictAboutTestsThatDoNotTestAnything="true"
+	beStrictAboutOutputDuringTests="true"
+	convertDeprecationsToExceptions="true"
+	failOnRisky="true"
+	failOnWarning="true"
+>
+	<testsuites>
+		<testsuite name="unit">
+			<directory suffix="_Test.php">tests/unit</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>
