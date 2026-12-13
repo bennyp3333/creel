@@ -4,6 +4,10 @@ A self-hosted fishing journal: one angler's record of when and where they fished
 
 ## Language
 
+**Journal**:
+The whole record an angler keeps on their site: their catches, fishing sessions, gear, species and locations, with their photos and videos, and their posts.
+_Avoid_: Log, logbook, database
+
 **Fishing session**:
 One continuous stretch of fishing at one time. A three-day lake trip with fishing every morning and evening is six fishing sessions. A fishing session with no catches still counts. Its notes are where the angler tells the story of that day.
 _Avoid_: Trip, outing
