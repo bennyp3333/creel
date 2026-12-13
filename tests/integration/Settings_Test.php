@@ -86,7 +86,7 @@ final class Settings_Test extends Journal_Test_Case {
 
 		$screen = $this->settings_screen();
 
-		$this->assertStringContainsString( '<h2>Privacy</h2>', $screen );
+		$this->assertMatchesRegularExpression( '#<h2[^>]*>Privacy</h2>#', $screen, 'WordPress after 7.0 gives section headings an id.' );
 		$this->assertSame( array( 'exact', 'approximate', 'location_name', 'hidden' ), $this->choices( $screen, 'creel_settings[default_level]' )['offered'] );
 		$this->assertSame( array( 'exact' ), $this->choices( $screen, 'creel_settings[default_level]' )['picked'] );
 		$this->assertSame( array( '250m', '1km', '5km' ), $this->choices( $screen, 'creel_settings[cell_size]' )['offered'] );
