@@ -4,7 +4,7 @@ Last verified: 2026-12-13
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
 
-**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. The plugin skeleton, build and CI (#37) exist; creel activates and shows only its notices. The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
+**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), and catches with a species and a date that get their own page (#38). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
 
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
@@ -20,15 +20,32 @@ creel.php              main plugin file: header, CREEL_FILE/CREEL_DIR, autoloade
 includes/              PHP classes in the Creel namespace, one per file
   autoload.php           maps Creel\Foo_Bar to class-foo-bar.php (sub-namespaces to lower-case folders)
   class-plugin.php       Plugin::boot(): every add_action/add_filter lives here (only the activation hook stays in creel.php)
-  class-lifecycle.php    activation: refuses network activation ("one journal per site")
+  class-lifecycle.php    activation: refuses network activation ("one journal per site"), grants Permissions, registers the types and flushes addresses
   class-admin-notices.php  wp-admin notices: missing build/ (to activate_plugins users), classic theme (to switch_themes users)
   class-built-files.php  Built_Files::present(): build/ exists and isn't empty
+  class-permissions.php  creel's four capabilities; grant() gives them to Administrators and Editors
+  class-catches.php      the catch data layer: the post type, the species taxonomy, create/update/publish/get/validate, the publish rule,
+                         and the hooks that derive the WordPress date and address and write the meta (see "Saving a catch")
+  class-catch-fields.php   Catch_Fields, the read model Catches::get() returns (species term, local date and time, the offset in effect, whether it was given, time zone)
+  class-catch-edit-screen.php  the classic edit screen: no block editor, the "When" box, the refused-publish notice
+  class-catch-rest.php   the catch REST fields (local_date, local_time, utc_offset) and the publish check on REST saves
+  class-editors-only-posts-controller.php, class-editors-only-terms-controller.php   REST controllers that refuse reads to non-editors
+  class-blocks.php       registers blocks/*; is_editor_preview() is true while the block-renderer route draws a creel block
+  class-layouts.php      registers templates/*.html as Site Editor layouts (block themes only)
+blocks/                PHP-only blocks (block.json + render.php, no JavaScript), one folder each
+  catch-facts/           Catch facts: species, date and time; a placeholder in editor previews without a catch
+templates/             Site Editor layouts creel registers: single-creel_catch.html (title + Catch facts)
 src/                   JavaScript sources, built by @wordpress/scripts into build/ (index.js is an empty entry for now)
   test/sample.test.js    sample Vitest test (replace once there's a real JS module)
 tests/
   unit/                  PHPUnit tests without WordPress (composer test); files and classes named Foo_Bar_Test
   integration/           WordPress's PHPUnit test suite with a real database (composer test:integration); creel is loaded at muplugins_loaded
-    fixtures/themes/       a classic and a block theme for the theme tests
+    bootstrap.php          sets /%postname%/ addresses and the creel-test-block theme, loads creel, then runs its activation
+    Journal_Test_Case.php  base class: sign_in_as(), rest(), publish_catch(), submit_catch_form() (renders and posts the real edit form),
+                           request_page() (runs template-loader and returns status, redirect and HTML)
+    Redirect_Exception.php thrown from wp_redirect so tests can read a redirect
+    Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access
+    fixtures/themes/       a classic and a block theme (creel-test-block, with header and footer parts) for the theme and page tests
 bin/
   install-wp-tests.sh    downloads WordPress and its matching test library (sparse git checkout of wordpress-develop) and writes wp-tests-config.php
   build-zip.sh           builds creel.zip from an explicit list of release files under a creel/ top folder
@@ -65,7 +82,7 @@ Run from the repo root after `composer install` and `npm install`:
 - `composer test`: PHP unit tests. `npm test`: JavaScript unit tests (`wp-scripts test-unit-js`, which runs **Vitest 5**, not Jest, since `@wordpress/scripts` 36).
 - `composer lint` (PHPCS) and `npm run lint` (JS, CSS and `package.json`). `npm run check-licenses`.
 - `npm run build`, or `npm start` to rebuild while editing.
-- Integration tests on the PC: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0` (in Git Bash) puts WordPress and its test library under the temp folder, then `composer test:integration`. Use the `creel_tests` database on Local's MariaDB (port 10004 while the site runs, user `root`/`root`), never `local`, because the tests empty their database on every run. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them, since PHP on Windows can't read `/tmp/...`.
+- Integration tests on the PC: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0` (in Git Bash) puts WordPress and its test library under the temp folder, then `composer test:integration`. Use the `creel_tests` database on Local's MariaDB (port 10004 while the site runs, user `root`/`root`), never `local`, because the tests empty their database on every run. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them, since PHP on Windows can't read `/tmp/...`. When the Local site isn't running, a throwaway server works too: `mariadb-install-db --datadir=<temp folder>` and `mariadbd` from Local's MariaDB 10.11 binaries (`%APPDATA%\Local\lightning-services\mariadb-10.11.*\bin\win32\bin`) on a spare port.
 - WP-CLI isn't installed on the PC. A hash-checked `wp-cli.phar` can be run against the Local site with `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`, because its `wp-config.php` says `localhost` without the port.
 
 ## Planned domain (from project-plan.md)
@@ -77,6 +94,8 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Gear** (the plan calls it equipment): a catalog of products the angler fishes with, not a stock list. It covers combos, rods, reels, lines, baits and terminal tackle, and each item can carry shop links (often affiliate). Decided 2026-12-11: a catch records a combo with its own copy of the parts, plus one bait and optional tackle. There's one public gear page and no page per item.
 - **Species**: a reusable catalog with common and scientific names. Decided 2026-12-11: each species has a public page. Decided 2026-12-12: a species is picked from creel's built-in **species list** (glossary) or added under any name (see "Species catalog" below).
 - **Owner profile**: a simple bio for the site. There's no multi-angler model. Decided 2026-12-12: it's a plain WordPress About page, and creel keeps no profile data.
+
+**Saving a catch (built 2026-12-13, #38):** everything goes through `Catches`. Screens and routes call `Catches::declare_changes()` before WordPress writes the post. Then `wp_insert_post_data` works out the WordPress date (the catch moment in the site's time zone, with an unknown time counting as noon at the water), the address (`<species>-<date>`, keeping a `-2` it already has) and the status (publish falls back to draft if the species or date is missing), and `save_post_creel_catch` writes the meta and the one species. A catch without its species and date keeps the address it had, so a title WordPress turns into a slug never sticks. An offset is stored only when one is given; otherwise it comes from the site's time zone, which is stored the first time the catch is dated, so a corrected date follows daylight saving and a later change to the site's time zone doesn't move old catches. On the edit screen, Publish pressed (or Update with the status left at Published) on a catch that ends up a draft brings back a notice saying what's missing. WordPress's old-slug redirects cover corrected addresses. Meta keys are `_creel_local_date`, `_creel_local_time`, `_creel_utc_offset` and `_creel_time_zone`, registered but kept out of REST meta, and nothing outside `Catches` touches them.
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
@@ -208,7 +227,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): `/to-spec` posted the first-release spec as issue #36 ("Spec: creel's first release", `ready-for-agent`). Its test seams: a journal seam (PHP integration tests in CI that build a journal and check every public output, including a leak check), PC unit tests for the pure modules (privacy rules, photo import's grouping rule and metadata reader, the uploader, species search), Playwright browser tests, and install-script runs. It settles three small gaps as defaults (see its Further Notes).
 - Done (2026-12-13): `/to-tickets` split #36 into 41 build tickets, #37 to #77, each a sub-issue of #36 labelled `ready-for-agent`, linked with GitHub's native blocked-by dependencies. They're posted in dependency order with the photo import path first (the owner's choice), so the first unblocked ticket in number order is the next to build. #37 (plugin skeleton, build and CI) blocks everything. Every ticket after the leak check (#42) extends that test for any new public output.
 - Done (2026-12-13): #37, plugin skeleton, build and CI. creel activates on the Local site and shows only its two notices. Code checks, unit tests, integration tests on the three set-ups (plus WordPress nightly, allowed to fail), the zip build and Plugin Check run in GitHub Actions.
-- Next: `/implement 38` (#40 is also unblocked), then one ticket per session, clearing between tickets.
+- Done (2026-12-13): #38, a catch with a species and a date gets its own page (committed to `main`).
+- Next: `/implement 39` (#40 is also unblocked), then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access).
@@ -222,4 +242,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - **Git Bash rewrites leading-slash arguments** passed to Windows programs (`/tests/...` became `C:/Program Files/Git/tests/...` in a `git sparse-checkout` call). Avoid leading slashes in arguments, or set `MSYS_NO_PATHCONV=1`.
 - **The Local site runs the working copy through a junction,** so it also sees `vendor/`, `node_modules/` and `tests/`. They're harmless there, but don't take that site as a check of what the zip ships.
 - **Plugin skill names carry a prefix.** For example, `/wayfinder` is typed as `/mattpocock-skills:wayfinder`.
+- **WordPress's test case unregisters every registered meta key after each test,** so nothing in creel may depend on meta being registered: catch meta is registered only to declare it (ADR 0001), and REST carries it through `register_rest_field()`s. The test case doesn't reset post types or addresses in a plugin's tests, which is why the integration bootstrap runs creel's activation (rules flushed with the catch type known).
+- **Page tests need `wp_using_themes` filtered true;** otherwise `template-loader.php` prints nothing. `request_page()` does it.
+- **The Site Editor's Reset (WordPress 7.0)** loads the layout with `GET /wp/v2/templates/<id>?source=plugin` and saves that content over the customised copy; it doesn't delete it. The test copies that.
+- **A block's preview in the Site Editor has no post,** since the block-renderer route only gets a post ID from a post editor. creel's blocks check `Blocks::is_editor_preview()` and show what goes where.
 - **Don't hardcode personal data** (locations, equipment, species). Other anglers have to be able to install the plugin as it ships.

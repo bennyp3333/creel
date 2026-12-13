@@ -23,12 +23,25 @@ define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoas
 
 require_once $creel_tests_dir . '/includes/functions.php';
 
-// Load creel the way WordPress loads an active plugin, before the tests start.
+// Load creel the way WordPress loads an active plugin, on a site set up as creel expects:
+// pretty permalinks and a block theme. These are set before WordPress reads them.
 tests_add_filter(
 	'muplugins_loaded',
 	static function () {
+		update_option( 'permalink_structure', '/%postname%/' );
+
+		register_theme_directory( __DIR__ . '/fixtures/themes' );
+		update_option( 'template', 'creel-test-block' );
+		update_option( 'stylesheet', 'creel-test-block' );
+
 		require dirname( __DIR__, 2 ) . '/creel.php';
 	}
 );
 
 require $creel_tests_dir . '/includes/bootstrap.php';
+
+// Activate creel once, as on a real site. This gives Administrators and Editors creel's permissions.
+do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );
+
+require __DIR__ . '/Redirect_Exception.php';
+require __DIR__ . '/Journal_Test_Case.php';

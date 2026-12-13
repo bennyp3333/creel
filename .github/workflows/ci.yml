@@ -202,7 +202,8 @@ jobs:
           if grep -v '^creel/' zip-files.txt; then
             echo "::error::Everything in creel.zip must sit in its creel/ folder."; exit 1
           fi
-          for required in creel/creel.php creel/readme.txt creel/LICENSE creel/languages/creel.pot creel/build/index.asset.php; do
+          for required in creel/creel.php creel/readme.txt creel/LICENSE creel/languages/creel.pot creel/build/index.asset.php \
+            creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/templates/single-creel_catch.html; do
             grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
           done
           if grep -E '^creel/(bin|node_modules|src|tests|vendor)/|/(package(-lock)?|composer)\.(json|lock)$|/\.' zip-files.txt; then

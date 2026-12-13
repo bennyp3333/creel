@@ -1,0 +1,60 @@
+<?php
+/**
+ * Permissions class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * creel's permissions, which make a user one of creel's editors.
+ *
+ * Activation gives them to Administrators and Editors. Other roles can't open creel's screens or
+ * routes. A role editor plugin can give them to other roles, such as trusted readers later.
+ */
+final class Permissions {
+
+	/**
+	 * Add, edit, publish and delete catches, and look after species.
+	 */
+	public const EDIT_CATCHES = 'creel_edit_catches';
+
+	/**
+	 * Add, edit, publish and delete fishing sessions.
+	 */
+	public const EDIT_SESSIONS = 'creel_edit_sessions';
+
+	/**
+	 * Look after the gear catalog.
+	 */
+	public const EDIT_GEAR = 'creel_edit_gear';
+
+	/**
+	 * See exact positions and private notes.
+	 */
+	public const SEE_EXACT_POSITIONS = 'creel_see_exact_positions';
+
+	/**
+	 * The roles that get creel's permissions on activation.
+	 */
+	private const EDITOR_ROLES = array( 'administrator', 'editor' );
+
+	/**
+	 * Gives Administrators and Editors creel's permissions. Called on activation.
+	 */
+	public static function grant(): void {
+		foreach ( self::EDITOR_ROLES as $role_name ) {
+			$role = get_role( $role_name );
+			if ( ! $role ) {
+				continue;
+			}
+			foreach ( array( self::EDIT_CATCHES, self::EDIT_SESSIONS, self::EDIT_GEAR, self::SEE_EXACT_POSITIONS ) as $permission ) {
+				$role->add_cap( $permission );
+			}
+		}
+	}
+}

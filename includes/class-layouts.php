@@ -1,0 +1,51 @@
+<?php
+/**
+ * Layouts class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * creel's page layouts: block templates the angler edits in the Site Editor.
+ *
+ * WordPress keeps the angler's edited copy of a layout as their own, so creel's updates never
+ * touch it, and the Site Editor's Reset brings back creel's version. A theme can replace a layout
+ * by shipping a template with the same name, such as templates/single-creel_catch.html.
+ */
+final class Layouts {
+
+	/**
+	 * Registers creel's layouts, on block themes only. Hooked to init.
+	 *
+	 * A classic theme that supports block templates would otherwise draw creel's layouts without
+	 * its own header and footer.
+	 */
+	public static function register(): void {
+		if ( ! wp_is_block_theme() ) {
+			return;
+		}
+
+		register_block_template(
+			'creel//single-' . Catches::POST_TYPE,
+			array(
+				'title'       => __( 'Catch', 'creel' ),
+				'description' => __( 'The page of one catch.', 'creel' ),
+				'content'     => self::markup( 'single-' . Catches::POST_TYPE ),
+			)
+		);
+	}
+
+	/**
+	 * A layout's block markup, from its file in creel's templates folder.
+	 *
+	 * @param string $name The layout's file name, without .html.
+	 */
+	private static function markup( string $name ): string {
+		return (string) file_get_contents( plugin_dir_path( __DIR__ ) . 'templates/' . $name . '.html' );
+	}
+}

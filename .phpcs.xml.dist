@@ -50,6 +50,11 @@
 		<exclude-pattern>/tests/*</exclude-pattern>
 	</rule>
 
+	<!-- Tests play the browser: they fill in $_POST and throw redirects. The security sniffs are for code that runs on sites. -->
+	<rule ref="WordPress.Security">
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+
 	<!-- Tests make throwaway files directly; WordPress's filesystem layer is for code that runs on sites. -->
 	<rule ref="WordPress.WP.AlternativeFunctions">
 		<exclude-pattern>/tests/*</exclude-pattern>

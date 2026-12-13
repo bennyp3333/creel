@@ -1,0 +1,76 @@
+<?php
+/**
+ * Blocks class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * creel's blocks. Each is a folder in blocks/ with a block.json and a render.php.
+ *
+ * They're WordPress 7.0 PHP-only blocks: autoRegister in block.json puts them in the editors
+ * with a preview drawn by the server, so they need no JavaScript of their own.
+ */
+final class Blocks {
+
+	/**
+	 * The folders of creel's blocks, in blocks/.
+	 */
+	private const BLOCKS = array( 'catch-facts' );
+
+	/**
+	 * Whether the request being answered is an editor's preview of one of creel's blocks.
+	 *
+	 * @var bool
+	 */
+	private static bool $previewing = false;
+
+	/**
+	 * Registers creel's blocks. Hooked to init.
+	 */
+	public static function register(): void {
+		foreach ( self::BLOCKS as $block ) {
+			register_block_type( plugin_dir_path( __DIR__ ) . 'blocks/' . $block );
+		}
+	}
+
+	/**
+	 * Whether a block is being drawn for an editor's preview, such as the Site Editor's while the
+	 * angler arranges a layout. A preview there has no catch, so creel's blocks show what goes where.
+	 */
+	public static function is_editor_preview(): bool {
+		return self::$previewing;
+	}
+
+	/**
+	 * Notes when WordPress starts answering a request for a preview of one of creel's blocks.
+	 * Hooked to rest_request_before_callbacks.
+	 *
+	 * @param mixed            $response The response so far, passed through.
+	 * @param array            $handler  The route's handler (unused).
+	 * @param \WP_REST_Request $request  The request.
+	 * @return mixed The response, unchanged.
+	 */
+	public static function note_preview_start( mixed $response, array $handler, \WP_REST_Request $request ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The hook passes them in this order.
+		self::$previewing = str_starts_with( $request->get_route(), '/wp/v2/block-renderer/creel/' );
+
+		return $response;
+	}
+
+	/**
+	 * Notes when WordPress has answered a request. Hooked to rest_request_after_callbacks.
+	 *
+	 * @param mixed $response The response, passed through.
+	 * @return mixed The response, unchanged.
+	 */
+	public static function note_preview_end( mixed $response ): mixed {
+		self::$previewing = false;
+
+		return $response;
+	}
+}
