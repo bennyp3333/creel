@@ -25,3 +25,7 @@ creel's pages need a block theme, and creel is one journal per site, so it can't
 3. Activate creel.
 
 Install creel from its release zip, not from a copy of its git repository, which lacks the built files.
+
+== External services ==
+
+The maps on catch pages and on a catch's edit screen are drawn over OpenStreetMap's map tiles. When a page with a map opens, the reader's browser loads those tiles from tile.openstreetmap.org, which receives the browser's address and the part of the map shown, as with any image on the web. creel sends OpenStreetMap nothing else. See OpenStreetMap's tile usage policy (https://operations.osmfoundation.org/policies/tiles/) and the OpenStreetMap Foundation's privacy policy (https://osmfoundation.org/wiki/Privacy_Policy).

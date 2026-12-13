@@ -1,0 +1,28 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "creel/map",
+	"title": "Map",
+	"category": "widgets",
+	"description": "A map of where catches were made, as far as their privacy levels allow. Set to the catch on the page, it shows that catch's exact pin or the cell it falls in.",
+	"keywords": [ "fishing", "catch", "map", "position" ],
+	"textdomain": "creel",
+	"usesContext": [ "postId", "postType" ],
+	"attributes": {
+		"source": {
+			"label": "Catches shown",
+			"type": "string",
+			"enum": [ "all", "catch" ],
+			"default": "all"
+		}
+	},
+	"supports": {
+		"autoRegister": true,
+		"html": false,
+		"spacing": {
+			"margin": true,
+			"padding": true
+		}
+	},
+	"render": "file:./render.php"
+}

@@ -60,6 +60,109 @@ final class Settings_Test extends Journal_Test_Case {
 		$this->assertSame( 'imperial', Settings::units() );
 	}
 
+	public function test_a_fresh_install_is_approximate_with_1_km_cells_and_no_fading(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+
+		$privacy = Settings::privacy();
+
+		$this->assertSame( 'approximate', $privacy->default_level );
+		$this->assertSame( '1km', $privacy->cell_size );
+		$this->assertSame( 0, $privacy->exact_period_days );
+		$this->assertSame( 'approximate', $privacy->fade_to );
+	}
+
+	public function test_settings_creel_has_a_privacy_section(): void {
+		update_option(
+			'creel_settings',
+			array(
+				'units'             => 'metric',
+				'default_level'     => 'exact',
+				'cell_size'         => '5km',
+				'exact_period_days' => 30,
+				'fade_to'           => 'location_name',
+			)
+		);
+		$this->sign_in_as( 'administrator' );
+
+		$screen = $this->settings_screen();
+
+		$this->assertStringContainsString( '<h2>Privacy</h2>', $screen );
+		$this->assertSame( array( 'exact', 'approximate', 'location_name', 'hidden' ), $this->choices( $screen, 'creel_settings[default_level]' )['offered'] );
+		$this->assertSame( array( 'exact' ), $this->choices( $screen, 'creel_settings[default_level]' )['picked'] );
+		$this->assertSame( array( '250m', '1km', '5km' ), $this->choices( $screen, 'creel_settings[cell_size]' )['offered'] );
+		$this->assertSame( array( '5km' ), $this->choices( $screen, 'creel_settings[cell_size]' )['picked'] );
+		$this->assertSame( array( 'approximate', 'location_name' ), $this->choices( $screen, 'creel_settings[fade_to]' )['offered'] );
+		$this->assertSame( array( 'location_name' ), $this->choices( $screen, 'creel_settings[fade_to]' )['picked'] );
+		$this->assertSame( array( '30' ), $this->choices( $screen, 'creel_settings[exact_period_days]' )['picked'] );
+	}
+
+	public function test_an_empty_exact_period_turns_fading_off(): void {
+		update_option( 'creel_settings', array( 'exact_period_days' => 30 ) );
+		$this->sign_in_as( 'administrator' );
+		$this->settings_screen();
+
+		update_option( 'creel_settings', array( 'exact_period_days' => '' ) );
+
+		$this->assertSame( 0, Settings::privacy()->exact_period_days );
+	}
+
+	public function test_saving_settings_keeps_only_privacy_values_creel_knows(): void {
+		update_option(
+			'creel_settings',
+			array(
+				'default_level'     => 'hidden',
+				'cell_size'         => '250m',
+				'exact_period_days' => 30,
+				'fade_to'           => 'location_name',
+			)
+		);
+		$this->sign_in_as( 'administrator' );
+		$this->settings_screen();
+
+		update_option(
+			'creel_settings',
+			array(
+				'default_level'     => 'secret',
+				'cell_size'         => '3km',
+				'exact_period_days' => '-4',
+				// A catch never fades to Exact or Hidden.
+				'fade_to'           => 'hidden',
+			)
+		);
+
+		$privacy = Settings::privacy();
+		$this->assertSame( 'hidden', $privacy->default_level );
+		$this->assertSame( '250m', $privacy->cell_size );
+		$this->assertSame( 30, $privacy->exact_period_days );
+		$this->assertSame( 'location_name', $privacy->fade_to );
+	}
+
+	/**
+	 * The choices a form field offers and which are picked: its radio buttons, or a text field's value.
+	 *
+	 * @param string $html The form's HTML.
+	 * @param string $name The field's name.
+	 * @return array{offered: string[], picked: string[]}
+	 */
+	private function choices( string $html, string $name ): array {
+		$form    = new WP_HTML_Tag_Processor( $html );
+		$choices = array(
+			'offered' => array(),
+			'picked'  => array(),
+		);
+		while ( $form->next_tag( array( 'tag_name' => 'input' ) ) ) {
+			if ( $name !== $form->get_attribute( 'name' ) ) {
+				continue;
+			}
+			$choices['offered'][] = $form->get_attribute( 'value' );
+			if ( 'radio' !== $form->get_attribute( 'type' ) || null !== $form->get_attribute( 'checked' ) ) {
+				$choices['picked'][] = $form->get_attribute( 'value' );
+			}
+		}
+
+		return $choices;
+	}
+
 	/**
 	 * Activates creel on a site that has never had it, in the given language.
 	 *

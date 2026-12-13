@@ -26,6 +26,27 @@ final class Settings {
 	private const PAGE = 'creel';
 
 	/**
+	 * The privacy settings of a fresh install: nothing is exact until the angler chooses it, and
+	 * nothing fades unless the angler turns it on.
+	 */
+	private const PRIVACY_DEFAULTS = array(
+		'default_level'     => Privacy_Rules::APPROXIMATE,
+		'cell_size'         => '1km',
+		'exact_period_days' => 0,
+		'fade_to'           => Privacy_Rules::APPROXIMATE,
+	);
+
+	/**
+	 * The levels a catch can fade to once its exact period is over.
+	 */
+	private const FADE_TO_LEVELS = array( Privacy_Rules::APPROXIMATE, Privacy_Rules::LOCATION_NAME );
+
+	/**
+	 * The longest exact period creel accepts, in days: about a hundred years.
+	 */
+	private const LONGEST_EXACT_PERIOD = 36500;
+
+	/**
 	 * Adds Settings › creel to wp-admin's menu. Hooked to admin_menu.
 	 */
 	public static function add_page(): void {
@@ -48,6 +69,12 @@ final class Settings {
 
 		add_settings_section( 'creel-general', __( 'General', 'creel' ), '__return_null', self::PAGE );
 		add_settings_field( 'creel-units', __( 'Units', 'creel' ), array( self::class, 'render_units_field' ), self::PAGE, 'creel-general' );
+
+		add_settings_section( 'creel-privacy', __( 'Privacy', 'creel' ), array( self::class, 'render_privacy_intro' ), self::PAGE );
+		add_settings_field( 'creel-default-level', __( 'Default privacy level', 'creel' ), array( self::class, 'render_default_level_field' ), self::PAGE, 'creel-privacy' );
+		add_settings_field( 'creel-cell-size', __( 'Cell size', 'creel' ), array( self::class, 'render_cell_size_field' ), self::PAGE, 'creel-privacy' );
+		add_settings_field( 'creel-exact-period', __( 'Exact period', 'creel' ), array( self::class, 'render_exact_period_field' ), self::PAGE, 'creel-privacy', array( 'label_for' => 'creel-exact-period' ) );
+		add_settings_field( 'creel-fade-to', __( 'Fade to', 'creel' ), array( self::class, 'render_fade_to_field' ), self::PAGE, 'creel-privacy' );
 	}
 
 	/**
@@ -91,6 +118,89 @@ final class Settings {
 	}
 
 	/**
+	 * Says what the Privacy section decides.
+	 */
+	public static function render_privacy_intro(): void {
+		?>
+		<p><?php esc_html_e( 'How much visitors see of where your catches were made. Each catch shows the most private of its own level, its location\'s level (or else the default below) and, once its exact period is over, the fade-to level.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Default privacy level field.
+	 */
+	public static function render_default_level_field(): void {
+		$cell         = self::cell_size_label( self::privacy()->cell_size );
+		$descriptions = array(
+			Privacy_Rules::EXACT         => __( 'the location name, and the exact position on the catch\'s own page', 'creel' ),
+			/* translators: %s: a cell size, such as about 1 km. */
+			Privacy_Rules::APPROXIMATE   => sprintf( __( 'the location name, and the cell (%s) the position falls in', 'creel' ), $cell ),
+			Privacy_Rules::LOCATION_NAME => __( 'the location name, with no map', 'creel' ),
+			Privacy_Rules::HIDDEN        => __( 'nothing about where', 'creel' ),
+		);
+		self::render_radios( 'default_level', __( 'Default privacy level', 'creel' ), self::privacy()->default_level, self::described( self::level_labels(), $descriptions ) );
+		?>
+		<p class="description"><?php esc_html_e( 'For catches whose location doesn\'t set its own level. A catch can only make itself more private.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Cell size field.
+	 */
+	public static function render_cell_size_field(): void {
+		self::render_radios( 'cell_size', __( 'Cell size', 'creel' ), self::privacy()->cell_size, array_combine( Privacy_Rules::CELL_SIZES, array_map( array( self::class, 'cell_size_label' ), Privacy_Rules::CELL_SIZES ) ) );
+		?>
+		<p class="description"><?php esc_html_e( 'Approximate catches are shown as the fixed cell their position falls in, never at their exact position.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Exact period field: a number of days, or empty for none.
+	 */
+	public static function render_exact_period_field(): void {
+		$days = self::privacy()->exact_period_days;
+		?>
+		<input type="number" id="creel-exact-period" name="<?php echo esc_attr( self::OPTION ); ?>[exact_period_days]" value="<?php echo esc_attr( $days ? (string) $days : '' ); ?>" min="1" max="<?php echo esc_attr( (string) self::LONGEST_EXACT_PERIOD ); ?>" step="1" class="small-text" aria-describedby="creel-exact-period-help">
+		<?php esc_html_e( 'days', 'creel' ); ?>
+		<p class="description" id="creel-exact-period-help"><?php esc_html_e( 'How many days after it was caught a catch may show its exact position. Once it\'s older than that, it shows no more than the fade-to level. Leave it empty to never fade.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Fade to field: Approximate or Location name only.
+	 */
+	public static function render_fade_to_field(): void {
+		self::render_radios( 'fade_to', __( 'Fade to', 'creel' ), self::privacy()->fade_to, array_intersect_key( self::level_labels(), array_flip( self::FADE_TO_LEVELS ) ) );
+	}
+
+	/**
+	 * The privacy levels as the angler reads them.
+	 *
+	 * @return array<string, string> Labels by level, least private first.
+	 */
+	public static function level_labels(): array {
+		return array(
+			Privacy_Rules::EXACT         => __( 'Exact', 'creel' ),
+			Privacy_Rules::APPROXIMATE   => __( 'Approximate', 'creel' ),
+			Privacy_Rules::LOCATION_NAME => __( 'Location name only', 'creel' ),
+			Privacy_Rules::HIDDEN        => __( 'Hidden', 'creel' ),
+		);
+	}
+
+	/**
+	 * A cell size as readers see it, such as "about 1 km".
+	 *
+	 * @param string $size One of Privacy_Rules::CELL_SIZES.
+	 */
+	public static function cell_size_label( string $size ): string {
+		return match ( $size ) {
+			'250m'  => __( 'about 250 m', 'creel' ),
+			'5km'   => __( 'about 5 km', 'creel' ),
+			default => __( 'about 1 km', 'creel' ),
+		};
+	}
+
+	/**
 	 * Keeps the settings creel knows, with values it accepts. A value it doesn't accept keeps the
 	 * one saved before. Hooked by register_setting().
 	 *
@@ -105,13 +215,30 @@ final class Settings {
 		if ( in_array( $input['units'] ?? null, array( Units::IMPERIAL, Units::METRIC ), true ) ) {
 			$settings['units'] = $input['units'];
 		}
+		if ( in_array( $input['default_level'] ?? null, Privacy_Rules::LEVELS, true ) ) {
+			$settings['default_level'] = $input['default_level'];
+		}
+		if ( in_array( $input['cell_size'] ?? null, Privacy_Rules::CELL_SIZES, true ) ) {
+			$settings['cell_size'] = $input['cell_size'];
+		}
+		if ( in_array( $input['fade_to'] ?? null, self::FADE_TO_LEVELS, true ) ) {
+			$settings['fade_to'] = $input['fade_to'];
+		}
+		if ( array_key_exists( 'exact_period_days', $input ) ) {
+			$days = trim( (string) $input['exact_period_days'] );
+			if ( '' === $days ) {
+				$settings['exact_period_days'] = 0;
+			} elseif ( ctype_digit( $days ) && (int) $days <= self::LONGEST_EXACT_PERIOD ) {
+				$settings['exact_period_days'] = (int) $days;
+			}
+		}
 
 		return $settings;
 	}
 
 	/**
-	 * Follows a change to the settings: catches' made titles are made again in a new unit system.
-	 * Hooked to update_option_creel_settings.
+	 * Follows a change to the settings: catches' made titles are made again in a new unit system,
+	 * and their cells at a new cell size. Hooked to update_option_creel_settings.
 	 *
 	 * @param mixed $before The settings before.
 	 * @param mixed $after  The settings now.
@@ -119,6 +246,9 @@ final class Settings {
 	public static function after_change( mixed $before, mixed $after ): void {
 		if ( self::units_in( $before ) !== self::units_in( $after ) ) {
 			Catches::remake_titles();
+		}
+		if ( self::privacy_in( is_array( $before ) ? $before : array() )->cell_size !== self::privacy_in( is_array( $after ) ? $after : array() )->cell_size ) {
+			Catches::remake_cells();
 		}
 	}
 
@@ -137,11 +267,22 @@ final class Settings {
 	 * Gives a fresh install its starting settings, keeping any already saved. Called on activation.
 	 */
 	public static function seed(): void {
-		$saved = get_option( self::OPTION, array() );
-		$saved = is_array( $saved ) ? $saved : array();
-		if ( ! isset( $saved['units'] ) ) {
-			update_option( self::OPTION, array( 'units' => self::default_units() ) + $saved );
+		$saved  = get_option( self::OPTION, array() );
+		$saved  = is_array( $saved ) ? $saved : array();
+		$seeded = $saved + array( 'units' => self::default_units() ) + self::PRIVACY_DEFAULTS;
+		if ( $seeded !== $saved ) {
+			update_option( self::OPTION, $seeded );
 		}
+	}
+
+	/**
+	 * The site's privacy settings. A setting that isn't saved, or that creel doesn't accept, is a
+	 * fresh install's.
+	 */
+	public static function privacy(): Privacy_Settings {
+		$saved = get_option( self::OPTION, array() );
+
+		return self::privacy_in( is_array( $saved ) ? $saved : array() );
 	}
 
 	/**
@@ -149,6 +290,60 @@ final class Settings {
 	 */
 	public static function units(): string {
 		return self::units_in( get_option( self::OPTION, array() ) );
+	}
+
+	/**
+	 * The privacy settings some settings hold, with a fresh install's for any they lack.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function privacy_in( array $settings ): Privacy_Settings {
+		$days = $settings['exact_period_days'] ?? 0;
+
+		return new Privacy_Settings(
+			default_level: in_array( $settings['default_level'] ?? null, Privacy_Rules::LEVELS, true ) ? $settings['default_level'] : self::PRIVACY_DEFAULTS['default_level'],
+			cell_size: in_array( $settings['cell_size'] ?? null, Privacy_Rules::CELL_SIZES, true ) ? $settings['cell_size'] : self::PRIVACY_DEFAULTS['cell_size'],
+			exact_period_days: is_int( $days ) && $days > 0 ? $days : 0,
+			fade_to: in_array( $settings['fade_to'] ?? null, self::FADE_TO_LEVELS, true ) ? $settings['fade_to'] : self::PRIVACY_DEFAULTS['fade_to'],
+		);
+	}
+
+	/**
+	 * Prints a setting as a group of radio buttons.
+	 *
+	 * @param string                $setting The setting's key in the option.
+	 * @param string                $legend  What the group is called, for screen readers.
+	 * @param string                $current The value saved.
+	 * @param array<string, string> $choices Labels by value.
+	 */
+	private static function render_radios( string $setting, string $legend, string $current, array $choices ): void {
+		?>
+		<fieldset>
+			<legend class="screen-reader-text"><?php echo esc_html( $legend ); ?></legend>
+			<?php foreach ( $choices as $value => $label ) : ?>
+				<label>
+					<input type="radio" name="<?php echo esc_attr( self::OPTION . '[' . $setting . ']' ); ?>" value="<?php echo esc_attr( $value ); ?>" <?php checked( $current, $value ); ?>>
+					<?php echo esc_html( $label ); ?>
+				</label><br>
+			<?php endforeach; ?>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Labels with what each means after them, such as "Hidden: nothing about where".
+	 *
+	 * @param array<string, string> $labels       Labels by value.
+	 * @param array<string, string> $descriptions What each means, by value.
+	 * @return array<string, string>
+	 */
+	private static function described( array $labels, array $descriptions ): array {
+		foreach ( $labels as $value => $label ) {
+			/* translators: 1: a choice, such as Hidden. 2: what it means, such as nothing about where. */
+			$labels[ $value ] = sprintf( __( '%1$s: %2$s', 'creel' ), $label, $descriptions[ $value ] );
+		}
+
+		return $labels;
 	}
 
 	/**

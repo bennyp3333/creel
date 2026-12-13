@@ -32,6 +32,15 @@ final class Catch_Edit_Screen {
 		'local_time'       => 'creel_local_time',
 		'utc_offset'       => 'creel_utc_offset',
 		'kept_or_released' => 'creel_kept_or_released',
+		'privacy_level'    => 'creel_privacy_level',
+	);
+
+	/**
+	 * The Where box's position: form field names by part.
+	 */
+	private const POSITION_FIELDS = array(
+		'latitude'  => 'creel_latitude',
+		'longitude' => 'creel_longitude',
 	);
 
 	/**
@@ -100,6 +109,7 @@ final class Catch_Edit_Screen {
 	public static function add_meta_boxes(): void {
 		add_meta_box( 'creel-catch-when', __( 'When', 'creel' ), array( self::class, 'render_when_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-details', __( 'Details', 'creel' ), array( self::class, 'render_details_box' ), Catches::POST_TYPE, 'normal', 'high' );
+		add_meta_box( 'creel-catch-where', __( 'Where', 'creel' ), array( self::class, 'render_where_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-notes', __( 'Notes', 'creel' ), array( self::class, 'render_notes_box' ), Catches::POST_TYPE, 'normal' );
 		add_meta_box( 'creel-catch-private-note', __( 'Private note', 'creel' ), array( self::class, 'render_private_note_box' ), Catches::POST_TYPE, 'normal' );
 	}
@@ -187,6 +197,91 @@ final class Catch_Edit_Screen {
 			<?php endforeach; ?>
 		</fieldset>
 		<?php
+	}
+
+	/**
+	 * Prints the Where box: the catch's position, placed as a pin on a map or typed, and its own
+	 * privacy level. Without JavaScript the map is left out and the position is typed. The position
+	 * is shown only to those who may see exact positions.
+	 *
+	 * @param \WP_Post $post The catch.
+	 */
+	public static function render_where_box( \WP_Post $post ): void {
+		$fields       = Catches::get( $post->ID );
+		$labels       = Settings::level_labels();
+		$site_default = Settings::privacy()->default_level;
+
+		if ( current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
+			self::render_position_fields( $post->ID );
+		} else {
+			?>
+			<p class="description"><?php esc_html_e( 'Only those who may see exact positions can see or move this catch\'s pin.', 'creel' ); ?></p>
+			<?php
+		}
+		?>
+		<p>
+			<label for="creel-privacy-level"><?php esc_html_e( 'Privacy level', 'creel' ); ?></label><br>
+			<select id="creel-privacy-level" name="<?php echo esc_attr( self::FIELDS['privacy_level'] ); ?>" aria-describedby="creel-privacy-level-help">
+				<option value="">
+					<?php
+					/* translators: %s: a privacy level, such as Approximate. */
+					echo esc_html( sprintf( __( 'The site\'s default: %s', 'creel' ), $labels[ $site_default ] ) );
+					?>
+				</option>
+				<?php foreach ( Catches::OWN_PRIVACY_LEVELS as $level ) : ?>
+					<option value="<?php echo esc_attr( $level ); ?>" <?php selected( $fields->privacy_level, $level ); ?>><?php echo esc_html( $labels[ $level ] ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<span id="creel-privacy-level-help" class="description">
+				<?php
+				esc_html_e( 'A catch\'s own level can only make it more private.', 'creel' );
+				echo ' ';
+				/* translators: %s: a privacy level, such as Approximate. */
+				echo esc_html( sprintf( __( 'Visitors see: %s', 'creel' ), $labels[ Catches::effective_level( $post->ID ) ] ) );
+				?>
+			</span>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Prints the Where box's position: the pin map and the latitude and longitude it fills in.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 */
+	private static function render_position_fields( int $catch_id ): void {
+		$shown = self::position_shown( $catch_id );
+		?>
+		<p class="description hide-if-no-js"><?php esc_html_e( 'Click the map where the fish was caught to place the pin, and drag it to move it. Leave it off if you don\'t know.', 'creel' ); ?></p>
+		<div id="creel-position-map" class="creel-position-map hide-if-no-js"></div>
+		<p class="hide-if-no-js"><button type="button" class="button" id="creel-position-clear"><?php esc_html_e( 'Remove pin', 'creel' ); ?></button></p>
+		<p>
+			<label for="creel-latitude"><?php esc_html_e( 'Latitude', 'creel' ); ?></label><br>
+			<input type="number" id="creel-latitude" name="<?php echo esc_attr( self::POSITION_FIELDS['latitude'] ); ?>" value="<?php echo esc_attr( $shown['latitude'] ); ?>" min="-90" max="90" step="any">
+		</p>
+		<p>
+			<label for="creel-longitude"><?php esc_html_e( 'Longitude', 'creel' ); ?></label><br>
+			<input type="number" id="creel-longitude" name="<?php echo esc_attr( self::POSITION_FIELDS['longitude'] ); ?>" value="<?php echo esc_attr( $shown['longitude'] ); ?>" min="-180" max="180" step="any" aria-describedby="creel-position-help">
+			<span id="creel-position-help" class="description"><?php esc_html_e( 'In decimal degrees. Only you see them here; visitors see what the privacy level allows.', 'creel' ); ?></span>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Loads the Where box's map on a catch's edit screen, for those who may see exact positions.
+	 * Hooked to admin_enqueue_scripts.
+	 *
+	 * @param string $hook_suffix The wp-admin screen being loaded, such as post.php.
+	 */
+	public static function enqueue_scripts( string $hook_suffix ): void {
+		$screen = get_current_screen();
+		if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) || ! $screen || Catches::POST_TYPE !== $screen->post_type
+			|| ! current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
+			return;
+		}
+
+		wp_enqueue_script( Assets::CATCH_POSITION );
+		wp_enqueue_style( Assets::CATCH_POSITION );
 	}
 
 	/**
@@ -295,6 +390,11 @@ final class Catch_Edit_Screen {
 			$changes[ $field ] = 'length_cm' === $field ? Units::length_to_cm( (float) $typed, $units ) : Units::weight_to_kg( (float) $typed, $units );
 		}
 
+		$position = self::position_change( $catch_id );
+		if ( $position ) {
+			$changes['position'] = $position['position'];
+		}
+
 		// A field the browser sent malformed keeps its stored value.
 		$changes = array_filter(
 			$changes,
@@ -358,6 +458,59 @@ final class Catch_Edit_Screen {
 			),
 			array( 'type' => 'error' )
 		);
+	}
+
+	/**
+	 * A catch's position as the Where box shows it.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array{latitude: string, longitude: string} Both '' for none.
+	 */
+	private static function position_shown( int $catch_id ): array {
+		$position = Catches::position( $catch_id );
+
+		return array(
+			'latitude'  => $position ? Position::degrees( $position->latitude ) : '',
+			'longitude' => $position ? Position::degrees( $position->longitude ) : '',
+		);
+	}
+
+	/**
+	 * What the Where box sent means for a catch's position. Both fields emptied remove it. A position
+	 * left as the box showed it, half filled in or mistyped keeps the one saved.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array{position: Position|null}|null The position to declare, or null for no change.
+	 */
+	private static function position_change( int $catch_id ): ?array {
+		if ( ! current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
+			return null;
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- declare_form_changes() checked the nonce.
+		if ( ! isset( $_POST[ self::POSITION_FIELDS['latitude'] ], $_POST[ self::POSITION_FIELDS['longitude'] ] ) ) {
+			return null;
+		}
+
+		$typed = array();
+		foreach ( self::POSITION_FIELDS as $part => $form_field ) {
+			$typed[ $part ] = isset( $_POST[ $form_field ] ) ? str_replace( ',', '.', trim( sanitize_text_field( wp_unslash( $_POST[ $form_field ] ) ) ) ) : '';
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( self::position_shown( $catch_id ) === $typed ) {
+			return null;
+		}
+		if ( '' === $typed['latitude'] && '' === $typed['longitude'] ) {
+			return array( 'position' => null );
+		}
+		if ( ! is_numeric( $typed['latitude'] ) || ! is_numeric( $typed['longitude'] ) ) {
+			return null;
+		}
+
+		$position = new Position( (float) $typed['latitude'], (float) $typed['longitude'] );
+
+		return true === Catches::validate( array( 'position' => $position ) ) ? array( 'position' => $position ) : null;
 	}
 
 	/**

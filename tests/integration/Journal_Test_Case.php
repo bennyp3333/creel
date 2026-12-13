@@ -180,12 +180,69 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Sets Settings › creel › Privacy, as its screen saves them, keeping the other settings.
+	 *
+	 * @param array<string, mixed> $privacy The privacy settings to change, such as default_level or cell_size.
+	 */
+	protected function set_privacy( array $privacy ): void {
+		update_option( 'creel_settings', $privacy + (array) get_option( 'creel_settings', array() ) );
+	}
+
+	/**
+	 * The data a page's first creel map is drawn from: a pin or a cell.
+	 *
+	 * @param string $html The page.
+	 * @return array<string, mixed>|null The data, or null if the page has no map data.
+	 */
+	protected function map_data( string $html ): ?array {
+		$page = new WP_HTML_Tag_Processor( $html );
+		while ( $page->next_tag() ) {
+			$data = $page->get_attribute( 'data-creel-map' );
+			if ( is_string( $data ) ) {
+				return json_decode( $data, true );
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Runs creel's background jobs that are due, as WP-Cron does on a later page load, until none
+	 * is left: a job may schedule the next.
+	 */
+	protected function run_background_jobs(): void {
+		for ( $round = 0; $round < 100; $round++ ) {
+			$due = array();
+			foreach ( _get_cron_array() as $timestamp => $hooks ) {
+				foreach ( $hooks as $hook => $events ) {
+					if ( $timestamp <= time() && str_starts_with( $hook, 'creel_' ) ) {
+						foreach ( $events as $event ) {
+							$due[] = array( $timestamp, $hook, $event['args'] );
+						}
+					}
+				}
+			}
+			if ( ! $due ) {
+				return;
+			}
+
+			foreach ( $due as list( $timestamp, $hook, $args ) ) {
+				// As wp-cron.php does: a single job is taken off the schedule before it runs.
+				wp_unschedule_event( $timestamp, $hook, $args );
+				do_action_ref_array( $hook, $args );
+			}
+		}
+
+		$this->fail( 'creel\'s background jobs should finish.' );
+	}
+
+	/**
 	 * Draws the meta boxes of a catch's edit screen, as wp-admin/post.php does.
 	 *
 	 * @param int $catch_id The catch's ID.
 	 * @return string The boxes' HTML.
 	 */
-	private function catch_edit_screen_boxes( int $catch_id ): string {
+	protected function catch_edit_screen_boxes( int $catch_id ): string {
 		set_current_screen( Catches::POST_TYPE );
 		$post            = get_post( $catch_id );
 		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The edit screen sets it too.

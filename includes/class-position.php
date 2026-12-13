@@ -25,4 +25,13 @@ final class Position {
 		public readonly float $latitude,
 		public readonly float $longitude,
 	) {}
+
+	/**
+	 * Degrees as creel writes them: up to 7 decimals (about a centimetre), with no trailing zeros.
+	 *
+	 * @param float $degrees The degrees.
+	 */
+	public static function degrees( float $degrees ): string {
+		return rtrim( rtrim( sprintf( '%.7F', $degrees ), '0' ), '.' );
+	}
 }

@@ -20,9 +20,27 @@ defined( 'ABSPATH' ) || exit;
 final class Catch_Rest {
 
 	/**
+	 * The fields that carry a catch's position, only in the edit context and only to those who may
+	 * see exact positions.
+	 */
+	private const POSITION_FIELDS = array( 'latitude', 'longitude' );
+
+	/**
 	 * Registers creel's fields on the catches route. Hooked to rest_api_init.
 	 */
 	public static function register_fields(): void {
+		foreach ( self::POSITION_FIELDS as $field ) {
+			register_rest_field(
+				Catches::POST_TYPE,
+				$field,
+				array(
+					// Only those who may see exact positions read them.
+					'get_callback' => static fn( array $item ): ?float => current_user_can( Permissions::SEE_EXACT_POSITIONS ) ? Catches::position( (int) $item['id'] )?->{$field} : null,
+					'schema'       => self::position_schema( $field ),
+				)
+			);
+		}
+
 		foreach ( self::fields() as $field => $schema ) {
 			register_rest_field(
 				Catches::POST_TYPE,
@@ -82,12 +100,66 @@ final class Catch_Rest {
 				'description' => __( 'Whether the angler features the catch, such as on their home page.', 'creel' ),
 				'type'        => 'boolean',
 			),
+			'privacy_level'    => array(
+				'description' => __( 'The catch\'s own privacy level, which can only make it more private than its location or the site\'s default, or empty to go by them.', 'creel' ),
+				'type'        => 'string',
+				'enum'        => array( ...Catches::OWN_PRIVACY_LEVELS, '' ),
+			),
 			'private_note'     => array(
 				'description' => __( 'The angler\'s private note, never shown on the site. Only in the edit context.', 'creel' ),
 				'type'        => 'string',
 				'context'     => array( 'edit' ),
 			),
 		);
+	}
+
+	/**
+	 * The schema of a field that carries a catch's position: shown only in the edit context.
+	 *
+	 * @param string $field latitude or longitude.
+	 * @return array<string, mixed>
+	 */
+	private static function position_schema( string $field ): array {
+		$limit = 'latitude' === $field ? 90 : 180;
+
+		return array(
+			'description' => 'latitude' === $field
+				? __( 'The latitude of the catch\'s exact position, in decimal degrees, or null if it has none. Only in the edit context.', 'creel' )
+				: __( 'The longitude of the catch\'s exact position, in decimal degrees, or null if it has none. Only in the edit context.', 'creel' ),
+			'type'        => array( 'number', 'null' ),
+			'minimum'     => -$limit,
+			'maximum'     => $limit,
+			'context'     => array( 'edit' ),
+		);
+	}
+
+	/**
+	 * The position a catch will have once a request's latitude and longitude are saved over its own.
+	 *
+	 * @param int              $catch_id The catch's ID, or 0 for a new catch.
+	 * @param \WP_REST_Request $request  The request.
+	 * @return Position|null|\WP_Error The position, null for none, or why there can't be one.
+	 */
+	private static function position_after( int $catch_id, \WP_REST_Request $request ): Position|null|\WP_Error {
+		$stored    = $catch_id ? Catches::position( $catch_id ) : null;
+		$latitude  = $request->has_param( 'latitude' ) ? $request['latitude'] : $stored?->latitude;
+		$longitude = $request->has_param( 'longitude' ) ? $request['longitude'] : $stored?->longitude;
+
+		if ( null === $latitude && null === $longitude ) {
+			return null;
+		}
+		if ( null === $latitude || null === $longitude ) {
+			return new \WP_Error(
+				'creel_invalid_catch_field',
+				__( 'A catch\'s position needs both a latitude and a longitude, or neither.', 'creel' ),
+				array(
+					'status' => 400,
+					'field'  => 'position',
+				)
+			);
+		}
+
+		return new Position( (float) $latitude, (float) $longitude );
 	}
 
 	/**
@@ -112,6 +184,18 @@ final class Catch_Rest {
 		if ( $request->has_param( 'title' ) ) {
 			$title            = $request['title'];
 			$changes['title'] = (string) ( is_array( $title ) ? ( $title['raw'] ?? '' ) : $title );
+		}
+
+		if ( $request->has_param( 'latitude' ) || $request->has_param( 'longitude' ) ) {
+			if ( ! current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
+				return new \WP_Error( 'creel_cannot_see_positions', __( 'Only those who may see exact positions can change a catch\'s position.', 'creel' ), array( 'status' => 403 ) );
+			}
+			$position = self::position_after( $catch_id, $request );
+			$valid    = is_wp_error( $position ) ? $position : Catches::validate( array( 'position' => $position ) );
+			if ( is_wp_error( $valid ) ) {
+				return $valid;
+			}
+			$changes['position'] = $position;
 		}
 
 		// The route takes a list of species. A catch has one.

@@ -1,0 +1,65 @@
+<?php
+/**
+ * Assets class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * creel's scripts and styles, built by @wordpress/scripts from src/ into build/. Each is registered
+ * under one handle for its script and its style, and loaded only where it's needed.
+ */
+final class Assets {
+
+	/**
+	 * The map on a catch's own page: its pin or its cell.
+	 */
+	public const CATCH_MAP = 'creel-catch-map';
+
+	/**
+	 * The pin map in a catch's Where box, on its edit screen.
+	 */
+	public const CATCH_POSITION = 'creel-catch-position';
+
+	/**
+	 * The built files, by handle.
+	 */
+	private const BUILT = array(
+		self::CATCH_MAP      => 'catch-map',
+		self::CATCH_POSITION => 'catch-position',
+	);
+
+	/**
+	 * Registers creel's scripts and styles. Hooked to init.
+	 *
+	 * Without build/ (a git clone that isn't built, which wp-admin warns about) they're registered
+	 * all the same, so the pages that load them still work; only the maps are missing.
+	 */
+	public static function register(): void {
+		$build = plugin_dir_path( __DIR__ ) . 'build/';
+		foreach ( self::BUILT as $handle => $file ) {
+			$asset = is_readable( $build . $file . '.asset.php' ) ? require $build . $file . '.asset.php' : array();
+			$asset = ( is_array( $asset ) ? $asset : array() ) + array(
+				'dependencies' => array(),
+				'version'      => false,
+			);
+
+			wp_register_script(
+				$handle,
+				plugins_url( 'build/' . $file . '.js', __DIR__ ),
+				$asset['dependencies'],
+				$asset['version'],
+				array(
+					'in_footer' => true,
+					'strategy'  => 'defer',
+				)
+			);
+			wp_register_style( $handle, plugins_url( 'build/' . $file . '.css', __DIR__ ), array(), $asset['version'] );
+		}
+	}
+}

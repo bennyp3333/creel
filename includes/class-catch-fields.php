@@ -11,7 +11,9 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * What creel has stored about one catch, as Catches::get() reads it.
+ * What creel has stored about one catch, as Catches::get() reads it for its editors. Its position
+ * and private note are read on their own (Catches::position() and Catches::private_note()), and
+ * public pages read catches only through Public_View.
  */
 final class Catch_Fields {
 
@@ -40,6 +42,8 @@ final class Catch_Fields {
 	 *                                        from its species and size.
 	 * @param string        $notes            The catch's public notes, as plain text.
 	 * @param bool          $featured         Whether the angler features the catch, such as on their home page.
+	 * @param string        $privacy_level    The catch's own privacy level, one of Catches::OWN_PRIVACY_LEVELS,
+	 *                                        or '' if it goes by its location's or the site's default.
 	 */
 	public function __construct(
 		public readonly ?\WP_Term $species,
@@ -55,5 +59,6 @@ final class Catch_Fields {
 		public readonly bool $title_given,
 		public readonly string $notes,
 		public readonly bool $featured,
+		public readonly string $privacy_level,
 	) {}
 }

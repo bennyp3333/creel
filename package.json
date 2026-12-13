@@ -19,14 +19,18 @@
 	"bugs": {
 		"url": "https://github.com/bennyp3333/creel/issues"
 	},
+	"dependencies": {
+		"leaflet": "1.9.4"
+	},
 	"devDependencies": {
 		"@wordpress/scripts": "^37.3.0",
+		"copy-webpack-plugin": "14.0.0",
 		"vite": "^8.4.2",
 		"vitest": "^5.1.2"
 	},
 	"scripts": {
-		"build": "wp-scripts build",
-		"start": "wp-scripts start",
+		"build": "wp-scripts build src/catch-map.js src/catch-position.js",
+		"start": "wp-scripts start src/catch-map.js src/catch-position.js",
 		"lint": "npm run lint:js && npm run lint:css && npm run lint:pkg-json",
 		"lint:js": "wp-scripts lint-js",
 		"lint:css": "wp-scripts lint-style --allow-empty-input",

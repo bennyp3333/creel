@@ -43,7 +43,37 @@ final class Catches {
 		'kept_or_released' => '_creel_kept_or_released',
 		'private_note'     => '_creel_private_note',
 		'featured'         => '_creel_featured',
+		'privacy_level'    => '_creel_privacy_level',
 	);
+
+	/**
+	 * Where a catch's position is stored: its latitude and longitude, as decimal degrees.
+	 */
+	private const POSITION_KEYS = array(
+		'latitude'  => '_creel_latitude',
+		'longitude' => '_creel_longitude',
+	);
+
+	/**
+	 * Where a catch keeps the cell its position falls in, at the site's cell size, by the cell's ID.
+	 */
+	private const CELL_KEY = '_creel_cell';
+
+	/**
+	 * The privacy levels a catch can take as its own: those that can make it more private than
+	 * its location or the site's default. Exact never can.
+	 */
+	public const OWN_PRIVACY_LEVELS = array( Privacy_Rules::APPROXIMATE, Privacy_Rules::LOCATION_NAME, Privacy_Rules::HIDDEN );
+
+	/**
+	 * The background job that makes catches' cells again at the site's cell size.
+	 */
+	public const REMAKE_CELLS = 'creel_remake_cells';
+
+	/**
+	 * How many catches' cells are made again at a time.
+	 */
+	private const CELLS_PER_BATCH = 100;
 
 	/**
 	 * Where a catch's time zone is stored: the site's, taken when the catch is first dated.
@@ -126,9 +156,9 @@ final class Catches {
 
 		// The meta is registered so WordPress knows the catch's facts (ADR 0001), and kept out of its
 		// REST meta: only this class reads and writes it, and Catch_Rest's fields carry it, the
-		// private note only for editing. WordPress refuses direct writes to these protected keys
-		// (XML-RPC's custom fields, for one), so every change goes through this class.
-		foreach ( array( ...array_values( self::META_KEYS ), self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY ) as $meta_key ) {
+		// private note and the position only for editing. WordPress refuses direct writes to these
+		// protected keys (XML-RPC's custom fields, for one), so every change goes through this class.
+		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY ) as $meta_key ) {
 			register_post_meta(
 				self::POST_TYPE,
 				$meta_key,
@@ -146,7 +176,10 @@ final class Catches {
 	 *
 	 * @param array<string, mixed> $fields The catch's fields: species (a term ID or a name, found or
 	 *                                     added), local_date, local_time and utc_offset (left out
-	 *                                     or '' to take it from the site's time zone).
+	 *                                     or '' to take it from the site's time zone), position (a
+	 *                                     Position, or null for none), privacy_level (one of
+	 *                                     OWN_PRIVACY_LEVELS, or '' for none) and the rest of
+	 *                                     what validate() checks.
 	 * @return int|\WP_Error The new catch's ID, or why it couldn't be added.
 	 */
 	public static function create( array $fields ): int|\WP_Error {
@@ -254,7 +287,50 @@ final class Catches {
 			title_given: '1' === get_post_meta( $catch_id, self::TITLE_GIVEN_KEY, true ),
 			notes: (string) get_post_field( 'post_content', $catch_id, 'raw' ),
 			featured: '1' === get_post_meta( $catch_id, self::META_KEYS['featured'], true ),
+			privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
 		);
+	}
+
+	/**
+	 * A catch's exact position, for its editors. It's kept out of get(), and public pages read a
+	 * catch only through Public_View, which gives it only while the catch may show it.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return Position|null Its position, or null if it has none.
+	 */
+	public static function position( int $catch_id ): ?Position {
+		if ( self::POST_TYPE !== get_post_type( $catch_id ) ) {
+			return null;
+		}
+
+		$latitude  = (string) get_post_meta( $catch_id, self::POSITION_KEYS['latitude'], true );
+		$longitude = (string) get_post_meta( $catch_id, self::POSITION_KEYS['longitude'], true );
+
+		return '' === $latitude || '' === $longitude ? null : new Position( (float) $latitude, (float) $longitude );
+	}
+
+	/**
+	 * The cell a catch's position falls in, as it was saved with the catch.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return Cell|null Its cell, or null if it has no position.
+	 */
+	public static function cell( int $catch_id ): ?Cell {
+		return self::POST_TYPE === get_post_type( $catch_id ) ? Cell::from_id( (string) get_post_meta( $catch_id, self::CELL_KEY, true ) ) : null;
+	}
+
+	/**
+	 * How much visitors see today of where a catch was made: the most private of its own level,
+	 * its location's level (or else the site's default) and the fade-to level once its exact
+	 * period is over.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return string One of Privacy_Rules::LEVELS.
+	 */
+	public static function effective_level( int $catch_id ): string {
+		$fields = self::get( $catch_id );
+
+		return Privacy_Rules::effective_level( Settings::privacy(), $fields ? $fields->privacy_level : '', '', $fields ? $fields->local_date : '', wp_date( 'Y-m-d' ) );
 	}
 
 	/**
@@ -300,6 +376,8 @@ final class Catches {
 				'notes'      => is_string( $value ) ? '' : __( 'A catch\'s notes must be text.', 'creel' ),
 				'private_note' => is_string( $value ) ? '' : __( 'A catch\'s private note must be text.', 'creel' ),
 				'featured'   => is_bool( $value ) ? '' : __( 'Whether a catch is featured must be true or false.', 'creel' ),
+				'position'   => self::is_position( $value ) ? '' : __( 'A catch\'s position must have a latitude from -90 to 90 and a longitude from -180 to 180, or be empty.', 'creel' ),
+				'privacy_level' => '' === $value || in_array( $value, self::OWN_PRIVACY_LEVELS, true ) ? '' : __( 'A catch\'s own privacy level can only make it more private: approximate, location_name or hidden, or empty to go by its location or the site\'s default.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default      => sprintf( __( 'Catches have no field called %s.', 'creel' ), $field ),
 			};
@@ -468,11 +546,34 @@ final class Catches {
 			wp_set_object_terms( $catch_id, $changes['species'] ? array( $changes['species'] ) : array(), self::SPECIES );
 		}
 
+		if ( array_key_exists( 'position', $changes ) ) {
+			self::write_position( $catch_id, $changes['position'] );
+		}
+
 		// A dated catch keeps the site's time zone as it was, so it stays put if that changes later.
 		if ( '' !== (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true )
 			&& '' === (string) get_post_meta( $catch_id, self::TIME_ZONE_KEY, true ) ) {
 			update_post_meta( $catch_id, self::TIME_ZONE_KEY, wp_timezone_string() );
 		}
+	}
+
+	/**
+	 * Saves a catch's position and the cell it falls in, or removes both.
+	 *
+	 * @param int           $catch_id The catch's ID.
+	 * @param Position|null $position The position, already validated, or null for none.
+	 */
+	private static function write_position( int $catch_id, ?Position $position ): void {
+		if ( ! $position ) {
+			foreach ( array( ...array_values( self::POSITION_KEYS ), self::CELL_KEY ) as $meta_key ) {
+				delete_post_meta( $catch_id, $meta_key );
+			}
+			return;
+		}
+
+		update_post_meta( $catch_id, self::POSITION_KEYS['latitude'], Position::degrees( $position->latitude ) );
+		update_post_meta( $catch_id, self::POSITION_KEYS['longitude'], Position::degrees( $position->longitude ) );
+		update_post_meta( $catch_id, self::CELL_KEY, Privacy_Rules::cell( $position, Settings::privacy()->cell_size )->id() );
 	}
 
 	/**
@@ -507,6 +608,56 @@ final class Catches {
 				$wpdb->update( $wpdb->posts, array( 'post_title' => $title ), array( 'ID' => $catch_id ) );
 				clean_post_cache( $catch_id );
 			}
+		}
+	}
+
+	/**
+	 * Makes one batch of catches' cells again at the site's cell size, such as after it changes, and
+	 * leaves a background job to carry on if there may be more. Catches of every status are
+	 * included, and so are those in the Trash. Hooked to creel_remake_cells.
+	 */
+	public static function remake_cells(): void {
+		$size      = Settings::privacy()->cell_size;
+		$catch_ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array_values( get_post_stati() ),
+				'posts_per_page' => self::CELLS_PER_BATCH,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Run only when the cell size changes, in batches.
+				'meta_query'     => array(
+					array(
+						'key'     => self::POSITION_KEYS['latitude'],
+						'compare' => 'EXISTS',
+					),
+					array(
+						'relation' => 'OR',
+						array(
+							'key'     => self::CELL_KEY,
+							'compare' => 'NOT EXISTS',
+						),
+						array(
+							'key'     => self::CELL_KEY,
+							'value'   => $size . '-',
+							'compare' => 'NOT LIKE',
+						),
+					),
+				),
+			)
+		);
+
+		foreach ( $catch_ids as $catch_id ) {
+			$position = self::position( $catch_id );
+			if ( $position ) {
+				update_post_meta( $catch_id, self::CELL_KEY, Privacy_Rules::cell( $position, $size )->id() );
+			}
+		}
+
+		if ( count( $catch_ids ) === self::CELLS_PER_BATCH && ! wp_next_scheduled( self::REMAKE_CELLS ) ) {
+			wp_schedule_single_event( time(), self::REMAKE_CELLS );
 		}
 	}
 
@@ -670,6 +821,18 @@ final class Catches {
 
 		return ( is_int( $value ) || is_float( $value ) || ( is_string( $value ) && is_numeric( $value ) ) )
 			&& (float) $value > 0 && (float) $value <= 1000;
+	}
+
+	/**
+	 * Whether a value can be a catch's position: a Position on the globe, or null for none.
+	 *
+	 * @param mixed $value The value.
+	 */
+	private static function is_position( mixed $value ): bool {
+		return null === $value
+			|| ( $value instanceof Position
+				&& is_finite( $value->latitude ) && $value->latitude >= -90 && $value->latitude <= 90
+				&& is_finite( $value->longitude ) && $value->longitude >= -180 && $value->longitude <= 180 );
 	}
 
 	/**

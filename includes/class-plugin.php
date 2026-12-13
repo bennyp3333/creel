@@ -26,6 +26,7 @@ final class Plugin {
 		add_action( 'rest_api_init', array( Catch_Rest::class, 'register_fields' ) );
 		add_filter( 'rest_pre_insert_' . Catches::POST_TYPE, array( Catch_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( 'set_object_terms', array( Catches::class, 'keep_one_species' ), 10, 4 );
+		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
 
 		// The catch edit screen.
 		add_filter( 'use_block_editor_for_post_type', array( Catch_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
@@ -36,6 +37,7 @@ final class Plugin {
 		add_action( 'post_submitbox_misc_actions', array( Catch_Edit_Screen::class, 'render_featured_tick' ) );
 		add_filter( 'enter_title_here', array( Catch_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
 		add_action( 'edit_form_after_title', array( Catch_Edit_Screen::class, 'render_title_help' ) );
+		add_action( 'admin_enqueue_scripts', array( Catch_Edit_Screen::class, 'enqueue_scripts' ) );
 
 		// The catch list.
 		add_filter( 'post_row_actions', array( Catch_List_Screen::class, 'add_row_actions' ), 10, 2 );
@@ -50,6 +52,9 @@ final class Plugin {
 		add_filter( 'pre_move_uploaded_file', array( Media_Pipeline::class, 'strip_upload' ), 0, 3 );
 		add_filter( 'wp_upload_bits', array( Media_Pipeline::class, 'check_bits' ) );
 		add_action( 'add_attachment', array( Media_Pipeline::class, 'record_facts' ) );
+
+		// Scripts and styles, built from src/.
+		add_action( 'init', array( Assets::class, 'register' ) );
 
 		// Public pages: blocks, and the layouts made from them.
 		add_action( 'init', array( Blocks::class, 'register' ) );

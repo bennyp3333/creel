@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$creel_catch = Creel\Catches::get( (int) ( $block->context['postId'] ?? 0 ) );
+$creel_catch = Creel\Public_View::catch( (int) ( $block->context['postId'] ?? 0 ) );
 
 if ( ! $creel_catch && Creel\Blocks::is_editor_preview() ) {
 	?>

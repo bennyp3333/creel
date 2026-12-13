@@ -4,7 +4,7 @@ Last verified: 2026-12-13
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
 
-**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39), and metadata stripped from every image upload (#40). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
+**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39), metadata stripped from every image upload (#40), and privacy levels, positions and the catch page's map (#41). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
 
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
@@ -25,15 +25,27 @@ includes/              PHP classes in the Creel namespace, one per file
   class-built-files.php  Built_Files::present(): build/ exists and isn't empty
   class-permissions.php  creel's four capabilities; grant() gives them to Administrators and Editors
   class-catches.php      the catch data layer: the post type, the species taxonomy, create/update/publish/get/validate, the publish rule,
-                         and the hooks that derive the WordPress date, address, title and notes and write the meta (see "Saving a catch")
-  class-catch-fields.php   Catch_Fields, the read model Catches::get() returns (species term, local date and time, the offset in effect, whether it was given,
-                         time zone, length and weight in metric, kept or released, title and whether it was given, notes, featured; never the private note)
-  class-catch-edit-screen.php  the classic edit screen: no block editor; the When, Details, Notes and Private note boxes, the Featured tick, the refused-publish notice
+                         and the hooks that derive the WordPress date, address, title and notes and write the meta (see "Saving a catch");
+                         position(), cell(), effective_level() and remake_cells() (see "Location privacy")
+  class-catch-fields.php   Catch_Fields, the read model Catches::get() returns to editors (species term, local date and time, the offset in effect, whether it was given,
+                         time zone, length and weight in metric, kept or released, title and whether it was given, notes, featured, its own privacy level;
+                         never the private note or the position)
+  class-catch-edit-screen.php  the classic edit screen: no block editor; the When, Details, Where (pin map, latitude, longitude, privacy level), Notes and
+                         Private note boxes, the Featured tick, the refused-publish notice
   class-catch-list-screen.php  the wp-admin catch list: the Feature / Stop featuring row action (through admin-post.php), the "Featured" state,
                          and the title typed in Quick Edit (declared on wp_ajax_inline-save before WordPress's handler)
   class-catch-rest.php   the catch REST fields (local_date, local_time, utc_offset, length_cm, weight_kg, kept_or_released, notes, featured,
-                         private_note in the edit context only) and the publish check on REST saves
-  class-settings.php     Settings › creel (Settings API, one `creel_settings` option): the unit system, seeded on activation from the site language
+                         privacy_level; private_note, latitude and longitude in the edit context only) and the publish check on REST saves
+  class-settings.php     Settings › creel (Settings API, one `creel_settings` option): General (the unit system, seeded on activation from the
+                         site language) and Privacy (default level, cell size, exact period, fade-to level, seeded on activation)
+  class-privacy-rules.php    Privacy_Rules (pure): the four levels, effective_level() (most private of own, location or site default, and the fade;
+                         today is an argument) and cell(); unit-tested on the PC
+  class-privacy-settings.php Privacy_Settings: the site's privacy settings as Settings::privacy() gives them
+  class-cell.php         Cell (pure): the fixed Web Mercator grid of cells (ADR 0003): a position's cell, its ID, bounds and the bigger cell holding it
+  class-public-view.php  Public_View::catch(): the only way public code reads a catch; applies the effective level, gives the position only on
+                         the catch's own page while Exact, the cell while Exact or Approximate
+  class-public-catch.php Public_Catch, the read model Public_View gives (no private note; position and cell only as allowed)
+  class-assets.php       registers creel's built scripts and styles from build/ (one handle each for script and style)
   class-units.php        Units: imperial and metric display ("17.25 in", "3 lb 5 oz", "43.82 cm", "1.5 kg"), typed values to metric and back
   class-plain-text.php   Plain_Text: notes to HTML (escaped, links made, brackets as entities, paragraphs); escapes catch content in the_content
                          at priority 0, before embeds, blocks and shortcodes, for feeds and other outputs
@@ -43,7 +55,7 @@ includes/              PHP classes in the Creel namespace, one per file
                          keeping only rotation and colour profile
   class-file-facts.php   File_Facts (pure): what creel reads from a file before stripping it (capture moment, UTC offset, position,
                          camera's image ID, content hash)
-  class-position.php     Position: a latitude and longitude in decimal degrees
+  class-position.php     Position: a latitude and longitude in decimal degrees; degrees() writes them to 7 decimals
   class-unreadable-image.php   Unreadable_Image, thrown for a damaged image or one creel can't strip
   class-editors-only-posts-controller.php, class-editors-only-terms-controller.php   REST controllers that refuse reads to non-editors
   class-blocks.php       registers blocks/*; is_editor_preview() is true while the block-renderer route draws a creel block
@@ -51,20 +63,31 @@ includes/              PHP classes in the Creel namespace, one per file
 blocks/                PHP-only blocks (block.json + render.php, no JavaScript), one folder each
   catch-facts/           Catch facts: species, length, weight, kept or released, date and time; a placeholder in editor previews without a catch
   notes/                 Notes: the catch's public notes as paragraphs with links; nothing when there are none
-templates/             Site Editor layouts creel registers: single-creel_catch.html (title, Catch facts, Notes)
-src/                   JavaScript sources, built by @wordpress/scripts into build/ (index.js is an empty entry for now)
+  map/                   Map: a `source` attribute says which catches. "catch" (the catch it sits on, as in the catch layout): on that
+                         catch's own page its pin while Exact, its cell while Approximate, nothing below; elsewhere only the cell. "all"
+                         is the default, so a saved block never changes meaning, and prints nothing until #65 makes it the overview map.
+                         Prints the data and a caption, and loads the catch-map script and style only when it draws
+templates/             Site Editor layouts creel registers: single-creel_catch.html (title, Catch facts, Map set to "catch", Notes)
+src/                   JavaScript sources, built by @wordpress/scripts into build/; the entries are listed in package.json's build and start scripts
+  map/base-map.js, map/map.css   the shared Leaflet map code: createMap() on the base map (OpenStreetMap until #67), pinIcon(), map sizes
+  catch-map.js           draws the Map block's pin or cell from its data-creel-map attribute
+  catch-position.js      the Where box's pin map: click to place, drag to move, Remove pin; keeps the latitude and longitude fields in step
   test/sample.test.js    sample Vitest test (replace once there's a real JS module)
 tests/
-  unit/                  PHPUnit tests without WordPress (composer test); files and classes named Foo_Bar_Test
+  unit/                  PHPUnit tests without WordPress (composer test); files and classes named Foo_Bar_Test (Privacy_Rules_Test: the
+                         effective-level matrix with the fade, and cells and their nesting)
   support/Sample_Image.php   builds made-up JPEG, PNG, GIF and WebP samples with fake EXIF (GPS out at sea), XMP, IPTC, comments
                            and trailers; GD draws the picture (red left, blue right) so tests can check it shows upright
   integration/           WordPress's PHPUnit test suite with a real database (composer test:integration); creel is loaded at muplugins_loaded
     bootstrap.php          sets /%postname%/ addresses and the creel-test-block theme, loads creel, then runs its activation
     Journal_Test_Case.php  base class: sign_in_as(), rest(), publish_catch(), submit_catch_form() (renders and posts the real edit form),
                            request_page() (runs template-loader and returns status, redirect and HTML), request_feed(), section() (one creel block's HTML),
-                           quick_edit_catch() (sends the catch list's Quick Edit through admin-ajax's handler)
+                           quick_edit_catch() (sends the catch list's Quick Edit through admin-ajax's handler), catch_edit_screen_boxes(),
+                           set_privacy(), map_data() (a page's map data), run_background_jobs() (runs creel's due WP-Cron jobs as wp-cron.php does)
     Redirect_Exception.php thrown from wp_redirect so tests can read a redirect
-    Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access, sizes, titles, notes, featured
+    Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access, sizes, titles, notes, featured,
+                           position and privacy level (Catch_Position_Test), the catch page's map (Catch_Map_Test)
+    Cell_Size_Test.php     changing the cell size remakes every catch's cell, in background batches for big journals
     Settings_Test.php      Settings › creel: the unit system's default, the screen and what it accepts
     Image_Upload_Test.php  uploads through REST, the Media Library and wp_upload_bits: every stored copy stripped, the facts kept, refusals,
                            and sideways photos upright with GD and Imagick (the Imagick cases skip where it isn't installed)
@@ -73,6 +96,7 @@ bin/
   install-wp-tests.sh    downloads WordPress and its matching test library (sparse git checkout of wordpress-develop) and writes wp-tests-config.php
   build-zip.sh           builds creel.zip from an explicit list of release files under a creel/ top folder
 .github/workflows/ci.yml  every push, pull request, Monday 06:00 UTC and manual run (see "Build, test and release")
+webpack.config.js      @wordpress/scripts' build plus copying each bundled package's licence into build/licenses/ (minifying drops the notices)
 composer.json          PHP dev tools and scripts: test, test:integration, lint, lint:fix
 package.json           JS dev tools and scripts: build, start, lint, test, check-licenses
 .phpcs.xml.dist        WordPress coding standards + PHPCompatibilityWP (testVersion 8.2-, minimum_wp_version 7.0)
@@ -95,6 +119,7 @@ docs/agents/
 docs/adr/
   0001-wordpress-native-storage.md   why there are no creel database tables
   0002-front-end-toolchain.md        one build tool, plain JavaScript by default, React only in the editor and photo import
+  0003-cell-grid.md                  cells are one Web Mercator grid, sized true at 45° latitude, nesting 4 × 4 and 5 × 5
 ```
 Research findings live on unmerged `research/<name>` branches under `docs/research/`, and throwaway prototypes on unmerged `prototype/<name>` branches under `prototype/`. Both are linked from their tickets, not kept on `main`. A prototype page is served by the local site at `http://creel.local/wp-content/plugins/creel/prototype/<name>/` while its branch is checked out.
 
@@ -129,6 +154,8 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **The facts:** `_creel_content_hash` (sha256 of the file as uploaded), `_creel_capture_moment` (`YYYY-MM-DD HH:MM:SS.hh`), `_creel_utc_offset`, `_creel_latitude`, `_creel_longitude` (7 decimals) and `_creel_image_id`, saved on `add_attachment` only for files received in that request; what a file didn't say isn't stored. They're registered but kept out of REST; read them with `Media_Pipeline::facts()`. The spec calls them "creel's notes on the file", but the code says facts, since **notes** (glossary) is the angler's writing. Without PHP's exif extension, files are still stripped but no time or position is read.
 - **`wp_upload_bits`** (XML-RPC's media upload) can't change the bytes, so an image with metadata sent that way is refused, saying to use the Media Library.
 - **Left alone:** images on the site before creel, and, for now, files the WordPress Importer downloads into uploads itself (#77 handles moving a journal).
+
+**Location privacy (built 2026-12-13, #41):** a catch has an optional position (`_creel_latitude`, `_creel_longitude`, plain decimals to 7 places) and its own privacy level (`_creel_privacy_level`: Approximate, Location name only or Hidden, never Exact, since it can only make the catch more private). Both go through `Catches` like every field (`position` takes a `Position` or null). Editors read the position with `Catches::position()`, never through `Catches::get()`. REST carries it only in the edit context, and the Where box and REST show or change it only for users with "see exact positions" (`Permissions::SEE_EXACT_POSITIONS`); others get null, a 403, or a Where box without the pin. On save the catch also keeps the cell its position falls in, at the site's cell size, as `_creel_cell` (a `Cell` ID such as `1km-8321-11873`; the grid is ADR 0003). Changing the cell size runs `Catches::remake_cells()`: one batch of 100 in the request that saves the settings, then the WP-Cron job `creel_remake_cells` until none is left. Meanwhile `Public_View` shows a cell saved at a smaller size as the bigger cell holding it. The effective level is worked out when read (`Catches::effective_level()`, with today's date in the site's time zone; location levels join in #45). **Public code reads catches only through `Public_View::catch()`** (the Catch facts, Notes and Map blocks do). It returns nothing for a catch that isn't published unless it's that catch's own page (WordPress shows drafts there only to those who may preview them). It never depends on who's reading, so the logged-in owner gets what visitors get. The exact period ends once a catch is older than it: a catch of 1 November is 30 days old on 1 December, so a 30-day period fades it on 2 December. Settings › creel › Privacy seeds Approximate, about 1 km cells, no exact period and fade to Approximate; a site whose settings lack them goes by the same values.
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
@@ -263,20 +290,24 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #38, a catch with a species and a date gets its own page (pushed, CI green, closed).
 - Done (2026-12-13): #39, catch details: sizes, units, kept or released, titles, notes and featured (committed to `main`).
 - Done (2026-12-13): #40, metadata stripped from every image upload (pushed, CI green, closed).
-- Next: `/implement 41`, then one ticket per session, clearing between tickets.
+- Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block (committed to `main`).
+- Next: `/implement 42`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
-- Runtime: WordPress core (CMS, auth, media, REST, database access).
-- Planned: Leaflet 1.9.4 with Leaflet.heat for the map (plus Leaflet.markercluster on the private map), ExifReader for reading photo metadata in the browser, React and `@wordpress/components` from WordPress core for photo import, PHP's Imagick extension for HEIC photos, with base maps from OpenStreetMap, OpenTopoMap and USGS The National Map (USGS also supplies the optional water outline), ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), ITIS and Wikidata as build-time sources of the species list (never contacted by a site), the install script's nginx, PHP-FPM, MariaDB, WP-CLI, fail2ban and certbot (certificate route only), FluentSMTP for email (optional), the WordPress Importer plugin (Tools › Import, for moving a journal by export), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
-- Tooling: the `gh` CLI, the mattpocock-skills Claude Code plugin, Node 24 with `@wordpress/scripts` 37 (build, lint, licence check) and Vitest 5 with Vite 8 (JavaScript tests), PHP and Composer on the PC (PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, since WordPress's test library still targets PHPUnit 9; WPCS 3.4; PHPCompatibilityWP 2.1), WP-CLI's `i18n make-pot`, ShellCheck, `WordPress/plugin-check-action` and, later, Playwright in GitHub Actions.
+- Runtime: WordPress core (CMS, auth, media, REST, database access). Leaflet 1.9.4 (bundled into build/ with its licence in build/licenses/), with OpenStreetMap's tiles loaded by readers' browsers (readme.txt's "External services").
+- Planned: Leaflet.heat for the map (plus Leaflet.markercluster on the private map), ExifReader for reading photo metadata in the browser, React and `@wordpress/components` from WordPress core for photo import, PHP's Imagick extension for HEIC photos, with base maps from OpenStreetMap, OpenTopoMap and USGS The National Map (USGS also supplies the optional water outline), ffmpeg with libx264 for videos (required for any video upload, and installed by the install script), ITIS and Wikidata as build-time sources of the species list (never contacted by a site), the install script's nginx, PHP-FPM, MariaDB, WP-CLI, fail2ban and certbot (certificate route only), FluentSMTP for email (optional), the WordPress Importer plugin (Tools › Import, for moving a journal by export), Open-Meteo for historical weather (optional), and USGS stream gauges (optional). Data from external services must be saved with the record, and a failed call must never block creating or reading a record.
+- Tooling: the `gh` CLI, the mattpocock-skills Claude Code plugin, Node 24 with `@wordpress/scripts` 37 (build, lint, licence check) and `copy-webpack-plugin` (licences into build/) and Vitest 5 with Vite 8 (JavaScript tests), PHP and Composer on the PC (PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, since WordPress's test library still targets PHPUnit 9; WPCS 3.4; PHPCompatibilityWP 2.1), WP-CLI's `i18n make-pot`, ShellCheck, `WordPress/plugin-check-action` and, later, Playwright in GitHub Actions.
 
 ## Gotchas
 - **Two `gh` accounts.** `bennyp3333` (the repo owner) and `benjamin-subtropic` are both logged in. Only one is active at a time, and gh doesn't switch between them on its own. Before working on issues, run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" or permission error usually means the wrong account is active.
-- **Plugin Check's page checks are switched off in CI** (`enqueued_scripts_size`, `enqueued_styles_size`, `enqueued_scripts_scope`, `enqueued_styles_scope`, `non_blocking_scripts`). They load a published post of each public post type, and Plugin Check's demo catch has no species or date, so creel keeps it a draft. Once creel ships front-end scripts or styles, run Plugin Check without the action (wp-env, publish a catch with `wp eval`, then `wp plugin check`) so those checks cover catch pages again.
+- **The release zip's required files are listed in CI** ("Check the zip's contents" in `ci.yml`). Renaming or removing a script entry or block file means updating that list.
+- **Plugin Check's page checks are switched off in CI** (`enqueued_scripts_size`, `enqueued_styles_size`, `enqueued_scripts_scope`, `enqueued_styles_scope`, `non_blocking_scripts`). They load a published post of each public post type, and Plugin Check's demo catch has no species or date, so creel keeps it a draft. creel ships front-end scripts and styles since #41 (the catch page's map, loaded only where it draws), so it's now due: run Plugin Check without the action (wp-env, publish a catch with `wp eval`, then `wp plugin check`) so those checks cover catch pages again. Not yet done.
 - **Plugin Check fails when WordPress ships a new major version** (`outdated_tested_upto_header` is an error): run the integration tests on it, then bump `Tested up to` in `readme.txt`. The Monday run is meant to catch this.
 - **The PHP compatibility check is PHPCompatibility 9.3.5** (the stable line; 10.0 is still alpha in December 2026), which knows nothing newer than about PHP 7.4. CI adds `php -l` over every file on PHP 8.2, which catches PHP 8.3+ syntax but not 8.3+ functions; only the PHP 8.2 test runs catch those. Move to PHPCompatibilityWP 3 once PHPCompatibility 10 is stable.
 - **Git Bash rewrites leading-slash arguments** passed to Windows programs (`/tests/...` became `C:/Program Files/Git/tests/...` in a `git sparse-checkout` call). Avoid leading slashes in arguments, or set `MSYS_NO_PATHCONV=1`.
 - **The Local site runs the working copy through a junction,** so it also sees `vendor/`, `node_modules/` and `tests/`. They're harmless there, but don't take that site as a check of what the zip ships.
+- **Minifying drops bundled packages' copyright notices.** `webpack.config.js` copies each bundled package's licence into `build/licenses/`, so a package added to the bundle must be added to its `BUNDLED` list too.
+- **The Local site's PHP writes JSON floats with 17 digits** (`12.345678899999999` for 12.3456789), where the PC's CLI PHP writes the shortest form. Both decode to the same number; tests that look for a position's digits should look for a shorter prefix.
 - **Plugin skill names carry a prefix.** For example, `/wayfinder` is typed as `/mattpocock-skills:wayfinder`.
 - **WordPress's test case unregisters every registered meta key after each test,** so nothing in creel may depend on meta being registered: catch meta is registered only to declare it (ADR 0001), and REST carries it through `register_rest_field()`s. The test case doesn't reset post types or addresses in a plugin's tests, which is why the integration bootstrap runs creel's activation (rules flushed with the catch type known).
 - **Page tests need `wp_using_themes` filtered true;** otherwise `template-loader.php` prints nothing. `request_page()` does it.
