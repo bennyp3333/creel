@@ -53,7 +53,7 @@ final class Uploads {
 	 * @return string[] Their types, such as image/jpeg.
 	 */
 	public static function types(): array {
-		return Media_Pipeline::converts_heic() ? array_merge( self::TYPES, self::HEIC_TYPES ) : self::TYPES;
+		return Heic_Converter::available() ? array_merge( self::TYPES, self::HEIC_TYPES ) : self::TYPES;
 	}
 
 	/**
@@ -71,7 +71,7 @@ final class Uploads {
 	public static function start( string $name, int $size, string $type, int $modified, int $record ): string|\WP_Error {
 		$kind     = wp_check_filetype( $name )['type'];
 		$heic     = in_array( $kind, self::HEIC_TYPES, true );
-		$converts = Media_Pipeline::converts_heic();
+		$converts = Heic_Converter::available();
 		if ( $heic && ! $converts ) {
 			return new \WP_Error( 'creel_upload_type', Media_Pipeline::heic_refusal(), array( 'status' => 415 ) );
 		}

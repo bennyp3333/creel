@@ -42,6 +42,7 @@ foreach ( $samples as $name => $heic ) {
 			printf( "  %s profile: %d bytes, starting %s\n", $profile, strlen( $bytes ), bin2hex( substr( $bytes, 0, 16 ) ) );
 		}
 		$image->stripImage();
+		$image->setFormat( 'JPEG' );
 		$image->setImageFormat( 'JPEG' );
 		printf( "  as a JPEG: %d bytes\n", strlen( $image->getImageBlob() ) );
 	} catch ( ImagickException $unreadable ) {

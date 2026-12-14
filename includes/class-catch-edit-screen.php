@@ -165,7 +165,7 @@ final class Catch_Edit_Screen {
 			<template class="creel-photo-buttons-template"><?php self::render_photo_buttons( 0, 0 ); ?></template>
 			<?php if ( current_user_can( 'upload_files' ) ) : ?>
 				<?php
-				$takes_heic = Media_Pipeline::converts_heic();
+				$takes_heic = Heic_Converter::available();
 				// A browser that doesn't know HEIC's type goes by its name.
 				$accept = implode( ',', Uploads::types() ) . ( $takes_heic ? ',.heic,.heif' : '' );
 				?>

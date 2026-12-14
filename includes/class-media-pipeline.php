@@ -83,19 +83,6 @@ final class Media_Pipeline {
 	}
 
 	/**
-	 * Whether creel converts HEIC photos to JPEG as they're uploaded, rather than refusing them.
-	 */
-	public static function converts_heic(): bool {
-		/**
-		 * Filters whether creel converts HEIC photos to JPEG as they're uploaded. Where it doesn't,
-		 * it refuses them.
-		 *
-		 * @param bool $converts Whether this server's Imagick reads HEIC.
-		 */
-		return (bool) apply_filters( 'creel_converts_heic', Heic_Converter::available() );
-	}
-
-	/**
 	 * Why creel refuses HEIC photos where it doesn't convert them, for the person uploading.
 	 */
 	public static function heic_refusal(): string {
@@ -119,7 +106,7 @@ final class Media_Pipeline {
 		}
 
 		$image = self::image_in( (string) ( $file['tmp_name'] ?? '' ) );
-		if ( null !== $image && 'heif' === $image->format() && self::converts_heic() ) {
+		if ( null !== $image && 'heif' === $image->format() && Heic_Converter::available() ) {
 			return self::convert_heic( $file );
 		}
 
@@ -185,7 +172,7 @@ final class Media_Pipeline {
 
 		$image = Image_File::from_bytes( $upload_bits['bits'] );
 		// WordPress writes bytes under the name it was given, so a HEIC can't become a JPEG here.
-		$converts_here = null !== $image && 'heif' === $image->format() && self::converts_heic();
+		$converts_here = null !== $image && 'heif' === $image->format() && Heic_Converter::available();
 		$refusal       = $converts_here ? '' : self::refusal( $image );
 		if ( '' !== $refusal ) {
 			return $refusal;
@@ -310,7 +297,7 @@ final class Media_Pipeline {
 	 * @return array<string, mixed> The result, as Site Health takes it.
 	 */
 	public static function heic_site_health(): array {
-		$ready = self::converts_heic();
+		$ready = Heic_Converter::available();
 
 		return array(
 			'test'        => self::HEIC_SITE_HEALTH_TEST,
@@ -339,7 +326,7 @@ final class Media_Pipeline {
 			return '';
 		}
 
-		if ( 'heif' === $image->format() && ! self::converts_heic() ) {
+		if ( 'heif' === $image->format() && ! Heic_Converter::available() ) {
 			return self::heic_refusal();
 		}
 		if ( ! $image->can_strip() ) {

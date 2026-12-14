@@ -26,21 +26,13 @@ final class Heic_Converter {
 	private const JPEG_QUALITY = 90;
 
 	/**
-	 * Whether this server's Imagick reads HEIC and writes JPEG, once asked.
-	 *
-	 * @var bool|null
-	 */
-	private static ?bool $available = null;
-
-	/**
-	 * Whether this server's Imagick reads HEIC and writes JPEG, as WordPress itself judges it: by
-	 * ImageMagick's formats. (A HEIC coder whose libheif lacks an HEVC decoder passes too, and
-	 * then fails on each photo.)
+	 * Whether creel converts HEIC photos here, rather than refusing them: where PHP's Imagick
+	 * extension is installed and WordPress's image editor handles HEIC, as it does once Imagick
+	 * reads HEIC. (WordPress goes by ImageMagick's formats, so a HEIC coder whose libheif lacks an
+	 * HEVC decoder passes too, and then fails on each photo.)
 	 */
 	public static function available(): bool {
-		self::$available ??= extension_loaded( 'imagick' ) && \Imagick::queryFormats( 'HEIC' ) && \Imagick::queryFormats( 'JPEG' );
-
-		return self::$available;
+		return extension_loaded( 'imagick' ) && wp_image_editor_supports( array( 'mime_type' => 'image/heic' ) );
 	}
 
 	/**
@@ -70,6 +62,9 @@ final class Heic_Converter {
 				$photo->setImageProfile( 'icc', $profiles['icc'] );
 			}
 			$photo->setImageOrientation( \Imagick::ORIENTATION_TOPLEFT );
+			// Imagick writes in the format it was told to read in (HEIC), not the picture's own,
+			// unless it's told otherwise.
+			$photo->setFormat( 'JPEG' );
 			$photo->setImageFormat( 'JPEG' );
 			$photo->setImageCompressionQuality( self::JPEG_QUALITY );
 			$jpeg = $photo->getImageBlob();

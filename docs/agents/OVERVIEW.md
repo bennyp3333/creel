@@ -97,7 +97,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
   class-media-pipeline.php  every image upload on the site: refused or stripped before it's moved, its facts kept as attachment meta;
-                         HEIC converted to JPEG first where it can be (converts_heic(), the creel_converts_heic filter), the HEIC Site Health test
+                         HEIC converted to JPEG first where it can be (Heic_Converter::available()), the HEIC Site Health test
   class-heic-converter.php  HEIC to JPEG through Imagick, with the EXIF block it held
   class-image-file.php, class-file-facts.php, class-unreadable-image.php   format detection and lossless stripping, the facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads

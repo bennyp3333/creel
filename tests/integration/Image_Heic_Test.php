@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\Heic_Converter;
 use Creel\Media_Pipeline;
 
 /**
@@ -142,7 +143,7 @@ final class Image_Heic_Test extends Journal_Test_Case {
 	}
 
 	public function test_a_catchs_photos_box_offers_heic_photos_where_creel_converts_them(): void {
-		add_filter( 'creel_converts_heic', '__return_true' );
+		$this->needs_heic_photos();
 		$this->sign_in_as( 'editor' );
 
 		$picker = $this->photo_picker( Catches::create( array() ) );
@@ -165,7 +166,7 @@ final class Image_Heic_Test extends Journal_Test_Case {
 	public function test_a_heic_sent_as_bits_is_refused_saying_to_upload_it_in_the_media_library(): void {
 		// Programs posting through XML-RPC hand WordPress the file's bytes, which it writes straight
 		// into the uploads folder under the name given, so creel can't make a JPEG of them.
-		add_filter( 'creel_converts_heic', '__return_true' );
+		$this->needs_heic_photos();
 
 		$upload = wp_upload_bits( 'IMG_0001.HEIC', null, $this->iphone_photo()->bytes() );
 
@@ -256,7 +257,7 @@ final class Image_Heic_Test extends Journal_Test_Case {
 	 * must (CI's Debian runs set CREEL_TESTS_NEED_HEIC).
 	 */
 	private function needs_heic_photos(): void {
-		if ( Media_Pipeline::converts_heic() ) {
+		if ( Heic_Converter::available() ) {
 			return;
 		}
 		if ( getenv( 'CREEL_TESTS_NEED_HEIC' ) ) {
@@ -266,10 +267,11 @@ final class Image_Heic_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Makes the server one that can't convert HEIC photos, as a site can choose to be.
+	 * Makes the server one that can't convert HEIC photos: WordPress's image editor is GD, which
+	 * doesn't read HEIC.
 	 */
 	private function without_heic_photos(): void {
-		add_filter( 'creel_converts_heic', '__return_false' );
+		add_filter( 'wp_image_editors', static fn(): array => array( 'WP_Image_Editor_GD' ) );
 	}
 
 	/**
