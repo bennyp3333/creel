@@ -100,6 +100,14 @@ describe( 'readFacts', () => {
 	it.each( [
 		[ 'zeros', '00000000000000000000000000000000' ],
 		[ 'text that is not printable', 'C0FFEE\u0001' ],
+		[
+			'the camera model code Samsung phones write in every photo',
+			'F50XLPE00SM',
+		],
+		[
+			'hex digits short of the 128 bits EXIF asks for',
+			'C0FFEE00C0FFEE00',
+		],
 	] )( 'gives no image ID for one filled with %s', async ( _, imageId ) => {
 		expect(
 			( await readFacts( madeUpJpeg( { imageId } ) ) ).image_id

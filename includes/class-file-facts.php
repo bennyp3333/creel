@@ -327,14 +327,15 @@ final class File_Facts {
 	}
 
 	/**
-	 * The camera's ID for an image, if it's a real one.
+	 * The camera's ID for an image, if it's a real one: 128 bits in hex, as EXIF defines it.
 	 *
 	 * @param mixed $image_id ImageUniqueID as written.
 	 */
 	private static function image_id( mixed $image_id ): string {
 		$image_id = self::text( $image_id );
-		// Some cameras fill it with zeros. Keep printable IDs only, as they're compared as text.
-		if ( '' === trim( $image_id, '0' ) || ! preg_match( '/^[\x21-\x7E][\x20-\x7E]{0,99}$/', $image_id ) ) {
+		// Some cameras fill it with zeros. Samsung phones write a camera model code ("F50XLPE00SM"),
+		// the same in every photo, which would make each photo a copy of the last.
+		if ( '' === trim( $image_id, '0' ) || ! preg_match( '/^[0-9A-Fa-f]{32}$/', $image_id ) ) {
 			return '';
 		}
 

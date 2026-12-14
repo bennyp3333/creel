@@ -343,7 +343,7 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 		$with_position    = Catches::create( array( 'position' => new Position( 14.2461, -47.1351 ) ) );
 		$without_position = Catches::create( array() );
 		$by_moment        = $this->upload_file( $this->catch_photo( '2026:06:14 06:32:10', 0.0, 0.0, '' ), 'a.jpg', array( 'record' => $with_position ) )->get_data()['added']['attachment'];
-		$by_id            = $this->upload_file( $this->catch_photo( '2026:06:14 07:00:00', 0.0, 0.0, 'D00D00D00D00D00D' ), 'b.jpg', array( 'record' => $without_position ) )->get_data()['added']['attachment'];
+		$by_id            = $this->upload_file( $this->catch_photo( '2026:06:14 07:00:00', 0.0, 0.0, 'D00DD00DD00DD00DD00DD00DD00DD00D' ), 'b.jpg', array( 'record' => $without_position ) )->get_data()['added']['attachment'];
 		$trashed          = Catches::create( array() );
 		$this->upload_file( $this->catch_photo( '2026:06:14 08:00:00', 0.0, 0.0, '' ), 'c.jpg', array( 'record' => $trashed ) );
 		wp_trash_post( $trashed );
@@ -362,7 +362,7 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 					array(
 						'name'         => 'IMG_2.jpg',
 						'size'         => 1000,
-						'image_id'     => 'D00D00D00D00D00D',
+						'image_id'     => 'D00DD00DD00DD00DD00DD00DD00DD00D',
 						'has_position' => true,
 					),
 					array(

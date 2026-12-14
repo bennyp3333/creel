@@ -183,7 +183,9 @@ function momentOf( time, subSeconds ) {
 }
 
 /**
- * The camera's ID for an image, if it's a real one: some cameras fill it with zeros.
+ * The camera's ID for an image, if it's a real one: 128 bits in hex, as EXIF defines it. Some
+ * cameras fill it with zeros. Samsung phones write a camera model code ("F50XLPE00SM"), the same in
+ * every photo, which would make each photo a copy of the last.
  *
  * @param {Object|undefined} tag ImageUniqueID as written.
  * @return {string} The ID, or ''.
@@ -192,7 +194,7 @@ function imageIdOf( tag ) {
 	const id = textOf( tag );
 
 	return '' === id.replace( /^0+|0+$/g, '' ) ||
-		! /^[\x21-\x7E][\x20-\x7E]{0,99}$/.test( id )
+		! /^[0-9A-Fa-f]{32}$/.test( id )
 		? ''
 		: id;
 }

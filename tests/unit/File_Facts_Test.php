@@ -132,6 +132,8 @@ final class File_Facts_Test extends TestCase {
 			'a position marked void'        => array( $at()->with_tag( Sample_Image::GPS, 0x0009, Sample_Image::ASCII, 'V' ), 'position', null ),
 			'an image ID of zeros'          => array( Sample_Image::jpeg()->with_image_id( '00000000000000000000000000000000' ), 'image_id', '' ),
 			'a blank image ID'              => array( Sample_Image::jpeg()->with_image_id( '   ' ), 'image_id', '' ),
+			'a camera model code as an ID'  => array( Sample_Image::jpeg()->with_image_id( 'F50XLPE00SM' ), 'image_id', '' ),
+			'a short hex image ID'          => array( Sample_Image::jpeg()->with_image_id( 'C0FFEE00C0FFEE00' ), 'image_id', '' ),
 		);
 	}
 
