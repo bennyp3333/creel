@@ -16,14 +16,16 @@ use Creel\Species;
 use Creel\Starting_Content;
 use Creel\Video_File;
 use Creel\Videos;
+use Creel\Web_Versions;
 
 /**
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
  * output, logged out and then signed in as the owner, and checks that none holds an exact
  * position (except the one Exact catch's own page), a private note, anything unpublished or a
  * location the public doesn't see, and that a catch's photos show only where the catch does. Its
- * videos show nowhere yet. Gear shows only on the Gear page, and only what's current: its shop
- * links nowhere else. No stored file may say where it was taken.
+ * videos, once their web versions are made, show only on its own page, and their kept originals
+ * nowhere. Gear shows only on the Gear page, and only what's current: its shop links nowhere else.
+ * No stored file may say where it was taken.
  *
  * Later parts of creel extend it in two places: seed_journal() for a new kind of private data
  * (media, gear, sessions…), and public_outputs() for a new public output (the Map and Catches
@@ -213,6 +215,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'fade_to'           => 'approximate',
 			)
 		);
+		// The videos' originals are kept too, besides their web versions.
+		update_option( 'creel_settings', array( 'keep_video_originals' => true ) + (array) get_option( 'creel_settings', array() ) );
 
 		// Locations: one the public sees, and the ones it doesn't. A Hidden location's name and
 		// description are kept off the site, and so is a location whose catches are all unpublished
@@ -373,9 +377,24 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		);
 
 		$this->seed_gear();
+		$this->make_web_versions();
 
 		$this->assertNoCellLooksLikeAPosition();
 		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * Makes the seeded videos' web versions, as WP-Cron's job does, keeping their originals, whose
+	 * names are secrets: an original is never shown.
+	 */
+	private function make_web_versions(): void {
+		$this->run_background_jobs();
+		foreach ( $this->videos as $name => $video_id ) {
+			$this->assertSame( Web_Versions::READY, Web_Versions::status( $video_id ), "The {$name} catch's video should have its web version." );
+			$kept = Web_Versions::kept_original( $video_id );
+			$this->assertNotSame( '', $kept, "The {$name} catch's video should keep its original." );
+			$this->secrets[ "the {$name} catch's kept original" ] = $this->pattern_for( basename( $kept, '.mp4' ) );
+		}
 	}
 
 	/**
@@ -680,6 +699,11 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			// A published catch's photos show where the catch does: its page, its embed card's cover
 			// and the list. Nowhere else lists them, such as WordPress's media route.
 			$outputs[ "the {$name} catch's page" ]['shows'][] = sanitize_title( $name ) . '-catch-photo';
+			// Its video plays only on its page, and has a page of its own.
+			if ( isset( $this->videos[ $name ] ) ) {
+				$outputs[ "the {$name} catch's page" ]['shows'][] = sanitize_title( $name ) . '-catch-video.mp4';
+				$this->may_hold[ "the {$name} catch's page" ][]   = "the {$name} catch's video";
+			}
 			foreach ( array( 'page', 'embed card', 'embed route', 'photo\'s page' ) as $output ) {
 				$this->may_hold[ "the {$name} catch's {$output}" ][] = "the {$name} catch's photo";
 			}

@@ -1,10 +1,10 @@
 # creel: Overview
 Last verified: 2026-12-14
 
-A map, not documentation: it says where things are, not how each feature behaves. Keep it under 25 KB. A task edits the lines it changes: a new file gets one line, and a real surprise gets one gotcha. Never add a feature write-up or a progress note.
+A map, not documentation: where things are, not how features behave. Keep it under 25 KB. A task edits only its lines: a new file gets one line, a real surprise one gotcha; no feature write-ups or progress notes.
 
 ## What it does
-creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps a gear catalog, maps their catches and publishes reports on their own WordPress site. It isn't a multi-user or social platform. Everything works without external services, and outside data such as weather is an optional extra.
+creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps a gear catalog, maps catches and publishes reports on their own site. It isn't multi-user or social. Everything works without external services; outside data such as weather is optional.
 
 ## Where the truth lives
 - **What to build:** the first-release spec, issue #36, which supersedes [`project-plan.md`](../../project-plan.md). It is split into build tickets #37 to #77, and each ticket is self-contained.
@@ -12,7 +12,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour:** the code and its tests.
 - **History:** git, the closed issues and [`CHANGELOG.md`](CHANGELOG.md).
-- **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** this overview as it was on 2026-12-14. It has a write-up per built ticket (#38 to #50) and the decisions made while charting the wayfinder map (#1 to #35). It's frozen: grep it when a ticket touches one of those areas, and never add to it.
+- **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** this overview as of 2026-12-14, with a write-up per built ticket (#38 to #50) and the wayfinder map's decisions (#1 to #35). Frozen: grep it when a ticket touches those areas; never add to it.
 
 ## Project facts
 - **Repo:** GitHub `bennyp3333/creel`, branch `main`. Issues are in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
@@ -23,7 +23,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
   - Its `wp-config.php` defines `CREEL_FFMPEG` as `C:\Program Files\ffmpeg\bin\ffmpeg.exe`, since Local's PHP doesn't see ffmpeg on the PATH.
   - The home server isn't built yet. It will be a Debian LXC set up by creel's install script.
   - Docker isn't used on the PC; containers in GitHub Actions are fine.
-- **Nextcloud:** the working copy is in a Nextcloud-synced folder. Nextcloud's ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`) holds `node_modules/`, `vendor/` and this repo's `build/` path. Update that path if the working copy moves; the client must restart to read the list.
+- **Nextcloud:** the working copy is in a Nextcloud-synced folder. Nextcloud's ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`) holds `node_modules/`, `vendor/` and this repo's `build/` path: update it if the working copy moves (read on restart).
 - **PC tools:** PHP 8.4 (winget, with a hand-made `php.ini`), Composer 2 and Node 24, all on the user PATH.
 
 ## How it fits together
@@ -31,7 +31,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
   - Catches (`creel_catch`) and fishing sessions (`creel_session`) are public post types.
   - Gear (`creel_gear`) is a private post type.
   - Species (`creel_species`) and locations (`creel_location`) are taxonomies.
-  - Photos are attachments.
+  - Photos and videos are attachments.
   - Meta keys are `_creel_*`.
 - **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species` and `Locations`. Every read and write goes through it, and nothing else touches its meta.
   - A post type saves in three steps: screens and routes call `declare_changes()`, `wp_insert_post_data` derives the post fields (date, address, title, status), and `save_post_<type>` writes the meta.
@@ -52,8 +52,6 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
   - the journal seam: PHP integration tests on `Journal_Test_Case`;
   - unit tests for pure modules: PHP in `tests/unit/`, and JavaScript with Vitest beside the module.
 
-  Samples are made up, with fake GPS only. The one real photo, a freely licensed iPhone HEIC with no position, gets made-up metadata.
-
 ## Structure
 ```text
 creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, activation hook, Plugin::boot()
@@ -63,7 +61,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
                          registers types, Upgrades::check(), then Starting_Content::make() (the gear types and the Gear page, made once)
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
   class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type; is_answering_rest()
-  class-settings.php     Settings › creel (one creel_settings option): units, privacy, the paid link label and disclosure, the data version
+  class-settings.php     Settings › creel (one creel_settings option): units, privacy, the paid link label and disclosure, videos, the data version
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
   class-catches.php      the catch data layer: create/update/publish/get/validate, species, position and cell, media, location,
@@ -100,6 +98,9 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
                          attachment meta; HEIC converted to JPEG, videos rewrapped (Videos); the HEIC and Videos Site Health tests
   class-heic-converter.php  HEIC to JPEG through Imagick, with the EXIF block it held
   class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters (a poster is the video's child); ffmpeg on PATH or CREEL_FFMPEG
+  class-web-versions.php  web versions (a WP-Cron job), kept originals (uploads/creel-originals/), videos hidden until ready
+  class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake and Delete kept originals
+  class-video-format.php, class-video-quality.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
   class-image-file.php, class-video-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
@@ -107,6 +108,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-upgrades.php     the data version, steps(), background batches (WP-Cron), failure and try_again(), status()
   class-upgrade-step.php, class-catch-upgrade-step.php, class-upgrade-status.php, class-upgrade-notices.php
                          a step's interface, a step through every catch, the status, the wp-admin notice and Site Health test
+  class-lock.php         the options-table lock that upgrade batches and web versions take
   -- output
   class-blocks.php, class-layouts.php   register blocks/ and templates/; is_editor_preview(), story_html(), may_show_shop_links()
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
@@ -122,11 +124,11 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   location-picker.js     the Where box's location field and suggestions
   species-picker.js      the Details box's species picker (species-picker/search.js ranks the list; photo import reuses it)
   catch-photos.js        the Photos & videos box, on creel's uploader (uploader/, tested against a fake server; photo import reuses it);
-                         catch-photos/cover.js picks the cover tile
+                         catch-photos/cover.js picks the cover tile; catch-photos/web-versions.js reads Heartbeat's word on web versions
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
 tests/
-  unit/                  PHPUnit without WordPress (composer test): Privacy_Rules, Image_File, Video_File, File_Facts(_Video), Built_Files
+  unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP samples with fake EXIF and GPS out at sea, and iphone_heic(): iphone.heic
                          (a real iPhone HEIC, MIT, no position: iphone.heic.txt) with the sample's EXIF and XMP written over its own
   support/Sample_Video.php  a made-up clip made by ffmpeg, and boxes-only skeletons, with fake GPS, phone tags and rotation
@@ -163,7 +165,7 @@ Run these from the repo root after `composer install` and `npm install`.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`.
   - Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
-- **Species list:** `npm run species-list` rebuilds `data/species-list.json`, about once a year. Delete `%TEMP%\creel-species-list` afterwards: it holds about 1 GB.
+- **Species list:** `npm run species-list` rebuilds `data/species-list.json` yearly. Then delete `%TEMP%\creel-species-list` (1 GB).
 - **WP-CLI** isn't installed. Run a hash-checked `wp-cli.phar` with `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`.
 
 ## Dependencies
@@ -174,13 +176,12 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Planned:** the spec (#36) lists the planned dependencies. Data from an external service is saved with the record, and a failed call never blocks creating or reading one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list. A site never contacts them.
 - **Tooling:**
-  - the `gh` CLI and the mattpocock-skills plugin;
-  - Node 24 with `@wordpress/scripts` 37 and Vitest 5;
+  - `gh`, the mattpocock-skills plugin, Node 24 with `@wordpress/scripts` 37 and Vitest 5;
   - PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, WPCS 3.4 and PHPCompatibilityWP 2.1;
   - in CI: WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
 
 ## Workflow
-- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). The wayfinder map (#1) and the spec (#36) are done, and the build tickets #37 to #77 are now being implemented with `/implement`, one ticket per session.
+- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets are implemented with `/implement`, one per session.
 - **Next ticket:** the lowest-numbered open `ready-for-agent` ticket after #36: `gh issue list --state open --label ready-for-agent --search "sort:created-asc"`. Tickets are numbered in dependency order.
 - **Commits:** name the ticket as "(#N)". Close the ticket by hand once CI is green. Don't record progress in this overview.
 
@@ -188,16 +189,16 @@ Run these from the repo root after `composer install` and `npm install`.
 - **"Fix #N" (or Fixes, Closes, Resolves) in a commit closes issue N on push to `main`,** before CI runs. Write "(#N)".
 - **Two `gh` accounts are logged in.** Run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" error usually means the wrong account.
 - **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`). A new or renamed built entry or block file goes there. A newly bundled package also goes in `webpack.config.js`'s `BUNDLED` list, because minifying drops its licence notice.
-- **Plugin Check's page checks are off in CI.** Its demo catch can't be published. They're due to be run by hand (wp-env, a published catch, `wp plugin check`), which isn't done yet.
+- **Plugin Check's page checks are off in CI** (its demo catch can't be published), and not yet run by hand (wp-env, a published catch, `wp plugin check`).
 - **Plugin Check fails when WordPress ships a new major version.** Test on it, then bump `Tested up to` in `readme.txt`.
 - **Plugin Check forbids `proc_open()`,** so `Ffmpeg` uses `exec()` with ffmpeg's `-timelimit` (CPU time; none on Windows).
-- **The PHP check is PHPCompatibility 9.3.5,** which knows nothing newer than about PHP 7.4; CI's PHP 8.2 runs catch newer functions. It takes a multi-condition `match` arm then a ternary for a chained ternary: use a helper. Move to PHPCompatibilityWP 3 once PHPCompatibility 10 is stable.
+- **The PHP check is PHPCompatibility 9.3.5** (up to about PHP 7.4; CI's PHP 8.2 runs catch the rest). It takes a multi-condition `match` arm then a ternary for a chained ternary: use a helper. Move to PHPCompatibilityWP 3 once PHPCompatibility 10 is stable.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
-- **Git Bash rewrites leading-slash arguments** passed to Windows programs. Avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.
+- **Git Bash rewrites leading-slash arguments** to Windows programs: avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.
 - **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.
-- **Local's PHP writes JSON floats with 17 digits** (`12.345678899999999`). Tests look for a shorter prefix of a position.
-- **Imagick isn't installed on the PC,** so the HEIC cases skip there. CI's Debian runs have it (in `php-imagick`) and set `CREEL_TESTS_NEED_HEIC`, so they fail rather than skip. Likewise video cases skip without ffmpeg (with libx264), and Debian sets `CREEL_TESTS_NEED_FFMPEG`.
-- **Debian 12's ImageMagick 6 reads a HEIC's EXIF but not its colour profile or XMP,** so a converted iPhone photo loses its Display P3 profile. ImageMagick 7 (Debian 13) keeps it. `tests/support/imagick-reads-heic.php` prints what each CI job reads.
+- **Local's PHP writes JSON floats with 17 digits** (`12.345678899999999`): tests match a shorter prefix.
+- **Imagick isn't installed on the PC,** so HEIC cases skip there, as video cases do without ffmpeg (with libx264). CI's Debian runs set `CREEL_TESTS_NEED_HEIC` and `CREEL_TESTS_NEED_FFMPEG`, so they fail instead.
+- **Debian 12's ImageMagick 6 reads no HEIC colour profile or XMP** (EXIF only), so a converted iPhone photo loses Display P3. `tests/support/imagick-reads-heic.php` prints what each CI job reads.
 - **PHP-FPM often runs with an empty PATH,** so `Ffmpeg::path()` then searches `/usr/local/bin`, `/usr/bin` and `/bin`.
 - **Upload pieces use a real PUT, not apiFetch,** which turns PUT into POST, and PHP drops a POST body over `post_max_size`. A proxy in front must allow 16 MB bodies.
 - **`exif_read_data()` names `OffsetTimeOriginal` only from PHP 8.5;** before that it's `UndefinedTag:0x9011`. `File_Facts` reads both.
@@ -217,10 +218,11 @@ Run these from the repo root after `composer install` and `npm install`.
 - **`wp_send_json()` ends PHP outside admin-ajax.** An admin-ajax test filters `wp_doing_ajax` and `wp_die_ajax_handler`.
 - **`register_setting()`'s default hides a missing option in wp-admin.** `Settings::seed()` passes `false` to tell a fresh install apart.
 - **WordPress doesn't fill defaults of properties in a REST list's objects,** so the route fills them.
-- **Activation runs on activate, not on update.** A site that had creel before #49 gets the Gear page only after deactivating and activating creel again.
+- **Activation runs on activate, not on update.** A site with creel from before #49 gets the Gear page once creel is reactivated.
 - **A block's Site Editor preview has no post.** Blocks check `Blocks::is_editor_preview()` and show what goes where.
 - **The Site Editor's Reset** loads the layout with `?source=plugin` and saves it over the customised copy.
 - **A trashed post's attachments keep the post's old status,** so `Catches::status_of_file()` trashes a catch's photos with it.
+- **A video is hidden until its web version is ready; a catch's video has no page of its own** (`status_of_file()`). Tests run the job by `run_background_jobs()`. nginx must deny `uploads/creel-originals/`.
 - **A video's poster is the video's attachment, not the catch's.** Whatever finds a record's files by `post_parent` (file status, the media route lockdown) looks a level up for posters.
 - **The catch made on Add New is an `auto-draft`,** which isn't derived and is deleted after a week. `add_file()` makes it a draft.
 - **`Catches::update()` doesn't change a trashed catch,** but returns true anyway. Merging uses `move_to_location()`.
@@ -236,4 +238,4 @@ Run these from the repo root after `composer install` and `npm install`.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
 - **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and answers 502 right after a heavy query (retried); ITIS's `hierarchy` has no index on TSN; `node:sqlite` needs `--disable-warning=ExperimentalWarning`.
 - **Plugin skills carry a prefix:** `/mattpocock-skills:implement`.
-- **The repo is public.** Test images are made up (`tests/support/Sample_Image.php`), with fake GPS at sea, bar one freely licensed iPhone HEIC with no position; the clips are made by ffmpeg (`Sample_Video`): never commit the owner's photos or a real position. Don't hardcode personal data (locations, gear, species).
+- **The repo is public.** Test images and clips are made up (`Sample_Image`, `Sample_Video`), with fake GPS at sea, bar one freely licensed iPhone HEIC with no position. Never commit the owner's photos, a real position or personal data (locations, gear, species).

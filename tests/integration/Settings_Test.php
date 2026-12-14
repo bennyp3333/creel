@@ -236,8 +236,57 @@ final class Settings_Test extends Journal_Test_Case {
 		}
 	}
 
+	public function test_videos_are_1080p_by_default_or_720p_and_keep_no_originals(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+		$this->sign_in_as( 'administrator' );
+
+		$screen = $this->settings_screen();
+
+		$this->assertSame(
+			array(
+				'offered' => array( '1080p', '720p' ),
+				'picked'  => array( '1080p' ),
+			),
+			$this->choices( $screen, 'creel_settings[video_quality]' )
+		);
+		$this->assertStringContainsString( 'about 6 Mbit/s', $screen );
+		$this->assertSame( '1080p', Settings::video_quality()->name );
+		$this->assertStringContainsString( 'Keep uploaded video originals', $screen );
+		$this->assertSame( array( '0' ), $this->choices( $screen, 'creel_settings[keep_video_originals]' )['picked'], 'Keeping originals is off.' );
+		$this->assertFalse( Settings::keeps_video_originals() );
+	}
+
+	public function test_saving_settings_keeps_only_a_video_quality_creel_knows(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->settings_screen();
+
+		update_option( 'creel_settings', array( 'video_quality' => '720p' ) );
+		$this->assertSame( '720p', Settings::video_quality()->name );
+
+		foreach ( array( '4k', '1080', '' ) as $refused ) {
+			update_option( 'creel_settings', array( 'video_quality' => $refused ) );
+			$this->assertSame( '720p', Settings::video_quality()->name, "A quality of '{$refused}' keeps the one saved before." );
+		}
+	}
+
+	public function test_keeping_video_originals_is_turned_on_and_off_by_its_tick(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->settings_screen();
+
+		update_option( 'creel_settings', array( 'keep_video_originals' => '1' ) );
+		$this->assertTrue( Settings::keeps_video_originals() );
+		$this->assertSame( array( '0', '1' ), $this->choices( $this->settings_screen(), 'creel_settings[keep_video_originals]' )['picked'], 'The tick shows.' );
+
+		update_option( 'creel_settings', array( 'units' => 'metric' ) );
+		$this->assertTrue( Settings::keeps_video_originals(), 'Saving without the tick\'s field, as creel does, keeps it.' );
+
+		// The form sends 0 before the tick, so an unticked box sends 0 alone.
+		update_option( 'creel_settings', array( 'keep_video_originals' => '0' ) );
+		$this->assertFalse( Settings::keeps_video_originals() );
+	}
+
 	/**
-	 * The choices a form field offers and which are picked: its radio buttons, or a text field's value.
+	 * The choices a form field offers and which are picked: its radio buttons or ticks, or a text field's value.
 	 *
 	 * @param string $html The form's HTML.
 	 * @param string $name The field's name.
@@ -254,7 +303,7 @@ final class Settings_Test extends Journal_Test_Case {
 				continue;
 			}
 			$choices['offered'][] = $form->get_attribute( 'value' );
-			if ( 'radio' !== $form->get_attribute( 'type' ) || null !== $form->get_attribute( 'checked' ) ) {
+			if ( ! in_array( $form->get_attribute( 'type' ), array( 'radio', 'checkbox' ), true ) || null !== $form->get_attribute( 'checked' ) ) {
 				$choices['picked'][] = $form->get_attribute( 'value' );
 			}
 		}
@@ -273,41 +322,5 @@ final class Settings_Test extends Journal_Test_Case {
 		add_filter( 'locale', $language );
 		do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );
 		remove_filter( 'locale', $language );
-	}
-
-	/**
-	 * Opens Settings › creel as the signed-in user, as wp-admin/options-general.php?page=creel does.
-	 *
-	 * @return string The screen's HTML.
-	 */
-	private function settings_screen(): string {
-		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		$before = array(
-			'pagenow'     => $GLOBALS['pagenow'] ?? null,
-			'plugin_page' => $GLOBALS['plugin_page'] ?? null,
-		);
-		// What wp-admin/admin.php sets for a plugin's screen.
-		$GLOBALS['pagenow']     = 'options-general.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
-		$GLOBALS['plugin_page'] = 'creel'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
-		set_current_screen( 'settings_page_creel' );
-		// A test can't send HTTP headers, and these two do on every wp-admin screen.
-		remove_action( 'admin_init', 'wp_admin_headers' );
-		remove_action( 'admin_init', 'send_frame_options_header' );
-
-		try {
-			do_action( 'admin_menu' );
-			do_action( 'admin_init' );
-
-			$page_hook = get_plugin_page_hook( 'creel', 'options-general.php' );
-			$this->assertNotNull( $page_hook, 'Settings › creel should exist.' );
-			ob_start();
-			do_action( $page_hook );
-
-			return (string) ob_get_clean();
-		} finally {
-			foreach ( $before as $name => $value ) {
-				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Putting back what was there.
-			}
-		}
 	}
 }

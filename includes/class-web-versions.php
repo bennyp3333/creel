@@ -1,0 +1,534 @@
+<?php
+/**
+ * Web_Versions class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Videos' web versions: each video creel stores gets one that plays in every browser over a home
+ * connection (see Video_Quality), made by a background job (WP-Cron), never in a page load. It
+ * takes the upload's place, at the same address. A clip already within the limits is its own web
+ * version.
+ *
+ * A video waits for its web version, then has it (ready), or creel couldn't make it (failed) and
+ * the angler can try again. Visitors see a video only once it's ready.
+ *
+ * Where "Keep uploaded video originals" was on when a clip was uploaded, the upload as stored
+ * (rewrapped, without its metadata) is kept as its original: in a private folder, never shown,
+ * and not in the Media Library. Remaking web versions makes them again from the originals, such
+ * as after a change of quality.
+ *
+ * Only this class writes a video's web-version status and its original.
+ */
+final class Web_Versions {
+
+	/**
+	 * The WP-Cron job that makes the next web version waiting.
+	 */
+	public const JOB = 'creel_make_web_versions';
+
+	/**
+	 * A video's web-version statuses.
+	 */
+	public const WAITING = 'waiting';
+	public const READY   = 'ready';
+	public const FAILED  = 'failed';
+
+	/**
+	 * Where a video's status is kept: attachment meta, hidden from WordPress's Custom Fields box.
+	 * Videos on the site before creel have none.
+	 */
+	private const STATUS_KEY = '_creel_web_version';
+
+	/**
+	 * Where a video uploaded while originals were kept is marked to keep its original, until it's
+	 * kept, and then where the original is: its name in the private folder.
+	 */
+	private const KEEPS_ORIGINAL_KEY = '_creel_keeps_original';
+	private const KEPT_ORIGINAL_KEY  = '_creel_kept_original';
+
+	/**
+	 * The private folder for originals, in the uploads folder.
+	 */
+	private const ORIGINALS_FOLDER = 'creel-originals';
+
+	/**
+	 * How many times the job has started on a video's web version without finishing it, so a clip
+	 * that stops PHP each time fails rather than stopping the job for ever.
+	 */
+	private const TRIES_KEY = '_creel_web_version_tries';
+
+	/**
+	 * Where a ready video is marked to have its web version made again from its kept original. It
+	 * stays ready, playing the web version it has, until the new one takes its place.
+	 */
+	private const REMAKE_KEY = '_creel_remake_web_version';
+
+	/**
+	 * How many times the job starts on a video before it fails.
+	 */
+	private const MOST_TRIES = 3;
+
+	/**
+	 * The lock that lets one request at a time make web versions, so a small server makes one at a
+	 * time, and how long a request may hold it before it's taken as dead, in seconds: longer than
+	 * a long clip takes on a slow server.
+	 */
+	private const LOCK         = 'creel_web_version_lock';
+	private const LOCK_EXPIRES = 6 * HOUR_IN_SECONDS;
+
+	/**
+	 * Registers creel's notes on videos. Hooked to init.
+	 */
+	public static function register(): void {
+		foreach ( array( self::STATUS_KEY, self::TRIES_KEY, self::REMAKE_KEY, self::KEEPS_ORIGINAL_KEY, self::KEPT_ORIGINAL_KEY ) as $meta_key ) {
+			register_post_meta(
+				'attachment',
+				$meta_key,
+				array(
+					'type'         => 'string',
+					'single'       => true,
+					'show_in_rest' => false,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Sets a video creel has just stored waiting for its web version, and has the job make it. Its
+	 * original is kept if originals are kept now.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 */
+	public static function start( int $video_id ): void {
+		update_post_meta( $video_id, self::STATUS_KEY, self::WAITING );
+		if ( Settings::keeps_video_originals() ) {
+			update_post_meta( $video_id, self::KEEPS_ORIGINAL_KEY, '1' );
+		}
+		self::keep_going();
+	}
+
+	/**
+	 * Has the job make a failed web version again.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @return bool Whether it's waiting again: not if it hadn't failed.
+	 */
+	public static function try_again( int $video_id ): bool {
+		if ( self::FAILED !== self::status( $video_id ) ) {
+			return false;
+		}
+
+		self::set_waiting( $video_id );
+		self::keep_going();
+
+		return true;
+	}
+
+	/**
+	 * Sets a video waiting for its web version, with no tries made yet.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 */
+	private static function set_waiting( int $video_id ): void {
+		update_post_meta( $video_id, self::STATUS_KEY, self::WAITING );
+		delete_post_meta( $video_id, self::TRIES_KEY );
+	}
+
+	/**
+	 * Makes sure the job will run while a video waits, should it have been lost (a cron run that
+	 * died before scheduling the next, say).
+	 */
+	public static function resume(): void {
+		if ( self::next_waiting() ) {
+			self::keep_going();
+		}
+	}
+
+	/**
+	 * A video's kept original.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @return string Its path, or '' if it has none.
+	 */
+	public static function kept_original( int $video_id ): string {
+		$name = (string) get_post_meta( $video_id, self::KEPT_ORIGINAL_KEY, true );
+		$path = '' !== $name ? self::originals_folder() . basename( $name ) : '';
+
+		return '' !== $path && is_file( $path ) ? $path : '';
+	}
+
+	/**
+	 * How many originals are kept, and how much space they take.
+	 *
+	 * @return array{count: int, bytes: int}
+	 */
+	public static function originals(): array {
+		$kept = array_filter( array_map( array( self::class, 'kept_original' ), self::with_originals() ) );
+
+		return array(
+			'count' => count( $kept ),
+			'bytes' => (int) array_sum( array_map( 'filesize', $kept ) ),
+		);
+	}
+
+	/**
+	 * Has the job make every video with a kept original again from it, at the quality set now. A
+	 * ready video plays on as it is meanwhile, and keeps its web version should the new one fail.
+	 *
+	 * @return int How many videos it will make.
+	 */
+	public static function remake_from_originals(): int {
+		$count = 0;
+		foreach ( self::with_originals() as $video_id ) {
+			if ( '' === self::kept_original( $video_id ) ) {
+				continue;
+			}
+			if ( self::is_ready( $video_id ) ) {
+				update_post_meta( $video_id, self::REMAKE_KEY, '1' );
+				delete_post_meta( $video_id, self::TRIES_KEY );
+			} else {
+				self::set_waiting( $video_id );
+			}
+			++$count;
+		}
+		if ( $count ) {
+			self::keep_going();
+		}
+
+		return $count;
+	}
+
+	/**
+	 * Deletes every kept original, and keeps none for the videos still waiting to keep theirs. Each
+	 * video keeps its web version.
+	 *
+	 * @return int How many originals were deleted.
+	 */
+	public static function delete_originals(): int {
+		$count = 0;
+		foreach ( self::with_originals() as $video_id ) {
+			if ( self::delete_original( $video_id ) ) {
+				++$count;
+			}
+			delete_post_meta( $video_id, self::KEPT_ORIGINAL_KEY );
+		}
+		delete_metadata( 'post', 0, self::KEEPS_ORIGINAL_KEY, '', true );
+		// With no original to make it from, a ready video isn't made again.
+		delete_metadata( 'post', 0, self::REMAKE_KEY, '', true );
+
+		return $count;
+	}
+
+	/**
+	 * Deletes a video's kept original with it, wherever the video is deleted from. Hooked to
+	 * delete_attachment.
+	 *
+	 * @param int $attachment_id The attachment being deleted.
+	 * @return bool Whether it had a kept original.
+	 */
+	public static function delete_original( int $attachment_id ): bool {
+		$kept = self::kept_original( $attachment_id );
+		if ( '' !== $kept ) {
+			wp_delete_file( $kept );
+		}
+
+		return '' !== $kept;
+	}
+
+	/**
+	 * Where a video's web version stands.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @return string WAITING, READY or FAILED, or '' for a video creel didn't store (on the site
+	 *                before creel) or that isn't a video.
+	 */
+	public static function status( int $video_id ): string {
+		$status = (string) get_post_meta( $video_id, self::STATUS_KEY, true );
+
+		return in_array( $status, array( self::WAITING, self::READY, self::FAILED ), true ) ? $status : '';
+	}
+
+	/**
+	 * Whether a video's web version is ready, so visitors may see it.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 */
+	public static function is_ready( int $video_id ): bool {
+		return self::READY === self::status( $video_id );
+	}
+
+	/**
+	 * Whether visitors don't see a video yet: creel stored it, and its web version isn't ready.
+	 * Videos on the site before creel are seen as they were.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 */
+	public static function holds_back( int $video_id ): bool {
+		return ! in_array( self::status( $video_id ), array( '', self::READY ), true );
+	}
+
+	/**
+	 * Leaves a video whose web version isn't ready out of a Video block, in a post, a page or a
+	 * session's story. Hooked to render_block_core/video.
+	 *
+	 * @param string               $html  The block's HTML.
+	 * @param array<string, mixed> $block The block.
+	 * @return string The HTML, or '' if the video is held back.
+	 */
+	public static function hide_in_block( string $html, array $block ): string {
+		$video_id = (int) ( $block['attrs']['id'] ?? 0 );
+
+		return $video_id && self::holds_back( $video_id ) ? '' : $html;
+	}
+
+	/**
+	 * Leaves a video whose web version isn't ready out of a [video] shortcode, as the classic
+	 * editor's Add Media inserts one. Hooked to wp_video_shortcode.
+	 *
+	 * @param string               $html The player's HTML.
+	 * @param array<string, mixed> $atts The shortcode's attributes, its video's addresses among them.
+	 * @return string The HTML, or '' if the video is held back.
+	 */
+	public static function hide_in_shortcode( string $html, array $atts ): string {
+		foreach ( array( 'src', 'mp4', 'm4v', 'webm', 'ogv', 'flv' ) as $source ) {
+			$address  = is_string( $atts[ $source ] ?? null ) ? strtok( $atts[ $source ], '?' ) : false;
+			$video_id = is_string( $address ) && '' !== $address ? attachment_url_to_postid( $address ) : 0;
+			if ( $video_id && self::holds_back( $video_id ) ) {
+				return '';
+			}
+		}
+
+		return $html;
+	}
+
+	/**
+	 * Makes the oldest web version waiting, then has the job carry on with the next. Does nothing
+	 * while another request is making one, but comes back later. Hooked to the
+	 * creel_make_web_versions job.
+	 */
+	public static function make_next(): void {
+		if ( ! Lock::take( self::LOCK, self::LOCK_EXPIRES ) ) {
+			self::keep_going( MINUTE_IN_SECONDS );
+			return;
+		}
+		try {
+			$video_id = self::next_waiting();
+			if ( $video_id ) {
+				self::make( $video_id );
+			}
+		} finally {
+			Lock::release( self::LOCK );
+		}
+
+		if ( self::next_waiting() ) {
+			self::keep_going();
+		}
+	}
+
+	/**
+	 * Makes a video's web version, and sets it ready, or failed.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 */
+	private static function make( int $video_id ): void {
+		$tries = (int) get_post_meta( $video_id, self::TRIES_KEY, true ) + 1;
+		if ( $tries <= self::MOST_TRIES ) {
+			update_post_meta( $video_id, self::TRIES_KEY, (string) $tries );
+		}
+		$made = $tries <= self::MOST_TRIES && self::make_file( $video_id );
+
+		// A video made again that was ready keeps the web version it had if the new one fails.
+		update_post_meta( $video_id, self::STATUS_KEY, $made || self::is_ready( $video_id ) ? self::READY : self::FAILED );
+		delete_post_meta( $video_id, self::TRIES_KEY );
+		delete_post_meta( $video_id, self::REMAKE_KEY );
+	}
+
+	/**
+	 * Makes a video's web version in its file's place.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @return bool Whether its file is now its web version.
+	 */
+	private static function make_file( int $video_id ): bool {
+		$file = (string) get_attached_file( $video_id );
+		$kept = self::kept_original( $video_id );
+		// Made again from its original, if it has one kept.
+		$from   = '' !== $kept ? $kept : $file;
+		$format = is_file( $from ) ? Video_Format::from_report( Ffmpeg::report( $from ) ) : null;
+		if ( null === $format ) {
+			return false;
+		}
+		if ( '' === $kept && '' !== (string) get_post_meta( $video_id, self::KEEPS_ORIGINAL_KEY, true ) && ! self::keep_original( $video_id, $file ) ) {
+			return false;
+		}
+		$quality = Settings::video_quality();
+		$fits    = $quality->fits( $format );
+		if ( $fits && $from === $file ) {
+			return true;
+		}
+
+		$web_version = (string) tempnam( get_temp_dir(), 'creel-web-version' );
+		$replaced    = '' !== $web_version
+			&& ( $fits ? copy( $from, $web_version ) : Ffmpeg::make_web_version( $from, $web_version, $format, $quality ) )
+			// It's made from a stripped clip without its metadata, so this only makes sure.
+			&& false === Video_File::from_file( $web_version )?->holds_position()
+			&& self::replace( $video_id, $file, $web_version );
+		if ( ! $replaced && '' !== $web_version ) {
+			wp_delete_file( $web_version );
+		}
+
+		return $replaced;
+	}
+
+	/**
+	 * Keeps a copy of a video's file, as uploaded, as its original.
+	 *
+	 * @param int    $video_id The video's attachment ID.
+	 * @param string $file     The video's file.
+	 * @return bool Whether it's kept.
+	 */
+	private static function keep_original( int $video_id, string $file ): bool {
+		$folder = self::make_originals_folder();
+		// A name no one can guess, so the file can't be found at its address.
+		$name = $video_id . '-' . strtolower( wp_generate_password( 24, false ) ) . '.mp4';
+		if ( '' === $folder || ! copy( $file, $folder . $name ) ) {
+			return false;
+		}
+
+		update_post_meta( $video_id, self::KEPT_ORIGINAL_KEY, $name );
+		delete_post_meta( $video_id, self::KEEPS_ORIGINAL_KEY );
+
+		return true;
+	}
+
+	/**
+	 * The private folder where originals are kept, in the uploads folder so they're backed up and
+	 * moved with the site's media.
+	 */
+	private static function originals_folder(): string {
+		return trailingslashit( wp_upload_dir( null, false )['basedir'] ) . self::ORIGINALS_FOLDER . '/';
+	}
+
+	/**
+	 * Makes the private folder for originals, if it isn't there yet. Web servers that read .htaccess
+	 * are told to serve nothing from it, and none lists it; others can't find a file in it, as the
+	 * names can't be guessed.
+	 *
+	 * @return string The folder, or '' if it can't be made.
+	 */
+	private static function make_originals_folder(): string {
+		$folder = self::originals_folder();
+		if ( ! wp_mkdir_p( $folder ) ) {
+			return '';
+		}
+		$guards = array(
+			'index.php' => "<?php\n// Silence is golden.\n",
+			'.htaccess' => "<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n",
+		);
+		foreach ( $guards as $name => $contents ) {
+			if ( ! is_file( $folder . $name ) && strlen( $contents ) !== file_put_contents( $folder . $name, $contents ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- creel's private folder, as Uploads makes its own.
+				return '';
+			}
+		}
+
+		return $folder;
+	}
+
+	/**
+	 * Puts a video's web version in its file's place, with the permissions WordPress gives uploads,
+	 * and notes what WordPress knows of the new file (its size, length and so on).
+	 *
+	 * @param int    $video_id The video's attachment ID.
+	 * @param string $file     The video's file.
+	 * @param string $web_version The web version.
+	 * @return bool Whether it took the file's place: not if the video was deleted meanwhile.
+	 */
+	private static function replace( int $video_id, string $file, string $web_version ): bool {
+		if ( get_attached_file( $video_id ) !== $file ) {
+			return false;
+		}
+		if ( ! rename( $web_version, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- A local file into the uploads folder, as WordPress moves uploads.
+			return false;
+		}
+		clearstatcache( true, $file );
+		// As wp_handle_upload() sets an upload's.
+		chmod( $file, fileperms( dirname( $file ) ) & 0666 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- As above.
+
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		$read = wp_read_video_metadata( $file );
+		wp_update_attachment_metadata( $video_id, array_merge( (array) wp_get_attachment_metadata( $video_id ), is_array( $read ) ? $read : array() ) );
+
+		return true;
+	}
+
+	/**
+	 * The video waiting longest for its web version, or to have it made again.
+	 *
+	 * @return int Its attachment ID, or 0 if none is waiting.
+	 */
+	private static function next_waiting(): int {
+		$waiting = get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'posts_per_page' => 1,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Run once per web version made.
+					'relation' => 'OR',
+					array(
+						'key'   => self::STATUS_KEY,
+						'value' => self::WAITING,
+					),
+					array(
+						'key'     => self::REMAKE_KEY,
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		return $waiting ? (int) $waiting[0] : 0;
+	}
+
+	/**
+	 * The videos that have an original kept, by what creel noted of them.
+	 *
+	 * @return int[] Their attachment IDs.
+	 */
+	private static function with_originals(): array {
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => 'attachment',
+					'post_status'    => 'inherit',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'meta_key'       => self::KEPT_ORIGINAL_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only on Settings › creel and its actions.
+				)
+			)
+		);
+	}
+
+	/**
+	 * Makes sure the job will run, now or after a while.
+	 *
+	 * @param int $after How long to wait first, in seconds.
+	 */
+	private static function keep_going( int $after = 0 ): void {
+		if ( ! wp_next_scheduled( self::JOB ) ) {
+			wp_schedule_single_event( time() + $after, self::JOB );
+		}
+	}
+}

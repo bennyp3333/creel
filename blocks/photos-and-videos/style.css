@@ -1,6 +1,6 @@
 /**
- * The Photos & videos block: the catch's photos, one under another, as wide
- * as the block.
+ * The Photos & videos block: the catch's photos and videos, one under another,
+ * as wide as the block.
  *
  * License: GPL-2.0-or-later
  */
@@ -12,8 +12,16 @@
 	padding: 0;
 }
 
-.wp-block-creel-photos-and-videos .creel-media img {
+.wp-block-creel-photos-and-videos .creel-media img,
+.wp-block-creel-photos-and-videos .creel-media video {
 	display: block;
 	height: auto;
 	max-width: 100%;
+}
+
+/* A video takes the block's width, its poster shown whole until it plays. */
+.wp-block-creel-photos-and-videos .creel-media video {
+	width: 100%;
+	max-height: 90vh;
+	background: #000;
 }

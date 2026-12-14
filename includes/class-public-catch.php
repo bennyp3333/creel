@@ -36,7 +36,9 @@ final class Public_Catch {
 	 *                                        bigger, while it's Exact or Approximate; otherwise null.
 	 * @param Position|null $position         Its exact position, only on its own page while it's Exact;
 	 *                                        otherwise null.
-	 * @param int[]         $media            Its photos, as attachment IDs, in the angler's order.
+	 * @param int[]         $media            Its photos, and on its own page its videos with web
+	 *                                        versions, as attachment IDs, in the angler's order.
+	 * @param int[]         $posters          Its videos' posters, as attachment IDs by video.
 	 * @param \WP_Term|null $location         Its location, unless it's Hidden; otherwise null.
 	 * @param int           $session          Its published fishing session's ID, unless it's Hidden;
 	 *                                        otherwise 0.
@@ -56,6 +58,7 @@ final class Public_Catch {
 		public readonly ?Cell $cell,
 		public readonly ?Position $position,
 		public readonly array $media,
+		public readonly array $posters,
 		public readonly ?\WP_Term $location,
 		public readonly int $session,
 	) {}

@@ -25,6 +25,7 @@ use Creel\Upgrade_Status;
 use Creel\Upgrades;
 use Creel\Video_File;
 use Creel\Videos;
+use Creel\Web_Versions;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -170,6 +171,22 @@ foreach ( $journal['catches'] as $name => $made ) {
 		if ( ! Videos::poster_of( $attachment_id ) ) {
 			$problems[] = "The {$name} catch's video {$attachment_id} has no poster.";
 		}
+
+		// Its web version and kept original, which loaders of releases before them didn't make. The
+		// original says nowhere, and no page names it.
+		if ( ! isset( $made['kept_originals'] ) ) {
+			continue;
+		}
+		if ( ! Web_Versions::is_ready( $attachment_id ) ) {
+			$problems[] = "The {$name} catch's video {$attachment_id} has no web version.";
+		}
+		$original = Web_Versions::kept_original( $attachment_id );
+		$kept     = '' !== $original ? Video_File::from_file( $original ) : null;
+		if ( ! $kept || $kept->holds_position() ) {
+			$problems[] = "The {$name} catch's video {$attachment_id} has no kept original, or it says where it was made.";
+		} else {
+			$private[] = wp_basename( $original );
+		}
 	}
 }
 
@@ -255,6 +272,14 @@ foreach ( $journal['catches'] as $made ) {
 	foreach ( $made['gear'] ?? array() as $gear_given ) {
 		foreach ( (array) $gear_given as $gear_name ) {
 			$shows[] = $journal['gear'][ $gear_name ]['name'];
+		}
+	}
+	// Its videos, once their web versions are made.
+	if ( isset( $made['kept_originals'] ) ) {
+		foreach ( Catches::get( (int) $made['id'] )?->media ?? array() as $attachment_id ) {
+			if ( wp_attachment_is( 'video', $attachment_id ) ) {
+				$shows[] = wp_basename( (string) wp_get_attachment_url( $attachment_id ) );
+			}
 		}
 	}
 	$page_shows[ get_permalink( (int) $made['id'] ) ] = $shows;

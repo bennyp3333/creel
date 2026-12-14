@@ -25,8 +25,10 @@ use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
+use Creel\Settings;
 use Creel\Species;
 use Creel\Starting_Content;
+use Creel\Web_Versions;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -149,7 +151,12 @@ $catches = array(
 	),
 );
 
-$made = array();
+// Uploaded video originals are kept, so the journal holds a kept original beside each video's web
+// version.
+update_option( Settings::OPTION, array( 'keep_video_originals' => true ) + (array) get_option( Settings::OPTION, array() ) );
+
+$made   = array();
+$videos = array();
 foreach ( $catches as $name => $sample ) {
 	$fields = $sample['fields'];
 	if ( isset( $sample['at'] ) ) {
@@ -185,7 +192,7 @@ foreach ( $catches as $name => $sample ) {
 		++$photos;
 	}
 
-	$videos = 0;
+	$video_count = 0;
 	if ( isset( $sample['video'] ) ) {
 		$file = wp_tempnam( 'creel-sample.mp4' );
 		file_put_contents( $file, Sample_Video::clip()->at( $sample['video'] )->turned( 90 )->bytes() );
@@ -203,7 +210,8 @@ foreach ( $catches as $name => $sample ) {
 		if ( is_wp_error( $added ) ) {
 			WP_CLI::error( "Couldn't add the {$name} catch's video: " . $added->get_error_message() );
 		}
-		++$videos;
+		$videos[ $attachment_id ] = $name;
+		++$video_count;
 	}
 
 	if ( $sample['publish'] ) {
@@ -220,8 +228,21 @@ foreach ( $catches as $name => $sample ) {
 		'position'  => $sample['at'] ?? null,
 		'location'  => isset( $sample['location'] ) ? $made_locations[ $sample['location'] ]['name'] : null,
 		'photos'    => $photos,
-		'videos'    => $videos,
+		'videos'    => $video_count,
 	);
+}
+
+// The videos' web versions, made by the background job, one a run, as the check's site runs no
+// WP-Cron.
+$runs = count( $videos );
+for ( $run = 0; $run < $runs; ++$run ) {
+	do_action( Web_Versions::JOB );
+}
+foreach ( $videos as $attachment_id => $name ) {
+	if ( ! Web_Versions::is_ready( $attachment_id ) || '' === Web_Versions::kept_original( $attachment_id ) ) {
+		WP_CLI::error( "The {$name} catch's video has no web version, or no kept original." );
+	}
+	$made[ $name ]['kept_originals'] = ( $made[ $name ]['kept_originals'] ?? 0 ) + 1;
 }
 
 // Fishing sessions: one at the location the public sees, holding the published catch, and one at

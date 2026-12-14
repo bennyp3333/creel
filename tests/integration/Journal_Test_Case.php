@@ -229,14 +229,33 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Adds a file to a catch or fishing session through creel's uploader, which must take it.
+	 *
+	 * @param string $bytes     The file.
+	 * @param string $name      Its name.
+	 * @param int    $record_id The catch's or session's ID.
+	 * @return int The file's attachment ID.
+	 */
+	protected function add_file_to( string $bytes, string $name, int $record_id ): int {
+		$response = $this->upload_file( $bytes, $name, array( 'record' => $record_id ) );
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data()['added']['attachment'];
+	}
+
+	/**
 	 * Uploads a file to the Media Library through WordPress's media route as the signed-in user,
 	 * as the block editor and other programs do.
 	 *
-	 * @param string $bytes The file.
-	 * @param string $name  Its name.
+	 * @param string $bytes   The file.
+	 * @param string $name    Its name.
+	 * @param int    $post_id The post it's uploaded to, as the block editor uploads, or 0 for none.
 	 */
-	protected function upload_to_media_library( string $bytes, string $name ): WP_REST_Response {
+	protected function upload_to_media_library( string $bytes, string $name, int $post_id = 0 ): WP_REST_Response {
 		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
+		if ( $post_id ) {
+			$request->set_param( 'post', $post_id );
+		}
 		$request->set_header( 'Content-Type', wp_check_filetype( $name )['type'] ? wp_check_filetype( $name )['type'] : 'application/octet-stream' );
 		$request->set_header( 'Content-Disposition', 'attachment; filename="' . $name . '"' );
 		$request->set_body( $bytes );
@@ -653,6 +672,42 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		remove_action( 'admin_init', '_maybe_update_plugins' );
 		remove_action( 'admin_init', '_maybe_update_themes' );
 		do_action( 'admin_init' );
+	}
+
+	/**
+	 * Opens Settings › creel as the signed-in user, as wp-admin/options-general.php?page=creel does.
+	 *
+	 * @return string The screen's HTML.
+	 */
+	protected function settings_screen(): string {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		$before = array(
+			'pagenow'     => $GLOBALS['pagenow'] ?? null,
+			'plugin_page' => $GLOBALS['plugin_page'] ?? null,
+		);
+		// What wp-admin/admin.php sets for a plugin's screen.
+		$GLOBALS['pagenow']     = 'options-general.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
+		$GLOBALS['plugin_page'] = 'creel'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
+		set_current_screen( 'settings_page_creel' );
+		// A test can't send HTTP headers, and these two do on every wp-admin screen.
+		remove_action( 'admin_init', 'wp_admin_headers' );
+		remove_action( 'admin_init', 'send_frame_options_header' );
+
+		try {
+			do_action( 'admin_menu' );
+			do_action( 'admin_init' );
+
+			$page_hook = get_plugin_page_hook( 'creel', 'options-general.php' );
+			$this->assertNotNull( $page_hook, 'Settings › creel should exist.' );
+			ob_start();
+			do_action( $page_hook );
+
+			return (string) ob_get_clean();
+		} finally {
+			foreach ( $before as $name => $value ) {
+				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Putting back what was there.
+			}
+		}
 	}
 
 	/**

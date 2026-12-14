@@ -174,7 +174,7 @@ final class Upgrades {
 	 * @param float $most_seconds How long to go on starting batches, in seconds.
 	 */
 	private static function carry_on( int $most_records, float $most_seconds ): void {
-		if ( ! self::lock() ) {
+		if ( ! Lock::take( self::LOCK, self::LOCK_EXPIRES ) ) {
 			return;
 		}
 		if ( ! self::$watching ) {
@@ -205,7 +205,7 @@ final class Upgrades {
 				self::keep_going();
 			}
 		} finally {
-			self::unlock();
+			Lock::release( self::LOCK );
 		}
 	}
 
@@ -334,7 +334,7 @@ final class Upgrades {
 			self::save( $state );
 			self::keep_going();
 		}
-		self::unlock();
+		Lock::release( self::LOCK );
 	}
 
 	/**
@@ -399,40 +399,5 @@ final class Upgrades {
 	 */
 	private static function save( array $state ): void {
 		update_option( self::STATE, $state, false );
-	}
-
-	/**
-	 * Takes the lock that lets one request at a time upgrade the journal, as WordPress's own
-	 * upgrader does: adding the lock's row fails while another request holds it. A lock older than
-	 * LOCK_EXPIRES was left by a request that died, and is taken over.
-	 *
-	 * @return bool Whether this request holds the lock.
-	 */
-	private static function lock(): bool {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Adding the row is the lock, so it can't go through the options cache.
-		if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} ( option_name, option_value, autoload ) VALUES ( %s, %s, 'off' )", self::LOCK, (string) time() ) ) ) {
-			return true;
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- The lock is read where it was written.
-		$since = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK ) );
-		if ( $since > time() - self::LOCK_EXPIRES ) {
-			return false;
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Taken over only if it's still the old lock.
-		return (bool) $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", (string) time(), self::LOCK, (string) $since ) );
-	}
-
-	/**
-	 * Lets go of the lock.
-	 */
-	private static function unlock(): void {
-		global $wpdb;
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- The lock never goes through the options cache.
-		$wpdb->delete( $wpdb->options, array( 'option_name' => self::LOCK ) );
 	}
 }

@@ -160,6 +160,18 @@ final class Plugin {
 		add_action( 'add_attachment', array( Media_Pipeline::class, 'record_facts' ) );
 		add_filter( 'site_status_tests', array( Media_Pipeline::class, 'add_site_health_tests' ) );
 
+		// Every video creel stores: its web version, made in the background.
+		add_action( 'init', array( Web_Versions::class, 'register' ) );
+		add_action( Web_Versions::JOB, array( Web_Versions::class, 'make_next' ) );
+		add_action( 'delete_attachment', array( Web_Versions::class, 'delete_original' ) );
+		add_filter( 'render_block_core/video', array( Web_Versions::class, 'hide_in_block' ), 10, 2 );
+		add_filter( 'wp_video_shortcode', array( Web_Versions::class, 'hide_in_shortcode' ), 10, 2 );
+		add_action( 'attachment_submitbox_misc_actions', array( Video_Screens::class, 'render_video_status' ) );
+		add_action( 'admin_post_' . Video_Screens::DOWNLOAD_ORIGINAL, array( Video_Screens::class, 'download_original' ) );
+		add_filter( 'heartbeat_received', array( Video_Screens::class, 'heartbeat' ), 10, 2 );
+		add_action( 'admin_post_' . Video_Screens::REMAKE, array( Video_Screens::class, 'remake' ) );
+		add_action( 'admin_post_' . Video_Screens::DELETE_ORIGINALS, array( Video_Screens::class, 'delete_originals' ) );
+
 		// creel's uploader: files sent in pieces onto their catch.
 		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Video_Routes::class, 'register' ) );

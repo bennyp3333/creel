@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * The only way public code reads catches, fishing sessions, locations and gear: every block, layout
  * and other public output goes through here, so the privacy rules are applied in one place.
  *
- * It gives a catch's position only to the catch's own page, and only while the catch is Exact.
+ * It gives a catch's position only to the catch's own page, and only while the catch is Exact, and
+ * its videos only there too, once their web versions are ready.
  * Otherwise it gives the cell (Exact elsewhere, or Approximate) or no position (Location name
  * only, Hidden). A Hidden catch doesn't even give its location, nor its session, and a session
  * leaves it out of its catches. A session at a Hidden location gives no location. What it gives never depends on
@@ -55,6 +56,21 @@ final class Public_View {
 			$position = Catches::position( $catch_id );
 		}
 
+		// A video plays only on its catch's own page, once its web version is ready.
+		$media   = array_values(
+			array_filter(
+				$fields->media,
+				static fn( int $file_id ): bool => wp_attachment_is_image( $file_id ) || ( $own_page && wp_attachment_is( 'video', $file_id ) && Web_Versions::is_ready( $file_id ) )
+			)
+		);
+		$posters = array();
+		foreach ( $media as $file_id ) {
+			$poster_id = wp_attachment_is( 'video', $file_id ) ? Videos::poster_of( $file_id ) : 0;
+			if ( $poster_id ) {
+				$posters[ $file_id ] = $poster_id;
+			}
+		}
+
 		return new Public_Catch(
 			id: $catch_id,
 			species: $fields->species,
@@ -69,8 +85,8 @@ final class Public_View {
 			privacy_level: $level,
 			cell: $cell,
 			position: $position,
-			// Videos are shown once their web versions exist (#53).
-			media: array_values( array_filter( $fields->media, 'wp_attachment_is_image' ) ),
+			media: $media,
+			posters: $posters,
 			location: Privacy_Rules::HIDDEN !== $level ? $fields->location : null,
 			session: Privacy_Rules::HIDDEN !== $level && $fields->session && 'publish' === get_post_status( $fields->session ) ? $fields->session : 0,
 		);

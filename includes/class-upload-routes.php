@@ -279,7 +279,7 @@ final class Upload_Routes {
 
 	/**
 	 * Takes one piece of an upload, from the request's body. Once a video has arrived, the answer
-	 * also gives its poster's address (poster).
+	 * also gives its poster's address (poster) and where its web version stands (web_version).
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return array<string, mixed>|\WP_Error
@@ -290,8 +290,9 @@ final class Upload_Routes {
 			$answer['added']['filled'] = self::filled_as_told( $answer['added']['filled'] );
 			$video                     = $answer['added']['attachment'];
 			if ( wp_attachment_is( 'video', $video ) ) {
-				// The screen shows a video with its poster.
-				$answer['added']['poster'] = Videos::poster_url( $video );
+				// The screen shows a video with its poster, and whether it's still being made.
+				$answer['added']['poster']      = Videos::poster_url( $video );
+				$answer['added']['web_version'] = Web_Versions::status( $video );
 			}
 		}
 

@@ -32,6 +32,14 @@ _Avoid_: Featured image (clashes with featured catch), thumbnail
 The image a video shows before it plays: one frame of the video, picked by creel or by the angler. It's the cover of a catch that has only videos.
 _Avoid_: Thumbnail, still (that's the angler's own photo grabbed from a video), cover
 
+**Web version**:
+The copy of a video that creel plays on the site, made in the background after the upload: H.264 in an MP4, small enough to stream. A clip already that small is its own web version. Visitors see a video only once its web version is ready.
+_Avoid_: Transcode, rendition, proxy
+
+**Kept original**:
+An uploaded video as it came from the phone, less where it was made, kept privately beside its web version when the angler has asked for originals to be kept. It's never shown, only downloaded by the angler, and a new web version can be made from it.
+_Avoid_: Source, master, raw file
+
 **Conditions**:
 The weather and water while the angler fished: sky, air and water temperature, wind, and water clarity and level.
 _Avoid_: Weather (it's only part of it), environment

@@ -55,7 +55,7 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		$this->assertTrue( $tile->next_tag( array( 'class_name' => 'creel-video-poster' ) ), 'It should have a Use this frame button.' );
 	}
 
-	public function test_the_upload_answer_gives_a_clips_poster(): void {
+	public function test_the_upload_answer_gives_a_clips_poster_and_that_it_waits_for_its_web_version(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
 		$catch_id = Catches::create( array() );
@@ -63,6 +63,50 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		$added = $this->upload_file( Sample_Video::clip()->turned( 90 )->bytes(), 'clip.mp4', array( 'record' => $catch_id ) )->get_data()['added'] ?? array();
 
 		$this->assertSame( wp_get_attachment_image_url( get_post_thumbnail_id( $added['attachment'] ?? 0 ), 'medium' ), $added['poster'] ?? null );
+		$this->assertSame( 'waiting', $added['web_version'] ?? null );
+	}
+
+	public function test_a_video_waiting_for_its_web_version_says_so_and_plays_the_upload(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = Catches::create( array() );
+		$video_id = $this->add_clip( $catch_id );
+
+		$tile = $this->video_tile( $catch_id );
+
+		$this->assertSame( 'waiting', $tile['state'] );
+		$this->assertStringContainsString( 'Making web version…', $tile['text'] );
+		$this->assertSame( wp_get_attachment_url( $video_id ), $tile['src'], 'It plays the upload meanwhile, where the browser can.' );
+		$this->assertFalse( $tile['try_again'] );
+	}
+
+	public function test_a_video_whose_web_version_failed_offers_try_again_and_remove(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = Catches::create( array() );
+		$video_id = $this->add_clip( $catch_id );
+		file_put_contents( get_attached_file( $video_id ), 'Not a video any more.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Spoilt on purpose.
+		$this->run_background_jobs();
+
+		$tile = $this->video_tile( $catch_id );
+
+		$this->assertSame( 'failed', $tile['state'] );
+		$this->assertStringContainsString( 'Couldn’t make web version', $tile['text'] );
+		$this->assertTrue( $tile['try_again'] );
+		$this->assertTrue( $tile['remove'] );
+	}
+
+	public function test_a_ready_video_says_nothing_of_its_web_version(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = Catches::create( array() );
+		$this->add_clip( $catch_id );
+		$this->run_background_jobs();
+
+		$tile = $this->video_tile( $catch_id );
+
+		$this->assertSame( 'ready', $tile['state'] );
+		$this->assertStringNotContainsString( 'web version', $tile['text'] );
 	}
 
 	public function test_use_this_frame_makes_the_paused_frame_the_videos_poster_and_the_catchs_cover(): void {
@@ -173,15 +217,36 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 	}
 
 	/**
+	 * The first video's tile in a catch's Photos & videos box.
+	 *
+	 * @param int $catch_id The catch.
+	 * @return array{state: string, text: string, src: string, try_again: bool, remove: bool} Where
+	 *         its web version stands, as the tile says it and in words, what it plays, and its buttons.
+	 */
+	private function video_tile( int $catch_id ): array {
+		$found = preg_match( '#<li class="creel-photo creel-video".*?</li>#s', $this->catch_edit_screen_boxes( $catch_id ), $html );
+		$this->assertSame( 1, $found, 'The box should show the video.' );
+		$tile = new WP_HTML_Tag_Processor( $html[0] );
+		$tile->next_tag( 'li' );
+		$state = (string) $tile->get_attribute( 'data-web-version' );
+		$tile->next_tag( 'video' );
+
+		return array(
+			'state'     => $state,
+			'text'      => wp_strip_all_tags( $html[0] ),
+			'src'       => (string) $tile->get_attribute( 'src' ),
+			'try_again' => str_contains( $html[0], 'creel-video-try-again' ),
+			'remove'    => str_contains( $html[0], 'creel-photo-remove' ),
+		);
+	}
+
+	/**
 	 * Adds a clip to a catch through creel's uploader.
 	 *
 	 * @param int $catch_id The catch.
 	 * @return int The video's attachment ID.
 	 */
 	private function add_clip( int $catch_id ): int {
-		$response = $this->upload_file( Sample_Video::clip()->turned( 90 )->bytes(), 'clip.mp4', array( 'record' => $catch_id ) );
-		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
-
-		return $response->get_data()['added']['attachment'];
+		return $this->add_file_to( Sample_Video::clip()->turned( 90 )->bytes(), 'clip.mp4', $catch_id );
 	}
 }

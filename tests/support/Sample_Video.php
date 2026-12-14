@@ -16,6 +16,9 @@
  * only the boxes creel reads, with no frames, for tests that run without ffmpeg. Either way the
  * metadata is written by this class after the boxes ffmpeg wrote, so it doesn't depend on what
  * each ffmpeg version writes. Positions are made up, out at sea.
+ *
+ * An encoded() clip is one second of a test pattern in the size, frame rate, codecs and range
+ * asked for, with nothing from a phone, for the tests of what a web version is made of.
  */
 final class Sample_Video {
 
@@ -37,6 +40,13 @@ final class Sample_Video {
 	 * @var string|null
 	 */
 	private static ?string $encoded = null;
+
+	/**
+	 * The clips made by encoded(), by how they were made, once per run.
+	 *
+	 * @var array<string, string>
+	 */
+	private static array $made = array();
 
 	/**
 	 * When recording ended, as seconds since 1970 in UTC, or null for none.
@@ -81,6 +91,45 @@ final class Sample_Video {
 		self::$encoded ??= self::encode();
 
 		return new self( self::$encoded );
+	}
+
+	/**
+	 * A real clip of a test pattern, a second long unless asked, made as asked, with one video track
+	 * and one audio track at most and no metadata. Needs ffmpeg on the path.
+	 *
+	 * @param string $size    Its frames' width and height, such as 1920x1080.
+	 * @param int    $rate    Its frame rate.
+	 * @param string $video   ffmpeg's encoder for its picture, such as libx264 or mpeg4 (MPEG-4 Part 2).
+	 * @param string $audio   ffmpeg's encoder for its sound, such as aac or ac3, or '' for no sound.
+	 * @param bool   $hdr     Whether it says it's HDR: PQ (as HDR10) on BT.2020 colours.
+	 * @param int    $seconds How long it is.
+	 * @param bool   $noisy   Whether its picture is noise kept almost whole, for a high bitrate.
+	 */
+	public static function encoded( string $size = '160x90', int $rate = 10, string $video = 'libx264', string $audio = 'aac', bool $hdr = false, int $seconds = 1, bool $noisy = false ): self {
+		$key = implode( '|', array( $size, $rate, $video, $audio, $hdr ? 'hdr' : 'sdr', $seconds, $noisy ? 'noisy' : 'clean' ) );
+		if ( ! isset( self::$made[ $key ] ) ) {
+			$command = array( '-f', 'lavfi', '-i', "testsrc=size={$size}:rate={$rate}:duration={$seconds}" );
+			if ( '' !== $audio ) {
+				array_push( $command, '-f', 'lavfi', '-i', "sine=frequency=440:duration={$seconds}", '-map', '0:v', '-map', '1:a', '-c:a', $audio );
+			}
+			$filters = array_filter(
+				array(
+					$noisy ? 'noise=alls=100:allf=t+u' : '',
+					$hdr ? 'setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc' : '',
+				)
+			);
+			if ( $filters ) {
+				array_push( $command, '-vf', implode( ',', $filters ) );
+			}
+			// 4:2:0, as cameras record: libx264 would keep the test pattern's 4:4:4.
+			array_push( $command, '-c:v', $video, '-pix_fmt', 'yuv420p' );
+			if ( $noisy ) {
+				array_push( $command, '-crf', '1' );
+			}
+			self::$made[ $key ] = self::run_ffmpeg( $command );
+		}
+
+		return new self( self::$made[ $key ] );
 	}
 
 	/**
@@ -214,42 +263,62 @@ final class Sample_Video {
 	 * @throws RuntimeException If ffmpeg can't make it.
 	 */
 	private static function encode(): string {
+		// The subtitle track's text gives a position, as phones' timed metadata tracks can.
+		return self::run_ffmpeg(
+			array(
+				'-f',
+				'lavfi',
+				'-i',
+				'testsrc=size=160x90:rate=10:duration=2',
+				'-f',
+				'lavfi',
+				'-i',
+				'sine=frequency=440:duration=2',
+				'-i',
+				'{dir}/where.srt',
+				'-map',
+				'0:v',
+				'-map',
+				'1:a',
+				'-map',
+				'1:a',
+				'-map',
+				'2:s',
+				'-c:v',
+				'libx264',
+				'-pix_fmt',
+				'yuv420p',
+				'-c:a',
+				'aac',
+				'-c:s',
+				'mov_text',
+			),
+			array( 'where.srt' => "1\n00:00:00,000 --> 00:00:02,000\n" . self::ISO6709 . " Made-up subtitle\n" )
+		);
+	}
+
+	/**
+	 * Has ffmpeg write a clip, as an MP4 with no metadata of ffmpeg's own and moov last.
+	 *
+	 * @param string[]              $arguments What to tell ffmpeg before the clip's name. {dir} is
+	 *                                         the folder the files are in.
+	 * @param array<string, string> $files     Files ffmpeg reads, by name, with their contents.
+	 * @return string The clip's bytes.
+	 * @throws RuntimeException If ffmpeg can't make it.
+	 */
+	private static function run_ffmpeg( array $arguments, array $files = array() ): string {
 		$dir = sys_get_temp_dir() . '/creel-sample-video-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $dir );
-		// The subtitle track's text gives a position, as phones' timed metadata tracks can.
-		file_put_contents( "{$dir}/where.srt", "1\n00:00:00,000 --> 00:00:02,000\n" . self::ISO6709 . " Made-up subtitle\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A test's own file.
+		foreach ( $files as $name => $contents ) {
+			file_put_contents( "{$dir}/{$name}", $contents ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A test's own file.
+		}
 		$command = array(
 			'ffmpeg',
 			'-nostdin',
 			'-hide_banner',
 			'-loglevel',
 			'error',
-			'-f',
-			'lavfi',
-			'-i',
-			'testsrc=size=160x90:rate=10:duration=2',
-			'-f',
-			'lavfi',
-			'-i',
-			'sine=frequency=440:duration=2',
-			'-i',
-			"{$dir}/where.srt",
-			'-map',
-			'0:v',
-			'-map',
-			'1:a',
-			'-map',
-			'1:a',
-			'-map',
-			'2:s',
-			'-c:v',
-			'libx264',
-			'-pix_fmt',
-			'yuv420p',
-			'-c:a',
-			'aac',
-			'-c:s',
-			'mov_text',
+			...str_replace( '{dir}', $dir, $arguments ),
 			'-map_metadata',
 			'-1',
 			'-fflags',

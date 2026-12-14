@@ -106,3 +106,17 @@
 .creel-photos-upload[data-state="failed"] .creel-photos-upload-state {
 	color: #d63638;
 }
+
+/* Where a video's web version stands, while it isn't ready. */
+.creel-video-state {
+	margin: 0;
+	font-size: 12px;
+}
+
+/*
+ * A browser that can't play the upload shows the video's poster, with no
+ * frame to use for it, until the web version is ready.
+ */
+.creel-video-cannot-play .creel-video-poster {
+	display: none;
+}

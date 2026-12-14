@@ -1113,27 +1113,29 @@ final class Catches {
 	/**
 	 * Treats a trashed catch's or fishing session's files as trashed too. WordPress gives a trashed
 	 * post's file the status the post had before it was trashed, so a published catch's photos
-	 * would stay public on their own pages after the catch went to the Trash. Its videos, and their
-	 * posters, are private: visitors don't see a video until its web version exists (#53). Hooked
-	 * to get_post_status.
+	 * would stay public on their own pages after the catch went to the Trash.
+	 *
+	 * A video, and its posters, are private until its web version is ready, wherever it was
+	 * uploaded, so visitors never get a clip that won't play. A catch's or session's video is
+	 * always private: it plays only on its record's own page, which shows it once its web version
+	 * is ready (Public_View). Hooked to get_post_status.
 	 *
 	 * @param string   $status The status WordPress gives the post.
 	 * @param \WP_Post $post   The post.
 	 * @return string The status to give it.
 	 */
 	public static function status_of_file( string $status, \WP_Post $post ): string {
-		if ( 'attachment' !== $post->post_type || 'inherit' !== $post->post_status || ! $post->post_parent ) {
+		if ( 'attachment' !== $post->post_type || 'inherit' !== $post->post_status ) {
 			return $status;
 		}
 
-		$record = get_post( $post->post_parent );
-		if ( $record && in_array( $record->post_type, array( self::POST_TYPE, Sessions::POST_TYPE ), true ) ) {
-			if ( 'trash' === $record->post_status ) {
-				return 'trash';
-			}
-			if ( str_starts_with( $post->post_mime_type, 'video/' ) ) {
-				return 'private';
-			}
+		$record    = $post->post_parent ? get_post( $post->post_parent ) : null;
+		$on_record = $record && in_array( $record->post_type, array( self::POST_TYPE, Sessions::POST_TYPE ), true );
+		if ( $on_record && 'trash' === $record->post_status ) {
+			return 'trash';
+		}
+		if ( str_starts_with( $post->post_mime_type, 'video/' ) && ( $on_record || Web_Versions::holds_back( $post->ID ) ) ) {
+			return 'private';
 		}
 		// A video's poster has the video's status, which WordPress would take for published once
 		// the video's catch is in the Trash.

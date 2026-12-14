@@ -140,9 +140,9 @@ final class Catch_Edit_Screen {
 
 	/**
 	 * Prints the Photos & videos box: the catch's photos and videos in order, the cover labelled
-	 * (its first photo, or else its first video's poster), and where to add more. Its script
-	 * uploads files through creel's uploader, and saves a new order, a removal or a video's poster
-	 * as it's made, not with the form.
+	 * (its first photo, or else its first video's poster), where each video's web version stands,
+	 * and where to add more. Its script uploads files through creel's uploader, and saves a new
+	 * order, a removal or a video's poster as it's made, not with the form.
 	 *
 	 * @param \WP_Post $post The catch.
 	 */
@@ -157,7 +157,7 @@ final class Catch_Edit_Screen {
 			<ul class="creel-photos-tiles" aria-label="<?php esc_attr_e( 'The catch\'s photos and videos, in order', 'creel' ); ?>">
 				<?php foreach ( $media as $index => $attachment_id ) : ?>
 					<?php $is_video = wp_attachment_is( 'video', $attachment_id ); ?>
-					<li class="creel-photo<?php echo $is_video ? ' creel-video' : ''; ?>" data-attachment="<?php echo esc_attr( (string) $attachment_id ); ?>">
+					<li class="creel-photo<?php echo $is_video ? ' creel-video' : ''; ?>" data-attachment="<?php echo esc_attr( (string) $attachment_id ); ?>"<?php echo $is_video ? ' data-web-version="' . esc_attr( Web_Versions::status( $attachment_id ) ) . '"' : ''; ?>>
 						<?php if ( $is_video ) : ?>
 							<video src="<?php echo esc_url( (string) wp_get_attachment_url( $attachment_id ) ); ?>" poster="<?php echo esc_url( Videos::poster_url( $attachment_id ) ); ?>" preload="metadata" controls playsinline aria-label="<?php echo esc_attr( get_the_title( $attachment_id ) ); ?>"></video>
 						<?php else : ?>
@@ -167,6 +167,7 @@ final class Catch_Edit_Screen {
 							<span class="creel-photo-cover"><?php esc_html_e( 'Cover', 'creel' ); ?></span>
 						<?php endif; ?>
 						<?php if ( $is_video ) : ?>
+							<?php self::render_web_version_state( Web_Versions::status( $attachment_id ) ); ?>
 							<button type="button" class="button button-small creel-video-poster hide-if-no-js"><?php esc_html_e( 'Use this frame', 'creel' ); ?></button>
 						<?php endif; ?>
 						<?php self::render_photo_buttons( $index + 1, count( $media ), $is_video ); ?>
@@ -192,6 +193,25 @@ final class Catch_Edit_Screen {
 			<?php endif; ?>
 			<p class="creel-photos-status screen-reader-text" role="status"></p>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Prints where a video's web version stands on its tile, while it isn't ready: being made (the
+	 * tile plays the upload meanwhile, where the browser can), or failed, with Try again. Its
+	 * script keeps it up to date through WordPress's Heartbeat.
+	 *
+	 * @param string $status Web_Versions::WAITING, READY or FAILED, or '' for a video creel didn't store.
+	 */
+	private static function render_web_version_state( string $status ): void {
+		$shown = in_array( $status, array( Web_Versions::WAITING, Web_Versions::FAILED ), true );
+		?>
+		<p class="creel-video-state"<?php echo $shown ? '' : ' hidden'; ?>>
+			<span class="creel-video-state-text"><?php echo $shown ? esc_html( Video_Screens::status_label( $status ) ) : ''; ?></span>
+			<?php if ( Web_Versions::FAILED === $status ) : ?>
+				<button type="button" class="button button-small creel-video-try-again hide-if-no-js"><?php esc_html_e( 'Try again', 'creel' ); ?></button>
+			<?php endif; ?>
+		</p>
 		<?php
 	}
 

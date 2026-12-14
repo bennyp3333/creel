@@ -79,6 +79,7 @@ final class Assets {
 	 */
 	private const ALSO_NEEDS = array(
 		self::UPGRADE_NOTICE => array( 'heartbeat' ),
+		self::CATCH_PHOTOS   => array( 'heartbeat' ),
 	);
 
 	/**

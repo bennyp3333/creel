@@ -5,6 +5,10 @@
  * moved with its arrow keys, and removed, and a paused video's frame becomes its poster with Use
  * this frame; each change is saved at once, not with the form.
  *
+ * While a video's web version is being made, its tile says so and plays the upload, where the
+ * browser can, and WordPress's Heartbeat brings word of it: the tile then plays the web version,
+ * or says creel couldn't make it, with Try again.
+ *
  * License: GPL-2.0-or-later
  */
 import apiFetch from '@wordpress/api-fetch';
@@ -13,6 +17,11 @@ import { createUploader, isUnderway, mayCancel } from './uploader/uploader';
 import { createRestServer } from './uploader/rest-server';
 import { fieldsToFill } from './catch-photos/fields-to-fill';
 import { coverIndex } from './catch-photos/cover';
+import {
+	HEARTBEAT_KEY,
+	changes,
+	heartbeatAsk,
+} from './catch-photos/web-versions';
 import './catch-photos.css';
 
 /**
@@ -31,6 +40,12 @@ const FORM_FIELDS = {
  * arrow keys saves once.
  */
 const SAVE_AFTER = 600;
+
+/**
+ * How often the Heartbeat asks, in seconds, while a video's web version is being made, rather than
+ * its usual minute.
+ */
+const ASKING_EVERY = 15;
 
 const box = document.querySelector( '.creel-photos' );
 if ( box ) {
@@ -57,6 +72,8 @@ function setUpPhotos( element ) {
 	const announce = ( text ) => {
 		status.textContent = text;
 	};
+
+	const webVersions = setUpWebVersions( tiles, announce );
 
 	/**
 	 * The photos' tiles, in order.
@@ -289,8 +306,13 @@ function setUpPhotos( element ) {
 	 *
 	 * @param {number} attachmentId The photo's or video's attachment ID.
 	 * @param {string} [poster]     A video's poster's address, if the server gave it.
+	 * @param {string} [webVersion] Where a video's web version stands, if the server said.
 	 */
-	const addTile = async ( attachmentId, poster = '' ) => {
+	const addTile = async (
+		attachmentId,
+		poster = '',
+		webVersion = 'unknown'
+	) => {
 		if ( tiles.querySelector( `[data-attachment="${ attachmentId }"]` ) ) {
 			return;
 		}
@@ -308,6 +330,8 @@ function setUpPhotos( element ) {
 			} );
 			if ( media.mime_type?.startsWith( 'video/' ) ) {
 				showAsVideo( tile, media, poster );
+				showWebVersion( tile, webVersion );
+				webVersions.watch();
 				relabel();
 			} else {
 				image.src =
@@ -361,6 +385,157 @@ function setUpPhotos( element ) {
 	const picker = element.querySelector( '#creel-photos-pick' );
 	if ( picker ) {
 		setUpUploads( element, catchId, { addTile, announce } );
+	}
+}
+
+/**
+ * Keeps each video's tile up to date with its web version through WordPress's Heartbeat, more
+ * often while one is being made, and asks for a failed one to be made again with Try again. A
+ * browser that can't play the upload meanwhile shows its poster until the web version is ready.
+ *
+ * @param {HTMLElement}            tiles    The list of tiles.
+ * @param {(text: string) => void} announce Says something to screen reader users.
+ * @return {{watch: () => void}} Starts asking more often if a video is being made, as after one is added.
+ */
+function setUpWebVersions( tiles, announce ) {
+	const heartbeat = window.wp?.heartbeat;
+	if ( ! heartbeat || ! window.jQuery ) {
+		return { watch: () => {} };
+	}
+	const usualInterval = heartbeat.interval();
+	const tryAgain = new Set();
+
+	const videosShown = () =>
+		[ ...tiles.querySelectorAll( '.creel-video' ) ].map( ( tile ) => ( {
+			id: Number( tile.dataset.attachment ),
+			state: tile.dataset.webVersion ?? 'unknown',
+		} ) );
+
+	const watch = () =>
+		heartbeat.interval(
+			heartbeatAsk( videosShown(), [ ...tryAgain ] )
+				? ASKING_EVERY
+				: usualInterval
+		);
+
+	// Heartbeat's events are jQuery's, and Heartbeat (this script's dependency) loads WordPress's jQuery.
+	window
+		.jQuery( document )
+		.on( 'heartbeat-send', ( event, data ) => {
+			const ask = heartbeatAsk( videosShown(), [ ...tryAgain ] );
+			tryAgain.clear();
+			if ( ask ) {
+				data[ HEARTBEAT_KEY ] = ask;
+			}
+		} )
+		.on( 'heartbeat-tick', ( event, data ) => {
+			for ( const change of changes(
+				videosShown(),
+				data[ HEARTBEAT_KEY ]
+			) ) {
+				const tile = tiles.querySelector(
+					`.creel-video[data-attachment="${ change.id }"]`
+				);
+				if ( ! tile ) {
+					continue;
+				}
+				showWebVersion( tile, change.state, change.url );
+				if ( 'ready' === change.state ) {
+					announce(
+						__( 'A video’s web version is ready.', 'creel' )
+					);
+				} else if ( 'failed' === change.state ) {
+					announce( __( 'Couldn’t make web version', 'creel' ) );
+				}
+			}
+			watch();
+		} );
+
+	tiles.addEventListener( 'click', ( event ) => {
+		const button = event.target.closest( '.creel-video-try-again' );
+		if ( ! button ) {
+			return;
+		}
+		const tile = button.closest( '.creel-video' );
+		tryAgain.add( Number( tile.dataset.attachment ) );
+		showWebVersion( tile, 'waiting' );
+		tile.querySelector( '.creel-photo-move' )?.focus();
+		announce( __( 'Making web version…', 'creel' ) );
+		watch();
+		heartbeat.connectNow();
+	} );
+
+	// A media error doesn't bubble, so it's caught on its way down.
+	tiles.addEventListener(
+		'error',
+		( event ) => {
+			const tile = event.target.closest?.( '.creel-video' );
+			if (
+				'VIDEO' === event.target.tagName &&
+				tile &&
+				'ready' !== tile.dataset.webVersion
+			) {
+				event.target.controls = false;
+				tile.classList.add( 'creel-video-cannot-play' );
+			}
+		},
+		true
+	);
+
+	watch();
+
+	return { watch };
+}
+
+/**
+ * Shows where a video's web version stands on its tile: being made, or failed with Try again, or
+ * nothing once it's ready, when the tile plays it from its address.
+ *
+ * @param {HTMLElement} tile  The video's tile.
+ * @param {string}      state waiting, ready or failed, or unknown or '' to say nothing.
+ * @param {string}      [url] The address to play a ready web version from.
+ */
+function showWebVersion( tile, state, url = '' ) {
+	tile.dataset.webVersion = state;
+	let stateLine = tile.querySelector( '.creel-video-state' );
+	if ( ! stateLine ) {
+		stateLine = document.createElement( 'p' );
+		stateLine.className = 'creel-video-state';
+		const text = document.createElement( 'span' );
+		text.className = 'creel-video-state-text';
+		stateLine.append( text );
+		tile.querySelector( '.creel-video-poster' )?.before( stateLine );
+	}
+	const text = stateLine.querySelector( '.creel-video-state-text' );
+	stateLine.querySelector( '.creel-video-try-again' )?.remove();
+
+	if ( 'waiting' === state ) {
+		text.textContent = __( 'Making web version…', 'creel' );
+	} else if ( 'failed' === state ) {
+		text.textContent = __( 'Couldn’t make web version', 'creel' );
+		const button = document.createElement( 'button' );
+		button.type = 'button';
+		button.className = 'button button-small creel-video-try-again';
+		button.textContent = __( 'Try again', 'creel' );
+		stateLine.append( ' ', button );
+	} else {
+		text.textContent = '';
+	}
+	stateLine.hidden = ! [ 'waiting', 'failed' ].includes( state );
+
+	const video = tile.querySelector( 'video' );
+	if ( 'ready' === state && url && video ) {
+		const swap = () => {
+			video.src = url;
+			video.controls = true;
+			tile.classList.remove( 'creel-video-cannot-play' );
+		};
+		// The upload playing isn't cut short: the web version comes in when it stops.
+		if ( video.paused ) {
+			swap();
+		} else {
+			video.addEventListener( 'pause', swap, { once: true } );
+		}
 	}
 }
 
@@ -481,7 +656,11 @@ function setUpUploads( element, catchId, { addTile, announce } ) {
 		onChange: ( item ) => {
 			showRow( item );
 			if ( 'done' === item.state ) {
-				addTile( item.added.attachment, item.added.poster );
+				addTile(
+					item.added.attachment,
+					item.added.poster,
+					item.added.web_version
+				);
 				fillForm( item.added.filled ?? {} );
 				announce(
 					/* translators: %s: a file's name. */

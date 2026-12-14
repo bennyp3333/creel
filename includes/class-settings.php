@@ -93,7 +93,9 @@ final class Settings {
 		add_settings_field( 'creel-disclosure', __( 'Disclosure', 'creel' ), array( self::class, 'render_disclosure_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-disclosure' ) );
 
 		add_settings_section( 'creel-videos', __( 'Videos', 'creel' ), '__return_null', self::PAGE );
+		add_settings_field( 'creel-video-quality', __( 'Quality', 'creel' ), array( self::class, 'render_video_quality_field' ), self::PAGE, 'creel-videos' );
 		add_settings_field( 'creel-video-size-limit', __( 'Size limit', 'creel' ), array( self::class, 'render_video_size_limit_field' ), self::PAGE, 'creel-videos', array( 'label_for' => 'creel-video-size-limit' ) );
+		add_settings_field( 'creel-video-originals', __( 'Originals', 'creel' ), array( self::class, 'render_video_originals_field' ), self::PAGE, 'creel-videos' );
 	}
 
 	/**
@@ -103,6 +105,7 @@ final class Settings {
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
+			<?php Video_Screens::render_settings_notice(); ?>
 			<form action="options.php" method="post">
 				<?php
 				settings_fields( self::PAGE );
@@ -239,6 +242,40 @@ final class Settings {
 	}
 
 	/**
+	 * Prints the videos' Quality field: 1080p or 720p web versions.
+	 */
+	public static function render_video_quality_field(): void {
+		self::render_radios(
+			'video_quality',
+			__( 'Quality', 'creel' ),
+			self::video_quality()->name,
+			array(
+				Video_Quality::FULL_HD => __( '1080p, at about 6 Mbit/s', 'creel' ),
+				Video_Quality::HD      => __( '720p, at about 3 Mbit/s: smaller files, for slower connections', 'creel' ),
+			)
+		);
+		?>
+		<p class="description"><?php esc_html_e( 'creel makes a web version of each clip in the background, which plays in every browser and takes the upload\'s place. A clip already within it is kept as it is. A new quality applies to clips uploaded from then on.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the videos' Originals field: whether creel keeps each clip as uploaded besides its web
+	 * version.
+	 */
+	public static function render_video_originals_field(): void {
+		?>
+		<input type="hidden" name="<?php echo esc_attr( self::OPTION ); ?>[keep_video_originals]" value="0">
+		<label>
+			<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[keep_video_originals]" value="1" aria-describedby="creel-video-originals-help" <?php checked( self::keeps_video_originals() ); ?>>
+			<?php esc_html_e( 'Keep uploaded video originals', 'creel' ); ?>
+		</label>
+		<p class="description" id="creel-video-originals-help"><?php esc_html_e( 'Keeps each clip as uploaded, without its metadata, besides its web version: never shown, and downloaded from the video\'s edit screen. It takes more space. Turning this on or off applies to clips uploaded from then on.', 'creel' ); ?></p>
+		<?php
+		Video_Screens::render_originals();
+	}
+
+	/**
 	 * Prints the videos' Size limit field: a number of MB.
 	 */
 	public static function render_video_size_limit_field(): void {
@@ -312,6 +349,13 @@ final class Settings {
 		$disclosure = trim( sanitize_textarea_field( (string) ( $input['disclosure'] ?? '' ) ) );
 		if ( '' !== $disclosure ) {
 			$settings['disclosure'] = $disclosure;
+		}
+		if ( in_array( $input['video_quality'] ?? null, Video_Quality::QUALITIES, true ) ) {
+			$settings['video_quality'] = $input['video_quality'];
+		}
+		// The form sends 0 before the tick, so a setting saved without it is left as it was.
+		if ( array_key_exists( 'keep_video_originals', $input ) ) {
+			$settings['keep_video_originals'] = in_array( $input['keep_video_originals'], array( true, '1', 1 ), true );
 		}
 		$size_limit = trim( (string) ( $input['video_size_limit'] ?? '' ) );
 		if ( ctype_digit( $size_limit ) && (int) $size_limit >= 1 && (int) $size_limit <= self::BIGGEST_VIDEO_SIZE_LIMIT ) {
@@ -454,6 +498,20 @@ final class Settings {
 		$limit = self::saved()['video_size_limit'] ?? null;
 
 		return is_int( $limit ) && $limit >= 1 ? $limit : Videos::DEFAULT_SIZE_LIMIT;
+	}
+
+	/**
+	 * The limits of videos' web versions: 1080p unless the angler chose 720p.
+	 */
+	public static function video_quality(): Video_Quality {
+		return new Video_Quality( (string) ( self::saved()['video_quality'] ?? Video_Quality::FULL_HD ) );
+	}
+
+	/**
+	 * Whether creel keeps each clip uploaded from now on as uploaded, besides its web version.
+	 */
+	public static function keeps_video_originals(): bool {
+		return true === ( self::saved()['keep_video_originals'] ?? false );
 	}
 
 	/**

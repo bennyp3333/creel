@@ -236,6 +236,7 @@ final class Media_Pipeline {
 		if ( wp_attachment_is( 'video', $attachment_id ) ) {
 			// A video without a poster is still stored: the angler can take one from it later.
 			Videos::make_poster( $attachment_id, Videos::POSTER_AT );
+			Web_Versions::start( $attachment_id );
 		}
 	}
 
