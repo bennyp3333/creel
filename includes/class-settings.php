@@ -53,6 +53,11 @@ final class Settings {
 	private const LONGEST_SUGGESTION_DISTANCE = 100;
 
 	/**
+	 * The biggest size limit creel accepts for clips, in MB: about an hour of 4K.
+	 */
+	private const BIGGEST_VIDEO_SIZE_LIMIT = 100000;
+
+	/**
 	 * Adds Settings › creel to wp-admin's menu. Hooked to admin_menu.
 	 */
 	public static function add_page(): void {
@@ -86,6 +91,9 @@ final class Settings {
 		add_settings_section( 'creel-gear', __( 'Gear', 'creel' ), array( self::class, 'render_gear_intro' ), self::PAGE );
 		add_settings_field( 'creel-paid-link-label', __( 'Paid link label', 'creel' ), array( self::class, 'render_paid_link_label_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-paid-link-label' ) );
 		add_settings_field( 'creel-disclosure', __( 'Disclosure', 'creel' ), array( self::class, 'render_disclosure_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-disclosure' ) );
+
+		add_settings_section( 'creel-videos', __( 'Videos', 'creel' ), '__return_null', self::PAGE );
+		add_settings_field( 'creel-video-size-limit', __( 'Size limit', 'creel' ), array( self::class, 'render_video_size_limit_field' ), self::PAGE, 'creel-videos', array( 'label_for' => 'creel-video-size-limit' ) );
 	}
 
 	/**
@@ -231,6 +239,17 @@ final class Settings {
 	}
 
 	/**
+	 * Prints the videos' Size limit field: a number of MB.
+	 */
+	public static function render_video_size_limit_field(): void {
+		?>
+		<input type="number" id="creel-video-size-limit" name="<?php echo esc_attr( self::OPTION ); ?>[video_size_limit]" value="<?php echo esc_attr( (string) self::video_size_limit() ); ?>" min="1" max="<?php echo esc_attr( (string) self::BIGGEST_VIDEO_SIZE_LIMIT ); ?>" step="1" class="small-text" aria-describedby="creel-video-size-limit-help">
+		<?php esc_html_e( 'MB', 'creel' ); ?>
+		<p class="description" id="creel-video-size-limit-help"><?php esc_html_e( 'The biggest clip creel\'s uploader takes, checked before a clip is sent. A longer clip can be trimmed on the phone first.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
 	 * The privacy levels as the angler reads them.
 	 *
 	 * @return array<string, string> Labels by level, least private first.
@@ -293,6 +312,10 @@ final class Settings {
 		$disclosure = trim( sanitize_textarea_field( (string) ( $input['disclosure'] ?? '' ) ) );
 		if ( '' !== $disclosure ) {
 			$settings['disclosure'] = $disclosure;
+		}
+		$size_limit = trim( (string) ( $input['video_size_limit'] ?? '' ) );
+		if ( ctype_digit( $size_limit ) && (int) $size_limit >= 1 && (int) $size_limit <= self::BIGGEST_VIDEO_SIZE_LIMIT ) {
+			$settings['video_size_limit'] = (int) $size_limit;
 		}
 		if ( array_key_exists( 'exact_period_days', $input ) ) {
 			$days = trim( (string) $input['exact_period_days'] );
@@ -422,6 +445,15 @@ final class Settings {
 		$disclosure = self::saved()['disclosure'] ?? '';
 
 		return is_string( $disclosure ) && '' !== trim( $disclosure ) ? $disclosure : __( 'I earn a commission on purchases made through paid links here.', 'creel' );
+	}
+
+	/**
+	 * The biggest clip creel's uploader takes, in MB (of a million bytes, as phones count them).
+	 */
+	public static function video_size_limit(): int {
+		$limit = self::saved()['video_size_limit'] ?? null;
+
+		return is_int( $limit ) && $limit >= 1 ? $limit : Videos::DEFAULT_SIZE_LIMIT;
 	}
 
 	/**

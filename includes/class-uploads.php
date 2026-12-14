@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * Each upload is two files in that folder, named by its ID: the pieces so far (.part) and what it
  * is (.json: who's sending it, the file's name, size and type, and the record it joins).
  *
- * The record a file joins is a catch for now; sessions join in #48.
+ * The record a file joins is a catch or a fishing session.
  */
 final class Uploads {
 
@@ -41,11 +41,13 @@ final class Uploads {
 	public const CLEAN_UP = 'creel_clean_up_uploads';
 
 	/**
-	 * The kinds of file creel's uploader takes: the photos the media pipeline strips, and HEIC
-	 * photos where it converts them.
+	 * The kinds of file creel's uploader takes: the photos the media pipeline strips, HEIC photos
+	 * where it converts them, and phones' MP4 and QuickTime videos where it has ffmpeg to strip
+	 * them.
 	 */
-	private const TYPES      = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' );
-	private const HEIC_TYPES = array( 'image/heic', 'image/heif' );
+	private const TYPES       = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' );
+	private const HEIC_TYPES  = array( 'image/heic', 'image/heif' );
+	private const VIDEO_TYPES = array( 'video/mp4', 'video/quicktime' );
 
 	/**
 	 * The kinds of file creel's uploader takes on this site.
@@ -53,7 +55,27 @@ final class Uploads {
 	 * @return string[] Their types, such as image/jpeg.
 	 */
 	public static function types(): array {
-		return Heic_Converter::available() ? array_merge( self::TYPES, self::HEIC_TYPES ) : self::TYPES;
+		return array_merge(
+			self::TYPES,
+			Heic_Converter::available() ? self::HEIC_TYPES : array(),
+			Videos::available() ? self::VIDEO_TYPES : array()
+		);
+	}
+
+	/**
+	 * What creel's uploader takes on this site, as the person uploading reads it.
+	 */
+	public static function types_taken(): string {
+		$heic   = Heic_Converter::available();
+		$videos = Videos::available();
+		if ( $heic && $videos ) {
+			return __( 'creel adds JPEG, PNG, GIF, WebP and HEIC photos and MP4 and MOV videos to catches.', 'creel' );
+		}
+		if ( $videos ) {
+			return __( 'creel adds JPEG, PNG, GIF and WebP photos and MP4 and MOV videos to catches.', 'creel' );
+		}
+
+		return $heic ? __( 'creel adds JPEG, PNG, GIF, WebP and HEIC photos to catches.', 'creel' ) : __( 'creel adds JPEG, PNG, GIF and WebP photos to catches.', 'creel' );
 	}
 
 	/**
@@ -75,15 +97,21 @@ final class Uploads {
 		if ( $heic && ! $converts ) {
 			return new \WP_Error( 'creel_upload_type', Media_Pipeline::heic_refusal(), array( 'status' => 415 ) );
 		}
+		// Without ffmpeg, any video is refused for that, even a kind creel doesn't take.
+		$video = str_starts_with( (string) $kind, 'video/' );
+		if ( $video && ! Videos::available() ) {
+			return new \WP_Error( 'creel_upload_type', Videos::refusal(), array( 'status' => 415 ) );
+		}
 		// A browser on a PC that can't show HEIC may not know a HEIC's type. The media pipeline
 		// goes by what the file holds anyway.
 		$types = self::types();
 		if ( ! in_array( $kind, $types, true ) || ! ( in_array( $type, $types, true ) || ( $heic && '' === $type ) ) ) {
-			return new \WP_Error(
-				'creel_upload_type',
-				$converts ? __( 'creel adds JPEG, PNG, GIF, WebP and HEIC photos to catches.', 'creel' ) : __( 'creel adds JPEG, PNG, GIF and WebP photos to catches.', 'creel' ),
-				array( 'status' => 415 )
-			);
+			return new \WP_Error( 'creel_upload_type', self::types_taken(), array( 'status' => 415 ) );
+		}
+		// A clip's size is checked before any of it is sent.
+		$too_big = $video ? Videos::size_refusal( $size ) : '';
+		if ( '' !== $too_big ) {
+			return new \WP_Error( 'creel_upload_too_big', $too_big, array( 'status' => 413 ) );
 		}
 
 		$folder = self::make_folder();
@@ -335,6 +363,7 @@ final class Uploads {
 	 * journal. Copies on catches in the Trash don't count. A file joining a fishing session counts
 	 * only the session's own copy: a photo of a catch may join its session too.
 	 *
+	 * @param string $name           The file's name, which says whether it's a photo or a video.
 	 * @param string $capture_moment When the file was taken, as File_Facts holds it, or ''.
 	 * @param string $image_id       The camera's ID for it, or ''.
 	 * @param string $content_hash   The hash of its contents, or ''.
@@ -342,13 +371,15 @@ final class Uploads {
 	 * @return array{attachment: int, record: int}|null The copy and its record, or null if there's
 	 *                                                 none.
 	 */
-	public static function existing( string $capture_moment, string $image_id, string $content_hash, int $record ): ?array {
+	public static function existing( string $name, string $capture_moment, string $image_id, string $content_hash, int $record ): ?array {
+		$kind   = str_starts_with( (string) wp_check_filetype( $name )['type'], 'video/' ) ? 'video' : 'image';
+		$copies = Media_Pipeline::copies( $kind, $capture_moment, $image_id, $content_hash );
 		if ( Sessions::POST_TYPE === get_post_type( $record ) ) {
-			return self::sessions_copy( Media_Pipeline::copies( $capture_moment, $image_id, $content_hash ), $record );
+			return self::sessions_copy( $copies, $record );
 		}
 
 		$found = null;
-		foreach ( Media_Pipeline::copies( $capture_moment, $image_id, $content_hash ) as $attachment_id ) {
+		foreach ( $copies as $attachment_id ) {
 			$catch_id = Catches::catch_of_file( $attachment_id );
 			if ( ! $catch_id || 'trash' === get_post_status( $catch_id ) ) {
 				continue;
@@ -382,7 +413,8 @@ final class Uploads {
 			return null;
 		}
 
-		$copies = array_diff( Media_Pipeline::copies( $facts->capture_moment, $facts->image_id, $facts->content_hash ), array( $attachment_id ) );
+		$kind   = wp_attachment_is( 'video', $attachment_id ) ? 'video' : 'image';
+		$copies = array_diff( Media_Pipeline::copies( $kind, $facts->capture_moment, $facts->image_id, $facts->content_hash ), array( $attachment_id ) );
 		if ( Sessions::POST_TYPE === get_post_type( $record ) ) {
 			return self::sessions_copy( $copies, $record );
 		}
@@ -579,9 +611,9 @@ final class Uploads {
 	}
 
 	/**
-	 * Why an upload can't go on when the server can't write its pieces.
+	 * Why an upload can't go on when the server can't write its pieces, or a video's poster.
 	 */
-	private static function cannot_write(): \WP_Error {
+	public static function cannot_write(): \WP_Error {
 		return new \WP_Error( 'creel_upload_cannot_write', __( 'The server couldn’t store this upload. Try again later.', 'creel' ), array( 'status' => 500 ) );
 	}
 }

@@ -139,30 +139,41 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Prints the Photos & videos box: the catch's photos in order, the first labelled as its cover,
-	 * and where to add more. Its script uploads files through creel's uploader, and saves a new
-	 * order or a removal as it's made, not with the form.
+	 * Prints the Photos & videos box: the catch's photos and videos in order, the cover labelled
+	 * (its first photo, or else its first video's poster), and where to add more. Its script
+	 * uploads files through creel's uploader, and saves a new order, a removal or a video's poster
+	 * as it's made, not with the form.
 	 *
 	 * @param \WP_Post $post The catch.
 	 */
 	public static function render_photos_box( \WP_Post $post ): void {
-		$media = Catches::get( $post->ID )->media;
+		$media  = Catches::get( $post->ID )->media;
+		$cover  = Catches::cover( $post->ID );
+		$videos = Videos::available();
 		?>
 		<div class="creel-photos" data-catch="<?php echo esc_attr( (string) $post->ID ); ?>" data-uploads="<?php echo esc_url( rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ) ); ?>">
-			<p class="hide-if-js"><?php esc_html_e( 'Adding, ordering and removing photos needs JavaScript.', 'creel' ); ?></p>
-			<p id="creel-photos-help" class="description hide-if-no-js"><?php esc_html_e( 'The first photo is the catch\'s cover. Drag photos by their Move button to reorder them, or use the arrow keys on it.', 'creel' ); ?></p>
-			<ul class="creel-photos-tiles" aria-label="<?php esc_attr_e( 'The catch\'s photos, in order', 'creel' ); ?>">
+			<p class="hide-if-js"><?php esc_html_e( 'Adding, ordering and removing photos and videos needs JavaScript.', 'creel' ); ?></p>
+			<p id="creel-photos-help" class="description hide-if-no-js"><?php esc_html_e( 'The first photo is the catch\'s cover, or the first video\'s poster when it has no photo. Drag photos and videos by their Move button to reorder them, or use the arrow keys on it. Pause a video and press Use this frame to make that frame its poster.', 'creel' ); ?></p>
+			<ul class="creel-photos-tiles" aria-label="<?php esc_attr_e( 'The catch\'s photos and videos, in order', 'creel' ); ?>">
 				<?php foreach ( $media as $index => $attachment_id ) : ?>
-					<li class="creel-photo" data-attachment="<?php echo esc_attr( (string) $attachment_id ); ?>">
-						<?php echo wp_get_attachment_image( $attachment_id, 'thumbnail', false, array( 'alt' => get_the_title( $attachment_id ) ) ); ?>
-						<?php if ( 0 === $index ) : ?>
+					<?php $is_video = wp_attachment_is( 'video', $attachment_id ); ?>
+					<li class="creel-photo<?php echo $is_video ? ' creel-video' : ''; ?>" data-attachment="<?php echo esc_attr( (string) $attachment_id ); ?>">
+						<?php if ( $is_video ) : ?>
+							<video src="<?php echo esc_url( (string) wp_get_attachment_url( $attachment_id ) ); ?>" poster="<?php echo esc_url( Videos::poster_url( $attachment_id ) ); ?>" preload="metadata" controls playsinline aria-label="<?php echo esc_attr( get_the_title( $attachment_id ) ); ?>"></video>
+						<?php else : ?>
+							<?php echo wp_get_attachment_image( $attachment_id, 'thumbnail', false, array( 'alt' => get_the_title( $attachment_id ) ) ); ?>
+						<?php endif; ?>
+						<?php if ( $cover && ( $cover === $attachment_id || ( $is_video && Videos::poster_of( $attachment_id ) === $cover ) ) ) : ?>
 							<span class="creel-photo-cover"><?php esc_html_e( 'Cover', 'creel' ); ?></span>
 						<?php endif; ?>
-						<?php self::render_photo_buttons( $index + 1, count( $media ) ); ?>
+						<?php if ( $is_video ) : ?>
+							<button type="button" class="button button-small creel-video-poster hide-if-no-js"><?php esc_html_e( 'Use this frame', 'creel' ); ?></button>
+						<?php endif; ?>
+						<?php self::render_photo_buttons( $index + 1, count( $media ), $is_video ); ?>
 					</li>
 				<?php endforeach; ?>
 			</ul>
-			<template class="creel-photo-buttons-template"><?php self::render_photo_buttons( 0, 0 ); ?></template>
+			<template class="creel-photo-buttons-template"><?php self::render_photo_buttons( 0, 0, false ); ?></template>
 			<?php if ( current_user_can( 'upload_files' ) ) : ?>
 				<?php
 				$takes_heic = Heic_Converter::available();
@@ -171,19 +182,11 @@ final class Catch_Edit_Screen {
 				?>
 				<div class="creel-photos-drop hide-if-no-js">
 					<p>
-						<?php esc_html_e( 'Drop photos here, or', 'creel' ); ?>
+						<?php $videos ? esc_html_e( 'Drop photos or videos here, or', 'creel' ) : esc_html_e( 'Drop photos here, or', 'creel' ); ?>
 						<input type="file" id="creel-photos-pick" class="screen-reader-text" accept="<?php echo esc_attr( $accept ); ?>" multiple>
-						<label class="button" for="creel-photos-pick"><?php esc_html_e( 'Choose photos', 'creel' ); ?></label>
+						<label class="button" for="creel-photos-pick"><?php $videos ? esc_html_e( 'Choose photos or videos', 'creel' ) : esc_html_e( 'Choose photos', 'creel' ); ?></label>
 					</p>
-					<p class="description">
-						<?php
-						if ( $takes_heic ) {
-							esc_html_e( 'JPEG, PNG, GIF, WebP or HEIC. A photo that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' );
-						} else {
-							esc_html_e( 'JPEG, PNG, GIF or WebP. A photo that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' );
-						}
-						?>
-					</p>
+					<p class="description"><?php echo esc_html( self::files_taken( $takes_heic, $videos ) ); ?></p>
 				</div>
 				<ul class="creel-photos-uploads" aria-label="<?php esc_attr_e( 'Uploads', 'creel' ); ?>"></ul>
 			<?php endif; ?>
@@ -193,20 +196,58 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Prints a photo's Move and Remove buttons.
+	 * What the Photos & videos box takes on this site, and what a file fills in, as it says under
+	 * its picker.
 	 *
-	 * @param int $number Its place in the order, from 1, or 0 for the script's copy.
-	 * @param int $count  How many photos the catch has.
+	 * @param bool $heic   Whether creel converts HEIC photos here.
+	 * @param bool $videos Whether creel has ffmpeg for videos here.
 	 */
-	private static function render_photo_buttons( int $number, int $count ): void {
-		/* translators: 1: a photo's place in the catch's order, such as 2. 2: how many photos the catch has. */
-		$photo = sprintf( __( 'photo %1$d of %2$d', 'creel' ), $number, $count );
+	private static function files_taken( bool $heic, bool $videos ): string {
+		if ( ! $videos ) {
+			return implode(
+				' ',
+				array(
+					$heic ? __( 'JPEG, PNG, GIF, WebP or HEIC photos.', 'creel' ) : __( 'JPEG, PNG, GIF or WebP photos.', 'creel' ),
+					Videos::refusal(),
+					__( 'A photo that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' ),
+				)
+			);
+		}
+
+		$limit = number_format_i18n( Settings::video_size_limit() );
+
+		return implode(
+			' ',
+			array(
+				$heic
+					/* translators: %s: the biggest clip creel takes, in MB, such as 500. */
+					? sprintf( __( 'JPEG, PNG, GIF, WebP or HEIC photos, and MP4 or MOV clips up to %s MB.', 'creel' ), $limit )
+					/* translators: %s: the biggest clip creel takes, in MB, such as 500. */
+					: sprintf( __( 'JPEG, PNG, GIF or WebP photos, and MP4 or MOV clips up to %s MB.', 'creel' ), $limit ),
+				__( 'A photo or clip that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' ),
+			)
+		);
+	}
+
+	/**
+	 * Prints a photo's or video's Move and Remove buttons.
+	 *
+	 * @param int  $number   Its place in the catch's order, from 1.
+	 * @param int  $count    How many photos and videos the catch has.
+	 * @param bool $is_video Whether it's a video.
+	 */
+	private static function render_photo_buttons( int $number, int $count, bool $is_video ): void {
+		$which = $is_video
+			/* translators: 1: a video's place in the catch's order, such as 2. 2: how many photos and videos the catch has. */
+			? sprintf( __( 'video %1$d of %2$d', 'creel' ), $number, $count )
+			/* translators: 1: a photo's place in the catch's order, such as 2. 2: how many photos and videos the catch has. */
+			: sprintf( __( 'photo %1$d of %2$d', 'creel' ), $number, $count );
 		?>
 		<span class="creel-photo-buttons hide-if-no-js">
-			<?php /* translators: %s: which photo, such as "photo 2 of 3". */ ?>
-			<button type="button" class="button button-small creel-photo-move" aria-label="<?php echo esc_attr( sprintf( __( 'Move %s', 'creel' ), $photo ) ); ?>" aria-describedby="creel-photos-help"><?php esc_html_e( 'Move', 'creel' ); ?></button>
-			<?php /* translators: %s: which photo, such as "photo 2 of 3". */ ?>
-			<button type="button" class="button-link button-link-delete creel-photo-remove" aria-label="<?php echo esc_attr( sprintf( __( 'Remove %s', 'creel' ), $photo ) ); ?>"><?php esc_html_e( 'Remove', 'creel' ); ?></button>
+			<?php /* translators: %s: which photo or video, such as "photo 2 of 3". */ ?>
+			<button type="button" class="button button-small creel-photo-move" aria-label="<?php echo esc_attr( sprintf( __( 'Move %s', 'creel' ), $which ) ); ?>" aria-describedby="creel-photos-help"><?php esc_html_e( 'Move', 'creel' ); ?></button>
+			<?php /* translators: %s: which photo or video, such as "photo 2 of 3". */ ?>
+			<button type="button" class="button-link button-link-delete creel-photo-remove" aria-label="<?php echo esc_attr( sprintf( __( 'Remove %s', 'creel' ), $which ) ); ?>"><?php esc_html_e( 'Remove', 'creel' ); ?></button>
 		</span>
 		<?php
 	}

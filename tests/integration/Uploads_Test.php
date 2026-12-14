@@ -235,11 +235,11 @@ final class Uploads_Test extends Journal_Test_Case {
 	 */
 	public static function refused_starts(): array {
 		return array(
-			'a video, until creel can strip videos' => array( 'clip.mp4', array( 'record' => 'catch' ), 415 ),
-			'a document'                            => array( 'notes.pdf', array( 'record' => 'catch' ), 415 ),
-			'a post, which isn\'t a catch'          => array( 'catch.jpg', array( 'record' => 'post' ), 400 ),
-			'no catch at all'                       => array( 'catch.jpg', array(), 400 ),
-			'a catch and a new catch at once'       => array(
+			'a WebM video, which phones don\'t record' => array( 'clip.webm', array( 'record' => 'catch' ), 415 ),
+			'a document'                               => array( 'notes.pdf', array( 'record' => 'catch' ), 415 ),
+			'a post, which isn\'t a catch'             => array( 'catch.jpg', array( 'record' => 'post' ), 400 ),
+			'no catch at all'                          => array( 'catch.jpg', array(), 400 ),
+			'a catch and a new catch at once'          => array(
 				'catch.jpg',
 				array(
 					'record'    => 'catch',

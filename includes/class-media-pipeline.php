@@ -11,7 +11,7 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * What happens to every image uploaded to the site, wherever it's uploaded: the Media Library,
+ * What happens to every image and video uploaded to the site, wherever it's uploaded: the Media Library,
  * the block editor, creel's own screens, or a program sending files.
  *
  * Before WordPress moves an uploaded file into the uploads folder, creel reads what it needs from
@@ -23,6 +23,9 @@ defined( 'ABSPATH' ) || exit;
  * A HEIC photo is converted to a JPEG before WordPress looks at it, where the server can (see
  * Heic_Converter), and creel's facts are read from the HEIC. WordPress then sees only the JPEG,
  * so it never keeps the HEIC as an original. Elsewhere HEIC photos are refused.
+ *
+ * A video is rewrapped as an MP4 without its metadata the same way, before WordPress looks at it,
+ * and refused where creel has no ffmpeg (see Videos). Each one creel stores gets a poster.
  *
  * Images already on the site before creel was installed are left alone. So, for now, are files
  * the WordPress Importer downloads into the uploads folder itself (see #77).
@@ -51,12 +54,12 @@ final class Media_Pipeline {
 	private static array $received = array();
 
 	/**
-	 * Facts read from the HEIC photos converted during this request, by the path of the JPEG
-	 * that replaced each, until they're stripped.
+	 * Facts read from the HEIC photos converted and the videos rewrapped during this request, by
+	 * the path of the JPEG or MP4 that replaced each, until they're moved.
 	 *
 	 * @var array<string, File_Facts>
 	 */
-	private static array $converted = array();
+	private static array $rewritten = array();
 
 	/**
 	 * creel's Site Health test of HEIC photos.
@@ -105,9 +108,17 @@ final class Media_Pipeline {
 			return $file;
 		}
 
-		$image = self::image_in( (string) ( $file['tmp_name'] ?? '' ) );
+		$path  = (string) ( $file['tmp_name'] ?? '' );
+		$image = self::image_in( $path );
 		if ( null !== $image && 'heif' === $image->format() && Heic_Converter::available() ) {
 			return self::convert_heic( $file );
+		}
+		if ( null === $image && self::is_video( $file ) ) {
+			list( $file, $facts ) = Videos::prepare_upload( $file );
+			if ( $facts ) {
+				self::$rewritten[ wp_normalize_path( $path ) ] = $facts;
+			}
+			return $file;
 		}
 
 		$refusal = self::refusal( $image );
@@ -132,21 +143,29 @@ final class Media_Pipeline {
 	 */
 	public static function strip_upload( mixed $move, array $file, string $new_file ): mixed {
 		$path  = (string) ( $file['tmp_name'] ?? '' );
+		$key   = wp_normalize_path( $path );
 		$image = self::image_in( $path );
 		if ( null === $image ) {
+			if ( isset( self::$rewritten[ $key ] ) ) {
+				// A rewrapped video's facts were read before it became an MP4, which holds none.
+				self::$received[ wp_normalize_path( $new_file ) ] = self::$rewritten[ $key ];
+				unset( self::$rewritten[ $key ] );
+			} elseif ( self::is_video( $file ) ) {
+				// A video that skipped the prefilters can't be rewrapped under the name it has now.
+				wp_delete_file( $path );
+			}
 			return $move;
 		}
 
 		// A converted HEIC's facts were read before it became a JPEG, which holds none.
-		$key = wp_normalize_path( $path );
 		try {
-			$facts    = self::$converted[ $key ] ?? $image->facts();
+			$facts    = self::$rewritten[ $key ] ?? $image->facts();
 			$stripped = $image->stripped();
 		} catch ( Unreadable_Image $unreadable ) {
 			wp_delete_file( $path );
 			return $move;
 		} finally {
-			unset( self::$converted[ $key ] );
+			unset( self::$rewritten[ $key ] );
 		}
 
 		if ( ! self::write( $path, $stripped ) ) {
@@ -171,6 +190,9 @@ final class Media_Pipeline {
 		}
 
 		$image = Image_File::from_bytes( $upload_bits['bits'] );
+		if ( null === $image && Videos::is_video( (string) ( $upload_bits['name'] ?? '' ), substr( $upload_bits['bits'], 0, Image_File::FORMAT_BYTES ) ) ) {
+			return Videos::bits_refusal();
+		}
 		// WordPress writes bytes under the name it was given, so a HEIC can't become a JPEG here.
 		$converts_here = null !== $image && 'heif' === $image->format() && Heic_Converter::available();
 		$refusal       = $converts_here ? '' : self::refusal( $image );
@@ -210,6 +232,11 @@ final class Media_Pipeline {
 		foreach ( array_filter( $values, 'strlen' ) as $fact => $value ) {
 			update_post_meta( $attachment_id, self::META_KEYS[ $fact ], $value );
 		}
+
+		if ( wp_attachment_is( 'video', $attachment_id ) ) {
+			// A video without a poster is still stored: the angler can take one from it later.
+			Videos::make_poster( $attachment_id, Videos::POSTER_AT );
+		}
 	}
 
 	/**
@@ -217,7 +244,7 @@ final class Media_Pipeline {
 	 *
 	 * @param int $attachment_id The attachment.
 	 * @return File_Facts|null The facts, or null if creel didn't receive the file (it was on the
-	 *                         site before creel, or isn't an image).
+	 *                         site before creel, or isn't an image or a video).
 	 */
 	public static function facts( int $attachment_id ): ?File_Facts {
 		$stored = array_map( static fn( string $meta_key ): string => (string) get_post_meta( $attachment_id, $meta_key, true ), self::META_KEYS );
@@ -235,16 +262,18 @@ final class Media_Pipeline {
 	}
 
 	/**
-	 * The files creel already has that are the same photo as another: taken at the same moment (to
-	 * the hundredth of a second), with the same camera ID, or with identical contents. A file that
-	 * says none of these matches nothing.
+	 * The files creel already has that are the same photo or video as another: of the same kind,
+	 * taken at the same moment (to the hundredth of a second), with the same camera ID, or with
+	 * identical contents. A file that says none of these matches nothing.
 	 *
+	 * @param string $kind           image or video: a photo and a clip started in the same moment
+	 *                               are two files.
 	 * @param string $capture_moment When it was taken, as File_Facts holds it, or '' if not known.
 	 * @param string $image_id       The camera's ID for it, or ''.
 	 * @param string $content_hash   The hash of its contents, as File_Facts holds it, or ''.
 	 * @return int[] The files' attachment IDs, oldest first.
 	 */
-	public static function copies( string $capture_moment, string $image_id, string $content_hash ): array {
+	public static function copies( string $kind, string $capture_moment, string $image_id, string $content_hash ): array {
 		$matches = array( 'relation' => 'OR' );
 		$facts   = array(
 			'capture_moment' => $capture_moment,
@@ -265,6 +294,7 @@ final class Media_Pipeline {
 			array(
 				'post_type'      => 'attachment',
 				'post_status'    => 'inherit',
+				'post_mime_type' => $kind,
 				'posts_per_page' => -1,
 				'orderby'        => 'ID',
 				'order'          => 'ASC',
@@ -286,6 +316,10 @@ final class Media_Pipeline {
 		$tests['direct'][ self::HEIC_SITE_HEALTH_TEST ] = array(
 			'label' => __( 'HEIC photos', 'creel' ),
 			'test'  => array( self::class, 'heic_site_health' ),
+		);
+		$tests['direct'][ Videos::SITE_HEALTH_TEST ]    = array(
+			'label' => __( 'Videos', 'creel' ),
+			'test'  => array( Videos::class, 'site_health' ),
 		);
 
 		return $tests;
@@ -376,13 +410,24 @@ final class Media_Pipeline {
 			$file['error'] = __( 'This photo wasn’t uploaded: creel couldn’t convert it from HEIC to JPEG. It seems damaged, or this server can’t read it.', 'creel' );
 			return $file;
 		}
-		self::$converted[ wp_normalize_path( $path ) ] = $facts;
+		self::$rewritten[ wp_normalize_path( $path ) ] = $facts;
 
 		$file['name'] = preg_replace( '/\.[^.]*$/', '', (string) ( $file['name'] ?? 'photo' ) ) . '.jpg';
 		$file['type'] = 'image/jpeg';
 		$file['size'] = strlen( $jpeg );
 
 		return $file;
+	}
+
+	/**
+	 * Whether an upload is a video (see Videos::is_video()), by its name and first bytes.
+	 *
+	 * @param array<string, mixed> $file The upload, as in $_FILES.
+	 */
+	private static function is_video( array $file ): bool {
+		$path = (string) ( $file['tmp_name'] ?? '' );
+
+		return '' !== $path && is_readable( $path ) && Videos::is_video( (string) ( $file['name'] ?? '' ), self::read( $path, Image_File::FORMAT_BYTES ) );
 	}
 
 	/**

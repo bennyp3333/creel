@@ -70,6 +70,7 @@ final class Plugin {
 		add_filter( 'rest_pre_insert_' . Sessions::POST_TYPE, array( Session_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
 		add_action( 'delete_attachment', array( Catches::class, 'let_go_of_file' ) );
+		add_action( 'delete_attachment', array( Videos::class, 'delete_poster' ) );
 		add_action( 'before_delete_post', array( Catches::class, 'delete_files' ) );
 		add_filter( 'get_post_status', array( Catches::class, 'status_of_file' ), 10, 2 );
 
@@ -161,6 +162,7 @@ final class Plugin {
 
 		// creel's uploader: files sent in pieces onto their catch.
 		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );
+		add_action( 'rest_api_init', array( Video_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Location_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Species_Routes::class, 'register' ) );
 		add_action( Uploads::CLEAN_UP, array( Uploads::class, 'clean_up' ) );

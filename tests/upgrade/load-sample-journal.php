@@ -8,7 +8,8 @@
  * JSON and checks the journal through its own data layer once creel has upgraded it. Whatever a
  * release adds to the journal goes here too, and into what's written.
  *
- * Everything is made up: the positions are out at sea, and the photo is drawn, with fake GPS. As in
+ * Everything is made up: the positions are out at sea, and the photo is drawn and the video made
+ * by ffmpeg, which the loader needs, both with fake GPS. As in
  * the leak check, each position has a 1 as its fourth decimal, so check-journal.php finds it in a page
  * that rounds it to three decimals as well as one that cuts it there.
  *
@@ -34,6 +35,7 @@ if ( empty( $args[0] ) ) {
 }
 
 require_once __DIR__ . '/../support/Sample_Image.php';
+require_once __DIR__ . '/../support/Sample_Video.php';
 require_once ABSPATH . 'wp-admin/includes/file.php';
 require_once ABSPATH . 'wp-admin/includes/media.php';
 require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -124,6 +126,7 @@ $catches = array(
 		'location' => 'seen',
 		'publish'  => true,
 		'photo'    => array( 12.3451789, -45.6781123 ),
+		'video'    => '+12.3451789-045.6781123/',
 	),
 	'given_title' => array(
 		'fields'   => array(
@@ -182,6 +185,27 @@ foreach ( $catches as $name => $sample ) {
 		++$photos;
 	}
 
+	$videos = 0;
+	if ( isset( $sample['video'] ) ) {
+		$file = wp_tempnam( 'creel-sample.mp4' );
+		file_put_contents( $file, Sample_Video::clip()->at( $sample['video'] )->turned( 90 )->bytes() );
+		$attachment_id = media_handle_sideload(
+			array(
+				'name'     => 'creel-sample-video.mp4',
+				'tmp_name' => $file,
+			),
+			$catch_id
+		);
+		if ( is_wp_error( $attachment_id ) ) {
+			WP_CLI::error( "Couldn't add the {$name} catch's video: " . $attachment_id->get_error_message() );
+		}
+		$added = Catches::add_file( $catch_id, $attachment_id );
+		if ( is_wp_error( $added ) ) {
+			WP_CLI::error( "Couldn't add the {$name} catch's video: " . $added->get_error_message() );
+		}
+		++$videos;
+	}
+
 	if ( $sample['publish'] ) {
 		$published = Catches::publish( $catch_id );
 		if ( is_wp_error( $published ) ) {
@@ -196,6 +220,7 @@ foreach ( $catches as $name => $sample ) {
 		'position'  => $sample['at'] ?? null,
 		'location'  => isset( $sample['location'] ) ? $made_locations[ $sample['location'] ]['name'] : null,
 		'photos'    => $photos,
+		'videos'    => $videos,
 	);
 }
 

@@ -1113,8 +1113,9 @@ final class Catches {
 	/**
 	 * Treats a trashed catch's or fishing session's files as trashed too. WordPress gives a trashed
 	 * post's file the status the post had before it was trashed, so a published catch's photos
-	 * would stay public on their own pages after the catch went to the Trash. Hooked to
-	 * get_post_status.
+	 * would stay public on their own pages after the catch went to the Trash. Its videos, and their
+	 * posters, are private: visitors don't see a video until its web version exists (#53). Hooked
+	 * to get_post_status.
 	 *
 	 * @param string   $status The status WordPress gives the post.
 	 * @param \WP_Post $post   The post.
@@ -1126,8 +1127,18 @@ final class Catches {
 		}
 
 		$record = get_post( $post->post_parent );
-		if ( $record && in_array( $record->post_type, array( self::POST_TYPE, Sessions::POST_TYPE ), true ) && 'trash' === $record->post_status ) {
-			return 'trash';
+		if ( $record && in_array( $record->post_type, array( self::POST_TYPE, Sessions::POST_TYPE ), true ) ) {
+			if ( 'trash' === $record->post_status ) {
+				return 'trash';
+			}
+			if ( str_starts_with( $post->post_mime_type, 'video/' ) ) {
+				return 'private';
+			}
+		}
+		// A video's poster has the video's status, which WordPress would take for published once
+		// the video's catch is in the Trash.
+		if ( $record && 'attachment' === $record->post_type ) {
+			return get_post_status( $record );
 		}
 
 		return $status;
@@ -1147,7 +1158,8 @@ final class Catches {
 	}
 
 	/**
-	 * Stores a catch's media order, and keeps its cover, WordPress's featured image, as its first photo.
+	 * Stores a catch's media order, and keeps its cover, WordPress's featured image, as its first
+	 * photo, skipping videos, or its first video's poster when it has no photo.
 	 *
 	 * @param int   $catch_id The catch's ID.
 	 * @param int[] $media    Its files' attachment IDs, in order.
@@ -1159,13 +1171,33 @@ final class Catches {
 			delete_post_meta( $catch_id, self::MEDIA_KEY );
 		}
 
-		foreach ( $media as $attachment_id ) {
-			if ( wp_attachment_is_image( $attachment_id ) ) {
-				set_post_thumbnail( $catch_id, $attachment_id );
-				return;
-			}
+		$photos  = array_filter( $media, 'wp_attachment_is_image' );
+		$posters = array_filter( array_map( array( Videos::class, 'poster_of' ), $media ) );
+		$cover   = $photos ? reset( $photos ) : reset( $posters );
+		if ( $cover ) {
+			set_post_thumbnail( $catch_id, $cover );
+		} else {
+			delete_post_thumbnail( $catch_id );
 		}
-		delete_post_thumbnail( $catch_id );
+	}
+
+	/**
+	 * A catch's cover: its first photo, or its first video's poster when it has no photo.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return int The cover's attachment ID, or 0 if it has none.
+	 */
+	public static function cover( int $catch_id ): int {
+		return (int) get_post_thumbnail_id( $catch_id );
+	}
+
+	/**
+	 * Makes a catch's cover again, such as after its video's poster changed.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 */
+	public static function remake_cover( int $catch_id ): void {
+		self::save_media( $catch_id, self::stored_media( $catch_id ) );
 	}
 
 	/**

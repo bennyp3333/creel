@@ -25,7 +25,8 @@
 	background: #fff;
 }
 
-.creel-photo img {
+.creel-photo img,
+.creel-photo video {
 	display: block;
 	width: 100%;
 	height: auto;

@@ -44,8 +44,8 @@ final class Catch_Fields {
 	 * @param bool          $featured         Whether the angler features the catch, such as on their home page.
 	 * @param string        $privacy_level    The catch's own privacy level, one of Catches::OWN_PRIVACY_LEVELS,
 	 *                                        or '' if it goes by its location's or the site's default.
-	 * @param int[]         $media            The catch's photos, as attachment IDs, in the angler's order.
-	 *                                        The first photo is its cover.
+	 * @param int[]         $media            The catch's photos and videos, as attachment IDs, in the
+	 *                                        angler's order. Catches::cover() gives its cover.
 	 * @param \WP_Term|null $location         The catch's location, or null if it has none.
 	 * @param int           $session          The fishing session the catch belongs to, by its ID, or 0
 	 *                                        for none.

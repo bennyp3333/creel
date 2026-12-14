@@ -96,11 +96,13 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
                          (pure, ADR 0003)
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
-  class-media-pipeline.php  every image upload on the site: refused or stripped before it's moved, its facts kept as attachment meta;
-                         HEIC converted to JPEG first where it can be (Heic_Converter::available()), the HEIC Site Health test
+  class-media-pipeline.php  every image and video upload on the site: refused or stripped before it's moved, its facts kept as
+                         attachment meta; HEIC converted to JPEG, videos rewrapped (Videos); the HEIC and Videos Site Health tests
   class-heic-converter.php  HEIC to JPEG through Imagick, with the EXIF block it held
-  class-image-file.php, class-file-facts.php, class-unreadable-image.php   format detection and lossless stripping, the facts (pure)
+  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters (a poster is the video's child); ffmpeg on PATH or CREEL_FFMPEG
+  class-image-file.php, class-video-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads
+  class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
   class-upgrades.php     the data version, steps(), background batches (WP-Cron), failure and try_again(), status()
   class-upgrade-step.php, class-catch-upgrade-step.php, class-upgrade-status.php, class-upgrade-notices.php
@@ -119,13 +121,15 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-position.js      the Where box's pin map
   location-picker.js     the Where box's location field and suggestions
   species-picker.js      the Details box's species picker (species-picker/search.js ranks the list; photo import reuses it)
-  catch-photos.js        the Photos & videos box, on creel's uploader (uploader/, tested against a fake server; photo import reuses it)
+  catch-photos.js        the Photos & videos box, on creel's uploader (uploader/, tested against a fake server; photo import reuses it);
+                         catch-photos/cover.js picks the cover tile
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
 tests/
-  unit/                  PHPUnit without WordPress (composer test): Privacy_Rules, Image_File, File_Facts, Built_Files
+  unit/                  PHPUnit without WordPress (composer test): Privacy_Rules, Image_File, Video_File, File_Facts(_Video), Built_Files
   support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP samples with fake EXIF and GPS out at sea, and iphone_heic(): iphone.heic
                          (a real iPhone HEIC, MIT, no position: iphone.heic.txt) with the sample's EXIF and XMP written over its own
+  support/Sample_Video.php  a made-up clip made by ffmpeg, and boxes-only skeletons, with fake GPS, phone tags and rotation
   support/imagick-reads-heic.php  prints what Imagick reads from that HEIC (CI runs it before the integration tests)
   integration/           WordPress's test suite on a real database (composer test:integration), <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
@@ -193,8 +197,9 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Git Bash rewrites leading-slash arguments** passed to Windows programs. Avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.
 - **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.
 - **Local's PHP writes JSON floats with 17 digits** (`12.345678899999999`). Tests look for a shorter prefix of a position.
-- **Imagick isn't installed on the PC,** so the Imagick and HEIC cases skip there. CI's Debian runs have it (HEIC support comes with `php-imagick`), and set `CREEL_TESTS_NEED_HEIC` so the HEIC cases fail rather than skip.
-- **Debian 12's ImageMagick 6 reads a HEIC's EXIF but not its colour profile or XMP,** so a converted iPhone photo there loses its Display P3 profile and looks a little duller. ImageMagick 7 (Debian 13) keeps it. `tests/support/imagick-reads-heic.php` prints what each CI job's Imagick reads.
+- **Imagick isn't installed on the PC,** so the HEIC cases skip there. CI's Debian runs have it (in `php-imagick`) and set `CREEL_TESTS_NEED_HEIC`, so they fail rather than skip. Likewise video cases skip without ffmpeg (with libx264), and Debian sets `CREEL_TESTS_NEED_FFMPEG`.
+- **Debian 12's ImageMagick 6 reads a HEIC's EXIF but not its colour profile or XMP,** so a converted iPhone photo loses its Display P3 profile. ImageMagick 7 (Debian 13) keeps it. `tests/support/imagick-reads-heic.php` prints what each CI job reads.
+- **PHP-FPM often runs with an empty PATH,** so `Ffmpeg::path()` then searches `/usr/local/bin`, `/usr/bin` and `/bin`.
 - **Upload pieces use a real PUT, not apiFetch,** which turns PUT into POST, and PHP drops a POST body over `post_max_size`. A proxy in front must allow 16 MB bodies.
 - **`exif_read_data()` names `OffsetTimeOriginal` only from PHP 8.5;** before that it's `UndefinedTag:0x9011`. `File_Facts` reads both.
 - **CI's integration jobs have no `build/`,** so wp-admin there shows creel's missing-build notice. A notice test looks for its own notice's ID, never for no notices.
@@ -217,6 +222,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **A block's Site Editor preview has no post.** Blocks check `Blocks::is_editor_preview()` and show what goes where.
 - **The Site Editor's Reset** loads the layout with `?source=plugin` and saves it over the customised copy.
 - **A trashed post's attachments keep the post's old status,** so `Catches::status_of_file()` trashes a catch's photos with it.
+- **A video's poster is the video's attachment, not the catch's.** Whatever finds a record's files by `post_parent` (file status, the media route lockdown) looks a level up for posters.
 - **The catch made on Add New is an `auto-draft`,** which isn't derived and is deleted after a week. `add_file()` makes it a draft.
 - **`Catches::update()` doesn't change a trashed catch,** but returns true anyway. Merging uses `move_to_location()`.
 - **WordPress applies `tax_input` before `save_post`.** `Species::refuse_names_in_use()` on `pre_insert_term` guards Quick Edit's species box.
@@ -229,9 +235,6 @@ Run these from the repo root after `composer install` and `npm install`.
 - **A datalist offers only options that match the field's text,** so empty the field to see them all.
 - **A password-protected or Private catch isn't kept private yet** (#78). Sessions share the gap except for the story.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
-- **Species list build:**
-  - Wikidata needs `hint:Query hint:optimizer "None"`, and answers 502 right after a heavy query; it's retried.
-  - ITIS's `hierarchy` table has no index on TSN.
-  - `node:sqlite` needs `--disable-warning=ExperimentalWarning`.
+- **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and answers 502 right after a heavy query (retried); ITIS's `hierarchy` has no index on TSN; `node:sqlite` needs `--disable-warning=ExperimentalWarning`.
 - **Plugin skills carry a prefix:** `/mattpocock-skills:implement`.
-- **The repo is public.** Test images are made up (`tests/support/Sample_Image.php`), with fake GPS at sea, bar one freely licensed iPhone HEIC with no position: never commit the owner's photos or a real position. Don't hardcode personal data (locations, gear, species).
+- **The repo is public.** Test images are made up (`tests/support/Sample_Image.php`), with fake GPS at sea, bar one freely licensed iPhone HEIC with no position; the clips are made by ffmpeg (`Sample_Video`): never commit the owner's photos or a real position. Don't hardcode personal data (locations, gear, species).

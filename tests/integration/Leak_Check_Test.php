@@ -7,20 +7,23 @@
  */
 
 use Creel\Catches;
+use Creel\Ffmpeg;
 use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
 use Creel\Species;
 use Creel\Starting_Content;
+use Creel\Video_File;
+use Creel\Videos;
 
 /**
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
  * output, logged out and then signed in as the owner, and checks that none holds an exact
  * position (except the one Exact catch's own page), a private note, anything unpublished or a
- * location the public doesn't see, and that a catch's photos show only where the catch does. Gear
- * shows only on the Gear page, and only what's current: its shop links nowhere else. No stored file
- * may say where it was taken.
+ * location the public doesn't see, and that a catch's photos show only where the catch does. Its
+ * videos show nowhere yet. Gear shows only on the Gear page, and only what's current: its shop
+ * links nowhere else. No stored file may say where it was taken.
  *
  * Later parts of creel extend it in two places: seed_journal() for a new kind of private data
  * (media, gear, sessions…), and public_outputs() for a new public output (the Map and Catches
@@ -66,6 +69,20 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @var array<string, int>
 	 */
 	private array $photos = array();
+
+	/**
+	 * Each seeded catch's video, by the catch's name, where creel has ffmpeg to strip it.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $videos = array();
+
+	/**
+	 * Where each seeded video says it was made, as its ISO 6709 text.
+	 *
+	 * @var string[]
+	 */
+	private array $video_positions = array();
 
 	/**
 	 * The seeded locations, by name.
@@ -650,6 +667,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			) + $catch;
 			$outputs[ "the {$name} catch's comments feed" ] = array( 'feed' => add_query_arg( 'feed', 'rss2', get_permalink( $catch_id ) ) ) + $catch;
 			$outputs[ "the {$name} catch's photo's page" ]  = array( 'page' => get_attachment_link( $this->photos[ $name ] ) );
+			if ( isset( $this->videos[ $name ] ) ) {
+				$outputs[ "the {$name} catch's video's page" ]          = array( 'page' => get_attachment_link( $this->videos[ $name ] ) );
+				$outputs[ "the {$name} catch's video's poster's page" ] = array( 'page' => get_attachment_link( Videos::poster_of( $this->videos[ $name ] ) ) );
+			}
 			if ( ! $published ) {
 				// Asked for at its address, a feed links back to what was asked for.
 				$this->may_hold[ "the {$name} catch's comments feed" ] = array( "the {$name} catch's address" );
@@ -774,6 +795,20 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $uploaded->get_status(), "The {$name} catch's photo should upload." );
 		$this->photos[ $name ]                        = $uploaded->get_data()['added']['attachment'];
 		$this->secrets[ "the {$name} catch's photo" ] = $this->pattern_for( $photo_name );
+		// A clip too, saying where it was taken, wherever creel has ffmpeg to strip it. Its
+		// poster's name starts with the clip's.
+		if ( Ffmpeg::available() || getenv( 'CREEL_TESTS_NEED_FFMPEG' ) ) {
+			$video_name              = sanitize_title( $name ) . '-catch-video';
+			$this->video_positions[] = sprintf( '%+08.4f%+09.4f/', $fields['position']->latitude, $fields['position']->longitude );
+			$uploaded                = $this->upload_file(
+				Sample_Video::clip()->at( end( $this->video_positions ) )->turned( 90 )->bytes(),
+				$video_name . '.mp4',
+				array( 'record' => $catch_id )
+			);
+			$this->assertSame( 200, $uploaded->get_status(), "The {$name} catch's video should upload: " . $this->refusal( $uploaded ) );
+			$this->videos[ $name ]                        = $uploaded->get_data()['added']['attachment'];
+			$this->secrets[ "the {$name} catch's video" ] = $this->pattern_for( $video_name );
+		}
 		if ( 'draft' !== $status ) {
 			$this->assertTrue( Catches::publish( $catch_id ) );
 		}
@@ -919,7 +954,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 	/**
 	 * Asserts that no file in the uploads folder says where it was taken: creel strips every
-	 * stored copy of every photo, so a file someone finds by its address leaks nothing either.
+	 * stored copy of every photo, and every video, so a file someone finds by its address leaks
+	 * nothing either.
 	 */
 	private function assertNoStoredFileSaysWhereItWasTaken(): void {
 		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( wp_upload_dir()['basedir'], FilesystemIterator::SKIP_DOTS ) );
@@ -928,8 +964,18 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$exif = @exif_read_data( $file->getPathname(), null, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It warns about files without EXIF.
 			$this->assertArrayNotHasKey( 'GPS', (array) $exif, $file->getFilename() . ' says where it was taken.' );
 			++$found;
+			if ( 'mp4' !== strtolower( $file->getExtension() ) ) {
+				continue;
+			}
+			$video = Video_File::from_file( $file->getPathname() );
+			$this->assertNotNull( $video, $file->getFilename() . ' should be a video creel reads.' );
+			$this->assertFalse( $video->holds_position(), $file->getFilename() . ' says where it was made.' );
+			$bytes = (string) file_get_contents( $file->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A stored file.
+			foreach ( $this->video_positions as $position ) {
+				$this->assertStringNotContainsString( substr( $position, 0, 8 ), $bytes, $file->getFilename() . ' says where it was made.' );
+			}
 		}
-		$this->assertGreaterThanOrEqual( count( $this->photos ), $found, 'The check has to reach the stored files.' );
+		$this->assertGreaterThanOrEqual( count( $this->photos ) + count( $this->videos ), $found, 'The check has to reach the stored files.' );
 	}
 
 	/**
@@ -940,7 +986,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), $this->list_page, $this->session_list_page, $this->gear_page, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), $this->list_page, $this->session_list_page, $this->gear_page, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

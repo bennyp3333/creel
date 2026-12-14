@@ -69,7 +69,8 @@ final class Public_View {
 			privacy_level: $level,
 			cell: $cell,
 			position: $position,
-			media: $fields->media,
+			// Videos are shown once their web versions exist (#53).
+			media: array_values( array_filter( $fields->media, 'wp_attachment_is_image' ) ),
 			location: Privacy_Rules::HIDDEN !== $level ? $fields->location : null,
 			session: Privacy_Rules::HIDDEN !== $level && $fields->session && 'publish' === get_post_status( $fields->session ) ? $fields->session : 0,
 		);

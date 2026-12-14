@@ -212,6 +212,30 @@ final class Settings_Test extends Journal_Test_Case {
 		}
 	}
 
+	public function test_settings_creel_has_a_videos_section_with_a_size_limit_of_500_mb(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+		$this->sign_in_as( 'administrator' );
+
+		$screen = $this->settings_screen();
+
+		$this->assertMatchesRegularExpression( '#<h2[^>]*>Videos</h2>#', $screen );
+		$this->assertSame( array( '500' ), $this->choices( $screen, 'creel_settings[video_size_limit]' )['picked'] );
+		$this->assertSame( 500, Settings::video_size_limit() );
+	}
+
+	public function test_saving_settings_keeps_only_a_size_limit_creel_accepts(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->settings_screen();
+
+		update_option( 'creel_settings', array( 'video_size_limit' => '750' ) );
+		$this->assertSame( 750, Settings::video_size_limit() );
+
+		foreach ( array( '0', '-5', '1.5', 'lots', '' ) as $refused ) {
+			update_option( 'creel_settings', array( 'video_size_limit' => $refused ) );
+			$this->assertSame( 750, Settings::video_size_limit(), "A size limit of '{$refused}' keeps the one saved before." );
+		}
+	}
+
 	/**
 	 * The choices a form field offers and which are picked: its radio buttons, or a text field's value.
 	 *

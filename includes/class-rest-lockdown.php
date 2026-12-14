@@ -114,9 +114,9 @@ final class Rest_Lockdown {
 	}
 
 	/**
-	 * Leaves the files of creel's records, such as catches' photos, out of WordPress's media route,
-	 * for everyone: they're seen on their records' pages, and edited on their records' screens.
-	 * Hooked to rest_attachment_query.
+	 * Leaves the files of creel's records, such as catches' photos and their videos' posters, out of
+	 * WordPress's media route, for everyone: they're seen on their records' pages, and edited on
+	 * their records' screens. Hooked to rest_attachment_query.
 	 *
 	 * @param array<string, mixed> $query_args The media route's query.
 	 * @return array<string, mixed> The query.
@@ -132,7 +132,19 @@ final class Rest_Lockdown {
 			)
 		);
 		if ( $records ) {
-			$query_args['post_parent__not_in'] = array( ...(array) ( $query_args['post_parent__not_in'] ?? array() ), ...$records );
+			// A video's poster is the video's own file.
+			$videos                            = get_posts(
+				array(
+					'post_type'       => 'attachment',
+					'post_mime_type'  => 'video',
+					'post_status'     => 'any',
+					'post_parent__in' => $records,
+					'posts_per_page'  => -1,
+					'fields'          => 'ids',
+					'no_found_rows'   => true,
+				)
+			);
+			$query_args['post_parent__not_in'] = array( ...(array) ( $query_args['post_parent__not_in'] ?? array() ), ...$records, ...$videos );
 		}
 
 		return $query_args;
@@ -154,7 +166,9 @@ final class Rest_Lockdown {
 			return $response;
 		}
 
-		$record = get_post_type( (int) wp_get_post_parent_id( (int) $request['id'] ) );
+		$parent = (int) wp_get_post_parent_id( (int) $request['id'] );
+		// A video's poster is the video's own file.
+		$record = get_post_type( 'attachment' === get_post_type( $parent ) ? (int) wp_get_post_parent_id( $parent ) : $parent );
 		if ( ! $record || ! self::is_creel_type( $record ) || Permissions::is_editor_of( $record ) ) {
 			return $response;
 		}

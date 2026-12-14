@@ -111,6 +111,8 @@ jobs:
       # Debian's Imagick reads HEIC (ImageMagick 6 on Debian 12, 7 on 13), so the HEIC tests
       # fail here rather than skip if it can't.
       CREEL_TESTS_NEED_HEIC: '1'
+      # Debian's ffmpeg has libx264, so the video tests fail here rather than skip without it.
+      CREEL_TESTS_NEED_FFMPEG: '1'
     steps:
       # ImageMagick's HEIC coder and libheif, with its HEVC decoder, come with php-imagick.
       - name: Install Debian's PHP, Composer, ffmpeg and Imagick
@@ -296,6 +298,11 @@ jobs:
           extensions: mysqli, gd, exif, intl, zip
           tools: wp-cli
           coverage: none
+
+      # A release's loader adds a video, which ffmpeg makes and creel needs to store it.
+      - if: steps.last.outputs.tag != ''
+        name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
 
       - if: steps.last.outputs.tag != ''
         uses: actions/download-artifact@v7

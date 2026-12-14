@@ -189,7 +189,7 @@ final class Upload_Routes {
 				'image_id'       => '',
 				'has_position'   => false,
 			);
-			$existing  = Uploads::existing( $file['capture_moment'], $file['image_id'], '', $record );
+			$existing  = Uploads::existing( $file['name'], $file['capture_moment'], $file['image_id'], '', $record );
 			$answers[] = array(
 				'existing'       => $existing,
 				'fills_position' => $existing && $file['has_position'] && Catches::POST_TYPE === get_post_type( $existing['record'] ) && ! Catches::position( $existing['record'] ),
@@ -278,7 +278,8 @@ final class Upload_Routes {
 	}
 
 	/**
-	 * Takes one piece of an upload, from the request's body.
+	 * Takes one piece of an upload, from the request's body. Once a video has arrived, the answer
+	 * also gives its poster's address (poster).
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return array<string, mixed>|\WP_Error
@@ -287,6 +288,11 @@ final class Upload_Routes {
 		$answer = Uploads::receive( $request['upload'], $request['offset'], $request->get_body() );
 		if ( is_array( $answer ) && isset( $answer['added'] ) ) {
 			$answer['added']['filled'] = self::filled_as_told( $answer['added']['filled'] );
+			$video                     = $answer['added']['attachment'];
+			if ( wp_attachment_is( 'video', $video ) ) {
+				// The screen shows a video with its poster.
+				$answer['added']['poster'] = Videos::poster_url( $video );
+			}
 		}
 
 		return $answer;

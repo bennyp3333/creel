@@ -24,6 +24,13 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	private array $species_lists = array();
 
 	/**
+	 * The PATH before the test hid ffmpeg, or false if it didn't.
+	 *
+	 * @var string|false
+	 */
+	private string|false $path = false;
+
+	/**
 	 * Starts each test as a request starts on a site.
 	 */
 	public function set_up(): void {
@@ -42,7 +49,68 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	public function tear_down(): void {
 		$this->remove_added_uploads();
 		array_map( 'unlink', $this->species_lists );
+		if ( false !== $this->path ) {
+			putenv( 'PATH=' . $this->path ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Gives back the path a test hid ffmpeg from.
+			$this->path = false;
+		}
 		parent::tear_down();
+	}
+
+	/**
+	 * Skips a test that needs ffmpeg where there's none, unless the run must have it (CI's Debian
+	 * runs set CREEL_TESTS_NEED_FFMPEG).
+	 */
+	protected function needs_ffmpeg(): void {
+		if ( Creel\Ffmpeg::available() ) {
+			return;
+		}
+		if ( getenv( 'CREEL_TESTS_NEED_FFMPEG' ) ) {
+			$this->fail( 'This run needs ffmpeg with libx264 on the path.' );
+		}
+		$this->markTestSkipped( 'ffmpeg with libx264 isn\'t on the path.' );
+	}
+
+	/**
+	 * Makes the server one without ffmpeg, until the test ends: nothing on its path.
+	 */
+	protected function without_ffmpeg(): void {
+		if ( false === $this->path ) {
+			$this->path = getenv( 'PATH' );
+		}
+		$empty = get_temp_dir() . 'creel-no-ffmpeg';
+		wp_mkdir_p( $empty );
+		putenv( 'PATH=' . $empty ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Where creel looks for ffmpeg.
+	}
+
+	/**
+	 * Why an upload or another request was refused, for a failure's message.
+	 *
+	 * @param WP_REST_Response $response The answer.
+	 * @return string The reason, or '' if it wasn't refused.
+	 */
+	protected function refusal( WP_REST_Response $response ): string {
+		return $response->is_error() ? (string) $response->as_error()->get_error_message() : '';
+	}
+
+	/**
+	 * The Photos & videos box's file picker on a catch's edit screen: the kinds of file it offers,
+	 * and what it says under it.
+	 *
+	 * @param int $catch_id The catch.
+	 * @return array{accept: string, description: string}
+	 */
+	protected function photo_picker( int $catch_id ): array {
+		$box    = $this->catch_edit_screen_boxes( $catch_id );
+		$picker = new WP_HTML_Tag_Processor( $box );
+		$this->assertTrue( $picker->next_tag( array( 'class_name' => 'creel-photos-drop' ) ), 'The box should have a file picker.' );
+		$this->assertTrue( $picker->next_tag( 'input' ) );
+		$accept = (string) $picker->get_attribute( 'accept' );
+		$this->assertSame( 1, preg_match( '#<p class="description">(.*?)</p>#s', substr( $box, (int) strpos( $box, 'creel-photos-drop' ) ), $description ) );
+
+		return array(
+			'accept'      => $accept,
+			'description' => trim( $description[1] ),
+		);
 	}
 
 	/**

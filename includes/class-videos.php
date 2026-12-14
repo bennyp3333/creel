@@ -1,0 +1,313 @@
+<?php
+/**
+ * Videos class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * What happens to every video uploaded to the site, and its poster.
+ *
+ * Before WordPress names, checks and stores an uploaded video, creel reads when and where it was
+ * made from the file as uploaded, then has ffmpeg rewrap it as an MP4 with only its first video and
+ * audio tracks and no metadata (see Ffmpeg::rewrap()). The MP4 is read again and refused if
+ * anything in it still says where. WordPress sees only the MP4. Without ffmpeg, videos are refused.
+ *
+ * Each video creel stores gets a poster: a frame, as a JPEG attachment whose parent is the video
+ * and which is the video's own featured image (WordPress's thumbnail for a video). The poster is
+ * taken at 1 second, and the angler can take it from elsewhere ("Use this frame"). A catch with no
+ * photo has its first video's poster as its cover.
+ *
+ * Videos already on the site before creel was installed are left alone.
+ */
+final class Videos {
+
+	/**
+	 * creel's Site Health test of videos.
+	 */
+	public const SITE_HEALTH_TEST = 'creel_videos';
+
+	/**
+	 * Where in a clip its first poster is taken, in seconds.
+	 */
+	public const POSTER_AT = 1.0;
+
+	/**
+	 * The size limit a fresh install has, in MB.
+	 */
+	public const DEFAULT_SIZE_LIMIT = 500;
+
+	/**
+	 * Whether videos can be uploaded on this site: creel has ffmpeg with libx264 to strip them.
+	 */
+	public static function available(): bool {
+		return Ffmpeg::available();
+	}
+
+	/**
+	 * Why creel refuses videos where it has no ffmpeg, for the person uploading.
+	 */
+	public static function refusal(): string {
+		return __( 'Videos need ffmpeg on the server, so creel can remove their location.', 'creel' );
+	}
+
+	/**
+	 * Why creel refuses a clip for its size, if it does: clips bigger than the size limit set in
+	 * Settings › creel › Videos.
+	 *
+	 * @param int $bytes The clip's size.
+	 * @return string The reason, for the person uploading, or '' if the clip isn't too big.
+	 */
+	public static function size_refusal( int $bytes ): string {
+		$limit = Settings::video_size_limit();
+		if ( $bytes <= $limit * 1000000 ) {
+			return '';
+		}
+
+		return sprintf(
+			/* translators: 1: the clip's size in MB, such as 612. 2: the biggest clip creel takes, in MB, such as 500. */
+			__( 'This clip is %1$s MB. creel takes clips up to %2$s MB: trim it on your phone, then upload it again.', 'creel' ),
+			number_format_i18n( (int) ceil( $bytes / 1000000 ) ),
+			number_format_i18n( $limit )
+		);
+	}
+
+	/**
+	 * Whether an uploaded file is a video: WordPress takes it for one by its name, or it holds a
+	 * video by its first bytes and isn't named as a sound.
+	 *
+	 * @param string $name  The file's name as uploaded.
+	 * @param string $start Its first bytes, at least Image_File::FORMAT_BYTES of them.
+	 */
+	public static function is_video( string $name, string $start ): bool {
+		$type = (string) wp_check_filetype( $name )['type'];
+		if ( str_starts_with( $type, 'video/' ) ) {
+			return true;
+		}
+
+		return ! str_starts_with( $type, 'audio/' ) && self::looks_like_video( $start );
+	}
+
+	/**
+	 * Gets an uploaded video ready for WordPress: refuses it without ffmpeg or past the size limit,
+	 * reads creel's facts from it as uploaded, then rewraps it as an MP4 in its place, named as
+	 * one.
+	 *
+	 * @param array<string, mixed> $file The upload, as in $_FILES.
+	 * @return array{0: array<string, mixed>, 1: File_Facts|null} The upload, now an MP4, or with an
+	 *                                                           error if it's refused; and its facts.
+	 */
+	public static function prepare_upload( array $file ): array {
+		$path = (string) $file['tmp_name'];
+		if ( ! self::available() ) {
+			$file['error'] = self::refusal();
+			return array( $file, null );
+		}
+		$too_big = self::size_refusal( (int) filesize( $path ) );
+		if ( '' !== $too_big ) {
+			$file['error'] = $too_big;
+			return array( $file, null );
+		}
+
+		$name  = (string) ( $file['name'] ?? 'video' );
+		$facts = File_Facts::of_video( (string) hash_file( 'sha256', $path ), Video_File::from_file( $path ), $name, wp_timezone() );
+
+		$mp4      = (string) tempnam( get_temp_dir(), 'creel-video' );
+		$rewraps  = '' !== $mp4 && Ffmpeg::rewrap( $path, $mp4 );
+		$stripped = $rewraps ? Video_File::from_file( $mp4 ) : null;
+		if ( ! $stripped || $stripped->holds_position() ) {
+			wp_delete_file( $mp4 );
+			$file['error'] = $rewraps && $stripped
+				? __( 'This video wasn’t uploaded: something in it still said where it was made after creel removed its metadata.', 'creel' )
+				: __( 'This video wasn’t uploaded: creel couldn’t rewrap it as an MP4 to remove where it was made. It seems damaged, or MP4 can’t hold its picture or sound.', 'creel' );
+			return array( $file, null );
+		}
+		// The MP4 takes the upload's place, so WordPress moves it as it would have the upload.
+		if ( ! rename( $mp4, $path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- A local file, mid-upload, before WordPress's filesystem is set up.
+			wp_delete_file( $mp4 );
+			$file['error'] = __( 'The server couldn’t store this upload. Try again later.', 'creel' );
+			return array( $file, null );
+		}
+		clearstatcache( true, $path );
+
+		$file['name'] = preg_replace( '/\.[^.]*$/', '', $name ) . '.mp4';
+		$file['type'] = 'video/mp4';
+		$file['size'] = (int) filesize( $path );
+
+		return array( $file, $facts );
+	}
+
+	/**
+	 * Why creel refuses a video handed to WordPress as bytes, which it writes straight into the
+	 * uploads folder under the name given (XML-RPC does this), so it can't be rewrapped.
+	 */
+	public static function bits_refusal(): string {
+		return self::available()
+			? __( 'This video wasn’t uploaded: creel removes where a video was made before storing it, and can’t for videos sent this way. Upload it in the Media Library instead.', 'creel' )
+			: self::refusal();
+	}
+
+	/**
+	 * Makes a video's poster from one of its frames, in place of the poster it had. A catch whose
+	 * cover was the old poster takes the new one.
+	 *
+	 * @param int   $video_id The video's attachment ID.
+	 * @param float $seconds  Where the frame is, in seconds from the start. A clip shorter than that
+	 *                        gives its first frame.
+	 * @return int|\WP_Error The poster's attachment ID, or why it couldn't be made.
+	 */
+	public static function make_poster( int $video_id, float $seconds ): int|\WP_Error {
+		$video = (string) get_attached_file( $video_id );
+		if ( ! wp_attachment_is( 'video', $video_id ) || ! is_file( $video ) ) {
+			return new \WP_Error( 'creel_no_such_video', __( 'There is no such video.', 'creel' ), array( 'status' => 404 ) );
+		}
+		if ( ! self::available() ) {
+			return new \WP_Error( 'creel_no_ffmpeg', self::refusal(), array( 'status' => 503 ) );
+		}
+
+		$frame = (string) tempnam( get_temp_dir(), 'creel-poster' );
+		$taken = '' !== $frame && ( Ffmpeg::frame( $video, $seconds, $frame ) || ( $seconds > 0 && Ffmpeg::frame( $video, 0.0, $frame ) ) );
+		// ffmpeg writes a plain JPEG; stripping it as an upload is stripped keeps it so.
+		$jpeg = $taken ? Image_File::from_bytes( (string) file_get_contents( $frame ) ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file ffmpeg just wrote.
+		if ( '' !== $frame ) {
+			wp_delete_file( $frame );
+		}
+		try {
+			$bytes = $jpeg?->stripped();
+		} catch ( Unreadable_Image $unreadable ) {
+			$bytes = null;
+		}
+		if ( null === $bytes ) {
+			return new \WP_Error( 'creel_no_frame', __( 'creel couldn’t take a frame from this video.', 'creel' ), array( 'status' => 500 ) );
+		}
+
+		$folder = dirname( $video );
+		$path   = $folder . '/' . wp_unique_filename( $folder, pathinfo( $video, PATHINFO_FILENAME ) . '-poster.jpg' );
+		if ( strlen( $bytes ) !== file_put_contents( $path, $bytes ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The uploads folder, as WordPress writes it.
+			wp_delete_file( $path );
+			return Uploads::cannot_write();
+		}
+
+		$poster_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => 'image/jpeg',
+				/* translators: %s: a video's title. */
+				'post_title'     => sprintf( __( 'Poster of %s', 'creel' ), get_the_title( $video_id ) ),
+				'post_content'   => '',
+				'post_status'    => 'inherit',
+			),
+			$path,
+			$video_id,
+			true
+		);
+		if ( is_wp_error( $poster_id ) ) {
+			wp_delete_file( $path );
+			return $poster_id;
+		}
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		wp_update_attachment_metadata( $poster_id, wp_generate_attachment_metadata( $poster_id, $path ) );
+
+		$old = self::poster_of( $video_id );
+		set_post_thumbnail( $video_id, $poster_id );
+		if ( $old ) {
+			wp_delete_attachment( $old, true );
+		}
+		$catch_id = Catches::catch_of_file( $video_id );
+		if ( $catch_id ) {
+			Catches::remake_cover( $catch_id );
+		}
+
+		return $poster_id;
+	}
+
+	/**
+	 * The address of a video's poster, at the size the Photos & videos box shows it.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @return string The address, or '' if it has no poster.
+	 */
+	public static function poster_url( int $video_id ): string {
+		$poster = self::poster_of( $video_id );
+
+		return $poster ? (string) wp_get_attachment_image_url( $poster, 'medium' ) : '';
+	}
+
+	/**
+	 * A video's poster, if creel made it: the video's featured image, whose parent is the video.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @return int The poster's attachment ID, or 0 if it has none of creel's.
+	 */
+	public static function poster_of( int $video_id ): int {
+		$poster_id = (int) get_post_thumbnail_id( $video_id );
+
+		return $poster_id && wp_get_post_parent_id( $poster_id ) === $video_id ? $poster_id : 0;
+	}
+
+	/**
+	 * Deletes a video's poster with it, wherever the video is deleted from. Hooked to
+	 * delete_attachment.
+	 *
+	 * @param int $attachment_id The attachment being deleted.
+	 */
+	public static function delete_poster( int $attachment_id ): void {
+		$poster_id = wp_attachment_is( 'video', $attachment_id ) ? self::poster_of( $attachment_id ) : 0;
+		if ( $poster_id ) {
+			wp_delete_attachment( $poster_id, true );
+		}
+	}
+
+	/**
+	 * creel's Site Health test of videos: whether creel strips them or refuses them.
+	 *
+	 * @return array<string, mixed> The result, as Site Health takes it.
+	 */
+	public static function site_health(): array {
+		$ffmpeg = Ffmpeg::path();
+
+		return array(
+			'test'        => self::SITE_HEALTH_TEST,
+			'status'      => $ffmpeg ? 'good' : 'recommended',
+			'label'       => $ffmpeg ? __( 'Video: ready (ffmpeg found)', 'creel' ) : __( 'Video: off (no ffmpeg)', 'creel' ),
+			'badge'       => array(
+				'label' => 'creel',
+				'color' => 'blue',
+			),
+			'description' => $ffmpeg
+				? '<p>' . esc_html(
+					sprintf(
+						/* translators: %s: where ffmpeg is on the server, such as /usr/bin/ffmpeg. */
+						__( 'creel runs ffmpeg (%s) on every video uploaded to the site. It keeps only the picture and the sound, with none of the metadata saying where the video was made.', 'creel' ),
+						$ffmpeg
+					)
+				) . '</p>'
+				: '<p>' . esc_html__( 'creel refuses every video upload on this site, so no video can show where it was made. It needs ffmpeg with libx264 on the server: install it (on Debian, the ffmpeg package), or name it in wp-config.php with the CREEL_FFMPEG constant. Videos already stored keep working.', 'creel' ) . '</p>',
+			'actions'     => '',
+		);
+	}
+
+	/**
+	 * Whether a file's first bytes are a video's: an MP4 or QuickTime file (unless it's a HEIF or
+	 * AVIF image, which are the same kind of file), WebM or Matroska, AVI, FLV, ASF (WMV), or an
+	 * MPEG program or transport stream.
+	 *
+	 * @param string $start The file's first bytes.
+	 */
+	private static function looks_like_video( string $start ): bool {
+		if ( Video_File::is_iso_media( $start ) ) {
+			return null === Image_File::from_bytes( $start );
+		}
+
+		return str_starts_with( $start, "\x1A\x45\xDF\xA3" )
+			|| ( str_starts_with( $start, 'RIFF' ) && 'AVI ' === substr( $start, 8, 4 ) )
+			|| str_starts_with( $start, "FLV\x01" )
+			|| str_starts_with( $start, "\x30\x26\xB2\x75\x8E\x66\xCF\x11" )
+			|| str_starts_with( $start, "\x00\x00\x01\xBA" )
+			|| ( 'G' === ( $start[0] ?? '' ) && 'G' === ( $start[188] ?? '' ) );
+	}
+}

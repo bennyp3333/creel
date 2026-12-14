@@ -243,16 +243,6 @@ final class Image_Heic_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Why a request was refused, for a failing test's message.
-	 *
-	 * @param WP_REST_Response $response The response.
-	 * @return string The refusal's message, or ''.
-	 */
-	private function refusal( WP_REST_Response $response ): string {
-		return $response->is_error() ? $response->as_error()->get_error_message() : '';
-	}
-
-	/**
 	 * Skips the test where Imagick can't read HEIC (such as on the PC), unless the run says it
 	 * must (CI's Debian runs set CREEL_TESTS_NEED_HEIC).
 	 */
@@ -272,26 +262,5 @@ final class Image_Heic_Test extends Journal_Test_Case {
 	 */
 	private function without_heic_photos(): void {
 		add_filter( 'wp_image_editors', static fn(): array => array( 'WP_Image_Editor_GD' ) );
-	}
-
-	/**
-	 * The Photos & videos box's photo picker on a catch's edit screen: the kinds of file it
-	 * offers, and what it says under it.
-	 *
-	 * @param int $catch_id The catch.
-	 * @return array{accept: string, description: string}
-	 */
-	private function photo_picker( int $catch_id ): array {
-		$box    = $this->catch_edit_screen_boxes( $catch_id );
-		$picker = new WP_HTML_Tag_Processor( $box );
-		$this->assertTrue( $picker->next_tag( array( 'class_name' => 'creel-photos-drop' ) ), 'The box should have a photo picker.' );
-		$this->assertTrue( $picker->next_tag( 'input' ) );
-		$accept = (string) $picker->get_attribute( 'accept' );
-		$this->assertSame( 1, preg_match( '#<p class="description">(.*?)</p>#s', substr( $box, (int) strpos( $box, 'creel-photos-drop' ) ), $description ) );
-
-		return array(
-			'accept'      => $accept,
-			'description' => $description[1],
-		);
 	}
 }

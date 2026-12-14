@@ -23,6 +23,8 @@ use Creel\Shop_Link;
 use Creel\Species;
 use Creel\Upgrade_Status;
 use Creel\Upgrades;
+use Creel\Video_File;
+use Creel\Videos;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -112,7 +114,8 @@ foreach ( $journal['catches'] as $name => $made ) {
 	if ( isset( $given['title'] ) ) {
 		$expect( "The {$name} catch's title", $given['title'], $catch->title, $problems );
 	}
-	$expect( "The {$name} catch's photos", $made['photos'], count( $catch->media ), $problems );
+	// Videos, which loaders of releases before them didn't add.
+	$expect( "The {$name} catch's photos and videos", $made['photos'] + ( $made['videos'] ?? 0 ), count( $catch->media ), $problems );
 	if ( array_key_exists( 'location', $made ) ) {
 		$expect( "The {$name} catch's location", $made['location'], $catch->location ? Locations::plain_name( $catch->location ) : null, $problems );
 	}
@@ -150,12 +153,22 @@ foreach ( $journal['catches'] as $name => $made ) {
 		$private[] = substr( $written, 0, strpos( $written, '.' ) + 4 );
 	}
 
-	// The stored photos hold no GPS.
+	// The stored photos hold no GPS, and the stored videos no position. Each video has its poster.
 	foreach ( $catch->media as $attachment_id ) {
 		$file = get_attached_file( $attachment_id );
 		$exif = $file && function_exists( 'exif_read_data' ) ? @exif_read_data( $file, 'GPS' ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file without the section warns.
 		if ( $exif ) {
 			$problems[] = "The {$name} catch's stored photo {$file} holds GPS.";
+		}
+		if ( ! wp_attachment_is( 'video', $attachment_id ) ) {
+			continue;
+		}
+		$video = $file ? Video_File::from_file( $file ) : null;
+		if ( ! $video || $video->holds_position() ) {
+			$problems[] = "The {$name} catch's stored video {$file} can't be read, or says where it was made.";
+		}
+		if ( ! Videos::poster_of( $attachment_id ) ) {
+			$problems[] = "The {$name} catch's video {$attachment_id} has no poster.";
 		}
 	}
 }

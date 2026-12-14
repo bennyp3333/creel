@@ -20,6 +20,8 @@ creel's pages need a block theme, and creel is one journal per site, so it can't
 
 HEIC photos, as iPhones take them, need PHP's Imagick extension with HEIC support: creel converts them to JPEG, or refuses them where the server can't. Tools › Site Health says which.
 
+Videos need ffmpeg with libx264 on the server, found on the system path or named by the CREEL_FFMPEG constant in wp-config.php: creel uses it to remove the position a video holds before storing it. Without it, creel refuses videos. Tools › Site Health says which.
+
 == Installation ==
 
 1. Download creel.zip from creel's latest release: https://github.com/bennyp3333/creel/releases/latest

@@ -1,8 +1,9 @@
 /**
  * The Photos & videos box on a catch's edit screen. Files dropped or chosen go through creel's
- * uploader straight onto the catch, and a photo's time and position fill in the When and Where
- * fields still empty. Photos are dragged into order by their Move button, or moved with its arrow
- * keys, and removed; each change is saved at once, not with the form.
+ * uploader straight onto the catch, and a photo's or video's time and position fill in the When
+ * and Where fields still empty. Photos and videos are dragged into order by their Move button, or
+ * moved with its arrow keys, and removed, and a paused video's frame becomes its poster with Use
+ * this frame; each change is saved at once, not with the form.
  *
  * License: GPL-2.0-or-later
  */
@@ -11,6 +12,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { createUploader, isUnderway, mayCancel } from './uploader/uploader';
 import { createRestServer } from './uploader/rest-server';
 import { fieldsToFill } from './catch-photos/fields-to-fill';
+import { coverIndex } from './catch-photos/cover';
 import './catch-photos.css';
 
 /**
@@ -64,35 +66,51 @@ function setUpPhotos( element ) {
 	const allTiles = () => [ ...tiles.querySelectorAll( '.creel-photo' ) ];
 
 	/**
-	 * Names each photo's buttons by its place, and labels the first photo as the cover.
+	 * Names each photo's and video's buttons by its place, and labels the catch's cover: its first
+	 * photo, or else its first video's poster.
 	 */
 	const relabel = () => {
 		const all = allTiles();
+		const cover = coverIndex(
+			all.map( ( tile ) => ( {
+				video: isVideo( tile ),
+				poster: Boolean(
+					tile.querySelector( 'video' )?.getAttribute( 'poster' )
+				),
+			} ) )
+		);
 		all.forEach( ( tile, index ) => {
-			const photo = sprintf(
-				/* translators: 1: a photo's place in the catch's order, such as 2. 2: how many photos the catch has. */
-				__( 'photo %1$d of %2$d', 'creel' ),
-				index + 1,
-				all.length
-			);
+			const which = isVideo( tile )
+				? sprintf(
+						/* translators: 1: a video's place in the catch's order, such as 2. 2: how many photos and videos the catch has. */
+						__( 'video %1$d of %2$d', 'creel' ),
+						index + 1,
+						all.length
+					)
+				: sprintf(
+						/* translators: 1: a photo's place in the catch's order, such as 2. 2: how many photos and videos the catch has. */
+						__( 'photo %1$d of %2$d', 'creel' ),
+						index + 1,
+						all.length
+					);
 			tile.querySelector( '.creel-photo-move' )?.setAttribute(
 				'aria-label',
-				/* translators: %s: which photo, such as "photo 2 of 3". */
-				sprintf( __( 'Move %s', 'creel' ), photo )
+				/* translators: %s: which photo or video, such as "photo 2 of 3". */
+				sprintf( __( 'Move %s', 'creel' ), which )
 			);
 			tile.querySelector( '.creel-photo-remove' )?.setAttribute(
 				'aria-label',
-				/* translators: %s: which photo, such as "photo 2 of 3". */
-				sprintf( __( 'Remove %s', 'creel' ), photo )
+				/* translators: %s: which photo or video, such as "photo 2 of 3". */
+				sprintf( __( 'Remove %s', 'creel' ), which )
 			);
-			const cover = tile.querySelector( '.creel-photo-cover' );
-			if ( 0 === index && ! cover ) {
-				const label = document.createElement( 'span' );
-				label.className = 'creel-photo-cover';
-				label.textContent = __( 'Cover', 'creel' );
-				tile.querySelector( 'img' )?.after( label );
-			} else if ( 0 !== index ) {
-				cover?.remove();
+			const label = tile.querySelector( '.creel-photo-cover' );
+			if ( cover === index && ! label ) {
+				const added = document.createElement( 'span' );
+				added.className = 'creel-photo-cover';
+				added.textContent = __( 'Cover', 'creel' );
+				tile.querySelector( 'img, video' )?.after( added );
+			} else if ( cover !== index ) {
+				label?.remove();
 			}
 		} );
 	};
@@ -175,15 +193,21 @@ function setUpPhotos( element ) {
 	};
 
 	/**
-	 * Removes a photo for good, once the angler confirms.
+	 * Removes a photo or video for good, once the angler confirms.
 	 *
-	 * @param {HTMLElement} tile The photo's tile.
+	 * @param {HTMLElement} tile The photo's or video's tile.
 	 */
 	const remove = async ( tile ) => {
-		const message = __(
-			'Remove this photo from the catch? It will be deleted for good.',
-			'creel'
-		);
+		const video = isVideo( tile );
+		const message = video
+			? __(
+					'Remove this video from the catch? It will be deleted for good.',
+					'creel'
+				)
+			: __(
+					'Remove this photo from the catch? It will be deleted for good.',
+					'creel'
+				);
 		// eslint-disable-next-line no-alert -- A plain confirmation before deleting for good, as wp-admin asks.
 		if ( ! window.confirm( message ) ) {
 			return;
@@ -194,13 +218,24 @@ function setUpPhotos( element ) {
 				method: 'DELETE',
 			} );
 		} catch ( error ) {
-			showError(
-				sprintf(
-					/* translators: %s: why, as the site says it. */
-					__( 'The photo couldn’t be removed: %s', 'creel' ),
-					error?.message ?? ''
-				)
-			);
+			const why = error?.message ?? '';
+			if ( video ) {
+				showError(
+					sprintf(
+						/* translators: %s: why, as the site says it. */
+						__( 'The video couldn’t be removed: %s', 'creel' ),
+						why
+					)
+				);
+			} else {
+				showError(
+					sprintf(
+						/* translators: %s: why, as the site says it. */
+						__( 'The photo couldn’t be removed: %s', 'creel' ),
+						why
+					)
+				);
+			}
 
 			return;
 		}
@@ -211,15 +246,51 @@ function setUpPhotos( element ) {
 			next?.querySelector( '.creel-photo-move' ) ??
 			element.querySelector( '#creel-photos-pick' )
 		)?.focus();
-		announce( __( 'Photo removed.', 'creel' ) );
+		announce(
+			video
+				? __( 'Video removed.', 'creel' )
+				: __( 'Photo removed.', 'creel' )
+		);
 	};
 
 	/**
-	 * Adds a photo's tile at the end, unless it's shown already.
+	 * Makes the frame a video is paused at its poster, and the catch's cover if the poster is.
 	 *
-	 * @param {number} attachmentId The photo's attachment ID.
+	 * @param {HTMLElement} tile The video's tile.
 	 */
-	const addTile = async ( attachmentId ) => {
+	const useThisFrame = async ( tile ) => {
+		const video = tile.querySelector( 'video' );
+		const button = tile.querySelector( '.creel-video-poster' );
+		button.disabled = true;
+		try {
+			const answer = await apiFetch( {
+				path: `/creel/v1/videos/${ tile.dataset.attachment }/poster`,
+				method: 'POST',
+				data: { time: video.currentTime },
+			} );
+			video.setAttribute( 'poster', answer.url );
+			relabel();
+			announce( __( 'This frame is now the video’s poster.', 'creel' ) );
+		} catch ( error ) {
+			showError(
+				sprintf(
+					/* translators: %s: why, as the site says it. */
+					__( 'The poster couldn’t be set: %s', 'creel' ),
+					error?.message ?? ''
+				)
+			);
+		} finally {
+			button.disabled = false;
+		}
+	};
+
+	/**
+	 * Adds a photo's or video's tile at the end, unless it's shown already.
+	 *
+	 * @param {number} attachmentId The photo's or video's attachment ID.
+	 * @param {string} [poster]     A video's poster's address, if the server gave it.
+	 */
+	const addTile = async ( attachmentId, poster = '' ) => {
 		if ( tiles.querySelector( `[data-attachment="${ attachmentId }"]` ) ) {
 			return;
 		}
@@ -235,10 +306,15 @@ function setUpPhotos( element ) {
 			const media = await apiFetch( {
 				path: `/wp/v2/media/${ attachmentId }?context=edit`,
 			} );
-			image.src =
-				media.media_details?.sizes?.thumbnail?.source_url ??
-				media.source_url;
-			image.alt = media.title?.raw ?? '';
+			if ( media.mime_type?.startsWith( 'video/' ) ) {
+				showAsVideo( tile, media, poster );
+				relabel();
+			} else {
+				image.src =
+					media.media_details?.sizes?.thumbnail?.source_url ??
+					media.source_url;
+				image.alt = media.title?.raw ?? '';
+			}
 		} catch {
 			// The tile stays without its picture until the page is loaded again.
 		}
@@ -248,6 +324,10 @@ function setUpPhotos( element ) {
 		const removeButton = event.target.closest( '.creel-photo-remove' );
 		if ( removeButton ) {
 			remove( removeButton.closest( '.creel-photo' ) );
+		}
+		const posterButton = event.target.closest( '.creel-video-poster' );
+		if ( posterButton ) {
+			useThisFrame( posterButton.closest( '.creel-photo' ) );
 		}
 	} );
 
@@ -282,6 +362,42 @@ function setUpPhotos( element ) {
 	if ( picker ) {
 		setUpUploads( element, catchId, { addTile, announce } );
 	}
+}
+
+/**
+ * Whether a tile is a video's.
+ *
+ * @param {HTMLElement} tile The tile.
+ * @return {boolean} Whether it's a video's.
+ */
+function isVideo( tile ) {
+	return tile.classList.contains( 'creel-video' );
+}
+
+/**
+ * Turns a new tile into a video's: a player with its poster, and Use this frame.
+ *
+ * @param {HTMLElement} tile   The tile, holding an empty image.
+ * @param {Object}      media  The video, as WordPress's media route gives it.
+ * @param {string}      poster Its poster's address, or ''.
+ */
+function showAsVideo( tile, media, poster ) {
+	const video = document.createElement( 'video' );
+	video.src = media.source_url;
+	video.preload = 'metadata';
+	video.controls = true;
+	video.playsInline = true;
+	video.setAttribute( 'aria-label', media.title?.raw ?? '' );
+	if ( poster ) {
+		video.setAttribute( 'poster', poster );
+	}
+	const button = document.createElement( 'button' );
+	button.type = 'button';
+	button.className = 'button button-small creel-video-poster';
+	button.textContent = __( 'Use this frame', 'creel' );
+	tile.classList.add( 'creel-video' );
+	tile.querySelector( 'img' ).replaceWith( video );
+	tile.querySelector( '.creel-photo-buttons' ).before( button );
 }
 
 /**
@@ -344,7 +460,7 @@ function setUpDragging( tiles, allTiles, moved ) {
 }
 
 /**
- * Sets up adding files: the drop area, the Choose photos button, and a row for each file sent.
+ * Sets up adding files: the drop area, the Choose button, and a row for each file sent.
  *
  * @param {HTMLElement}                  element         The box.
  * @param {number}                       catchId         The catch.
@@ -365,7 +481,7 @@ function setUpUploads( element, catchId, { addTile, announce } ) {
 		onChange: ( item ) => {
 			showRow( item );
 			if ( 'done' === item.state ) {
-				addTile( item.added.attachment );
+				addTile( item.added.attachment, item.added.poster );
 				fillForm( item.added.filled ?? {} );
 				announce(
 					/* translators: %s: a file's name. */
@@ -487,10 +603,10 @@ function stateText( item ) {
 			);
 		case 'done':
 			return item.added?.duplicate
-				? __( 'The catch already has this photo.', 'creel' )
+				? alreadyThere( item )
 				: __( 'Added.', 'creel' );
 		case 'skipped':
-			return __( 'The catch already has this photo.', 'creel' );
+			return alreadyThere( item );
 		case 'refused':
 			/* translators: %s: why, as the site says it. */
 			return sprintf( __( 'Not added: %s', 'creel' ), item.message );
@@ -505,6 +621,18 @@ function stateText( item ) {
 	}
 
 	return '';
+}
+
+/**
+ * What a file's row says when the catch already has the file.
+ *
+ * @param {Object} item The file's item.
+ * @return {string} The text.
+ */
+function alreadyThere( item ) {
+	return item.file?.type?.startsWith( 'video/' )
+		? __( 'The catch already has this video.', 'creel' )
+		: __( 'The catch already has this photo.', 'creel' );
 }
 
 /**
