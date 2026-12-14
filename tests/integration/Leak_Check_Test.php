@@ -7,17 +7,20 @@
  */
 
 use Creel\Catches;
+use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
 use Creel\Species;
+use Creel\Starting_Content;
 
 /**
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
  * output, logged out and then signed in as the owner, and checks that none holds an exact
  * position (except the one Exact catch's own page), a private note, anything unpublished or a
- * location the public doesn't see, and that a catch's photos show only where the catch does. No
- * stored file may say where it was taken.
+ * location the public doesn't see, and that a catch's photos show only where the catch does. Gear
+ * shows only on the Gear page, and only what's current: its shop links nowhere else. No stored file
+ * may say where it was taken.
  *
  * Later parts of creel extend it in two places: seed_journal() for a new kind of private data
  * (media, gear, sessions…), and public_outputs() for a new public output (the Map and Catches
@@ -114,6 +117,27 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $list_page;
 
 	/**
+	 * The seeded gear, by what it is, such as Retired.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $gear = array();
+
+	/**
+	 * Each seeded gear photo, by its item's name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $gear_photos = array();
+
+	/**
+	 * The Gear page, as activation made it.
+	 *
+	 * @var int
+	 */
+	private int $gear_page;
+
+	/**
 	 * The angler, who owns the journal.
 	 *
 	 * @var int
@@ -159,6 +183,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function seed_journal(): void {
 		$this->owner = $this->sign_in_as( 'administrator' );
+		// The Gear page, made as a fresh journal's activation makes it.
+		$this->activate_fresh_journal();
+		$this->gear_page = Starting_Content::gear_page();
+		$this->assertGreaterThan( 0, $this->gear_page, 'Activation should make the Gear page.' );
 		// Sites made before WordPress 6.4 still give each file a page of its own.
 		update_option( 'wp_attachment_pages_enabled', 1 );
 		$this->set_privacy(
@@ -327,8 +355,143 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			)
 		);
 
+		$this->seed_gear();
+
 		$this->assertNoCellLooksLikeAPosition();
 		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * Adds gear to the journal: a combo with a current rod and parts the public doesn't see, a reel
+	 * of its own and a typed bait, each with shop links, one of them an affiliate link; and gear
+	 * that's retired or not published, which shows nowhere. Notes its secrets.
+	 */
+	private function seed_gear(): void {
+		$this->gear['Retired'] = $this->seed_gear_item(
+			'Rustbucket Reel',
+			array(
+				'kind'       => 'reel',
+				'shop_links' => array( $this->shop_link( 'https://tackle.example/old-reel-9931' ) ),
+			)
+		);
+		$this->gear['Draft']   = $this->seed_gear_item(
+			'Phantomweave Braid',
+			array(
+				'kind'       => 'line',
+				'shop_links' => array( $this->shop_link( 'https://tackle.example/draft-line-4417' ) ),
+			),
+			new Position( 25.3781357, -34.8261357 )
+		);
+		$this->gear['Rod']     = $this->seed_gear_item(
+			'Seaspray Rod',
+			array(
+				'kind'       => 'rod',
+				'shop_links' => array( $this->shop_link( 'https://tackle.example/seaspray-rod' ) ),
+			),
+			new Position( 26.5191357, -33.4071357 )
+		);
+		$this->gear['Combo']   = $this->seed_gear_item(
+			'Seaspray Combo',
+			array(
+				'kind'       => 'combo',
+				'rod'        => $this->gear['Rod'],
+				'reel'       => $this->gear['Retired'],
+				'main_line'  => $this->gear['Draft'],
+				'shop_links' => array( $this->shop_link( 'https://www.amazon.com/dp/B0LEAK0001?tag=creelleak-20', true ) ),
+			)
+		);
+		$this->gear['Reel']    = $this->seed_gear_item(
+			'Gullcry Reel',
+			array(
+				'kind' => 'reel',
+				'note' => 'Smooth drag, salt-rated.',
+			)
+		);
+		$this->gear['Bait']    = $this->seed_gear_item(
+			'Glow Grub',
+			array(
+				'kind'       => 'bait',
+				'type'       => 'Soft plastic',
+				'shop_links' => array( $this->shop_link( 'https://tackle.example/glow-grub' ) ),
+			)
+		);
+
+		// Retired after the combo picked it, and a draft after it did: neither shows in the combo.
+		$this->assertTrue( Gear::update( $this->gear['Retired'], array( 'retired' => true ) ) );
+		wp_update_post(
+			array(
+				'ID'          => $this->gear['Draft'],
+				'post_status' => 'draft',
+			)
+		);
+		foreach ( array(
+			'Retired' => array( 'rustbucket', 'old-reel-9931' ),
+			'Draft'   => array( 'phantomweave', 'draft-line-4417' ),
+		) as $name => list( $item_name, $address ) ) {
+			$this->secrets[ "the {$name} gear's name" ]      = $this->pattern_for( $item_name );
+			$this->secrets[ "the {$name} gear's shop link" ] = $this->pattern_for( $address );
+			$this->secrets[ "the {$name} gear's address" ]   = "@[?&]p={$this->gear[ $name ]}(?!\\d)@";
+			$this->secrets[ "the {$name} gear's route" ]     = "@/gear/{$this->gear[ $name ]}(?!\\d)@";
+		}
+
+		// Current gear's shop links show on the Gear page only, beside its label and disclosure.
+		foreach ( array(
+			'the Seaspray Rod\'s shop link'   => 'tackle.example/seaspray-rod',
+			'the Seaspray Combo\'s shop link' => 'tag=creelleak-20',
+			'the Glow Grub\'s shop link'      => 'tackle.example/glow-grub',
+		) as $secret => $address ) {
+			$this->secrets[ $secret ]          = $this->pattern_for( $address );
+			$this->may_hold['the Gear page'][] = $secret;
+		}
+	}
+
+	/**
+	 * Adds a gear item to the journal, with a made-up photo saying where it was taken if it's given a
+	 * place, and notes the photo's position as a secret.
+	 *
+	 * @param string               $name     Its name.
+	 * @param array<string, mixed> $fields   Its fields, as Gear::create() takes them.
+	 * @param Position|null        $photo_at Where its photo says it was taken, or null for no photo.
+	 * @return int The item's ID.
+	 */
+	private function seed_gear_item( string $name, array $fields, ?Position $photo_at = null ): int {
+		$gear_id = Gear::create( array( 'name' => $name ) + $fields );
+		$this->assertIsInt( $gear_id, "The {$name} should be added." );
+		if ( ! $photo_at ) {
+			return $gear_id;
+		}
+
+		// Through WordPress's media route, as the edit screen's Photo box uploads it.
+		$photo_name = sanitize_title( $name ) . '-photo';
+		$request    = new WP_REST_Request( 'POST', '/wp/v2/media' );
+		$request->set_header( 'Content-Type', 'image/jpeg' );
+		$request->set_header( 'Content-Disposition', 'attachment; filename="' . $photo_name . '.jpg"' );
+		$request->set_param( 'post', $gear_id );
+		$request->set_body( Sample_Image::jpeg( 400, 300 )->taken( '2025:06:15 07:12:40' )->at( $photo_at->latitude, $photo_at->longitude )->bytes() );
+		$uploaded = rest_do_request( $request );
+		$this->assertSame( 201, $uploaded->get_status(), "The {$name}'s photo should upload." );
+		$this->gear_photos[ $name ] = $uploaded->get_data()['id'];
+		$this->assertTrue( Gear::update( $gear_id, array( 'photo' => $this->gear_photos[ $name ] ) ) );
+
+		$this->secrets[ "the {$name}'s photo's latitude" ]  = $this->pattern_for( $this->degrees_as_written( $photo_at->latitude ) );
+		$this->secrets[ "the {$name}'s photo's longitude" ] = $this->pattern_for( $this->degrees_as_written( $photo_at->longitude ) );
+
+		return $gear_id;
+	}
+
+	/**
+	 * A shop link, as Gear::create() takes it.
+	 *
+	 * @param string $address   Its address.
+	 * @param bool   $affiliate Whether it's an affiliate link.
+	 * @return array<string, mixed>
+	 */
+	private function shop_link( string $address, bool $affiliate = false ): array {
+		return array(
+			'shop'      => $affiliate ? 'Amazon' : 'Tackle Example',
+			'address'   => $address,
+			'affiliate' => $affiliate,
+		);
 	}
 
 	/**
@@ -510,6 +673,32 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				);
 			}
 		}
+		// The Gear page shows current gear and its shop links. Feeds and the pages route draw its list
+		// without the links, so a search for its block finds the list without them.
+		$current_gear                                 = array( 'Seaspray Combo', 'Seaspray Rod', 'Gullcry Reel', 'Glow Grub' );
+		$outputs['the Gear page']                     = array(
+			'page'  => get_permalink( $this->gear_page ),
+			'shows' => array( ...$current_gear, 'Smooth drag, salt-rated.', '(paid link)', 'tackle.example/glow-grub', 'tag=creelleak-20' ),
+		);
+		$outputs['the Gear page\'s embed card']       = array( 'page' => get_post_embed_url( $this->gear_page ) );
+		$outputs['the Gear page\'s embed route']      = array(
+			'rest'   => '/oembed/1.0/embed',
+			'params' => array( 'url' => get_permalink( $this->gear_page ) ),
+		);
+		$outputs['the search for the Gear list']      = array( 'page' => home_url( '/?s=gear-list' ) );
+		$outputs['the search feed for the Gear list'] = array(
+			'feed'  => home_url( '/?s=gear-list&feed=rss2' ),
+			'shows' => $current_gear,
+		);
+		foreach ( $this->gear as $name => $gear_id ) {
+			$outputs[ "the {$name} gear's address" ]              = array( 'page' => home_url( '/?p=' . $gear_id ) );
+			$outputs[ "the {$name} gear's address, by its type" ] = array( 'page' => home_url( '/?post_type=' . Gear::POST_TYPE . '&p=' . $gear_id ) );
+			$outputs[ "the {$name} gear's address, by its name" ] = array( 'page' => home_url( '/?' . Gear::POST_TYPE . '=' . get_post_field( 'post_name', $gear_id ) ) );
+		}
+		foreach ( $this->gear_photos as $name => $photo_id ) {
+			$outputs[ "the {$name}'s photo's page" ] = array( 'page' => get_attachment_link( $photo_id ) );
+		}
+
 		$this->assertArrayHasKey( 'GET /wp/v2/catches/' . $this->published['Exact'], $outputs, 'The REST crawl should fill in routes with the seeded records.' );
 		$this->assertArrayHasKey( 'GET /wp/v2/sessions/' . $this->published_sessions['Published'], $outputs, 'The REST crawl should fill in routes with the seeded sessions.' );
 
@@ -709,9 +898,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->session_photos ), $this->list_page, $this->session_list_page, $this->owner ) );
-		foreach ( $sessions as $session_id ) {
-			$values[] = get_post_field( 'post_name', $session_id );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), $this->list_page, $this->session_list_page, $this->gear_page, $this->owner ) );
+		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
+			$values[] = get_post_field( 'post_name', $post_id );
+		}
+		foreach ( wp_get_object_terms( array_values( $this->gear ), array( Gear::BAIT_TYPE, Gear::TACKLE_TYPE ) ) as $type ) {
+			$values[] = (string) $type->term_id;
+			$values[] = $type->slug;
 		}
 		foreach ( $this->seeded_catches() as $catch_id ) {
 			$values[] = get_post_field( 'post_name', $catch_id );

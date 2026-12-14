@@ -8,6 +8,7 @@
 
 use Creel\Catches;
 use Creel\Sessions;
+use Creel\Starting_Content;
 
 /**
  * Builds a journal through creel's data layer, then looks at it the way people and programs do:
@@ -436,6 +437,19 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		remove_action( 'admin_init', '_maybe_update_plugins' );
 		remove_action( 'admin_init', '_maybe_update_themes' );
 		do_action( 'admin_init' );
+	}
+
+	/**
+	 * Activates creel as on a site that has never had it, so it makes what a fresh journal starts
+	 * with, such as the Gear page.
+	 */
+	protected function activate_fresh_journal(): void {
+		// What an earlier activation made, such as the test suite's own, wasn't there on a fresh site.
+		if ( Starting_Content::gear_page() ) {
+			wp_delete_post( Starting_Content::gear_page(), true );
+		}
+		delete_option( Starting_Content::OPTION );
+		do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );
 	}
 
 	/**

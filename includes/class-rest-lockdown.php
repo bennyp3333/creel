@@ -206,6 +206,14 @@ final class Rest_Lockdown {
 	}
 
 	/**
+	 * Whether a REST request is being answered, by any route: what's drawn now is data for a
+	 * program, not a page for a reader.
+	 */
+	public static function is_answering_rest(): bool {
+		return (bool) self::$answering || wp_is_serving_rest_request();
+	}
+
+	/**
 	 * The post types or taxonomies the signed-in user may search: all but those of creel's they
 	 * aren't an editor of.
 	 *

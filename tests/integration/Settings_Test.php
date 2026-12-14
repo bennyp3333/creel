@@ -173,6 +173,45 @@ final class Settings_Test extends Journal_Test_Case {
 		}
 	}
 
+	public function test_settings_creel_has_a_gear_section_with_the_paid_link_label_and_the_disclosure(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+		$this->sign_in_as( 'administrator' );
+
+		$screen = $this->settings_screen();
+
+		$this->assertMatchesRegularExpression( '#<h2[^>]*>Gear</h2>#', $screen );
+		$this->assertSame( array( '(paid link)' ), $this->choices( $screen, 'creel_settings[paid_link_label]' )['picked'] );
+		$this->assertMatchesRegularExpression( '#<textarea[^>]*name="creel_settings\[disclosure\]"[^>]*>I earn a commission on purchases made through paid links here\.</textarea>#', $screen );
+		$this->assertStringContainsString( 'As an Amazon Associate I earn from qualifying purchases.', $screen, 'The help text offers Amazon\'s sentence.' );
+	}
+
+	public function test_the_paid_link_label_and_the_disclosure_can_be_changed_but_never_emptied(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->settings_screen();
+
+		update_option(
+			'creel_settings',
+			array(
+				'paid_link_label' => '(affiliate link)',
+				'disclosure'      => "As an Amazon Associate I earn from qualifying purchases.\nOther shops pay me too.",
+			)
+		);
+		$this->assertSame( '(affiliate link)', Settings::paid_link_label() );
+		$this->assertSame( "As an Amazon Associate I earn from qualifying purchases.\nOther shops pay me too.", Settings::disclosure() );
+
+		foreach ( array( '', '   ' ) as $empty ) {
+			update_option(
+				'creel_settings',
+				array(
+					'paid_link_label' => $empty,
+					'disclosure'      => $empty,
+				)
+			);
+			$this->assertSame( '(affiliate link)', Settings::paid_link_label(), 'An empty label keeps the one saved before.' );
+			$this->assertSame( "As an Amazon Associate I earn from qualifying purchases.\nOther shops pay me too.", Settings::disclosure(), 'An empty disclosure keeps the one saved before.' );
+		}
+	}
+
 	/**
 	 * The choices a form field offers and which are picked: its radio buttons, or a text field's value.
 	 *

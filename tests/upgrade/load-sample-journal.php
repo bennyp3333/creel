@@ -20,10 +20,12 @@
  */
 
 use Creel\Catches;
+use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
 use Creel\Species;
+use Creel\Starting_Content;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -240,6 +242,74 @@ foreach ( $sessions as $name => $sample ) {
 	);
 }
 
+// Gear: a combo of a rod, a reel and a line, a bait of a type with an affiliate link, and a retired
+// reel, which the Gear page never shows. Activation made the Gear page.
+$gear      = array(
+	'rod'     => array(
+		'name' => 'Sample Surf Rod',
+		'kind' => 'rod',
+		'note' => 'Sample note: a made-up rod for the upgrade check.',
+	),
+	'reel'    => array(
+		'name' => 'Sample Spinning Reel',
+		'kind' => 'reel',
+	),
+	'line'    => array(
+		'name'       => 'Sample 15 lb Braid',
+		'kind'       => 'line',
+		'shop_links' => array(
+			array(
+				'shop'      => 'Sample Tackle',
+				'address'   => 'https://tackle.example/sample-braid',
+				'affiliate' => false,
+			),
+		),
+	),
+	'combo'   => array(
+		'name'  => 'Sample Surf Combo',
+		'kind'  => 'combo',
+		'parts' => array(
+			'rod'       => 'rod',
+			'reel'      => 'reel',
+			'main_line' => 'line',
+		),
+	),
+	'bait'    => array(
+		'name'       => 'Sample Paddle Tail',
+		'kind'       => 'bait',
+		'type'       => 'Soft plastic',
+		'shop_links' => array(
+			array(
+				'shop'      => 'Amazon',
+				'address'   => 'https://www.amazon.com/dp/B0SAMPLE01?tag=creelsample-20&th=1',
+				'affiliate' => true,
+			),
+		),
+	),
+	'retired' => array(
+		'name'    => 'Sample Worn-Out Reel',
+		'kind'    => 'reel',
+		'retired' => true,
+	),
+);
+$made_gear = array();
+foreach ( $gear as $name => $sample ) {
+	$fields = $sample;
+	unset( $fields['parts'] );
+	foreach ( $sample['parts'] ?? array() as $part => $part_name ) {
+		$fields[ $part ] = $made_gear[ $part_name ]['id'];
+	}
+
+	$gear_id = Gear::create( $fields );
+	if ( is_wp_error( $gear_id ) ) {
+		WP_CLI::error( "Couldn't make the {$name} gear: " . $gear_id->get_error_message() );
+	}
+	$made_gear[ $name ] = array( 'id' => $gear_id ) + $sample;
+}
+if ( ! Starting_Content::gear_page() ) {
+	WP_CLI::error( 'Activation made no Gear page.' );
+}
+
 file_put_contents(
 	$args[0],
 	wp_json_encode(
@@ -249,8 +319,10 @@ file_put_contents(
 			'locations' => $made_locations,
 			'catches'   => $made,
 			'sessions'  => $made_sessions,
+			'gear'      => $made_gear,
+			'gear_page' => Starting_Content::gear_page(),
 		),
 		JSON_PRETTY_PRINT
 	)
 );
-WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches of %d species at %d locations, in %d fishing sessions.', count( $made ), count( $made_species ), count( $made_locations ), count( $made_sessions ) ) );
+WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches of %d species at %d locations, in %d fishing sessions, and %d gear items.', count( $made ), count( $made_species ), count( $made_locations ), count( $made_sessions ), count( $made_gear ) ) );

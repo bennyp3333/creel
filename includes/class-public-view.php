@@ -11,8 +11,8 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The only way public code reads catches, fishing sessions and locations: every block, layout and
- * other public output goes through here, so the privacy rules are applied in one place.
+ * The only way public code reads catches, fishing sessions, locations and gear: every block, layout
+ * and other public output goes through here, so the privacy rules are applied in one place.
  *
  * It gives a catch's position only to the catch's own page, and only while the catch is Exact.
  * Otherwise it gives the cell (Exact elsewhere, or Approximate) or no position (Location name
@@ -175,6 +175,88 @@ final class Public_View {
 					&& Privacy_Rules::HIDDEN !== Locations::level_in_effect( $location_id )
 			)
 		);
+	}
+
+	/**
+	 * The gear the public sees, as the Gear page lists it: published gear the angler hasn't retired.
+	 * A combo shows the parts the public sees, and its rods, reels and lines aren't listed again on
+	 * their own. Its shop links are for creel's gear blocks only, which label them (Gear_Html).
+	 */
+	public static function gear_list(): Gear_List {
+		$current = array();
+		foreach ( Gear::current() as $fields ) {
+			$current[ $fields->id ] = $fields;
+		}
+
+		$in_combos = array();
+		$combos    = array();
+		$by_kind   = array_fill_keys( Gear::KINDS, array() );
+		foreach ( $current as $fields ) {
+			$parts = array();
+			if ( 'combo' === $fields->kind ) {
+				foreach ( $fields->parts() as $part => $part_id ) {
+					if ( isset( $current[ $part_id ] ) ) {
+						$parts[ $part ]        = self::public_gear( $current[ $part_id ] );
+						$in_combos[ $part_id ] = true;
+					}
+				}
+			}
+			$by_kind[ $fields->kind ][] = self::public_gear( $fields, $parts );
+		}
+
+		$not_in_combos = static fn( array $items ): array => array_values( array_filter( $items, static fn( Public_Gear $item ): bool => ! isset( $in_combos[ $item->id ] ) ) );
+
+		return new Gear_List(
+			combos: $by_kind['combo'],
+			baits: self::by_type( $by_kind['bait'] ),
+			tackle: self::by_type( $by_kind['tackle'] ),
+			rods: $not_in_combos( $by_kind['rod'] ),
+			reels: $not_in_combos( $by_kind['reel'] ),
+			lines: $not_in_combos( $by_kind['line'] ),
+			other: $by_kind['other'],
+		);
+	}
+
+	/**
+	 * What the public may see of a gear item the angler fishes with now.
+	 *
+	 * @param Gear_Fields                $fields The item's fields.
+	 * @param array<string, Public_Gear> $parts  A combo's parts the public sees, by part.
+	 */
+	private static function public_gear( Gear_Fields $fields, array $parts = array() ): Public_Gear {
+		return new Public_Gear(
+			id: $fields->id,
+			name: $fields->name,
+			kind: $fields->kind,
+			type: $fields->type ? $fields->type->name : '',
+			note: $fields->note,
+			photo: $fields->photo,
+			shop_links: $fields->shop_links,
+			parts: $parts,
+		);
+	}
+
+	/**
+	 * Gear grouped by its type's name, A to Z, with the items that have no type last.
+	 *
+	 * @param Public_Gear[] $items The items, in order.
+	 * @return array<string, Public_Gear[]> The items by type name, '' for those without one.
+	 */
+	private static function by_type( array $items ): array {
+		$groups = array();
+		foreach ( $items as $item ) {
+			$groups[ $item->type ][] = $item;
+		}
+		uksort(
+			$groups,
+			static fn( int|string $a, int|string $b ): int => match ( true ) {
+				'' === (string) $a => 1,
+				'' === (string) $b => -1,
+				default            => strnatcasecmp( (string) $a, (string) $b ),
+			}
+		);
+
+		return $groups;
 	}
 
 	/**

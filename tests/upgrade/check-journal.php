@@ -15,9 +15,11 @@
  */
 
 use Creel\Catches;
+use Creel\Gear;
 use Creel\Locations;
 use Creel\Sessions;
 use Creel\Settings;
+use Creel\Shop_Link;
 use Creel\Species;
 use Creel\Upgrade_Status;
 use Creel\Upgrades;
@@ -173,16 +175,59 @@ foreach ( $journal['sessions'] ?? array() as $name => $made ) {
 	}
 }
 
-// The pages: the home page, each published catch's page with its species, and each session's
-// page with its title.
-$page_shows = array( home_url( '/' ) => '' );
+// Gear, which loaders of releases before it didn't make. A retired item's name is private: the
+// Gear page shows only current gear.
+$current_gear = array();
+foreach ( $journal['gear'] ?? array() as $name => $made ) {
+	$gear = Gear::get( (int) $made['id'] );
+	if ( ! $gear ) {
+		$problems[] = "The {$name} gear ({$made['id']}) is gone.";
+		continue;
+	}
+
+	$expect( "The {$name} gear's name", $made['name'], $gear->name, $problems );
+	$expect( "The {$name} gear's kind", $made['kind'], $gear->kind, $problems );
+	$expect( "The {$name} gear's type", $made['type'] ?? null, $gear->type?->name, $problems );
+	$expect( "The {$name} gear's note", $made['note'] ?? '', $gear->note, $problems );
+	$expect( "Whether the {$name} gear is retired", $made['retired'] ?? false, $gear->retired, $problems );
+	$expect(
+		"The {$name} gear's shop links",
+		$made['shop_links'] ?? array(),
+		array_map(
+			static fn( Shop_Link $link ): array => array(
+				'shop'      => $link->shop,
+				'address'   => $link->address,
+				'affiliate' => $link->affiliate,
+			),
+			$gear->shop_links
+		),
+		$problems
+	);
+	foreach ( array_keys( Gear::PARTS ) as $part ) {
+		$part_name = $made['parts'][ $part ] ?? null;
+		$expect( "The {$name} gear's {$part}", $part_name ? (int) $journal['gear'][ $part_name ]['id'] : 0, $gear->{$part}, $problems );
+	}
+
+	if ( $made['retired'] ?? false ) {
+		$private[] = $made['name'];
+	} else {
+		$current_gear[] = $made['name'];
+	}
+}
+
+// The pages: the home page, each published catch's page with its species, each session's page
+// with its title, and the Gear page with the current gear.
+$page_shows = array( home_url( '/' ) => array() );
 foreach ( $journal['catches'] as $made ) {
 	if ( $made['published'] ) {
-		$page_shows[ get_permalink( (int) $made['id'] ) ] = $made['fields']['species'];
+		$page_shows[ get_permalink( (int) $made['id'] ) ] = array( $made['fields']['species'] );
 	}
 }
 foreach ( $journal['sessions'] ?? array() as $made ) {
-	$page_shows[ get_permalink( (int) $made['id'] ) ] = $made['title'];
+	$page_shows[ get_permalink( (int) $made['id'] ) ] = array( $made['title'] );
+}
+if ( isset( $journal['gear_page'] ) ) {
+	$page_shows[ get_permalink( (int) $journal['gear_page'] ) ] = $current_gear;
 }
 foreach ( $page_shows as $url => $shows ) {
 	$response = wp_remote_get( $url, array( 'timeout' => 30 ) );
@@ -192,8 +237,10 @@ foreach ( $page_shows as $url => $shows ) {
 		$problems[] = "{$url} answered {$answered}.";
 		continue;
 	}
-	if ( '' !== $shows && ! str_contains( $html, $shows ) ) {
-		$problems[] = "{$url} doesn't show {$shows}.";
+	foreach ( $shows as $shown ) {
+		if ( ! str_contains( $html, $shown ) ) {
+			$problems[] = "{$url} doesn't show {$shown}.";
+		}
 	}
 	if ( str_contains( $html, 'critical error' ) ) {
 		$problems[] = "{$url} shows a critical error.";

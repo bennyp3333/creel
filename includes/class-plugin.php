@@ -73,6 +73,28 @@ final class Plugin {
 		add_action( 'before_delete_post', array( Catches::class, 'delete_files' ) );
 		add_filter( 'get_post_status', array( Catches::class, 'status_of_file' ), 10, 2 );
 
+		// Gear: the data layer.
+		add_action( 'init', array( Gear::class, 'register' ) );
+		add_filter( 'wp_insert_post_data', array( Gear::class, 'derive_post_fields' ), 10, 2 );
+		add_action( 'save_post_' . Gear::POST_TYPE, array( Gear::class, 'write_declared_changes' ) );
+		add_filter( 'request', array( Gear::class, 'refuse_front_end_addresses' ) );
+
+		// The gear edit screen.
+		add_action( 'add_meta_boxes_' . Gear::POST_TYPE, array( Gear_Edit_Screen::class, 'add_meta_boxes' ) );
+		add_action( 'load-post.php', array( Gear_Edit_Screen::class, 'declare_form_changes' ) );
+		add_action( 'post_submitbox_misc_actions', array( Gear_Edit_Screen::class, 'render_retired_tick' ) );
+		add_filter( 'enter_title_here', array( Gear_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
+		add_action( 'admin_enqueue_scripts', array( Gear_Edit_Screen::class, 'enqueue_scripts' ) );
+
+		// The Gear screen: its list.
+		add_action( 'restrict_manage_posts', array( Gear_List_Screen::class, 'render_filters' ) );
+		add_action( 'pre_get_posts', array( Gear_List_Screen::class, 'apply_filters' ) );
+		add_filter( 'manage_' . Gear::POST_TYPE . '_posts_columns', array( Gear_List_Screen::class, 'add_kind_column' ) );
+		add_action( 'manage_' . Gear::POST_TYPE . '_posts_custom_column', array( Gear_List_Screen::class, 'render_kind_column' ), 10, 2 );
+		add_filter( 'post_row_actions', array( Gear_List_Screen::class, 'add_row_actions' ), 10, 2 );
+		add_filter( 'display_post_states', array( Gear_List_Screen::class, 'add_states' ), 10, 2 );
+		add_action( 'admin_post_' . Gear_List_Screen::RETIRE, array( Gear_List_Screen::class, 'set_retired' ) );
+
 		// The edit screens of catches and sessions say why one asked to be published is a draft.
 		add_filter( 'redirect_post_location', array( Publish_Notice::class, 'flag_refused_publish' ), 10, 2 );
 		add_action( 'admin_notices', array( Publish_Notice::class, 'render' ) );

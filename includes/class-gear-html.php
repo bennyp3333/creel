@@ -1,0 +1,96 @@
+<?php
+/**
+ * Gear_Html class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Gear as creel's gear blocks print it: each item's photo, name, note and shop links, the "(paid
+ * link)" label after every affiliate link, and the disclosure. Only gear blocks print shop links,
+ * so a shop link never appears without its label and disclosure.
+ *
+ * Every shop link opens in a new tab, telling screen readers so, with noopener but never
+ * noreferrer, so shops see where a reader came from. An affiliate link is marked sponsored. The
+ * address is printed exactly as the angler pasted it, never through a redirect.
+ */
+final class Gear_Html {
+
+	/**
+	 * One gear item, as an item of a list: its photo, name, note and, where shop links may be
+	 * printed, its shop links, then a combo's parts, each the same way.
+	 *
+	 * @param Public_Gear $item       The item.
+	 * @param bool        $with_links Whether to print its shop links (see Blocks::may_show_shop_links()).
+	 * @param string      $part       The part it is of a combo, such as Rod, or ''.
+	 * @return string The item's HTML, a list item.
+	 */
+	public static function item( Public_Gear $item, bool $with_links, string $part = '' ): string {
+		$html = '<li class="creel-gear-item">';
+		if ( $item->photo ) {
+			$html .= wp_get_attachment_image( $item->photo, 'medium', false, array( 'class' => 'creel-gear-photo' ) );
+		}
+
+		$html .= '<p class="creel-gear-name">';
+		if ( '' !== $part ) {
+			/* translators: %s: a part of a combo, such as Rod. */
+			$html .= '<span class="creel-gear-part">' . esc_html( sprintf( __( '%s:', 'creel' ), $part ) ) . '</span> ';
+		}
+		$html .= esc_html( $item->name ) . '</p>';
+
+		// Plain text, with no links made: an address in a note would be a shop link without its label.
+		if ( '' !== trim( $item->note ) ) {
+			$html .= wpautop( esc_html( $item->note ) );
+		}
+		if ( $with_links && $item->shop_links ) {
+			$html .= self::shop_links( $item->shop_links );
+		}
+
+		if ( $item->parts ) {
+			$labels = Gear::part_labels();
+			$html  .= '<ul class="creel-gear-parts">';
+			foreach ( $item->parts as $part_name => $part_item ) {
+				$html .= self::item( $part_item, $with_links, $labels[ $part_name ] );
+			}
+			$html .= '</ul>';
+		}
+
+		return $html . '</li>';
+	}
+
+	/**
+	 * A list of shop links, each followed by the label when it's an affiliate link.
+	 *
+	 * @param Shop_Link[] $links The links, in order.
+	 * @return string The links' HTML.
+	 */
+	public static function shop_links( array $links ): string {
+		$html = '<ul class="creel-shop-links">';
+		foreach ( $links as $link ) {
+			// Escaped for HTML only, so a browser reads the address exactly as it was pasted.
+			$html .= '<li><a href="' . htmlspecialchars( $link->address, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) . '" target="_blank" rel="' . ( $link->affiliate ? 'sponsored noopener' : 'noopener' ) . '">'
+				. esc_html( $link->shop )
+				. '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'creel' ) . '</span></a>';
+			if ( $link->affiliate ) {
+				$html .= ' <span class="creel-paid-link">' . esc_html( Settings::paid_link_label() ) . '</span>';
+			}
+			$html .= '</li>';
+		}
+
+		return $html . '</ul>';
+	}
+
+	/**
+	 * The disclosure, for a list of gear that has an affiliate link.
+	 *
+	 * @return string Its HTML.
+	 */
+	public static function disclosure(): string {
+		return '<p class="creel-gear-disclosure">' . esc_html( Settings::disclosure() ) . '</p>';
+	}
+}

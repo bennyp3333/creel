@@ -82,6 +82,10 @@ final class Settings {
 		add_settings_field( 'creel-exact-period', __( 'Exact period', 'creel' ), array( self::class, 'render_exact_period_field' ), self::PAGE, 'creel-privacy', array( 'label_for' => 'creel-exact-period' ) );
 		add_settings_field( 'creel-fade-to', __( 'Fade to', 'creel' ), array( self::class, 'render_fade_to_field' ), self::PAGE, 'creel-privacy' );
 		add_settings_field( 'creel-suggestion-distance', __( 'Location suggestion distance', 'creel' ), array( self::class, 'render_suggestion_distance_field' ), self::PAGE, 'creel-privacy', array( 'label_for' => 'creel-suggestion-distance' ) );
+
+		add_settings_section( 'creel-gear', __( 'Gear', 'creel' ), array( self::class, 'render_gear_intro' ), self::PAGE );
+		add_settings_field( 'creel-paid-link-label', __( 'Paid link label', 'creel' ), array( self::class, 'render_paid_link_label_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-paid-link-label' ) );
+		add_settings_field( 'creel-disclosure', __( 'Disclosure', 'creel' ), array( self::class, 'render_disclosure_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-disclosure' ) );
 	}
 
 	/**
@@ -192,6 +196,41 @@ final class Settings {
 	}
 
 	/**
+	 * Says what the Gear section decides.
+	 */
+	public static function render_gear_intro(): void {
+		?>
+		<p><?php esc_html_e( 'How the Gear page and creel\'s other lists of gear tell readers that a shop link earns you money. Tick "Affiliate link" on each such link in Gear.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Paid link label field.
+	 */
+	public static function render_paid_link_label_field(): void {
+		?>
+		<input type="text" id="creel-paid-link-label" name="<?php echo esc_attr( self::OPTION ); ?>[paid_link_label]" value="<?php echo esc_attr( self::paid_link_label() ); ?>" class="regular-text" required aria-describedby="creel-paid-link-label-help">
+		<p class="description" id="creel-paid-link-label-help"><?php esc_html_e( 'Shown after every affiliate link, in smaller text. It can\'t be turned off: emptying it keeps the label saved before.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Disclosure field.
+	 */
+	public static function render_disclosure_field(): void {
+		?>
+		<textarea id="creel-disclosure" name="<?php echo esc_attr( self::OPTION ); ?>[disclosure]" rows="3" class="large-text" required aria-describedby="creel-disclosure-help"><?php echo esc_textarea( self::disclosure() ); ?></textarea>
+		<p class="description" id="creel-disclosure-help">
+			<?php esc_html_e( 'Shown once with each list of gear that has an affiliate link: at the top of the Gear list. Emptying it keeps the disclosure saved before.', 'creel' ); ?>
+			<?php
+			/* translators: %s: the sentence Amazon's Associates Program asks for, in its wording for the site's country. */
+			echo esc_html( sprintf( __( 'Amazon Associates add Amazon\'s own sentence: "%s"', 'creel' ), __( 'As an Amazon Associate I earn from qualifying purchases.', 'creel' ) ) );
+			?>
+		</p>
+		<?php
+	}
+
+	/**
 	 * The privacy levels as the angler reads them.
 	 *
 	 * @return array<string, string> Labels by level, least private first.
@@ -245,6 +284,15 @@ final class Settings {
 		$distance = str_replace( ',', '.', trim( (string) ( $input['suggestion_distance_km'] ?? '' ) ) );
 		if ( is_numeric( $distance ) && (float) $distance > 0 && (float) $distance <= self::LONGEST_SUGGESTION_DISTANCE ) {
 			$settings['suggestion_distance_km'] = (float) $distance;
+		}
+		// The label and the disclosure are never empty: an empty one keeps the one saved before.
+		$label = sanitize_text_field( (string) ( $input['paid_link_label'] ?? '' ) );
+		if ( '' !== $label ) {
+			$settings['paid_link_label'] = $label;
+		}
+		$disclosure = trim( sanitize_textarea_field( (string) ( $input['disclosure'] ?? '' ) ) );
+		if ( '' !== $disclosure ) {
+			$settings['disclosure'] = $disclosure;
 		}
 		if ( array_key_exists( 'exact_period_days', $input ) ) {
 			$days = trim( (string) $input['exact_period_days'] );
@@ -356,6 +404,24 @@ final class Settings {
 	 */
 	public static function privacy(): Privacy_Settings {
 		return self::privacy_in( self::saved() );
+	}
+
+	/**
+	 * The label after every affiliate link, such as "(paid link)": never empty.
+	 */
+	public static function paid_link_label(): string {
+		$label = self::saved()['paid_link_label'] ?? '';
+
+		return is_string( $label ) && '' !== trim( $label ) ? $label : __( '(paid link)', 'creel' );
+	}
+
+	/**
+	 * The disclosure shown once with each list of gear that has an affiliate link: never empty.
+	 */
+	public static function disclosure(): string {
+		$disclosure = self::saved()['disclosure'] ?? '';
+
+		return is_string( $disclosure ) && '' !== trim( $disclosure ) ? $disclosure : __( 'I earn a commission on purchases made through paid links here.', 'creel' );
 	}
 
 	/**

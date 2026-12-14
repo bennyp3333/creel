@@ -21,7 +21,7 @@ final class Blocks {
 	/**
 	 * The folders of creel's blocks, in blocks/.
 	 */
-	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session' );
+	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list' );
 
 	/**
 	 * Whether the request being answered is an editor's preview of one of creel's blocks.
@@ -53,6 +53,15 @@ final class Blocks {
 	 */
 	public static function is_editor_preview(): bool {
 		return self::$previewing;
+	}
+
+	/**
+	 * Whether a gear block may print shop links: on a page, but never in a feed or a REST answer
+	 * (such as WordPress's pages route), where a reader would see them without their labels and
+	 * disclosure. An editor's preview shows them as the page will.
+	 */
+	public static function may_show_shop_links(): bool {
+		return self::$previewing || ( ! is_feed() && ! Rest_Lockdown::is_answering_rest() );
 	}
 
 	/**

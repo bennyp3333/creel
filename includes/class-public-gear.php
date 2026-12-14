@@ -1,0 +1,43 @@
+<?php
+/**
+ * Public_Gear class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * What the public may see of one gear item, as Public_View gives it to creel's gear blocks: only
+ * gear the angler has published and not retired. Only gear blocks print its shop links, always
+ * with their labels and the disclosure (Gear_Html).
+ */
+final class Public_Gear {
+
+	/**
+	 * Holds what the public may see of a gear item.
+	 *
+	 * @param int                        $id         The item's ID.
+	 * @param string                     $name       Its name.
+	 * @param string                     $kind       One of Gear::KINDS.
+	 * @param string                     $type       Its bait or tackle type's name, or ''.
+	 * @param string                     $note       Its note, as typed, or ''.
+	 * @param int                        $photo      Its photo's attachment ID, or 0 for none.
+	 * @param Shop_Link[]                $shop_links Where it can be bought, in the angler's order.
+	 * @param array<string, Public_Gear> $parts     A combo's parts the public sees, by part (rod,
+	 *                                              reel, main_line, leader), in that order.
+	 */
+	public function __construct(
+		public readonly int $id,
+		public readonly string $name,
+		public readonly string $kind,
+		public readonly string $type,
+		public readonly string $note,
+		public readonly int $photo,
+		public readonly array $shop_links,
+		public readonly array $parts,
+	) {}
+}

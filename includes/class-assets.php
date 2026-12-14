@@ -44,6 +44,12 @@ final class Assets {
 	public const SPECIES_PICKER = 'creel-species-picker';
 
 	/**
+	 * A gear item's edit screen: the fields of the kind picked, adding and removing shop links, and
+	 * the Affiliate link tick set as an address is typed.
+	 */
+	public const GEAR_EDIT = 'creel-gear-edit';
+
+	/**
 	 * The wp-admin notice that counts up while creel upgrades the journal's data, through Heartbeat.
 	 */
 	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
@@ -57,6 +63,7 @@ final class Assets {
 		self::CATCH_PHOTOS    => 'catch-photos',
 		self::LOCATION_PICKER => 'location-picker',
 		self::SPECIES_PICKER  => 'species-picker',
+		self::GEAR_EDIT       => 'gear-edit',
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
 	);
 
