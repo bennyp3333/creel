@@ -35,6 +35,7 @@ final class Public_Catch {
 	 *                                        bigger, while it's Exact or Approximate; otherwise null.
 	 * @param Position|null $position         Its exact position, only on its own page while it's Exact;
 	 *                                        otherwise null.
+	 * @param int[]         $media            Its photos, as attachment IDs, in the angler's order.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -50,5 +51,6 @@ final class Public_Catch {
 		public readonly string $privacy_level,
 		public readonly ?Cell $cell,
 		public readonly ?Position $position,
+		public readonly array $media,
 	) {}
 }

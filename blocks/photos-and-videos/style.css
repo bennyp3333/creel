@@ -1,0 +1,19 @@
+/**
+ * The Photos & videos block: the catch's photos, one under another, as wide
+ * as the block.
+ *
+ * License: GPL-2.0-or-later
+ */
+.wp-block-creel-photos-and-videos .creel-media {
+	display: grid;
+	gap: var(--wp--style--block-gap, 1rem);
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.wp-block-creel-photos-and-videos .creel-media img {
+	display: block;
+	height: auto;
+	max-width: 100%;
+}

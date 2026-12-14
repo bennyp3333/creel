@@ -44,6 +44,8 @@ final class Catch_Fields {
 	 * @param bool          $featured         Whether the angler features the catch, such as on their home page.
 	 * @param string        $privacy_level    The catch's own privacy level, one of Catches::OWN_PRIVACY_LEVELS,
 	 *                                        or '' if it goes by its location's or the site's default.
+	 * @param int[]         $media            The catch's photos, as attachment IDs, in the angler's order.
+	 *                                        The first photo is its cover.
 	 */
 	public function __construct(
 		public readonly ?\WP_Term $species,
@@ -60,5 +62,6 @@ final class Catch_Fields {
 		public readonly string $notes,
 		public readonly bool $featured,
 		public readonly string $privacy_level,
+		public readonly array $media,
 	) {}
 }

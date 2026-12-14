@@ -86,6 +86,12 @@ final class Catches {
 	private const TITLE_GIVEN_KEY = '_creel_title_given';
 
 	/**
+	 * Where a catch keeps the order of its photos: their attachment IDs, separated by commas. The
+	 * photos themselves are attachments whose parent is the catch.
+	 */
+	private const MEDIA_KEY = '_creel_media';
+
+	/**
 	 * Changes declared for saves that WordPress is about to make, by catch ID (0 for a new catch).
 	 *
 	 * @var array<int, array<string, mixed>>
@@ -157,7 +163,7 @@ final class Catches {
 		// REST meta: only this class reads and writes it, and Catch_Rest's fields carry it, the
 		// private note and the position only for editing. WordPress refuses direct writes to these
 		// protected keys (XML-RPC's custom fields, for one), so every change goes through this class.
-		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY ) as $meta_key ) {
+		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY, self::MEDIA_KEY ) as $meta_key ) {
 			register_post_meta(
 				self::POST_TYPE,
 				$meta_key,
@@ -207,7 +213,7 @@ final class Catches {
 	 */
 	public static function update( int $catch_id, array $changes ): true|\WP_Error {
 		if ( self::POST_TYPE !== get_post_type( $catch_id ) ) {
-			return new \WP_Error( 'creel_no_such_catch', __( 'There is no such catch.', 'creel' ), array( 'status' => 404 ) );
+			return self::no_such_catch();
 		}
 
 		$valid = self::validate( $changes );
@@ -287,6 +293,7 @@ final class Catches {
 			notes: (string) get_post_field( 'post_content', $catch_id, 'raw' ),
 			featured: '1' === get_post_meta( $catch_id, self::META_KEYS['featured'], true ),
 			privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
+			media: self::stored_media( $catch_id ),
 		);
 	}
 
@@ -376,6 +383,7 @@ final class Catches {
 				'private_note' => is_string( $value ) ? '' : __( 'A catch\'s private note must be text.', 'creel' ),
 				'featured'   => is_bool( $value ) ? '' : __( 'Whether a catch is featured must be true or false.', 'creel' ),
 				'position'   => self::is_position( $value ) ? '' : __( 'A catch\'s position must have a latitude from -90 to 90 and a longitude from -180 to 180, or be empty.', 'creel' ),
+				'media'      => self::is_media_order( $value ) ? '' : __( 'A catch\'s media must be a list of its photos\' attachment IDs, in order.', 'creel' ),
 				'privacy_level' => '' === $value || in_array( $value, self::OWN_PRIVACY_LEVELS, true ) ? '' : __( 'A catch\'s own privacy level can only make it more private: approximate, location_name or hidden, or empty to go by its location or the site\'s default.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default      => sprintf( __( 'Catches have no field called %s.', 'creel' ), $field ),
@@ -549,6 +557,10 @@ final class Catches {
 			self::write_position( $catch_id, $changes['position'] );
 		}
 
+		if ( array_key_exists( 'media', $changes ) ) {
+			self::write_media( $catch_id, $changes['media'] );
+		}
+
 		// A dated catch keeps the site's time zone as it was, so it stays put if that changes later.
 		if ( '' !== (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true )
 			&& '' === (string) get_post_meta( $catch_id, self::TIME_ZONE_KEY, true ) ) {
@@ -573,6 +585,253 @@ final class Catches {
 		update_post_meta( $catch_id, self::POSITION_KEYS['latitude'], Position::degrees( $position->latitude ) );
 		update_post_meta( $catch_id, self::POSITION_KEYS['longitude'], Position::degrees( $position->longitude ) );
 		update_post_meta( $catch_id, self::CELL_KEY, Privacy_Rules::cell( $position, Settings::privacy()->cell_size )->id() );
+	}
+
+	/**
+	 * Adds a file that has arrived to a catch's media, after its others, and fills in what the
+	 * catch lacks from what creel read from the file (see fill_from()). The file must be an
+	 * attachment whose parent is the catch, or has no parent yet, when the catch becomes it.
+	 *
+	 * @param int $catch_id      The catch's ID.
+	 * @param int $attachment_id The file's attachment ID.
+	 * @return array<string, mixed>|\WP_Error The fields the file filled in, as create() takes them,
+	 *                                        or why it couldn't be added.
+	 */
+	public static function add_file( int $catch_id, int $attachment_id ): array|\WP_Error {
+		$fields = self::get( $catch_id );
+		if ( ! $fields ) {
+			return self::no_such_catch();
+		}
+
+		// The catch wp-admin makes as Add New opens becomes a draft once it holds a photo, as
+		// WordPress keeps a new post as a draft once something's typed into it.
+		if ( 'auto-draft' === get_post_status( $catch_id ) ) {
+			$drafted = wp_update_post(
+				array(
+					'ID'          => $catch_id,
+					'post_status' => 'draft',
+				),
+				true
+			);
+			if ( is_wp_error( $drafted ) ) {
+				return $drafted;
+			}
+		}
+
+		if ( 0 === wp_get_post_parent_id( $attachment_id ) ) {
+			wp_update_post(
+				array(
+					'ID'          => $attachment_id,
+					'post_parent' => $catch_id,
+				)
+			);
+		}
+
+		$filled = self::fill_from( $catch_id, $fields, Media_Pipeline::facts( $attachment_id ) );
+		$saved  = self::update( $catch_id, $filled + array( 'media' => array( ...$fields->media, $attachment_id ) ) );
+
+		return is_wp_error( $saved ) ? $saved : $filled;
+	}
+
+	/**
+	 * Fills in what a catch lacks from what creel read from a file it isn't keeping, such as a copy
+	 * of a photo the catch already has (see fill_from()).
+	 *
+	 * @param int        $catch_id The catch's ID.
+	 * @param File_Facts $facts    What creel read from the file.
+	 * @return array<string, mixed>|\WP_Error The fields the file filled in, as create() takes them,
+	 *                                        or why they couldn't be saved.
+	 */
+	public static function fill_in( int $catch_id, File_Facts $facts ): array|\WP_Error {
+		$fields = self::get( $catch_id );
+		if ( ! $fields ) {
+			return self::no_such_catch();
+		}
+
+		$filled = self::fill_from( $catch_id, $fields, $facts );
+		$saved  = $filled ? self::update( $catch_id, $filled ) : true;
+
+		return is_wp_error( $saved ) ? $saved : $filled;
+	}
+
+	/**
+	 * What a file fills in of a catch: only what the catch lacks, so nothing typed or pinned is
+	 * ever overwritten. Its date fills an empty date. Its time of day and UTC offset fill an empty
+	 * time and an offset not given, when the file was taken on the catch's date. Its position fills
+	 * an empty position.
+	 *
+	 * @param int             $catch_id The catch's ID.
+	 * @param Catch_Fields    $fields   The catch's fields, as stored.
+	 * @param File_Facts|null $facts    What creel read from the file, or null if it read nothing.
+	 * @return array<string, mixed> The fields to fill in, as create() takes them.
+	 */
+	private static function fill_from( int $catch_id, Catch_Fields $fields, ?File_Facts $facts ): array {
+		if ( ! $facts ) {
+			return array();
+		}
+
+		$fill = array();
+		if ( '' !== $facts->capture_moment ) {
+			$date = substr( $facts->capture_moment, 0, 10 );
+			if ( '' === $fields->local_date ) {
+				$fill['local_date'] = $date;
+			}
+			if ( ( $fill['local_date'] ?? $fields->local_date ) === $date ) {
+				if ( '' === $fields->local_time ) {
+					$fill['local_time'] = substr( $facts->capture_moment, 11, 5 );
+				}
+				if ( ! $fields->utc_offset_given && '' !== $facts->utc_offset ) {
+					$fill['utc_offset'] = $facts->utc_offset;
+				}
+			}
+		}
+		if ( $facts->position && ! self::position( $catch_id ) ) {
+			$fill['position'] = $facts->position;
+		}
+
+		// A value a catch can't take, such as an offset beyond +14:00, is left out.
+		return array_filter(
+			$fill,
+			static fn( mixed $value, string $field ): bool => true === self::validate( array( $field => $value ) ),
+			ARRAY_FILTER_USE_BOTH
+		);
+	}
+
+	/**
+	 * Takes a file out of its catch's media as the file is deleted, wherever it's deleted from, and
+	 * makes the next photo the cover if it was. Hooked to delete_attachment.
+	 *
+	 * @param int $attachment_id The file's attachment ID.
+	 */
+	public static function let_go_of_file( int $attachment_id ): void {
+		$catch_id = self::catch_of_file( $attachment_id );
+		if ( ! $catch_id ) {
+			return;
+		}
+
+		self::save_media( $catch_id, array_values( array_diff( self::stored_media( $catch_id ), array( $attachment_id ) ) ) );
+	}
+
+	/**
+	 * Deletes a catch's files as the catch is deleted for good (not when it goes to the Trash), so
+	 * no stray file of it stays reachable. A file is the catch's own, so it goes with it. Hooked to
+	 * before_delete_post.
+	 *
+	 * @param int $post_id The post being deleted.
+	 */
+	public static function delete_files( int $post_id ): void {
+		if ( self::POST_TYPE !== get_post_type( $post_id ) ) {
+			return;
+		}
+
+		$files = get_children(
+			array(
+				'post_parent' => $post_id,
+				'post_type'   => 'attachment',
+				'fields'      => 'ids',
+			)
+		);
+		foreach ( $files as $attachment_id ) {
+			wp_delete_attachment( $attachment_id, true );
+		}
+	}
+
+	/**
+	 * Treats a trashed catch's files as trashed too. WordPress gives a trashed post's file the status
+	 * the post had before it was trashed, so a published catch's photos would stay public on their
+	 * own pages after the catch went to the Trash. Hooked to get_post_status.
+	 *
+	 * @param string   $status The status WordPress gives the post.
+	 * @param \WP_Post $post   The post.
+	 * @return string The status to give it.
+	 */
+	public static function status_of_file( string $status, \WP_Post $post ): string {
+		if ( 'attachment' !== $post->post_type || 'inherit' !== $post->post_status || ! $post->post_parent ) {
+			return $status;
+		}
+
+		$catch = get_post( $post->post_parent );
+		if ( $catch && self::POST_TYPE === $catch->post_type && 'trash' === $catch->post_status ) {
+			return 'trash';
+		}
+
+		return $status;
+	}
+
+	/**
+	 * Saves a catch's media in a new order. Its own photos come in the order given, then any left
+	 * out, in their old order. Files that aren't its own are ignored.
+	 *
+	 * @param int   $catch_id The catch's ID.
+	 * @param int[] $order    Attachment IDs, already validated.
+	 */
+	private static function write_media( int $catch_id, array $order ): void {
+		$listed = array_filter( $order, static fn( int $attachment_id ): bool => self::is_own_file( $catch_id, $attachment_id ) );
+
+		self::save_media( $catch_id, array_values( array_unique( array( ...$listed, ...self::stored_media( $catch_id ) ) ) ) );
+	}
+
+	/**
+	 * Stores a catch's media order, and keeps its cover, WordPress's featured image, as its first photo.
+	 *
+	 * @param int   $catch_id The catch's ID.
+	 * @param int[] $media    Its files' attachment IDs, in order.
+	 */
+	private static function save_media( int $catch_id, array $media ): void {
+		if ( $media ) {
+			update_post_meta( $catch_id, self::MEDIA_KEY, implode( ',', $media ) );
+		} else {
+			delete_post_meta( $catch_id, self::MEDIA_KEY );
+		}
+
+		foreach ( $media as $attachment_id ) {
+			if ( wp_attachment_is_image( $attachment_id ) ) {
+				set_post_thumbnail( $catch_id, $attachment_id );
+				return;
+			}
+		}
+		delete_post_thumbnail( $catch_id );
+	}
+
+	/**
+	 * A catch's media in order: its own files, as stored.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return int[] Attachment IDs.
+	 */
+	private static function stored_media( int $catch_id ): array {
+		$stored = array_map( 'intval', explode( ',', (string) get_post_meta( $catch_id, self::MEDIA_KEY, true ) ) );
+
+		return array_values( array_filter( $stored, static fn( int $attachment_id ): bool => self::is_own_file( $catch_id, $attachment_id ) ) );
+	}
+
+	/**
+	 * The catch a file belongs to: its parent, if that's a catch.
+	 *
+	 * @param int $attachment_id The file's attachment ID.
+	 * @return int The catch's ID, or 0 if the file isn't a catch's.
+	 */
+	public static function catch_of_file( int $attachment_id ): int {
+		$parent = (int) wp_get_post_parent_id( $attachment_id );
+
+		return $parent && self::POST_TYPE === get_post_type( $parent ) ? $parent : 0;
+	}
+
+	/**
+	 * Whether a file belongs to a catch: an attachment whose parent is the catch.
+	 *
+	 * @param int $catch_id      The catch's ID.
+	 * @param int $attachment_id The file's attachment ID.
+	 */
+	private static function is_own_file( int $catch_id, int $attachment_id ): bool {
+		return $attachment_id > 0 && 'attachment' === get_post_type( $attachment_id ) && wp_get_post_parent_id( $attachment_id ) === $catch_id;
+	}
+
+	/**
+	 * Why a catch can't be read or changed when there's no such catch.
+	 */
+	private static function no_such_catch(): \WP_Error {
+		return new \WP_Error( 'creel_no_such_catch', __( 'There is no such catch.', 'creel' ), array( 'status' => 404 ) );
 	}
 
 	/**
@@ -820,6 +1079,16 @@ final class Catches {
 
 		return ( is_int( $value ) || is_float( $value ) || ( is_string( $value ) && is_numeric( $value ) ) )
 			&& (float) $value > 0 && (float) $value <= 1000;
+	}
+
+	/**
+	 * Whether a value can be a catch's media: a list of attachment IDs, in order.
+	 *
+	 * @param mixed $value The value.
+	 */
+	private static function is_media_order( mixed $value ): bool {
+		return is_array( $value ) && array_is_list( $value )
+			&& ! array_filter( $value, static fn( mixed $id ): bool => ! is_int( $id ) || $id < 1 );
 	}
 
 	/**

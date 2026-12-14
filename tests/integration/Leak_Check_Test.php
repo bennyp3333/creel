@@ -12,7 +12,8 @@ use Creel\Position;
 /**
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
  * output, logged out and then signed in as the owner, and checks that none holds an exact
- * position (except the one Exact catch's own page), a private note or anything unpublished.
+ * position (except the one Exact catch's own page), a private note or anything unpublished, and
+ * that a catch's photos show only where the catch does. No stored file may say where it was taken.
  *
  * Later parts of creel extend it in two places: seed_journal() for a new kind of private data
  * (Hidden locations, media, gear, sessions…), and public_outputs() for a new public output (the
@@ -53,6 +54,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private array $unpublished = array();
 
 	/**
+	 * Each seeded catch's photo, by the catch's name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $photos = array();
+
+	/**
 	 * The page listing catches that the owner built.
 	 *
 	 * @var int
@@ -68,6 +76,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 	public function test_no_public_output_holds_private_data(): void {
 		$this->seed_journal();
+		$this->assertNoStoredFileSaysWhereItWasTaken();
 		$outputs = $this->public_outputs();
 		foreach ( $this->may_hold as $output => $secrets ) {
 			$this->assertArrayHasKey( $output, $outputs, 'Only an output can hold a secret.' );
@@ -104,6 +113,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function seed_journal(): void {
 		$this->owner = $this->sign_in_as( 'administrator' );
+		// Sites made before WordPress 6.4 still give each file a page of its own.
+		update_option( 'wp_attachment_pages_enabled', 1 );
 		$this->set_privacy(
 			array(
 				'default_level'     => 'exact',
@@ -169,7 +180,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'All my catches',
-				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/notes /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- /wp:post-template --></div><!-- /wp:query -->',
+				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- /wp:post-template --></div><!-- /wp:query -->',
 			)
 		);
 
@@ -255,9 +266,22 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'params' => array( 'url' => get_permalink( $catch_id ) ),
 			) + $catch;
 			$outputs[ "the {$name} catch's comments feed" ] = array( 'feed' => add_query_arg( 'feed', 'rss2', get_permalink( $catch_id ) ) ) + $catch;
+			$outputs[ "the {$name} catch's photo's page" ]  = array( 'page' => get_attachment_link( $this->photos[ $name ] ) );
 			if ( ! $published ) {
 				// Asked for at its address, a feed links back to what was asked for.
 				$this->may_hold[ "the {$name} catch's comments feed" ] = array( "the {$name} catch's address" );
+				continue;
+			}
+
+			// A published catch's photos show where the catch does: its page, its embed card's cover
+			// and the list. Nowhere else lists them, such as WordPress's media route.
+			$outputs[ "the {$name} catch's page" ]['shows'][] = sanitize_title( $name ) . '-catch-photo';
+			foreach ( array( 'page', 'embed card', 'embed route', 'photo\'s page' ) as $output ) {
+				$this->may_hold[ "the {$name} catch's {$output}" ][] = "the {$name} catch's photo";
+			}
+			// WordPress's pages route draws the list as well.
+			foreach ( array( 'the page listing catches', 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->list_page}" ) as $output ) {
+				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}
 		}
 		// The check finds what pages hold: the Exact catch's page shows its position.
@@ -297,6 +321,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		);
 		$catch_id = Catches::create( $fields );
 		$this->assertIsInt( $catch_id );
+		// A photo through creel's uploader, saying where it was taken: where the catch was made.
+		$photo_name = sanitize_title( $name ) . '-catch-photo';
+		$uploaded   = $this->upload_file(
+			Sample_Image::jpeg( 400, 200 )->taken( '2025:06:14 06:32:10', '47', '-05:00' )->at( $fields['position']->latitude, $fields['position']->longitude )->bytes(),
+			$photo_name . '.jpg',
+			array( 'record' => $catch_id )
+		);
+		$this->assertSame( 200, $uploaded->get_status(), "The {$name} catch's photo should upload." );
+		$this->photos[ $name ]                        = $uploaded->get_data()['added']['attachment'];
+		$this->secrets[ "the {$name} catch's photo" ] = $this->pattern_for( $photo_name );
 		if ( 'draft' !== $status ) {
 			$this->assertTrue( Catches::publish( $catch_id ) );
 		}
@@ -367,13 +401,28 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	}
 
 	/**
+	 * Asserts that no file in the uploads folder says where it was taken: creel strips every
+	 * stored copy of every photo, so a file someone finds by its address leaks nothing either.
+	 */
+	private function assertNoStoredFileSaysWhereItWasTaken(): void {
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( wp_upload_dir()['basedir'], FilesystemIterator::SKIP_DOTS ) );
+		$found = 0;
+		foreach ( $files as $file ) {
+			$exif = @exif_read_data( $file->getPathname(), null, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It warns about files without EXIF.
+			$this->assertArrayNotHasKey( 'GPS', (array) $exif, $file->getFilename() . ' says where it was taken.' );
+			++$found;
+		}
+		$this->assertGreaterThanOrEqual( count( $this->photos ), $found, 'The check has to reach the stored files.' );
+	}
+
+	/**
 	 * Every GET route WordPress's REST API serves, with its parts filled in wherever the route takes
 	 * them: each seeded record, the owner, and creel's types, blocks and layouts.
 	 *
 	 * @return string[] The routes to request.
 	 */
 	private function rest_routes_filled_in(): array {
-		$values = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), $this->list_page, $this->owner ) );
+		$values = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...array_values( $this->photos ), $this->list_page, $this->owner ) );
 		foreach ( $this->seeded_catches() as $catch_id ) {
 			$values[] = get_post_field( 'post_name', $catch_id );
 			foreach ( wp_get_object_terms( $catch_id, Catches::SPECIES ) as $species ) {

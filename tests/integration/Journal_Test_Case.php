@@ -27,6 +27,14 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Removes the files the test uploaded, so the next starts with an empty uploads folder.
+	 */
+	public function tear_down(): void {
+		$this->remove_added_uploads();
+		parent::tear_down();
+	}
+
+	/**
 	 * Signs in as a new user with the given role.
 	 *
 	 * @param string $role A role, such as editor.
@@ -53,6 +61,95 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		}
 
 		return rest_do_request( $request );
+	}
+
+	/**
+	 * Uploads a file through creel's uploads routes as the signed-in user, as creel's uploader
+	 * does: it starts the upload, then sends the file in pieces.
+	 *
+	 * @param string               $bytes  The file.
+	 * @param string               $name   Its name.
+	 * @param array<string, mixed> $target What it joins: array( 'record' => a catch's ID ) or
+	 *                                     array( 'new_catch' => true ).
+	 * @param int                  $piece  How many bytes to send at a time, or 0 for all at once.
+	 * @return WP_REST_Response The answer to the last request: the start's, if it was refused, or
+	 *                          else the last piece's.
+	 */
+	protected function upload_file( string $bytes, string $name, array $target, int $piece = 0 ): WP_REST_Response {
+		$started = $this->start_upload( $bytes, $name, $target );
+		if ( $started->is_error() ) {
+			return $started;
+		}
+
+		$upload = $started->get_data()['upload'];
+		$length = strlen( $bytes );
+		$piece  = $piece > 0 ? $piece : max( 1, $length );
+		for ( $offset = 0; $offset < $length; $offset += $piece ) {
+			$sent = $this->send_piece( $upload, $offset, substr( $bytes, $offset, $piece ) );
+			if ( $sent->is_error() ) {
+				return $sent;
+			}
+		}
+
+		return $sent;
+	}
+
+	/**
+	 * Starts an upload through creel's uploads routes as the signed-in user.
+	 *
+	 * @param string               $bytes  The file, whose size is given.
+	 * @param string               $name   Its name.
+	 * @param array<string, mixed> $target What it joins, as upload_file() takes it.
+	 * @param array<string, mixed> $more   More of what the uploader sends, such as modified.
+	 */
+	protected function start_upload( string $bytes, string $name, array $target, array $more = array() ): WP_REST_Response {
+		return $this->rest(
+			'POST',
+			'/creel/v1/uploads',
+			array(
+				'name' => $name,
+				'size' => strlen( $bytes ),
+				'type' => wp_check_filetype( $name )['type'] ? wp_check_filetype( $name )['type'] : 'application/octet-stream',
+			) + $more + $target
+		);
+	}
+
+	/**
+	 * Sends one piece of an upload through creel's uploads routes as the signed-in user.
+	 *
+	 * @param string $upload The upload's ID.
+	 * @param int    $offset Where the piece starts in the file.
+	 * @param string $bytes  The piece.
+	 */
+	protected function send_piece( string $upload, int $offset, string $bytes ): WP_REST_Response {
+		$request = new WP_REST_Request( 'PUT', '/creel/v1/uploads/' . $upload );
+		$request->set_query_params( array( 'offset' => $offset ) );
+		$request->set_header( 'Content-Type', 'application/octet-stream' );
+		$request->set_body( $bytes );
+
+		return rest_do_request( $request );
+	}
+
+	/**
+	 * A photo as the owner's phone takes it: when, where and which image, with a camera and a
+	 * comment. The position is made up, out at sea.
+	 *
+	 * @param string $taken     When it was taken, as EXIF writes it.
+	 * @param float  $latitude  Where, or 0.0 with $longitude for a photo with no position.
+	 * @param float  $longitude Where.
+	 * @param string $image_id  The camera's ID for it.
+	 */
+	protected function catch_photo( string $taken = '2026:06:14 06:32:10', float $latitude = 12.3456, float $longitude = -45.6789, string $image_id = 'C0FFEE00C0FFEE00C0FFEE00C0FFEE00' ): string {
+		$photo = Sample_Image::jpeg( 400, 200 )
+			->taken( $taken, '47', '-05:00' )
+			->with_image_id( $image_id )
+			->by_camera( 'Made-up Camera Co' )
+			->with_comment( 'Made-up comment' );
+		if ( 0.0 !== $latitude || 0.0 !== $longitude ) {
+			$photo = $photo->at( $latitude, $longitude );
+		}
+
+		return $photo->bytes();
 	}
 
 	/**
@@ -255,6 +352,8 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @return string The boxes' HTML.
 	 */
 	protected function catch_edit_screen_boxes( int $catch_id ): string {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 		set_current_screen( Catches::POST_TYPE );
 		$post            = get_post( $catch_id );
 		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The edit screen sets it too.

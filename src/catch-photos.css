@@ -1,0 +1,107 @@
+/**
+ * The Photos & videos box on a catch's edit screen.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.creel-photos-tiles {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 12px;
+	padding: 0;
+	list-style: none;
+}
+
+.creel-photo {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	width: 150px;
+	margin: 0;
+	padding: 4px;
+	border: 1px solid #dcdcde;
+	background: #fff;
+}
+
+.creel-photo img {
+	display: block;
+	width: 100%;
+	height: auto;
+	aspect-ratio: 1;
+	object-fit: cover;
+	background: #f0f0f1;
+}
+
+.creel-photo-cover {
+	position: absolute;
+	top: 8px;
+	left: 8px;
+	padding: 0 6px;
+	border-radius: 2px;
+	background: #1d2327;
+	color: #fff;
+	font-size: 12px;
+	line-height: 1.8;
+}
+
+.creel-photo-buttons {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.creel-photo-move {
+	cursor: grab;
+	touch-action: none;
+}
+
+.creel-photo.is-dragging {
+	opacity: 0.6;
+	outline: 2px dashed #2271b1;
+}
+
+.creel-photo.is-dragging .creel-photo-move {
+	cursor: grabbing;
+}
+
+.creel-photos-drop {
+	padding: 12px;
+	border: 2px dashed #c3c4c7;
+	text-align: center;
+}
+
+.creel-photos-drop.is-over {
+	border-color: #2271b1;
+	background: #f0f6fc;
+}
+
+#creel-photos-pick:focus-visible + label {
+	box-shadow: 0 0 0 2px #2271b1;
+}
+
+.creel-photos-uploads {
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.creel-photos-upload {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	padding: 4px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.creel-photos-upload progress {
+	flex: 1 1 120px;
+}
+
+.creel-photos-upload[data-state="refused"] .creel-photos-upload-state,
+.creel-photos-upload[data-state="failed"] .creel-photos-upload-state {
+	color: #d63638;
+}

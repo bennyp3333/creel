@@ -15,14 +15,6 @@ use Creel\Media_Pipeline;
  */
 final class Image_Upload_Test extends Journal_Test_Case {
 
-	/**
-	 * Removes the files the test uploaded.
-	 */
-	public function tear_down(): void {
-		$this->remove_added_uploads();
-		parent::tear_down();
-	}
-
 	public function test_a_photo_uploaded_to_the_media_library_is_stored_without_its_metadata(): void {
 		$this->sign_in_as( 'editor' );
 

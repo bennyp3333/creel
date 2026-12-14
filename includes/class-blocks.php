@@ -21,7 +21,7 @@ final class Blocks {
 	/**
 	 * The folders of creel's blocks, in blocks/.
 	 */
-	private const BLOCKS = array( 'catch-facts', 'notes', 'map' );
+	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map' );
 
 	/**
 	 * Whether the request being answered is an editor's preview of one of creel's blocks.

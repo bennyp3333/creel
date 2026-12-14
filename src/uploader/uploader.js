@@ -1,0 +1,366 @@
+/**
+ * creel's uploader: sends files to creel's uploads routes in pieces, one file at a time. Before
+ * sending a file it asks the server whether creel already has it, and skips it if so; and whether
+ * an unfinished upload of it can resume, and from where. A failed piece is tried again by itself,
+ * pausing longer each time, from the last piece the server holds; after that the file waits for
+ * Retry.
+ *
+ * It knows nothing of the page or of HTTP: it's given the server as four calls (see the server
+ * option), so it's tested against a fake one.
+ *
+ * License: GPL-2.0-or-later
+ */
+import { readFactsOfFile } from './file-facts';
+
+/**
+ * The size of the pieces the server takes, used when resuming an upload started on an earlier
+ * visit. A new upload is told its size by the server.
+ */
+export const PIECE_SIZE = 16 * 1024 * 1024;
+
+/**
+ * Whether a file is on its way: waiting its turn, being checked or being sent. A file is otherwise
+ * done, skipped as creel already has it, refused by the server, failed after its tries (it can be
+ * retried) or cancelled.
+ *
+ * @param {Object} item The file's item.
+ * @return {boolean} Whether it's on its way; leaving the page would stop it.
+ */
+export const isUnderway = ( item ) =>
+	[ 'waiting', 'checking', 'uploading' ].includes( item.state );
+
+/**
+ * Whether a file can be cancelled: it's on its way, or it failed and waits for Retry.
+ *
+ * @param {Object} item The file's item.
+ * @return {boolean} Whether it can be cancelled.
+ */
+export const mayCancel = ( item ) =>
+	isUnderway( item ) || 'failed' === item.state;
+
+/**
+ * Pauses before a try: 2, 4, then 8 seconds.
+ *
+ * @param {number} attempt The try being paused for: 1 for the first one again.
+ * @return {Promise<void>} Resolves when it's time.
+ */
+const pause = ( attempt ) =>
+	new Promise( ( resolve ) => setTimeout( resolve, 1000 * 2 ** attempt ) );
+
+/**
+ * Makes an uploader.
+ *
+ * Errors the server's calls throw are objects with the HTTP status (0 when there was no answer),
+ * the error's code and message, and, for a piece sent past what the server holds, how much it holds
+ * (received).
+ *
+ * @param {Object}                             options
+ * @param {Object}                             options.server      The uploads routes:
+ *                                                                 check( target, files ) answers { files: [ { existing, fills_position, resume } ] };
+ *                                                                 start( target, { name, size, type, modified } ) answers { upload, received, piece_size };
+ *                                                                 send( upload, offset, piece, { signal } ) answers { upload, received, size, added? };
+ *                                                                 cancel( upload ) gives up an unfinished upload.
+ * @param {Object}                             options.target      What files join: { record } for a catch, or
+ *                                                                 { new_catch: true } for a new draft catch for each.
+ * @param {(file: File) => Promise<Object>}    [options.readFacts] Reads a file's facts:
+ *                                                                 { capture_moment, image_id, has_position }.
+ * @param {number}                             [options.retries]   How many times a file is tried again by itself.
+ * @param {(attempt: number) => Promise<void>} [options.wait]      Pauses before a try.
+ * @param {(item: Object) => void}             [options.onChange]  Called with a file's item whenever it changes.
+ * @return {Object} The uploader: add( files ), retry( item ), cancel( item ), idle() and its items.
+ */
+export function createUploader( {
+	server,
+	target,
+	readFacts = readFactsOfFile,
+	retries = 3,
+	wait = pause,
+	onChange = () => {},
+} ) {
+	const items = [];
+	let running = null;
+
+	/**
+	 * Tells that an item changed.
+	 *
+	 * @param {Object} item The item.
+	 */
+	const changed = ( item ) => onChange( item );
+
+	/**
+	 * Sends the waiting files, one at a time, until none is left.
+	 */
+	const work = () => {
+		running ??= ( async () => {
+			let item;
+			while (
+				( item = items.find( ( each ) => 'waiting' === each.state ) )
+			) {
+				await send( item );
+			}
+			running = null;
+		} )();
+	};
+
+	/**
+	 * Sends a file, trying again by itself when it fails along the way.
+	 *
+	 * @param {Object} item The file's item.
+	 */
+	const send = async ( item ) => {
+		for ( let attempt = 0; ; attempt++ ) {
+			if ( attempt > 0 ) {
+				item.retrying = attempt;
+				changed( item );
+				await wait( attempt );
+				if ( 'cancelled' === item.state ) {
+					return;
+				}
+			}
+
+			try {
+				await tryToSend( item );
+				item.retrying = 0;
+				item.message = '';
+
+				return;
+			} catch ( error ) {
+				if ( 'cancelled' === item.state ) {
+					return;
+				}
+				item.message = error?.message ?? '';
+				if ( ! mayTryAgain( error ) || attempt >= retries ) {
+					item.retrying = 0;
+				}
+				if ( ! mayTryAgain( error ) ) {
+					item.state = 'refused';
+					changed( item );
+
+					return;
+				}
+				if ( attempt >= retries ) {
+					item.state = 'failed';
+					changed( item );
+
+					return;
+				}
+			}
+		}
+	};
+
+	/**
+	 * Checks a file with the server, then sends what the server doesn't hold of it yet.
+	 *
+	 * @param {Object} item The file's item.
+	 */
+	const tryToSend = async ( item ) => {
+		item.state = 'checking';
+		changed( item );
+		item.facts ??= await factsOf( item.file );
+		const description = {
+			name: item.name,
+			size: item.size,
+			modified: item.file.lastModified,
+		};
+		const [ answer ] = (
+			await server.check( item.target, [
+				{ ...description, ...item.facts },
+			] )
+		).files;
+		if ( 'cancelled' === item.state ) {
+			return;
+		}
+
+		const existing = answer.existing;
+		if (
+			existing &&
+			( item.target.new_catch || existing.record === item.target.record )
+		) {
+			if ( ! answer.fills_position ) {
+				item.existing = existing;
+				item.state = 'skipped';
+				changed( item );
+
+				return;
+			}
+			// A copy that says where it was taken still fills its catch's empty position.
+			item.target = { record: existing.record };
+		}
+
+		if ( answer.resume ) {
+			item.upload = answer.resume.upload;
+			item.received = answer.resume.received;
+		} else {
+			const started = await server.start( item.target, {
+				...description,
+				type: item.file.type,
+			} );
+			if ( 'cancelled' === item.state ) {
+				server.cancel( started.upload ).catch( () => {} );
+
+				return;
+			}
+			item.upload = started.upload;
+			item.received = started.received;
+			item.pieceSize = started.piece_size ?? item.pieceSize;
+		}
+		item.state = 'uploading';
+		changed( item );
+
+		while ( 'uploading' === item.state ) {
+			item.controller = new AbortController();
+			let answered;
+			try {
+				answered = await server.send(
+					item.upload,
+					item.received,
+					item.file.slice(
+						item.received,
+						item.received + item.pieceSize
+					),
+					{ signal: item.controller.signal }
+				);
+			} catch ( error ) {
+				if (
+					409 === error?.status &&
+					Number.isInteger( error.received )
+				) {
+					// The server holds another amount: carry on from where its copy ends.
+					item.received = error.received;
+					continue;
+				}
+				throw error;
+			}
+			if ( 'cancelled' === item.state ) {
+				return;
+			}
+
+			item.received = answered.received;
+			if ( answered.added ) {
+				item.added = answered.added;
+				item.upload = null;
+				item.state = 'done';
+			}
+			changed( item );
+		}
+	};
+
+	/**
+	 * Reads a file's facts, or none if they can't be read.
+	 *
+	 * @param {File} file The file.
+	 * @return {Promise<Object>} Its facts.
+	 */
+	const factsOf = async ( file ) => {
+		let facts = {};
+		try {
+			facts = ( await readFacts( file ) ) ?? {};
+		} catch {
+			// A file whose facts can't be read is still sent; the server reads it again.
+		}
+
+		return {
+			capture_moment: facts.capture_moment ?? '',
+			image_id: facts.image_id ?? '',
+			has_position: Boolean( facts.has_position ),
+		};
+	};
+
+	return {
+		items,
+
+		/**
+		 * Adds files to send, after those already waiting.
+		 *
+		 * @param {Iterable<File>} files The files.
+		 * @return {Object[]} Their items: file, name, size, state, received (bytes the server holds),
+		 *     message (why it was refused or failed, or why it's being tried again), retrying (the
+		 *     try it's pausing for, or 0), existing (the copy creel already has, for a
+		 *     skipped file) and added (what the server added: attachment, record, duplicate, filled).
+		 */
+		add( files ) {
+			const added = Array.from( files, ( file ) => ( {
+				file,
+				name: file.name,
+				size: file.size,
+				state: 'waiting',
+				received: 0,
+				message: '',
+				retrying: 0,
+				existing: null,
+				added: null,
+				target: { ...target },
+				upload: null,
+				pieceSize: PIECE_SIZE,
+			} ) );
+			items.push( ...added );
+			added.forEach( changed );
+			work();
+
+			return added;
+		},
+
+		/**
+		 * Tries a failed file again, from the last piece the server holds.
+		 *
+		 * @param {Object} item The file's item.
+		 */
+		retry( item ) {
+			if ( 'failed' !== item.state ) {
+				return;
+			}
+			item.state = 'waiting';
+			item.message = '';
+			changed( item );
+			work();
+		},
+
+		/**
+		 * Cancels a file that's waiting, being sent or failed, and gives up what the server holds of it.
+		 *
+		 * @param {Object} item The file's item.
+		 */
+		cancel( item ) {
+			if ( ! mayCancel( item ) ) {
+				return;
+			}
+			item.state = 'cancelled';
+			item.controller?.abort();
+			if ( item.upload ) {
+				server.cancel( item.upload ).catch( () => {} );
+				item.upload = null;
+			}
+			changed( item );
+		},
+
+		/**
+		 * Waits until no file is being sent or waiting.
+		 *
+		 * @return {Promise<void>} Resolves once the uploader is idle.
+		 */
+		async idle() {
+			while ( running ) {
+				await running;
+			}
+		},
+	};
+}
+
+/**
+ * Whether a failure may pass if the file is tried again: no answer, a timeout, too many requests,
+ * a server error, or an upload the server no longer holds, which starts again.
+ *
+ * @param {Object} error What the server's call threw.
+ * @return {boolean} Whether to try again.
+ */
+function mayTryAgain( error ) {
+	const status = Number.isInteger( error?.status ) ? error.status : 0;
+
+	return (
+		0 === status ||
+		408 === status ||
+		429 === status ||
+		status >= 500 ||
+		'creel_no_such_upload' === error?.code
+	);
+}

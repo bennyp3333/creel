@@ -205,8 +205,10 @@ jobs:
             echo "::error::Everything in creel.zip must sit in its creel/ folder."; exit 1
           fi
           for required in creel/creel.php creel/readme.txt creel/LICENSE creel/languages/creel.pot \
-            creel/build/catch-map.asset.php creel/build/catch-position.asset.php creel/build/licenses/leaflet.txt \
+            creel/build/catch-map.asset.php creel/build/catch-position.asset.php creel/build/catch-photos.asset.php \
+            creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/map/render.php \
+            creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \
             creel/templates/single-creel_catch.html; do
             grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
           done

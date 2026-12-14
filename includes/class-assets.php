@@ -27,18 +27,25 @@ final class Assets {
 	public const CATCH_POSITION = 'creel-catch-position';
 
 	/**
+	 * The Photos & videos box on a catch's edit screen: creel's uploader, and the photos to order
+	 * and remove.
+	 */
+	public const CATCH_PHOTOS = 'creel-catch-photos';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
 		self::CATCH_MAP      => 'catch-map',
 		self::CATCH_POSITION => 'catch-position',
+		self::CATCH_PHOTOS   => 'catch-photos',
 	);
 
 	/**
 	 * Registers creel's scripts and styles. Hooked to init.
 	 *
 	 * Without build/ (a git clone that isn't built, which wp-admin warns about) they're registered
-	 * all the same, so the pages that load them still work; only the maps are missing.
+	 * all the same, so the pages that load them still work; only the maps and the uploader are missing.
 	 */
 	public static function register(): void {
 		$build = plugin_dir_path( __DIR__ ) . 'build/';

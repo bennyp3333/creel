@@ -197,6 +197,48 @@ final class Media_Pipeline {
 	}
 
 	/**
+	 * The files creel already has that are the same photo as another: taken at the same moment (to
+	 * the hundredth of a second), with the same camera ID, or with identical contents. A file that
+	 * says none of these matches nothing.
+	 *
+	 * @param string $capture_moment When it was taken, as File_Facts holds it, or '' if not known.
+	 * @param string $image_id       The camera's ID for it, or ''.
+	 * @param string $content_hash   The hash of its contents, as File_Facts holds it, or ''.
+	 * @return int[] The files' attachment IDs, oldest first.
+	 */
+	public static function copies( string $capture_moment, string $image_id, string $content_hash ): array {
+		$matches = array( 'relation' => 'OR' );
+		$facts   = array(
+			'capture_moment' => $capture_moment,
+			'image_id'       => $image_id,
+			'content_hash'   => $content_hash,
+		);
+		foreach ( array_filter( $facts, 'strlen' ) as $fact => $value ) {
+			$matches[] = array(
+				'key'   => self::META_KEYS[ $fact ],
+				'value' => $value,
+			);
+		}
+		if ( count( $matches ) < 2 ) {
+			return array();
+		}
+
+		return get_posts(
+			array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit',
+				'posts_per_page' => -1,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Run once per file uploaded or checked.
+				'meta_query'     => $matches,
+			)
+		);
+	}
+
+	/**
 	 * Why creel refuses an image, if it does.
 	 *
 	 * @param Image_File|null $image The image, or null for a file that isn't one.

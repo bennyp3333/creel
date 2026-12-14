@@ -107,11 +107,73 @@ final class Catch_Edit_Screen {
 	 * Adds creel's boxes to a catch's edit screen. Hooked to add_meta_boxes_creel_catch.
 	 */
 	public static function add_meta_boxes(): void {
+		// First, as a photo's time and position fill in the When and Where boxes.
+		add_meta_box( 'creel-catch-photos', __( 'Photos & videos', 'creel' ), array( self::class, 'render_photos_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-when', __( 'When', 'creel' ), array( self::class, 'render_when_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-details', __( 'Details', 'creel' ), array( self::class, 'render_details_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-where', __( 'Where', 'creel' ), array( self::class, 'render_where_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-notes', __( 'Notes', 'creel' ), array( self::class, 'render_notes_box' ), Catches::POST_TYPE, 'normal' );
 		add_meta_box( 'creel-catch-private-note', __( 'Private note', 'creel' ), array( self::class, 'render_private_note_box' ), Catches::POST_TYPE, 'normal' );
+	}
+
+	/**
+	 * Prints the Photos & videos box: the catch's photos in order, the first labelled as its cover,
+	 * and where to add more. Its script uploads files through creel's uploader, and saves a new
+	 * order or a removal as it's made, not with the form.
+	 *
+	 * @param \WP_Post $post The catch.
+	 */
+	public static function render_photos_box( \WP_Post $post ): void {
+		$media = Catches::get( $post->ID )->media;
+		?>
+		<div class="creel-photos" data-catch="<?php echo esc_attr( (string) $post->ID ); ?>" data-uploads="<?php echo esc_url( rest_url( Upload_Routes::NAMESPACE . '/uploads' ) ); ?>">
+			<p class="hide-if-js"><?php esc_html_e( 'Adding, ordering and removing photos needs JavaScript.', 'creel' ); ?></p>
+			<p id="creel-photos-help" class="description hide-if-no-js"><?php esc_html_e( 'The first photo is the catch\'s cover. Drag photos by their Move button to reorder them, or use the arrow keys on it.', 'creel' ); ?></p>
+			<ul class="creel-photos-tiles" aria-label="<?php esc_attr_e( 'The catch\'s photos, in order', 'creel' ); ?>">
+				<?php foreach ( $media as $index => $attachment_id ) : ?>
+					<li class="creel-photo" data-attachment="<?php echo esc_attr( (string) $attachment_id ); ?>">
+						<?php echo wp_get_attachment_image( $attachment_id, 'thumbnail', false, array( 'alt' => get_the_title( $attachment_id ) ) ); ?>
+						<?php if ( 0 === $index ) : ?>
+							<span class="creel-photo-cover"><?php esc_html_e( 'Cover', 'creel' ); ?></span>
+						<?php endif; ?>
+						<?php self::render_photo_buttons( $index + 1, count( $media ) ); ?>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+			<template class="creel-photo-buttons-template"><?php self::render_photo_buttons( 0, 0 ); ?></template>
+			<?php if ( current_user_can( 'upload_files' ) ) : ?>
+				<div class="creel-photos-drop hide-if-no-js">
+					<p>
+						<?php esc_html_e( 'Drop photos here, or', 'creel' ); ?>
+						<input type="file" id="creel-photos-pick" class="screen-reader-text" accept="image/jpeg,image/png,image/gif,image/webp" multiple>
+						<label class="button" for="creel-photos-pick"><?php esc_html_e( 'Choose photos', 'creel' ); ?></label>
+					</p>
+					<p class="description"><?php esc_html_e( 'JPEG, PNG, GIF or WebP. A photo that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' ); ?></p>
+				</div>
+				<ul class="creel-photos-uploads" aria-label="<?php esc_attr_e( 'Uploads', 'creel' ); ?>"></ul>
+			<?php endif; ?>
+			<p class="creel-photos-status screen-reader-text" role="status"></p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Prints a photo's Move and Remove buttons.
+	 *
+	 * @param int $number Its place in the order, from 1, or 0 for the script's copy.
+	 * @param int $count  How many photos the catch has.
+	 */
+	private static function render_photo_buttons( int $number, int $count ): void {
+		/* translators: 1: a photo's place in the catch's order, such as 2. 2: how many photos the catch has. */
+		$photo = sprintf( __( 'photo %1$d of %2$d', 'creel' ), $number, $count );
+		?>
+		<span class="creel-photo-buttons hide-if-no-js">
+			<?php /* translators: %s: which photo, such as "photo 2 of 3". */ ?>
+			<button type="button" class="button button-small creel-photo-move" aria-label="<?php echo esc_attr( sprintf( __( 'Move %s', 'creel' ), $photo ) ); ?>" aria-describedby="creel-photos-help"><?php esc_html_e( 'Move', 'creel' ); ?></button>
+			<?php /* translators: %s: which photo, such as "photo 2 of 3". */ ?>
+			<button type="button" class="button-link button-link-delete creel-photo-remove" aria-label="<?php echo esc_attr( sprintf( __( 'Remove %s', 'creel' ), $photo ) ); ?>"><?php esc_html_e( 'Remove', 'creel' ); ?></button>
+		</span>
+		<?php
 	}
 
 	/**
@@ -268,20 +330,24 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Loads the Where box's map on a catch's edit screen, for those who may see exact positions.
-	 * Hooked to admin_enqueue_scripts.
+	 * Loads the Photos & videos box's script on a catch's edit screen, and the Where box's map for
+	 * those who may see exact positions. Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The wp-admin screen being loaded, such as post.php.
 	 */
 	public static function enqueue_scripts( string $hook_suffix ): void {
 		$screen = get_current_screen();
-		if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) || ! $screen || Catches::POST_TYPE !== $screen->post_type
-			|| ! current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
+		if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) || ! $screen || Catches::POST_TYPE !== $screen->post_type ) {
 			return;
 		}
 
-		wp_enqueue_script( Assets::CATCH_POSITION );
-		wp_enqueue_style( Assets::CATCH_POSITION );
+		wp_enqueue_script( Assets::CATCH_PHOTOS );
+		wp_enqueue_style( Assets::CATCH_PHOTOS );
+
+		if ( current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
+			wp_enqueue_script( Assets::CATCH_POSITION );
+			wp_enqueue_style( Assets::CATCH_POSITION );
+		}
 	}
 
 	/**

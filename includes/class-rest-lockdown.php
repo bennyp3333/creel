@@ -106,6 +106,59 @@ final class Rest_Lockdown {
 	}
 
 	/**
+	 * Leaves the files of creel's records, such as catches' photos, out of WordPress's media route,
+	 * for everyone: they're seen on their records' pages, and edited on their records' screens.
+	 * Hooked to rest_attachment_query.
+	 *
+	 * @param array<string, mixed> $query_args The media route's query.
+	 * @return array<string, mixed> The query.
+	 */
+	public static function leave_out_of_media_list( array $query_args ): array {
+		$records = get_posts(
+			array(
+				'post_type'      => array_values( array_filter( get_post_types(), static fn( string $type ): bool => self::is_creel_type( $type ) ) ),
+				'post_status'    => array_values( get_post_stati() ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		if ( $records ) {
+			$query_args['post_parent__not_in'] = array( ...(array) ( $query_args['post_parent__not_in'] ?? array() ), ...$records );
+		}
+
+		return $query_args;
+	}
+
+	/**
+	 * Lets only the editors of a creel record read its files through WordPress's media route,
+	 * where WordPress would let anyone read the files of a published record. Hooked to
+	 * rest_request_before_callbacks.
+	 *
+	 * @param mixed            $response The response so far, passed through.
+	 * @param array            $handler  The route's handler.
+	 * @param \WP_REST_Request $request  The request.
+	 * @return mixed The response, or why the request is refused.
+	 */
+	public static function refuse_media_to_non_editors( mixed $response, array $handler, \WP_REST_Request $request ): mixed {
+		$callback = $handler['callback'] ?? null;
+		if ( is_wp_error( $response ) || ! is_array( $callback ) || ! $callback[0] instanceof \WP_REST_Attachments_Controller || 'get_item' !== $callback[1] ) {
+			return $response;
+		}
+
+		$record = get_post_type( (int) wp_get_post_parent_id( (int) $request['id'] ) );
+		if ( ! $record || ! self::is_creel_type( $record ) || Permissions::is_editor_of( $record ) ) {
+			return $response;
+		}
+
+		return new \WP_Error(
+			'rest_forbidden',
+			__( 'Only the journal\'s editors can see this.', 'creel' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
+	}
+
+	/**
 	 * The post types or taxonomies the signed-in user may search: all but those of creel's they
 	 * aren't an editor of.
 	 *

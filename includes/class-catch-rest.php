@@ -105,6 +105,11 @@ final class Catch_Rest {
 				'type'        => 'string',
 				'enum'        => array( ...Catches::OWN_PRIVACY_LEVELS, '' ),
 			),
+			'media'            => array(
+				'description' => __( 'The catch\'s photos, as attachment IDs, in order: the first photo is its cover. Send them in a new order to reorder them. Photos are added through creel\'s uploads route and removed by deleting them.', 'creel' ),
+				'type'        => 'array',
+				'items'       => array( 'type' => 'integer' ),
+			),
 			'private_note'     => array(
 				'description' => __( 'The angler\'s private note, never shown on the site. Only in the edit context.', 'creel' ),
 				'type'        => 'string',

@@ -25,6 +25,8 @@ final class Plugin {
 		add_filter( 'rest_post_search_query', array( Rest_Lockdown::class, 'leave_out_of_post_search' ) );
 		add_filter( 'rest_term_search_query', array( Rest_Lockdown::class, 'leave_out_of_term_search' ) );
 		add_filter( 'rest_queried_resource_route', array( Rest_Lockdown::class, 'leave_out_of_head_links' ) );
+		add_filter( 'rest_attachment_query', array( Rest_Lockdown::class, 'leave_out_of_media_list' ) );
+		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'refuse_media_to_non_editors' ), 10, 3 );
 
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
@@ -34,6 +36,9 @@ final class Plugin {
 		add_filter( 'rest_pre_insert_' . Catches::POST_TYPE, array( Catch_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( 'set_object_terms', array( Catches::class, 'keep_one_species' ), 10, 4 );
 		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
+		add_action( 'delete_attachment', array( Catches::class, 'let_go_of_file' ) );
+		add_action( 'before_delete_post', array( Catches::class, 'delete_files' ) );
+		add_filter( 'get_post_status', array( Catches::class, 'status_of_file' ), 10, 2 );
 
 		// The catch edit screen.
 		add_filter( 'use_block_editor_for_post_type', array( Catch_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
@@ -59,6 +64,10 @@ final class Plugin {
 		add_filter( 'pre_move_uploaded_file', array( Media_Pipeline::class, 'strip_upload' ), 0, 3 );
 		add_filter( 'wp_upload_bits', array( Media_Pipeline::class, 'check_bits' ) );
 		add_action( 'add_attachment', array( Media_Pipeline::class, 'record_facts' ) );
+
+		// creel's uploader: files sent in pieces onto their catch.
+		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );
+		add_action( Uploads::CLEAN_UP, array( Uploads::class, 'clean_up' ) );
 
 		// Scripts and styles, built from src/.
 		add_action( 'init', array( Assets::class, 'register' ) );

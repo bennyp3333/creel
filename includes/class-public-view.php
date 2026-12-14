@@ -66,6 +66,7 @@ final class Public_View {
 			privacy_level: $level,
 			cell: $cell,
 			position: $position,
+			media: $fields->media,
 		);
 	}
 

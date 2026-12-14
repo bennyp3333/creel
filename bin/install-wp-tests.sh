@@ -157,10 +157,12 @@ sed_escape() {
 }
 
 write_config() {
-	# PHP on Windows needs C:/... rather than Git Bash's /c/... paths.
+	# PHP on Windows needs C:\... rather than Git Bash's /c/... paths. It's written with backslashes,
+	# as on a real Windows site: WordPress takes C:/... for a relative path in places, such as when
+	# it deletes an image's smaller sizes.
 	local core_dir=$WP_CORE_DIR
 	if command -v cygpath > /dev/null; then
-		core_dir=$(cygpath -m "$WP_CORE_DIR")
+		core_dir=$(cygpath -w "$WP_CORE_DIR")
 	fi
 
 	sed \

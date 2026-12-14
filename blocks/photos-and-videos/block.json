@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "creel/photos-and-videos",
+	"title": "Photos & videos",
+	"category": "widgets",
+	"description": "The photos of the catch shown on the page, in the angler's order. The first is its cover.",
+	"keywords": [ "fishing", "catch", "photos", "gallery" ],
+	"textdomain": "creel",
+	"usesContext": [ "postId", "postType" ],
+	"supports": {
+		"autoRegister": true,
+		"html": false,
+		"spacing": {
+			"margin": true,
+			"padding": true,
+			"blockGap": true
+		}
+	},
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

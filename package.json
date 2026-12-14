@@ -20,7 +20,9 @@
 		"url": "https://github.com/bennyp3333/creel/issues"
 	},
 	"dependencies": {
+		"@wordpress/api-fetch": "8.3.0",
 		"@wordpress/i18n": "7.3.0",
+		"exifreader": "4.58.0",
 		"leaflet": "1.9.4"
 	},
 	"devDependencies": {
@@ -30,8 +32,8 @@
 		"vitest": "^5.1.2"
 	},
 	"scripts": {
-		"build": "wp-scripts build src/catch-map.js src/catch-position.js",
-		"start": "wp-scripts start src/catch-map.js src/catch-position.js",
+		"build": "wp-scripts build src/catch-map.js src/catch-position.js src/catch-photos.js",
+		"start": "wp-scripts start src/catch-map.js src/catch-position.js src/catch-photos.js",
 		"lint": "npm run lint:js && npm run lint:css && npm run lint:pkg-json",
 		"lint:js": "wp-scripts lint-js",
 		"lint:css": "wp-scripts lint-style --allow-empty-input",
