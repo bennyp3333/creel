@@ -336,7 +336,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #40, metadata stripped from every image upload (pushed, CI green, closed).
 - Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block, with Ctrl + scroll and two-finger map gestures added after the owner tried it (pushed, CI green, closed).
 - Done (2026-12-13): #42, the REST lockdown and the leak check (pushed, CI green on every set-up including WordPress nightly, closed). Follow-up: #78.
-- Done (2026-12-13): #43, catch photos with creel's uploader (committed to `main`). Sessions as an upload target aren't built: #48 (sessions) should add them to `Upload_Routes::target()` and the check.
+- Done (2026-12-13): #43, catch photos with creel's uploader (pushed, CI green on every set-up after a fix for PHP 8.2 and the newest PHP, closed). Sessions as an upload target aren't built; a comment on #48 lists what to add.
 - Next: `/implement 44`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
@@ -345,6 +345,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Tooling: the `gh` CLI, the mattpocock-skills Claude Code plugin, Node 24 with `@wordpress/scripts` 37 (build, lint, licence check) and `copy-webpack-plugin` (licences into build/) and Vitest 5 with Vite 8 (JavaScript tests), PHP and Composer on the PC (PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, since WordPress's test library still targets PHPUnit 9; WPCS 3.4; PHPCompatibilityWP 2.1), WP-CLI's `i18n make-pot`, ShellCheck, `WordPress/plugin-check-action` and, later, Playwright in GitHub Actions.
 
 ## Gotchas
+- **A commit message starting "Fix #N" (or "Fixes", "Closes", "Resolves") closes issue N when pushed to `main`**, even before CI finishes (it closed #43). Name a ticket as "(#N)" instead, and close it by hand once CI is green.
 - **Two `gh` accounts.** `bennyp3333` (the repo owner) and `benjamin-subtropic` are both logged in. Only one is active at a time, and gh doesn't switch between them on its own. Before working on issues, run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" or permission error usually means the wrong account is active.
 - **The release zip's required files are listed in CI** ("Check the zip's contents" in `ci.yml`). Renaming or removing a script entry or block file means updating that list.
 - **Plugin Check's page checks are switched off in CI** (`enqueued_scripts_size`, `enqueued_styles_size`, `enqueued_scripts_scope`, `enqueued_styles_scope`, `non_blocking_scripts`). They load a published post of each public post type, and Plugin Check's demo catch has no species or date, so creel keeps it a draft. creel ships front-end scripts and styles since #41 (the catch page's map, loaded only where it draws), so it's now due: run Plugin Check without the action (wp-env, publish a catch with `wp eval`, then `wp plugin check`) so those checks cover catch pages again. Not yet done.
