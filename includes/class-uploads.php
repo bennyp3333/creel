@@ -455,6 +455,9 @@ final class Uploads {
 		flock( $file, LOCK_UN );
 		fclose( $file );
 		// phpcs:enable WordPress.WP.AlternativeFunctions
+		// PHP keeps the size it last read, and writing doesn't change it: WordPress would take a file
+		// sent in one piece for the empty one received() saw before it was written (as PHP 8.2 does).
+		clearstatcache( true, self::part( $upload ) );
 
 		return $written;
 	}

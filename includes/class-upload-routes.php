@@ -22,14 +22,14 @@ final class Upload_Routes {
 	/**
 	 * The routes' namespace.
 	 */
-	public const NAMESPACE = 'creel/v1';
+	public const REST_NAMESPACE = 'creel/v1';
 
 	/**
 	 * Registers the routes. Hooked to rest_api_init.
 	 */
 	public static function register(): void {
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/uploads',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -73,7 +73,7 @@ final class Upload_Routes {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/uploads/check',
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -128,7 +128,7 @@ final class Upload_Routes {
 		);
 
 		register_rest_route(
-			self::NAMESPACE,
+			self::REST_NAMESPACE,
 			'/uploads/(?P<upload>[0-9a-f]{32})',
 			array(
 				array(

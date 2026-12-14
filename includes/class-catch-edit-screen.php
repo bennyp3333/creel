@@ -126,7 +126,7 @@ final class Catch_Edit_Screen {
 	public static function render_photos_box( \WP_Post $post ): void {
 		$media = Catches::get( $post->ID )->media;
 		?>
-		<div class="creel-photos" data-catch="<?php echo esc_attr( (string) $post->ID ); ?>" data-uploads="<?php echo esc_url( rest_url( Upload_Routes::NAMESPACE . '/uploads' ) ); ?>">
+		<div class="creel-photos" data-catch="<?php echo esc_attr( (string) $post->ID ); ?>" data-uploads="<?php echo esc_url( rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ) ); ?>">
 			<p class="hide-if-js"><?php esc_html_e( 'Adding, ordering and removing photos needs JavaScript.', 'creel' ); ?></p>
 			<p id="creel-photos-help" class="description hide-if-no-js"><?php esc_html_e( 'The first photo is the catch\'s cover. Drag photos by their Move button to reorder them, or use the arrow keys on it.', 'creel' ); ?></p>
 			<ul class="creel-photos-tiles" aria-label="<?php esc_attr_e( 'The catch\'s photos, in order', 'creel' ); ?>">
