@@ -96,6 +96,8 @@ final class Session_Upload_Test extends Journal_Test_Case {
 			array(
 				'attachment' => $on_session,
 				'record'     => $session_id,
+				'title'      => get_post_field( 'post_title', $session_id, 'raw' ),
+				'draft'      => false,
 			),
 			$files[0]['existing']
 		);

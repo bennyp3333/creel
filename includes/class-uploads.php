@@ -88,9 +88,11 @@ final class Uploads {
 	 *                         milliseconds since 1970, or 0 if it isn't known. A file picked again
 	 *                         resumes only if it's the same.
 	 * @param int    $record   The catch it joins, or 0 for a new draft catch made when it arrives.
+	 * @param bool   $import   Whether it comes through photo import, which never stores again a file
+	 *                         creel has on any catch.
 	 * @return string|\WP_Error The upload's ID, or why it can't start.
 	 */
-	public static function start( string $name, int $size, string $type, int $modified, int $record ): string|\WP_Error {
+	public static function start( string $name, int $size, string $type, int $modified, int $record, bool $import = false ): string|\WP_Error {
 		$kind     = wp_check_filetype( $name )['type'];
 		$heic     = in_array( $kind, self::HEIC_TYPES, true );
 		$converts = Heic_Converter::available();
@@ -120,7 +122,13 @@ final class Uploads {
 		}
 
 		$upload = bin2hex( random_bytes( 16 ) );
-		$saved  = self::save( $upload, self::describe( $name, $size, $modified, $record ) + array( 'type' => $type ) );
+		$saved  = self::save(
+			$upload,
+			self::describe( $name, $size, $modified, $record ) + array(
+				'type'   => $type,
+				'import' => $import,
+			)
+		);
 		if ( ! $saved || false === file_put_contents( self::part( $upload ), '' ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- creel's private folder, outside WordPress's filesystem.
 			return self::cannot_write();
 		}
@@ -162,9 +170,11 @@ final class Uploads {
 	 * @return array<string, mixed>|\WP_Error How many bytes the server holds (received) out of the
 	 *                                        file's size, and once it's whole, what was added: the
 	 *                                        attachment, its record, whether it's a copy creel already
-	 *                                        had (duplicate), and the fields it filled in (filled, as
-	 *                                        Catches::add_file() gives them); or why the piece wasn't
-	 *                                        taken.
+	 *                                        had (duplicate), the fields it filled in (filled, as
+	 *                                        Catches::add_file() gives them), what creel read from the
+	 *                                        file (facts, a File_Facts or null) and, for a video, how
+	 *                                        long it runs in whole seconds (length); or why the piece
+	 *                                        wasn't taken.
 	 */
 	public static function receive( string $upload, int $offset, string $bytes ): array|\WP_Error {
 		$state = self::own_upload( $upload );
@@ -332,10 +342,11 @@ final class Uploads {
 			return new \WP_Error( 'creel_upload_refused', $attachment_id->get_error_message(), array( 'status' => 400 ) );
 		}
 
-		$copy = self::copy_of( $attachment_id, $state['record'] );
+		$facts  = Media_Pipeline::facts( $attachment_id );
+		$length = wp_attachment_is( 'video', $attachment_id ) ? (int) ( wp_get_attachment_metadata( $attachment_id )['length'] ?? 0 ) : 0;
+		$copy   = self::copy_of( $attachment_id, $facts, $state['record'], ! empty( $state['import'] ) );
 		if ( $copy ) {
 			// creel has this photo already, so the copy isn't kept, but it may say more of a catch.
-			$facts = Media_Pipeline::facts( $attachment_id );
 			wp_delete_attachment( $attachment_id, true );
 			$record = $copy['record'];
 			$filled = $facts && Catches::POST_TYPE === get_post_type( $record ) ? Catches::fill_in( $record, $facts ) : array();
@@ -355,6 +366,8 @@ final class Uploads {
 			'record'     => $record,
 			'duplicate'  => (bool) $copy,
 			'filled'     => $filled,
+			'facts'      => $facts,
+			'length'     => $length,
 		);
 	}
 
@@ -399,16 +412,17 @@ final class Uploads {
 
 	/**
 	 * The copy creel already has of a file that has just arrived: on the catch or session it's
-	 * joining, as a photo added to two records is stored twice, or for a new draft catch, on any
-	 * catch in the journal.
+	 * joining, as a photo added to two records is stored twice, or for a new draft catch or photo
+	 * import, on any catch in the journal (the catch it's joining first).
 	 *
-	 * @param int $attachment_id The file that has arrived.
-	 * @param int $record        The catch or session it's joining, or 0 for a new draft catch.
+	 * @param int             $attachment_id The file that has arrived.
+	 * @param File_Facts|null $facts         What it says of itself, or null if it couldn't be read.
+	 * @param int             $record        The catch or session it's joining, or 0 for a new draft catch.
+	 * @param bool            $anywhere      Whether a copy on any catch counts, as for photo import.
 	 * @return array{attachment: int, record: int}|null The copy and its record, or null if there's
 	 *                                                 none.
 	 */
-	private static function copy_of( int $attachment_id, int $record ): ?array {
-		$facts = Media_Pipeline::facts( $attachment_id );
+	private static function copy_of( int $attachment_id, ?File_Facts $facts, int $record, bool $anywhere = false ): ?array {
 		if ( ! $facts ) {
 			return null;
 		}
@@ -419,17 +433,22 @@ final class Uploads {
 			return self::sessions_copy( $copies, $record );
 		}
 
+		$found = null;
 		foreach ( $copies as $copy ) {
 			$catch_id = Catches::catch_of_file( $copy );
-			if ( $catch_id && ( $record ? $catch_id === $record : 'trash' !== get_post_status( $catch_id ) ) ) {
-				return array(
-					'attachment' => $copy,
-					'record'     => $catch_id,
-				);
+			$on_it    = array(
+				'attachment' => $copy,
+				'record'     => $catch_id,
+			);
+			if ( $catch_id && $catch_id === $record ) {
+				return $on_it;
+			}
+			if ( $catch_id && ( ! $record || $anywhere ) && 'trash' !== get_post_status( $catch_id ) ) {
+				$found ??= $on_it;
 			}
 		}
 
-		return null;
+		return $found;
 	}
 
 	/**

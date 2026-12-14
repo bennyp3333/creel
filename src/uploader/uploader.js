@@ -60,8 +60,12 @@ const pause = ( attempt ) =>
  *                                                                 start( target, { name, size, type, modified } ) answers { upload, received, piece_size };
  *                                                                 send( upload, offset, piece, { signal } ) answers { upload, received, size, added? };
  *                                                                 cancel( upload ) gives up an unfinished upload.
- * @param {Object}                             options.target      What files join: { record } for a catch, or
- *                                                                 { new_catch: true } for a new draft catch for each.
+ * @param {Object|((item: Object) => Object)}  options.target      What files join: { record } for a catch, or
+ *                                                                 { new_catch: true } for a new draft catch for each;
+ *                                                                 import: true as well for photo import, which skips
+ *                                                                 a file creel has on any catch. Or a function that
+ *                                                                 gives a file's target from its item, asked before
+ *                                                                 each try.
  * @param {(file: File) => Promise<Object>}    [options.readFacts] Reads a file's facts:
  *                                                                 { capture_moment, image_id, has_position }.
  * @param {number}                             [options.retries]   How many times a file is tried again by itself.
@@ -91,6 +95,10 @@ export function createUploader( {
 	 * Sends the waiting files, one at a time, until none is left.
 	 */
 	const work = () => {
+		// With nothing to send, the loop below would end before it's kept as running, and stay so.
+		if ( ! items.some( ( each ) => 'waiting' === each.state ) ) {
+			return;
+		}
 		running ??= ( async () => {
 			let item;
 			while (
@@ -133,6 +141,7 @@ export function createUploader( {
 					item.retrying = 0;
 				}
 				if ( ! mayTryAgain( error ) ) {
+					item.code = error?.code ?? '';
 					item.state = 'refused';
 					changed( item );
 
@@ -155,6 +164,9 @@ export function createUploader( {
 	 */
 	const tryToSend = async ( item ) => {
 		item.state = 'checking';
+		if ( 'function' === typeof target ) {
+			item.target = { ...target( item ) };
+		}
 		changed( item );
 		item.facts ??= await factsOf( item.file );
 		const description = {
@@ -174,7 +186,9 @@ export function createUploader( {
 		const existing = answer.existing;
 		if (
 			existing &&
-			( item.target.new_catch || existing.record === item.target.record )
+			( item.target.new_catch ||
+				item.target.import ||
+				existing.record === item.target.record )
 		) {
 			if ( ! answer.fills_position ) {
 				item.existing = existing;
@@ -274,7 +288,8 @@ export function createUploader( {
 		 *
 		 * @param {Iterable<File>} files The files.
 		 * @return {Object[]} Their items: file, name, size, state, received (bytes the server holds),
-		 *     message (why it was refused or failed, or why it's being tried again), retrying (the
+		 *     message (why it was refused or failed, or why it's being tried again), code (the
+		 *     server's code for a refusal, such as creel_upload_too_big), retrying (the
 		 *     try it's pausing for, or 0), existing (the copy creel already has, for a
 		 *     skipped file) and added (what the server added: attachment, record, duplicate, filled).
 		 */
@@ -286,10 +301,11 @@ export function createUploader( {
 				state: 'waiting',
 				received: 0,
 				message: '',
+				code: '',
 				retrying: 0,
 				existing: null,
 				added: null,
-				target: { ...target },
+				target: 'function' === typeof target ? null : { ...target },
 				upload: null,
 				pieceSize: PIECE_SIZE,
 			} ) );

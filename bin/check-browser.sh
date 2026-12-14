@@ -33,9 +33,12 @@ docker cp tests "$machine:/opt/creel-tests"
 on wp eval-file /opt/creel-tests/browser/sample-journal.php /srv/creel/tmp/sample-journal.json
 journal=$(on cat /srv/creel/tmp/sample-journal.json)
 echo "$journal"
+# The files photo import uploads, a folder for each device, which Playwright picks from here.
+import_samples=$(mktemp -d)
+docker cp "$machine:/srv/creel/tmp/import-samples/." "$import_samples"
 echo "::endgroup::"
 
 username=$(saved_admin Username)
 password=$(saved_admin Password)
 WP_BASE_URL=$address WP_USERNAME=$username WP_PASSWORD=$password CREEL_SAMPLE_JOURNAL=$journal \
-	npx playwright test "$@"
+	CREEL_IMPORT_SAMPLES=$import_samples npx playwright test "$@"

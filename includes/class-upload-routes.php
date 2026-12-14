@@ -68,6 +68,11 @@ final class Upload_Routes {
 						'type'        => 'boolean',
 						'default'     => false,
 					),
+					'import'    => array(
+						'description' => __( 'True for a file sent through photo import: a copy creel has on any catch isn\'t stored again.', 'creel' ),
+						'type'        => 'boolean',
+						'default'     => false,
+					),
 				),
 			)
 		);
@@ -173,7 +178,8 @@ final class Upload_Routes {
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return array{files: array<int, array<string, mixed>>} An answer per file, in the order given:
-	 *         existing (the copy creel has and its catch, the catch asked about first, or null),
+	 *         existing (the copy creel has, its catch, that catch's title and whether it's a draft,
+	 *         the catch asked about first, or null),
 	 *         fills_position (whether the file says where it was taken and that catch doesn't, so
 	 *         uploading it to that catch fills its position without storing it again) and resume
 	 *         (the upload and how many bytes the server holds, or null).
@@ -183,13 +189,17 @@ final class Upload_Routes {
 		$answers = array();
 		foreach ( $request['files'] as $file ) {
 			// WordPress doesn't fill in the defaults of properties in a list's objects.
-			$file     += array(
+			$file    += array(
 				'modified'       => 0,
 				'capture_moment' => '',
 				'image_id'       => '',
 				'has_position'   => false,
 			);
-			$existing  = Uploads::existing( $file['name'], $file['capture_moment'], $file['image_id'], '', $record );
+			$existing = Uploads::existing( $file['name'], $file['capture_moment'], $file['image_id'], '', $record );
+			if ( $existing ) {
+				$existing['title'] = self::title_of( $existing['record'] );
+				$existing['draft'] = Catches::is_draft( $existing['record'] );
+			}
 			$answers[] = array(
 				'existing'       => $existing,
 				'fills_position' => $existing && $file['has_position'] && Catches::POST_TYPE === get_post_type( $existing['record'] ) && ! Catches::position( $existing['record'] ),
@@ -262,7 +272,7 @@ final class Upload_Routes {
 	 *                                     can't start.
 	 */
 	public static function start( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
-		$upload = Uploads::start( $request['name'], $request['size'], $request['type'], $request['modified'], (int) self::target( $request ) );
+		$upload = Uploads::start( $request['name'], $request['size'], $request['type'], $request['modified'], (int) self::target( $request ), (bool) $request['import'] );
 		if ( is_wp_error( $upload ) ) {
 			return $upload;
 		}
@@ -278,8 +288,11 @@ final class Upload_Routes {
 	}
 
 	/**
-	 * Takes one piece of an upload, from the request's body. Once a video has arrived, the answer
-	 * also gives its poster's address (poster) and where its web version stands (web_version).
+	 * Takes one piece of an upload, from the request's body. Once the file has arrived, the answer
+	 * says what was added (see Uploads::receive()), with its record's title, whether that's a draft
+	 * catch, and what creel read
+	 * from the file (see facts_as_told()). Once a video has arrived, it also gives its poster's
+	 * address (poster) and where its web version stands (web_version).
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return array<string, mixed>|\WP_Error
@@ -288,7 +301,11 @@ final class Upload_Routes {
 		$answer = Uploads::receive( $request['upload'], $request['offset'], $request->get_body() );
 		if ( is_array( $answer ) && isset( $answer['added'] ) ) {
 			$answer['added']['filled'] = self::filled_as_told( $answer['added']['filled'] );
-			$video                     = $answer['added']['attachment'];
+			$answer['added']['facts']  = self::facts_as_told( $answer['added']['facts'], $answer['added']['length'] );
+			$answer['added']['title']  = self::title_of( $answer['added']['record'] );
+			$answer['added']['draft']  = Catches::is_draft( $answer['added']['record'] );
+			unset( $answer['added']['length'] );
+			$video = $answer['added']['attachment'];
 			if ( wp_attachment_is( 'video', $video ) ) {
 				// The screen shows a video with its poster, and whether it's still being made.
 				$answer['added']['poster']      = Videos::poster_url( $video );
@@ -315,6 +332,42 @@ final class Upload_Routes {
 		}
 
 		return $filled;
+	}
+
+	/**
+	 * What creel read from a file that has arrived, as the uploader is told it, so photo import
+	 * can take it over what the browser read. A position is told only to those who may see exact
+	 * positions; others are told only whether the file has one.
+	 *
+	 * @param File_Facts|null $facts  What creel read, or null if it read nothing.
+	 * @param int             $length How long a video runs, in whole seconds, or 0.
+	 * @return array<string, mixed> capture_moment, utc_offset, image_id, has_position, length, and
+	 *                              latitude and longitude.
+	 */
+	private static function facts_as_told( ?File_Facts $facts, int $length ): array {
+		$told = array(
+			'capture_moment' => $facts->capture_moment ?? '',
+			'utc_offset'     => $facts->utc_offset ?? '',
+			'image_id'       => $facts->image_id ?? '',
+			'has_position'   => null !== $facts?->position,
+			'length'         => $length,
+		);
+		if ( $facts?->position && current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
+			$told['latitude']  = $facts->position->latitude;
+			$told['longitude'] = $facts->position->longitude;
+		}
+
+		return $told;
+	}
+
+	/**
+	 * A catch's or fishing session's title as stored, for the uploader to name the record a file
+	 * went into.
+	 *
+	 * @param int $record The record's ID.
+	 */
+	private static function title_of( int $record ): string {
+		return ( Catches::get( $record ) ?? Sessions::get( $record ) )?->title ?? '';
 	}
 
 	/**

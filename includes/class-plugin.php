@@ -179,6 +179,10 @@ final class Plugin {
 		add_action( 'rest_api_init', array( Species_Routes::class, 'register' ) );
 		add_action( Uploads::CLEAN_UP, array( Uploads::class, 'clean_up' ) );
 
+		// Photo import: Catches › Import photos.
+		add_action( 'admin_menu', array( Photo_Import_Screen::class, 'add_page' ) );
+		add_action( 'admin_enqueue_scripts', array( Photo_Import_Screen::class, 'enqueue_scripts' ) );
+
 		// Scripts and styles, built from src/.
 		add_action( 'init', array( Assets::class, 'register' ) );
 

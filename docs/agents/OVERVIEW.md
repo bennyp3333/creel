@@ -4,10 +4,10 @@ Last verified: 2026-12-14
 A map, not documentation: where things are, not how features behave. Keep it under 25 KB. A task edits only its lines: a new file gets one line, a real surprise one gotcha; no feature write-ups or progress notes.
 
 ## What it does
-creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps a gear catalog, maps catches and publishes reports on their own site. It isn't multi-user or social, and needs no outside services.
+creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler, who logs fishing sessions and catches, keeps a gear catalog, maps catches and publishes reports on their own site. Not multi-user or social; no outside services.
 
 ## Where the truth lives
-- **What to build:** the first-release spec, issue #36, which supersedes [`project-plan.md`](../../project-plan.md). It's split into self-contained build tickets, #37 to #77.
+- **What to build:** the first-release spec, issue #36, which supersedes [`project-plan.md`](../../project-plan.md), split into self-contained build tickets (#37 to #77).
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md). Use its terms, and not the words it says to avoid.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour:** the code and its tests.
@@ -17,7 +17,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
 ## Project facts
 - **Repo:** GitHub `bennyp3333/creel`, branch `main`. Issues are in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
-- **Platform:** creel requires WordPress 7.0+ and PHP 8.2+, and supports MariaDB 10.11+ and MySQL 8.0+. Its code must run on PHP 8.2 to 8.4, because the install script supports Debian 12 until June 2028.
+- **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4: the install script supports Debian 12 until June 2028.
 - **Dev site:** Local (WP Engine) at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
   - Its `wp-content\plugins\creel` is a junction to this working copy. Its `wp-config.php` sets `CREEL_FFMPEG` to `C:\Program Files\ffmpeg\bin\ffmpeg.exe`, as Local's PHP doesn't see the PATH.
   - No home server yet; no Docker or WSL on the PC (Docker checks run in CI).
@@ -41,10 +41,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
   - A new REST route needs no entry: every GET route is crawled.
 - **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
-- **Tests** sit at three seams:
-  - the journal seam: PHP integration tests on `Journal_Test_Case`;
-  - unit tests for pure modules: PHP in `tests/unit/`, and JavaScript with Vitest beside the module;
-  - browser tests: Playwright on the install script's site (`tests/browser/`). A UI ticket adds its tests and what they need of a journal there.
+- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests in `tests/unit/`, Vitest beside a JavaScript module); and browser tests (Playwright on the install script's site, `tests/browser/`, where a UI ticket adds its tests and what they need of a journal).
 
 ## Structure
 ```text
@@ -97,6 +94,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-video-format.php, class-video-quality.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
   class-image-file.php, class-video-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads
+  class-photo-import-screen.php  Catches › Import photos, the page photo-import.js fills
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
   class-upgrades.php     the data version, steps(), background batches (WP-Cron), failure and try_again(), status()
@@ -121,6 +119,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          catch-photos/cover.js picks the cover tile; catch-photos/web-versions.js reads Heartbeat's word on web versions
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
+  photo-import.js        photo import (React); photo-import/: metadata (+ mp4-header), grouping, importer, summary, app
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP with fake EXIF and GPS at sea; iphone_heic(): a real iPhone HEIC
@@ -134,7 +133,7 @@ tests/
     Leak_Check_Test.php    the leak check
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, press()), layout.js
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, importSamples, press()), layout.js
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
@@ -150,7 +149,7 @@ docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 
 ```
 Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot`, `creel.zip` and `test-results/`. The translation template and the zip are made only in CI.
 
-Research and prototypes live on unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets. A checked-out one is at `http://creel.local/wp-content/plugins/creel/prototype/<name>/`.
+Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets (checked out: `http://creel.local/wp-content/plugins/creel/prototype/<name>/`).
 
 ## Commands
 Run these from the repo root after `composer install` and `npm install`.
@@ -170,7 +169,7 @@ Run these from the repo root after `composer install` and `npm install`.
   - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
   - Leaflet 1.9.4 and ExifReader 4.58.0, bundled with their licences.
   - OpenStreetMap's tiles (readme.txt's "External services").
-- **Planned:** the spec (#36) lists the planned dependencies. Data from an external service is saved with the record, and a failed call never blocks creating or reading one.
+- **Planned:** in the spec (#36). An external service's data is saved with the record; a failed call never blocks creating or reading one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list. A site never contacts them.
 - **Tooling:**
   - `gh`, the mattpocock-skills plugin, Node 24 with `@wordpress/scripts` 37 and Vitest 5;
@@ -181,15 +180,13 @@ Run these from the repo root after `composer install` and `npm install`.
 ## Workflow
 - **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets are implemented with `/implement`, one per session.
 - **Next ticket:** the lowest-numbered open `ready-for-agent` ticket after #36: `gh issue list --state open --label ready-for-agent --search "sort:created-asc"`. Tickets are numbered in dependency order.
-- **Commits:** name the ticket as "(#N)". Close the ticket by hand once CI is green. Don't record progress here.
+- **Commits:** name the ticket as "(#N)"; close it by hand once CI is green. Don't record progress here.
 
 ## Gotchas
 - **"Fix #N" (or Fixes, Closes, Resolves) in a commit closes issue N on push to `main`,** before CI runs. Write "(#N)".
 - **Two `gh` accounts are logged in.** Run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" error usually means the wrong account.
 - **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`). A new or renamed built entry or block file goes there. A newly bundled package also goes in `webpack.config.js`'s `BUNDLED` list, because minifying drops its licence notice.
-- **Plugin Check's page checks are off in CI** (its demo catch can't be published), and not yet run by hand (wp-env, a published catch, `wp plugin check`).
-- **Plugin Check fails when WordPress ships a new major version.** Test on it, then bump `Tested up to` in `readme.txt`.
-- **Plugin Check forbids `proc_open()`,** so `Ffmpeg` uses `exec()` with ffmpeg's `-timelimit` (CPU time; none on Windows).
+- **Plugin Check:** its page checks are off in CI (its demo catch can't be published) and not yet run by hand (wp-env, a published catch, `wp plugin check`); it fails when WordPress ships a new major version (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit` (CPU time; none on Windows).
 - **PHPCompatibility 9.3.5** checks up to about PHP 7.4 (CI's PHP 8.2 runs catch the rest). It reads a multi-condition `match` arm then a ternary as a chained ternary: use a helper. Move to PHPCompatibilityWP 3 with PHPCompatibility 10.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** to Windows programs: avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.

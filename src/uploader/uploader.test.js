@@ -376,10 +376,40 @@ describe( 'createUploader', () => {
 		await uploader.idle();
 
 		expect( item.state ).toBe( 'refused' );
+		expect( item.code ).toBe( 'creel_upload_type' );
 		expect( item.message ).toBe(
 			'creel adds JPEG, PNG, GIF and WebP photos to catches.'
 		);
 		expect( fake.callsTo( 'send' ) ).toHaveLength( 0 );
+	} );
+
+	it( 'is idle at once when given no files', async () => {
+		const uploader = uploaderFor( fakeServer() );
+
+		uploader.add( [] );
+
+		await expect( uploader.idle() ).resolves.toBeUndefined();
+	} );
+
+	it( "asks for a file's target as its turn comes, and again on Retry", async () => {
+		const fake = fakeServer();
+		let target = { new_catch: true };
+		const uploader = uploaderFor( fake, {
+			target: () => target,
+			retries: 0,
+		} );
+		fake.fail( 'start', NO_ANSWER );
+
+		const [ item ] = uploader.add( [ madeUpFile( 'pike.jpg', 3 ) ] );
+		await uploader.idle();
+		target = { record: CATCH };
+		uploader.retry( item );
+		await uploader.idle();
+
+		expect( fake.callsTo( 'start' ).map( ( [ asked ] ) => asked ) ).toEqual(
+			[ { new_catch: true }, { record: CATCH } ]
+		);
+		expect( item.added.record ).toBe( CATCH );
 	} );
 
 	it( 'resumes an unfinished upload of the same file from an earlier visit', async () => {
@@ -429,7 +459,11 @@ describe( 'createUploader', () => {
 			await uploader.idle();
 
 			expect( item.state ).toBe( 'skipped' );
-			expect( item.existing ).toEqual( { attachment: 7, record: CATCH } );
+			expect( item.existing ).toEqual( {
+				attachment: 7,
+				record: CATCH,
+				draft: true,
+			} );
 			expect( fake.callsTo( 'start' ) ).toHaveLength( 0 );
 		} );
 
@@ -517,6 +551,7 @@ describe( 'createUploader', () => {
 			expect( second.existing ).toEqual( {
 				attachment: first.added.attachment,
 				record: CATCH,
+				draft: true,
 			} );
 		} );
 
@@ -536,7 +571,34 @@ describe( 'createUploader', () => {
 			await uploader.idle();
 
 			expect( item.state ).toBe( 'skipped' );
-			expect( item.existing ).toEqual( { attachment: 7, record: 99 } );
+			expect( item.existing ).toEqual( {
+				attachment: 7,
+				record: 99,
+				draft: true,
+			} );
+		} );
+
+		it( 'for photo import, skips a file creel has on any catch, whichever catch it joins', async () => {
+			const fake = fakeServer();
+			fake.has( {
+				attachment: 7,
+				record: 99,
+				capture_moment: '2026-06-14 06:32:10.47',
+			} );
+			const uploader = uploaderFor( fake, {
+				target: { record: CATCH, import: true },
+				readFacts: taken,
+			} );
+
+			const [ item ] = uploader.add( [ madeUpFile( 'pike.jpg', 10 ) ] );
+			await uploader.idle();
+
+			expect( item.state ).toBe( 'skipped' );
+			expect( item.existing ).toEqual( {
+				attachment: 7,
+				record: 99,
+				draft: true,
+			} );
 		} );
 
 		it( "for new catches, sends a copy that would fill its catch's empty position to that catch", async () => {

@@ -5,6 +5,7 @@
  * - WP_BASE_URL: the site's address.
  * - WP_USERNAME and WP_PASSWORD: its admin, for WordPress's Playwright test utilities.
  * - CREEL_SAMPLE_JOURNAL: what tests/browser/sample-journal.php loaded into it.
+ * - CREEL_IMPORT_SAMPLES: the folder of files it made for photo import, a folder for each device.
  *
  * Each test runs on a PC and on a Galaxy S23-size phone with a touch screen.
  *

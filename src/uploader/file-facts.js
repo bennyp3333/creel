@@ -1,14 +1,15 @@
 /**
  * What creel's uploader reads from a photo before sending it, so the server can say whether creel
  * already has it: when it was taken, the camera's ID for it, and whether it says where it was
- * taken. They're read as the server reads them (see File_Facts), from the EXIF block of a JPEG,
- * PNG or WebP, with ExifReader. Other files give none, and the server still finds a copy by its
- * contents once it arrives.
+ * taken; and, for photo import, the offset of the clock that took it and where. They're read as
+ * the server reads them (see File_Facts), from the EXIF block of a JPEG, PNG, WebP or HEIC, with
+ * ExifReader. Other files give none, and the server still finds a copy by its contents once it
+ * arrives.
  *
  * License: GPL-2.0-or-later
  */
 import { createReader } from 'exifreader/core';
-import { jpeg, png, webp } from 'exifreader/formats';
+import { heic, jpeg, png, webp } from 'exifreader/formats';
 import {
 	DateTimeDigitized,
 	DateTimeOriginal,
@@ -18,6 +19,8 @@ import {
 	GPSLongitudeRef,
 	GPSStatus,
 	ImageUniqueID,
+	OffsetTimeDigitized,
+	OffsetTimeOriginal,
 	SubSecTimeDigitized,
 	SubSecTimeOriginal,
 } from 'exifreader/tags/exif';
@@ -26,18 +29,20 @@ import {
  * How much of a file the facts are read from. A JPEG's EXIF block comes first and fits in 64 KB.
  * A WebP keeps its block after the image, so a large WebP gives no facts until it arrives.
  */
-const FACTS_LENGTH = 128 * 1024;
+export const FACTS_LENGTH = 128 * 1024;
 
 /**
  * Reads only the formats the server reads facts from, and only the tags the facts come from.
  */
 const reader = createReader( {
-	formats: [ jpeg, png, webp ],
+	formats: [ jpeg, png, webp, heic ],
 	tags: [
 		DateTimeOriginal,
 		SubSecTimeOriginal,
+		OffsetTimeOriginal,
 		DateTimeDigitized,
 		SubSecTimeDigitized,
+		OffsetTimeDigitized,
 		ImageUniqueID,
 		GPSLatitudeRef,
 		GPSLatitude,
@@ -53,8 +58,10 @@ const reader = createReader( {
  * @typedef {Object} Facts
  * @property {string}  capture_moment When it was taken by the camera's clock, as
  *                                    YYYY-MM-DD HH:MM:SS.hh, or ''.
+ * @property {string}  utc_offset     The offset of that clock from UTC, as ±HH:MM, or ''.
  * @property {string}  image_id       The camera's ID for it, or ''.
  * @property {boolean} has_position   Whether it says where it was taken.
+ * @property {?Object} position       Where: { latitude, longitude } in degrees, or null.
  */
 
 /**
@@ -82,13 +89,47 @@ export async function readFacts( bytes ) {
 		tags = {};
 	}
 
+	// The moment the photo was taken, or else when it was digitized, each with its own offset.
+	let moment = momentOf( tags.DateTimeOriginal, tags.SubSecTimeOriginal );
+	let offset = offsetOf( tags.OffsetTimeOriginal );
+	if ( ! moment ) {
+		moment = momentOf( tags.DateTimeDigitized, tags.SubSecTimeDigitized );
+		offset = offsetOf( tags.OffsetTimeDigitized );
+	}
+	const position = positionOf( tags );
+
 	return {
-		capture_moment:
-			momentOf( tags.DateTimeOriginal, tags.SubSecTimeOriginal ) ||
-			momentOf( tags.DateTimeDigitized, tags.SubSecTimeDigitized ),
+		capture_moment: moment,
+		utc_offset: moment ? offset : '',
 		image_id: imageIdOf( tags.ImageUniqueID ),
-		has_position: hasPosition( tags ),
+		has_position: null !== position,
+		position,
 	};
+}
+
+/**
+ * An offset tag's value, such as -05:00, as the server reads it.
+ *
+ * @param {Object|undefined} tag The tag.
+ * @return {string} The offset as ±HH:MM, or '' if it isn't a valid one.
+ */
+function offsetOf( tag ) {
+	return offsetText( textOf( tag ) );
+}
+
+/**
+ * An offset written ±HH:MM or ±HHMM, as ±HH:MM, as the server reads offsets.
+ *
+ * @param {string} value The offset as written.
+ * @return {string} The offset, or '' if it isn't a valid one.
+ */
+export function offsetText( value ) {
+	const parts = value.trim().match( /^([+-])(\d{2}):?(\d{2})$/ );
+	if ( ! parts || Number( parts[ 2 ] ) > 14 || Number( parts[ 3 ] ) > 59 ) {
+		return '';
+	}
+
+	return `${ parts[ 1 ] }${ parts[ 2 ] }:${ parts[ 3 ] }`;
 }
 
 /**
@@ -157,13 +198,13 @@ function imageIdOf( tag ) {
 }
 
 /**
- * Whether a photo's GPS tags say where it was taken: a whole, valid position that isn't 0, 0,
- * which often means no fix.
+ * Where a photo's GPS tags say it was taken: a whole, valid position that isn't 0, 0, which often
+ * means no fix.
  *
  * @param {Object} tags The tags, as ExifReader reads them.
- * @return {boolean} Whether they do.
+ * @return {?{latitude: number, longitude: number}} The position, or null if they don't say.
  */
-function hasPosition( tags ) {
+function positionOf( tags ) {
 	const latitude = coordinate(
 		tags.GPSLatitude,
 		tags.GPSLatitudeRef,
@@ -179,12 +220,25 @@ function hasPosition( tags ) {
 		180
 	);
 
-	return (
-		null !== latitude &&
-		null !== longitude &&
-		'V' !== textOf( tags.GPSStatus ) &&
-		! ( 0 === latitude && 0 === longitude )
-	);
+	if (
+		null === latitude ||
+		null === longitude ||
+		'V' === textOf( tags.GPSStatus ) ||
+		( 0 === latitude && 0 === longitude )
+	) {
+		return null;
+	}
+
+	return {
+		latitude:
+			'S' === textOf( tags.GPSLatitudeRef ).toUpperCase()
+				? -latitude
+				: latitude,
+		longitude:
+			'W' === textOf( tags.GPSLongitudeRef ).toUpperCase()
+				? -longitude
+				: longitude,
+	};
 }
 
 /**

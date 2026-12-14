@@ -383,6 +383,8 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 			array(
 				'attachment' => $by_moment,
 				'record'     => $with_position,
+				'title'      => get_post_field( 'post_title', $with_position, 'raw' ),
+				'draft'      => true,
 			),
 			$answers[0]['existing'],
 			'Found by when it was taken, to the hundredth of a second.'
@@ -392,6 +394,8 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 			array(
 				'attachment' => $by_id,
 				'record'     => $without_position,
+				'title'      => get_post_field( 'post_title', $without_position, 'raw' ),
+				'draft'      => true,
 			),
 			$answers[1]['existing'],
 			'Found by the camera\'s ID for it.'
@@ -427,6 +431,8 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 			array(
 				'attachment' => $on_second,
 				'record'     => $second,
+				'title'      => get_post_field( 'post_title', $second, 'raw' ),
+				'draft'      => true,
 			),
 			$answer['existing']
 		);

@@ -16,6 +16,7 @@ const RATIONAL = 5;
  * @typedef {Object} MadeUpFacts
  * @property {string}  [taken]        DateTimeOriginal, such as 2026:06:14 06:32:10.
  * @property {string}  [subSeconds]   SubSecTimeOriginal, such as 47.
+ * @property {string}  [offset]       OffsetTimeOriginal, such as -05:00.
  * @property {string}  [digitized]    DateTimeDigitized.
  * @property {string}  [imageId]      ImageUniqueID.
  * @property {number}  [latitude]     Where it was taken: south is negative.
@@ -109,6 +110,7 @@ export function madeUpWebp( facts = {} ) {
 function exifBlock( {
 	taken,
 	subSeconds,
+	offset,
 	digitized,
 	imageId,
 	latitude,
@@ -122,6 +124,9 @@ function exifBlock( {
 	}
 	if ( undefined !== digitized ) {
 		exif.push( [ 0x9004, ASCII, digitized ] );
+	}
+	if ( undefined !== offset ) {
+		exif.push( [ 0x9011, ASCII, offset ] );
 	}
 	if ( undefined !== subSeconds ) {
 		exif.push( [ 0x9291, ASCII, subSeconds ] );

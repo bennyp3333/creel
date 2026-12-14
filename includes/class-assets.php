@@ -61,6 +61,11 @@ final class Assets {
 	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
 
 	/**
+	 * Photo import (Catches › Import photos): a React app with WordPress's components.
+	 */
+	public const PHOTO_IMPORT = 'creel-photo-import';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -72,6 +77,7 @@ final class Assets {
 		self::GEAR_EDIT       => 'gear-edit',
 		self::GEAR_PICKER     => 'gear-picker',
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
+		self::PHOTO_IMPORT    => 'photo-import',
 	);
 
 	/**
@@ -80,6 +86,13 @@ final class Assets {
 	private const ALSO_NEEDS = array(
 		self::UPGRADE_NOTICE => array( 'heartbeat' ),
 		self::CATCH_PHOTOS   => array( 'heartbeat' ),
+	);
+
+	/**
+	 * WordPress styles a built style goes over, by handle.
+	 */
+	private const STYLE_NEEDS = array(
+		self::PHOTO_IMPORT => array( 'wp-components' ),
 	);
 
 	/**
@@ -108,7 +121,7 @@ final class Assets {
 				)
 			);
 			wp_set_script_translations( $handle, 'creel' );
-			wp_register_style( $handle, plugins_url( 'build/' . $file . '.css', __DIR__ ), array(), $asset['version'] );
+			wp_register_style( $handle, plugins_url( 'build/' . $file . '.css', __DIR__ ), self::STYLE_NEEDS[ $handle ] ?? array(), $asset['version'] );
 		}
 	}
 }

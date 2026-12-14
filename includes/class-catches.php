@@ -399,6 +399,16 @@ final class Catches {
 	}
 
 	/**
+	 * Whether a catch is a draft, as photo import makes them, rather than published or scheduled.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return bool Whether it is a catch, and a draft.
+	 */
+	public static function is_draft( int $catch_id ): bool {
+		return self::POST_TYPE === get_post_type( $catch_id ) && 'draft' === get_post_status( $catch_id );
+	}
+
+	/**
 	 * Reads a catch's stored fields.
 	 *
 	 * @param int $catch_id The catch's ID.

@@ -234,6 +234,60 @@ while ( ! Web_Versions::is_ready( $video_id ) ) {
 	wp_cache_flush();
 }
 
+// Files for photo import to upload, in a folder for each of the tests' devices, which
+// bin/check-browser.sh copies out to Playwright. Each device's are taken on a day of their own, so
+// neither finds the other's already in creel. Photos 1 to 3 are a few minutes apart and make one
+// catch, whose position is photo 2's, as photo 1 has none. Photo 4, hours later, makes another. The
+// clip makes a third, and the still from it joins it although taken half an hour later.
+$import_dir     = dirname( $args[0] ) . '/import-samples';
+$import_days    = array(
+	'PC'         => '2026-06-20',
+	'Galaxy S23' => '2026-06-21',
+);
+$import_photos  = array(
+	'creel-import-1.jpg'       => array( '06:00:00', null ),
+	'creel-import-2.jpg'       => array( '06:03:00', array( 12.3471789, -45.6801123 ) ),
+	'creel-import-3.jpg'       => array( '06:07:30', array( 12.3472789, -45.6802123 ) ),
+	'creel-import-4.jpg'       => array( '09:30:00', array( 12.3481789, -45.6811123 ) ),
+	'creel-import-clip(1).jpg' => array( '11:30:00', array( 12.3491789, -45.6821123 ) ),
+);
+$import_catches = array(
+	array(
+		'files'    => array( 'creel-import-1.jpg', 'creel-import-2.jpg', 'creel-import-3.jpg' ),
+		'time'     => '06:00',
+		'position' => $import_photos['creel-import-2.jpg'][1],
+	),
+	array(
+		'files'    => array( 'creel-import-4.jpg' ),
+		'time'     => '09:30',
+		'position' => $import_photos['creel-import-4.jpg'][1],
+	),
+	array(
+		'files'    => array( 'creel-import-clip.mp4', 'creel-import-clip(1).jpg' ),
+		'time'     => '11:00',
+		'position' => array( 12.3501789, -45.6831123 ),
+	),
+);
+foreach ( $import_days as $device => $day ) {
+	$folder = "{$import_dir}/{$device}";
+	if ( ! wp_mkdir_p( $folder ) ) {
+		WP_CLI::error( "Couldn't make {$folder}." );
+	}
+	foreach ( $import_photos as $name => list( $time, $position ) ) {
+		$photo = Sample_Image::jpeg( 400, 300 )->taken( str_replace( '-', ':', $day ) . " {$time}", '', '-05:00' );
+		if ( $position ) {
+			$photo->at( ...$position );
+		}
+		$photo->save_in( $folder, $name );
+	}
+	// Recorded from 11:00:00 to 11:00:02 at UTC-5, where the catch was made.
+	Sample_Video::clip()
+		->recorded_until( "{$day}T16:00:02Z" )
+		->as_samsung( '-0500' )
+		->at( sprintf( '%+.7f%+012.7f/', ...$import_catches[2]['position'] ) )
+		->save_in( $folder, 'creel-import-clip.mp4' );
+}
+
 /**
  * A catch as the tests know it.
  *
@@ -264,6 +318,12 @@ file_put_contents(
 				'other' => creel_sample_page( $other_id ),
 			),
 			'session' => creel_sample_page( $session_id ),
+			// Each device's folder of files for photo import, taken on its day: the catches they
+			// make, each with its files, its local time and its position.
+			'import'  => array(
+				'days'    => $import_days,
+				'catches' => $import_catches,
+			),
 		),
 		JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
 	)

@@ -3,6 +3,8 @@
  * utilities (@wordpress/e2e-test-utils-playwright), with these added:
  *
  * - journal: the sample journal that tests/browser/sample-journal.php loaded, as it wrote it.
+ * - importSamples: the files it made for photo import on this test's device: their paths, the day
+ *   they were taken, and the catches they make (their files, local time and position).
  * - press(): presses a link or button as the device would: a tap on a touch screen, else a click.
  *
  * Every page's base map is blank, so the tests never load OpenStreetMap's.
@@ -13,6 +15,7 @@
 /* eslint-disable react-hooks/rules-of-hooks -- A Playwright fixture's use() isn't React's. */
 
 import { Buffer } from 'node:buffer';
+import path from 'node:path';
 import {
 	test as wordPressTest,
 	expect,
@@ -44,6 +47,24 @@ export const test = wordPressTest.extend( {
 		},
 		{ scope: 'worker' },
 	],
+
+	importSamples: async ( { journal }, use, testInfo ) => {
+		const folder = process.env.CREEL_IMPORT_SAMPLES;
+		if ( ! folder ) {
+			throw new Error(
+				'CREEL_IMPORT_SAMPLES is unset: run the browser tests with bin/check-browser.sh.',
+			);
+		}
+		const device = testInfo.project.name;
+		const { days, catches } = journal.import;
+		await use( {
+			day: days[ device ],
+			catches,
+			paths: catches
+				.flatMap( ( { files } ) => files )
+				.map( ( name ) => path.join( folder, device, name ) ),
+		} );
+	},
 
 	press: async ( { hasTouch }, use ) => {
 		await use( ( target ) => ( hasTouch ? target.tap() : target.click() ) );

@@ -10,11 +10,18 @@
 /**
  * A fake server.
  *
- * @param {Object} options
- * @param {number} [options.pieceSize] The piece size it asks for.
+ * @param {Object}                               options
+ * @param {number}                               [options.pieceSize] The piece size it asks for.
+ * @param {(name: string) => (Object|undefined)} [options.readFile]  What the server reads from a
+ *                                                                   file once it arrives, by its
+ *                                                                   name: the facts it answers
+ *                                                                   with, or undefined for none.
  * @return {Object} The server, as the uploader takes it, with what the tests look at.
  */
-export function fakeServer( { pieceSize = 4 } = {} ) {
+export function fakeServer( {
+	pieceSize = 4,
+	readFile = () => undefined,
+} = {} ) {
 	const uploads = new Map();
 	const stored = [];
 	const failures = [];
@@ -23,6 +30,7 @@ export function fakeServer( { pieceSize = 4 } = {} ) {
 	let nextAttachment = 100;
 	let nextCatch = 500;
 	const positions = new Set();
+	const published = new Set();
 
 	/**
 	 * Fails a call if the test asked for it.
@@ -72,6 +80,7 @@ export function fakeServer( { pieceSize = 4 } = {} ) {
 							? {
 									attachment: copy.attachment,
 									record: copy.record,
+									draft: ! published.has( copy.record ),
 								}
 							: null,
 						fills_position: Boolean(
@@ -131,11 +140,13 @@ export function fakeServer( { pieceSize = 4 } = {} ) {
 
 			uploads.delete( upload );
 			const record = held.record || nextCatch++;
+			const facts = readFile( held.name );
 			const photo = {
 				attachment: nextAttachment++,
 				record,
 				name: held.name,
 				bytes: held.bytes,
+				...( facts ?? {} ),
 			};
 			stored.push( photo );
 
@@ -148,6 +159,7 @@ export function fakeServer( { pieceSize = 4 } = {} ) {
 					record,
 					duplicate: false,
 					filled: {},
+					...( facts ? { facts } : {} ),
 				},
 			};
 		},
@@ -195,6 +207,12 @@ export function fakeServer( { pieceSize = 4 } = {} ) {
 		 * @param {number} record The catch.
 		 */
 		hasPosition: ( record ) => positions.add( record ),
+		/**
+		 * Publishes a catch: every catch is a draft until then.
+		 *
+		 * @param {number} record The catch.
+		 */
+		publish: ( record ) => published.add( record ),
 		/**
 		 * An unfinished upload from an earlier visit.
 		 *

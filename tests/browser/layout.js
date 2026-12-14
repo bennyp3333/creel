@@ -25,11 +25,14 @@ export async function loadWholePage( page ) {
  * or "the page: it scrolls sideways". What a box clips, such as a map's base map beyond its edges, is
  * left out, as only the box shows. An empty list means nothing spills.
  *
- * @param {import('@playwright/test').Page} page The page.
+ * @param {import('@playwright/test').Page} page     The page.
+ * @param {string}                          [within] A selector for the part of the page to look
+ *                                                   in, such as an app among WordPress's admin;
+ *                                                   the whole body if left out.
  * @return {Promise<string[]>} What spills, and by how much.
  */
-export function spillingSideways( page ) {
-	return page.evaluate( () => {
+export function spillingSideways( page, within = 'body' ) {
+	return page.evaluate( ( root ) => {
 		const width = document.documentElement.clientWidth;
 		const spills = [];
 		const selectorOf = ( element ) =>
@@ -64,7 +67,7 @@ export function spillingSideways( page ) {
 				}
 			}
 		};
-		checkChildren( document.body );
+		checkChildren( document.querySelector( root ) );
 
 		const pageWidth = document.documentElement.scrollWidth;
 		if ( pageWidth > width ) {
@@ -73,5 +76,5 @@ export function spillingSideways( page ) {
 			);
 		}
 		return spills;
-	} );
+	}, within );
 }

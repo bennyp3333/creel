@@ -27,8 +27,13 @@ describe( 'readFacts', () => {
 
 		expect( facts ).toEqual( {
 			capture_moment: '2026-06-14 06:32:10.47',
+			utc_offset: '',
 			image_id: 'C0FFEE00C0FFEE00C0FFEE00C0FFEE00',
 			has_position: true,
+			position: {
+				latitude: expect.closeTo( 12.3456, 6 ),
+				longitude: expect.closeTo( -45.6789, 6 ),
+			},
 		} );
 	} );
 
@@ -136,16 +141,23 @@ describe( 'readFacts', () => {
 
 		expect( facts ).toEqual( {
 			capture_moment: '2026-06-14 06:32:10.47',
+			utc_offset: '',
 			image_id: 'C0FFEE00C0FFEE00C0FFEE00C0FFEE00',
 			has_position: true,
+			position: {
+				latitude: expect.closeTo( 12.3456, 6 ),
+				longitude: expect.closeTo( -45.6789, 6 ),
+			},
 		} );
 	} );
 
 	it( 'gives no facts for a file that is not a photo', async () => {
 		expect( await readFacts( notAPhoto() ) ).toEqual( {
 			capture_moment: '',
+			utc_offset: '',
 			image_id: '',
 			has_position: false,
+			position: null,
 		} );
 	} );
 

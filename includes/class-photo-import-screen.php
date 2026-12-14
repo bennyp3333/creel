@@ -1,0 +1,99 @@
+<?php
+/**
+ * Photo_Import_Screen class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Catches › Import photos: photo import, which makes catches from the photos and videos the angler
+ * picks. Its screen is a React app (src/photo-import.js); this prints where it goes and what the
+ * site takes, which the app reads.
+ */
+final class Photo_Import_Screen {
+
+	/**
+	 * The screen's page, as in edit.php?post_type=creel_catch&page=creel-import.
+	 */
+	public const PAGE = 'creel-import';
+
+	/**
+	 * Adds Import photos to the Catches menu, for creel's catch editors. Hooked to admin_menu.
+	 */
+	public static function add_page(): void {
+		add_submenu_page(
+			self::parent(),
+			__( 'Import photos', 'creel' ),
+			__( 'Import photos', 'creel' ),
+			Permissions::EDIT_CATCHES,
+			self::PAGE,
+			array( self::class, 'render' )
+		);
+	}
+
+	/**
+	 * Loads photo import's script and style on its screen. Hooked to admin_enqueue_scripts.
+	 *
+	 * @param string $hook_suffix The screen's hook.
+	 */
+	public static function enqueue_scripts( string $hook_suffix ): void {
+		if ( get_plugin_page_hookname( self::PAGE, self::parent() ) !== $hook_suffix ) {
+			return;
+		}
+
+		wp_enqueue_script( Assets::PHOTO_IMPORT );
+		wp_enqueue_style( Assets::PHOTO_IMPORT );
+	}
+
+	/**
+	 * Prints the screen: where photo import goes, with what the site takes.
+	 */
+	public static function render(): void {
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Import photos', 'creel' ); ?></h1>
+			<div class="creel-photo-import" data-settings="<?php echo esc_attr( (string) wp_json_encode( self::settings() ) ); ?>">
+				<p class="hide-if-js"><?php esc_html_e( 'Photo import needs JavaScript.', 'creel' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * What photo import needs to know of the site.
+	 *
+	 * @return array<string, mixed> uploadsUrl (creel's uploads route), types (the kinds of file it
+	 *                              takes), heic and videos (whether it converts HEIC photos and has
+	 *                              ffmpeg for videos), videoLimit (the biggest clip, in bytes),
+	 *                              timeZone (the site's), editUrl (wp-admin's post.php) and the
+	 *                              reasons it gives for files it refuses.
+	 */
+	private static function settings(): array {
+		return array(
+			'uploadsUrl' => rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ),
+			'types'      => Uploads::types(),
+			'heic'       => Heic_Converter::available(),
+			'videos'     => Videos::available(),
+			'videoLimit' => Settings::video_size_limit() * 1000000,
+			'timeZone'   => wp_timezone_string(),
+			'editUrl'    => admin_url( 'post.php' ),
+			'refusals'   => array(
+				'noVideos' => Videos::refusal(),
+				'noHeic'   => Media_Pipeline::heic_refusal(),
+				'refused'  => Uploads::types_taken(),
+			),
+		);
+	}
+
+	/**
+	 * The Catches menu.
+	 */
+	private static function parent(): string {
+		return 'edit.php?post_type=' . Catches::POST_TYPE;
+	}
+}
