@@ -1,17 +1,18 @@
 /**
  * The location field in a catch's Where box, for those who may see exact positions. When the pin
- * moves, it asks creel which locations are nearest the new place (Location_Routes), lists them
- * nearest first, and fills an empty field with the one suggested. Without this script the field
- * still offers every location, as the server drew it.
+ * moves or the catch's fishing session changes, it asks creel which locations are nearest the new
+ * place (Location_Routes), lists them nearest first, and fills an empty field with the one
+ * suggested, or the session's location when none is near. Without this script the field still
+ * offers every location, as the server drew it.
  *
  * License: GPL-2.0-or-later
  */
 import apiFetch from '@wordpress/api-fetch';
-import { __, sprintf } from '@wordpress/i18n';
 import {
 	afterPinMoved,
-	distanceLabel,
 	listedLabel,
+	suggestionNote,
+	suggestPath,
 } from './location-picker/listing';
 
 /**
@@ -22,11 +23,12 @@ const WAIT = 250;
 
 const field = document.getElementById( 'creel-location' );
 const list = document.getElementById( 'creel-location-list' );
-const suggestionNote = document.getElementById( 'creel-location-suggestion' );
+const note = document.getElementById( 'creel-location-suggestion' );
 const latitude = document.getElementById( 'creel-latitude' );
 const longitude = document.getElementById( 'creel-longitude' );
+const session = document.getElementById( 'creel-session' );
 
-if ( field && list && suggestionNote && latitude && longitude ) {
+if ( field && list && note && latitude && longitude ) {
 	const locale = document.documentElement.lang || undefined;
 	let locations = JSON.parse( field.dataset.locations || '[]' );
 	// The location filled in for the pin, while the field still holds it.
@@ -73,7 +75,7 @@ if ( field && list && suggestionNote && latitude && longitude ) {
 	 * Lists the locations again for the pin's new place, and fills in the field if it follows the pin.
 	 */
 	const follow = async () => {
-		const at = pinned();
+		const path = suggestPath( pinned(), Number( session?.value || 0 ) );
 		const asking = ++asked;
 		let answer = {
 			suggestion: null,
@@ -82,11 +84,9 @@ if ( field && list && suggestionNote && latitude && longitude ) {
 				.sort( ( a, b ) => a.name.localeCompare( b.name, locale ) ),
 		};
 
-		if ( at ) {
+		if ( path ) {
 			try {
-				answer = await apiFetch( {
-					path: `/creel/v1/locations/suggest?latitude=${ at.latitude }&longitude=${ at.longitude }`,
-				} );
+				answer = await apiFetch( { path } );
 			} catch {
 				// The field keeps what it holds, and the list stays as it was.
 				return;
@@ -103,15 +103,8 @@ if ( field && list && suggestionNote && latitude && longitude ) {
 		const next = afterPinMoved( field.value, filled, answer.suggestion );
 		field.value = next.value;
 		filled = next.filled;
-		suggestionNote.textContent = filled
-			? sprintf(
-					/* translators: %s: how far from the pin the suggested location's nearest catch was made, such as 0.2 km. */
-					__(
-						'Suggested, as one of its catches was made %s from the pin.',
-						'creel'
-					),
-					distanceLabel( answer.suggestion.distance, locale )
-				)
+		note.textContent = filled
+			? suggestionNote( answer.suggestion, locale )
 			: '';
 	};
 
@@ -125,10 +118,11 @@ if ( field && list && suggestionNote && latitude && longitude ) {
 		degrees.addEventListener( 'change', followSoon );
 	}
 	latitude.addEventListener( 'creel-pin-moved', followSoon );
+	session?.addEventListener( 'change', followSoon );
 
 	field.addEventListener( 'input', () => {
 		if ( field.value !== filled ) {
-			suggestionNote.textContent = '';
+			note.textContent = '';
 		}
 	} );
 }

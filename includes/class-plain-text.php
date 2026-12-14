@@ -27,6 +27,16 @@ final class Plain_Text {
 	}
 
 	/**
+	 * Text as creel keeps it: as typed, with one kind of line break and nothing that isn't UTF-8.
+	 * It's escaped wherever it's shown.
+	 *
+	 * @param string $text The text given.
+	 */
+	public static function as_kept( string $text ): string {
+		return wp_check_invalid_utf8( str_replace( array( "\r\n", "\r" ), "\n", $text ), true );
+	}
+
+	/**
 	 * A catch's content, its notes, as plain text wherever WordPress shows it, such as in feeds.
 	 * Hooked to the_content at priority 0, so the notes are escaped before WordPress's embeds (8),
 	 * blocks (9) and shortcodes (11) look at them. WordPress's own paragraphs follow, at priority 10.

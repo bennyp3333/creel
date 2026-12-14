@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\Sessions;
 
 /**
  * Builds a journal through creel's data layer, then looks at it the way people and programs do:
@@ -195,11 +196,21 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Fills in a catch's edit screen as the signed-in user and presses a button, as a browser
-	 * submits the form, then follows WordPress back to the edit screen.
+	 * Adds a fishing session through creel's data layer and publishes it.
 	 *
-	 * The form is the edit screen's own: its meta boxes are drawn, and every field they hold is
-	 * sent with its value, as typed over by the user.
+	 * @param array<string, mixed> $fields The session's fields, as Sessions::create() takes them.
+	 * @return int The session's ID.
+	 */
+	protected function publish_session( array $fields ): int {
+		$session_id = Sessions::create( $fields );
+		$this->assertIsInt( $session_id, 'The session should be created.' );
+		$this->assertTrue( Sessions::publish( $session_id ), 'The session should be published.' );
+
+		return $session_id;
+	}
+
+	/**
+	 * Fills in a catch's edit screen as the signed-in user and presses a button (see submit_edit_form()).
 	 *
 	 * @param int                    $catch_id The catch's ID.
 	 * @param array<string, ?string> $typed    What the user types or picks, by field name, such as
@@ -208,18 +219,49 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @return string The notices on the edit screen WordPress returns to.
 	 */
 	protected function submit_catch_form( int $catch_id, array $typed, string $button = 'publish' ): string {
+		return $this->submit_edit_form( $catch_id, $typed, $button );
+	}
+
+	/**
+	 * Fills in a fishing session's edit screen as the signed-in user and presses a button (see
+	 * submit_edit_form()). The story is WordPress's own content field.
+	 *
+	 * @param int                    $session_id The session's ID.
+	 * @param array<string, ?string> $typed      What the user types or picks, by field name, such as
+	 *                                           creel_local_date or content.
+	 * @param string                 $button     The button pressed: publish (Publish) or save (Save Draft).
+	 * @return string The notices on the edit screen WordPress returns to.
+	 */
+	protected function submit_session_form( int $session_id, array $typed, string $button = 'publish' ): string {
+		return $this->submit_edit_form( $session_id, $typed + array( 'content' => get_post_field( 'post_content', $session_id, 'raw' ) ), $button );
+	}
+
+	/**
+	 * Fills in a record's edit screen as the signed-in user and presses a button, as a browser
+	 * submits the form, then follows WordPress back to the edit screen.
+	 *
+	 * The form is the edit screen's own: its meta boxes are drawn, and every field they hold is
+	 * sent with its value, as typed over by the user.
+	 *
+	 * @param int                    $post_id The record's ID.
+	 * @param array<string, ?string> $typed   What the user types or picks, by field name. Null unticks a box.
+	 * @param string                 $button  The button pressed: publish (Publish) or save (Save Draft).
+	 * @return string The notices on the edit screen WordPress returns to.
+	 */
+	protected function submit_edit_form( int $post_id, array $typed, string $button = 'publish' ): string {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
 
-		$form = array_merge(
-			$this->form_fields( $this->catch_edit_screen_boxes( $catch_id ) ),
+		$post_type = get_post_type( $post_id );
+		$form      = array_merge(
+			$this->form_fields( $this->edit_screen_boxes( $post_id ) ),
 			// The fields the edit screen holds outside its meta boxes.
 			array(
 				'action'               => 'editpost',
-				'post_ID'              => (string) $catch_id,
-				'post_type'            => Catches::POST_TYPE,
-				'original_post_status' => (string) get_post_status( $catch_id ),
-				'post_title'           => get_post( $catch_id )->post_title,
+				'post_ID'              => (string) $post_id,
+				'post_type'            => $post_type,
+				'original_post_status' => (string) get_post_status( $post_id ),
+				'post_title'           => get_post( $post_id )->post_title,
 			),
 			$typed,
 			array( $button => 'Pressed' )
@@ -243,7 +285,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		try {
 			do_action( 'load-post.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
 			edit_post();
-			redirect_post( $catch_id );
+			redirect_post( $post_id );
 			$this->fail( 'Saving the form should redirect back to the edit screen.' );
 		} catch ( Redirect_Exception $redirect ) {
 			$back_to = $redirect->location;
@@ -255,7 +297,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 
 		// The edit screen, loaded again.
 		wp_parse_str( (string) wp_parse_url( $back_to, PHP_URL_QUERY ), $_GET );
-		set_current_screen( Catches::POST_TYPE );
+		set_current_screen( $post_type );
 		ob_start();
 		do_action( 'admin_notices' );
 
@@ -453,16 +495,26 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @return string The boxes' HTML.
 	 */
 	protected function catch_edit_screen_boxes( int $catch_id ): string {
+		return $this->edit_screen_boxes( $catch_id );
+	}
+
+	/**
+	 * Draws the meta boxes of a record's edit screen, as wp-admin/post.php does.
+	 *
+	 * @param int $post_id The record's ID.
+	 * @return string The boxes' HTML.
+	 */
+	protected function edit_screen_boxes( int $post_id ): string {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		require_once ABSPATH . 'wp-admin/includes/meta-boxes.php';
-		set_current_screen( Catches::POST_TYPE );
-		$post            = get_post( $catch_id );
+		$post = get_post( $post_id );
+		set_current_screen( $post->post_type );
 		$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The edit screen sets it too.
 
 		register_and_do_post_meta_boxes( $post );
 		ob_start();
 		foreach ( array( 'normal', 'advanced', 'side' ) as $context ) {
-			do_meta_boxes( Catches::POST_TYPE, $context, $post );
+			do_meta_boxes( $post->post_type, $context, $post );
 		}
 
 		return (string) ob_get_clean();

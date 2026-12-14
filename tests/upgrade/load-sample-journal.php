@@ -22,6 +22,7 @@
 use Creel\Catches;
 use Creel\Locations;
 use Creel\Position;
+use Creel\Sessions;
 use Creel\Species;
 
 defined( 'ABSPATH' ) || exit;
@@ -196,6 +197,49 @@ foreach ( $catches as $name => $sample ) {
 	);
 }
 
+// Fishing sessions: one at the location the public sees, holding the published catch, and one at
+// the Hidden location, whose title and page never name it.
+$sessions      = array(
+	'published'       => array(
+		'fields'   => array(
+			'local_date'   => '2026-06-14',
+			'start_time'   => '05:45',
+			'end_time'     => '09:30',
+			'utc_offset'   => '-05:00',
+			'story'        => 'Sample story of a made-up fishing session.',
+			'private_note' => 'Sample private note of a session, never shown to visitors',
+		),
+		'location' => 'seen',
+		'catches'  => array( 'published' ),
+	),
+	'hidden_location' => array(
+		'fields'   => array(
+			'local_date' => '2026-07-02',
+			'start_time' => '22:00',
+			'end_time'   => '01:30',
+		),
+		'location' => 'hidden',
+		'catches'  => array( 'given_title' ),
+	),
+);
+$made_sessions = array();
+foreach ( $sessions as $name => $sample ) {
+	$session_id = Sessions::create( $sample['fields'] + array( 'location' => $made_locations[ $sample['location'] ]['id'] ) );
+	$done       = is_wp_error( $session_id ) ? $session_id : Sessions::add_catches( $session_id, array_map( static fn( string $catch_name ): int => $made[ $catch_name ]['id'], $sample['catches'] ) );
+	$done       = is_wp_error( $done ) ? $done : Sessions::publish( $session_id );
+	if ( is_wp_error( $done ) ) {
+		WP_CLI::error( "Couldn't make the {$name} session: " . $done->get_error_message() );
+	}
+
+	$made_sessions[ $name ] = array(
+		'id'       => $session_id,
+		'fields'   => $sample['fields'],
+		'location' => $made_locations[ $sample['location'] ]['name'],
+		'catches'  => $sample['catches'],
+		'title'    => get_the_title( $session_id ),
+	);
+}
+
 file_put_contents(
 	$args[0],
 	wp_json_encode(
@@ -204,8 +248,9 @@ file_put_contents(
 			'species'   => $made_species,
 			'locations' => $made_locations,
 			'catches'   => $made,
+			'sessions'  => $made_sessions,
 		),
 		JSON_PRETTY_PRINT
 	)
 );
-WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches of %d species at %d locations.', count( $made ), count( $made_species ), count( $made_locations ) ) );
+WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches of %d species at %d locations, in %d fishing sessions.', count( $made ), count( $made_species ), count( $made_locations ), count( $made_sessions ) ) );

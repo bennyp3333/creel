@@ -16,6 +16,7 @@
 
 use Creel\Catches;
 use Creel\Locations;
+use Creel\Sessions;
 use Creel\Settings;
 use Creel\Species;
 use Creel\Upgrade_Status;
@@ -141,12 +142,47 @@ foreach ( $journal['catches'] as $name => $made ) {
 	}
 }
 
-// The pages: the home page, and each published catch's page with its species.
+// Fishing sessions, which loaders of releases before them didn't make. All are published.
+foreach ( $journal['sessions'] ?? array() as $name => $made ) {
+	$session_id = (int) $made['id'];
+	$given      = $made['fields'];
+	$session    = Sessions::get( $session_id );
+	if ( ! $session ) {
+		$problems[] = "The {$name} session ({$session_id}) is gone.";
+		continue;
+	}
+
+	$expect( "The {$name} session's status", 'publish', get_post_status( $session_id ), $problems );
+	$expect( "The {$name} session's title", $made['title'], $session->title, $problems );
+	foreach ( array( 'local_date', 'start_time', 'end_time', 'story' ) as $field ) {
+		$expect( "The {$name} session's {$field}", $given[ $field ] ?? '', $session->{$field}, $problems );
+	}
+	if ( isset( $given['utc_offset'] ) ) {
+		$expect( "The {$name} session's UTC offset", $given['utc_offset'], $session->utc_offset, $problems );
+	}
+	$expect( "The {$name} session's private note", $given['private_note'] ?? '', Sessions::private_note( $session_id ), $problems );
+	$expect( "The {$name} session's location", $made['location'], $session->location ? Locations::plain_name( $session->location ) : null, $problems );
+	$expect(
+		"The {$name} session's catches",
+		array_map( static fn( string $catch_name ): int => (int) $journal['catches'][ $catch_name ]['id'], $made['catches'] ),
+		$session->catches,
+		$problems
+	);
+	if ( '' !== ( $given['private_note'] ?? '' ) ) {
+		$private[] = $given['private_note'];
+	}
+}
+
+// The pages: the home page, each published catch's page with its species, and each session's
+// page with its title.
 $page_shows = array( home_url( '/' ) => '' );
 foreach ( $journal['catches'] as $made ) {
 	if ( $made['published'] ) {
 		$page_shows[ get_permalink( (int) $made['id'] ) ] = $made['fields']['species'];
 	}
+}
+foreach ( $journal['sessions'] ?? array() as $made ) {
+	$page_shows[ get_permalink( (int) $made['id'] ) ] = $made['title'];
 }
 foreach ( $page_shows as $url => $shows ) {
 	$response = wp_remote_get( $url, array( 'timeout' => 30 ) );

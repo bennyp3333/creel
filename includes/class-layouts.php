@@ -40,6 +40,15 @@ final class Layouts {
 		);
 
 		register_block_template(
+			'creel//single-' . Sessions::POST_TYPE,
+			array(
+				'title'       => __( 'Fishing session', 'creel' ),
+				'description' => __( 'The page of one fishing session.', 'creel' ),
+				'content'     => self::markup( 'single-' . Sessions::POST_TYPE ),
+			)
+		);
+
+		register_block_template(
 			'creel//taxonomy-' . Locations::TAXONOMY,
 			array(
 				'title'       => __( 'Location', 'creel' ),

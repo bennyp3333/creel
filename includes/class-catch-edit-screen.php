@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * WordPress saves the form itself (title and status). creel's fields, the species included, are declared
  * to the data layer just before, and the data layer keeps a catch that lacks a species or a date
- * from being published. The screen then says what's missing.
+ * from being published. The screen then says what's missing (Publish_Notice).
  */
 final class Catch_Edit_Screen {
 
@@ -49,6 +49,12 @@ final class Catch_Edit_Screen {
 	private const LOCATION_FIELD = 'creel_location';
 
 	/**
+	 * The When box's fishing session field: a session's ID, or '' for none. A new catch's edit
+	 * screen opened from a session (post-new.php?creel_session=) starts with it.
+	 */
+	public const SESSION_FIELD = 'creel_session';
+
+	/**
 	 * The Details box's species picker: form field names by part. The name is picked or typed; the
 	 * ID is the species picked, kept by the picker's script.
 	 */
@@ -64,11 +70,6 @@ final class Catch_Edit_Screen {
 		'length_cm' => 'creel_length',
 		'weight_kg' => 'creel_weight',
 	);
-
-	/**
-	 * The query argument that brings the edit screen back after a refused publish.
-	 */
-	private const NOT_PUBLISHED = 'creel_not_published';
 
 	/**
 	 * Keeps catches on the classic edit screen, never the block editor. Hooked to use_block_editor_for_post_type.
@@ -196,13 +197,26 @@ final class Catch_Edit_Screen {
 	 * @param \WP_Post $post The catch.
 	 */
 	public static function render_when_box( \WP_Post $post ): void {
-		$fields = Catches::get( $post->ID );
+		$fields  = Catches::get( $post->ID );
+		$asked   = self::session_asked_for( $post );
+		$session = $fields->session ? $fields->session : $asked;
+		// A new catch made from a session starts on the session's date.
+		$date = '' === $fields->local_date && $asked ? Sessions::get( $asked )->local_date : $fields->local_date;
 		wp_nonce_field( self::NONCE, self::NONCE );
 		?>
+		<p>
+			<label for="creel-session"><?php esc_html_e( 'Fishing session', 'creel' ); ?></label><br>
+			<select id="creel-session" name="<?php echo esc_attr( self::SESSION_FIELD ); ?>">
+				<option value=""><?php esc_html_e( 'None', 'creel' ); ?></option>
+				<?php foreach ( Sessions::all() as $session_id ) : ?>
+					<option value="<?php echo esc_attr( (string) $session_id ); ?>" <?php selected( $session, $session_id ); ?>><?php echo esc_html( self::session_label( $session_id ) ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</p>
 		<p class="description"><?php esc_html_e( 'As the clock read where the fish was caught.', 'creel' ); ?></p>
 		<p>
 			<label for="creel-local-date"><?php esc_html_e( 'Date', 'creel' ); ?></label><br>
-			<input type="date" id="creel-local-date" name="<?php echo esc_attr( self::FIELDS['local_date'] ); ?>" value="<?php echo esc_attr( $fields->local_date ); ?>" aria-describedby="creel-local-date-help">
+			<input type="date" id="creel-local-date" name="<?php echo esc_attr( self::FIELDS['local_date'] ); ?>" value="<?php echo esc_attr( $date ); ?>" aria-describedby="creel-local-date-help">
 			<span id="creel-local-date-help" class="description"><?php esc_html_e( 'Needed to publish.', 'creel' ); ?></span>
 		</p>
 		<p>
@@ -219,7 +233,7 @@ final class Catch_Edit_Screen {
 					echo esc_html( sprintf( __( '%s time on that date', 'creel' ), $fields->time_zone ) );
 					?>
 				</option>
-				<?php foreach ( self::offsets() as $offset ) : ?>
+				<?php foreach ( Local_Time::offsets() as $offset ) : ?>
 					<option value="<?php echo esc_attr( $offset ); ?>" <?php selected( $fields->utc_offset_given ? $fields->utc_offset : '', $offset ); ?>>
 						<?php
 						/* translators: %s: an offset from UTC, such as -05:00. */
@@ -230,6 +244,72 @@ final class Catch_Edit_Screen {
 			</select>
 		</p>
 		<?php
+	}
+
+	/**
+	 * A fishing session's title as wp-admin writes it, or "(no title)".
+	 *
+	 * @param int $session_id The session's ID.
+	 */
+	public static function session_title( int $session_id ): string {
+		$title = (string) Sessions::get( $session_id )?->title;
+
+		return '' !== $title ? $title : __( '(no title)', 'creel' );
+	}
+
+	/**
+	 * A fishing session as wp-admin offers it to pick, in the When box and the catch list: its
+	 * title, and its status unless it's published.
+	 *
+	 * @param int $session_id The session's ID.
+	 */
+	public static function session_label( int $session_id ): string {
+		$title  = self::session_title( $session_id );
+		$status = get_post_status( $session_id );
+		if ( 'publish' === $status ) {
+			return $title;
+		}
+
+		/* translators: 1: a fishing session's title. 2: its status, such as Draft. */
+		return sprintf( __( '%1$s (%2$s)', 'creel' ), $title, get_post_status_object( $status )->label );
+	}
+
+	/**
+	 * The fishing session a new catch's edit screen was opened from, by the session's Add a catch
+	 * link (post-new.php?creel_session=).
+	 *
+	 * @param \WP_Post $post The catch being edited.
+	 * @return int The session's ID, or 0 for none or a catch that isn't new.
+	 */
+	private static function session_asked_for( \WP_Post $post ): int {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only starts the form with a session, which saving it checks.
+		$session_id = isset( $_GET[ self::SESSION_FIELD ] ) ? absint( $_GET[ self::SESSION_FIELD ] ) : 0;
+
+		return 'auto-draft' === $post->post_status && true === Catches::validate( array( 'session' => $session_id ) ) && current_user_can( 'edit_post', $session_id ) ? $session_id : 0;
+	}
+
+	/**
+	 * Warns on a catch's edit screen when the catch was made outside its fishing session's times.
+	 * It's saved as it is. Hooked to admin_notices.
+	 */
+	public static function render_session_warning(): void {
+		$screen = get_current_screen();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only decides whether to show a notice.
+		$catch_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		if ( ! $screen || 'post' !== $screen->base || Catches::POST_TYPE !== $screen->post_type || ! Sessions::is_outside_times( $catch_id ) ) {
+			return;
+		}
+
+		wp_admin_notice(
+			esc_html(
+				sprintf(
+					/* translators: %s: when the catch's fishing session ran, such as "December 11, 2026, 6:00 am to 11:30 am". */
+					__( 'This catch\'s time is outside its fishing session\'s times (%s). It\'s saved as it is: check the time, or the session\'s times.', 'creel' ),
+					Session_Edit_Screen::times_label( Sessions::get( Catches::get( $catch_id )->session ) )
+				)
+			),
+			array( 'type' => 'warning' )
+		);
 	}
 
 	/**
@@ -351,7 +431,7 @@ final class Catch_Edit_Screen {
 			<p class="description"><?php esc_html_e( 'Only those who may see exact positions can see or move this catch\'s pin.', 'creel' ); ?></p>
 			<?php
 		}
-		self::render_location_field( $post->ID, $fields->location );
+		self::render_location_field( $post->ID, $fields->location, $fields->session ? $fields->session : self::session_asked_for( $post ) );
 		?>
 		<p>
 			<label for="creel-privacy-level"><?php esc_html_e( 'Privacy level', 'creel' ); ?></label><br>
@@ -404,22 +484,18 @@ final class Catch_Edit_Screen {
 	/**
 	 * Prints the Where box's location: a field that offers every location as the angler types and
 	 * takes a new name for a new location. To those who may see exact positions, locations are
-	 * listed nearest the pin first, and an empty field is filled in with the location suggested for
-	 * the pin (see Locations::suggestion()). Its script lists them again as the pin moves.
+	 * listed nearest the pin first. An empty field is filled in with the location suggested for the
+	 * pin, or else the catch's fishing session's (see Locations::suggestion()). Its script lists
+	 * them again as the pin moves.
 	 *
-	 * @param int           $catch_id The catch's ID.
-	 * @param \WP_Term|null $stored   The catch's location, or null for none.
+	 * @param int           $catch_id   The catch's ID.
+	 * @param \WP_Term|null $stored     The catch's location, or null for none.
+	 * @param int           $session_id The catch's fishing session, or 0 for none.
 	 */
-	private static function render_location_field( int $catch_id, ?\WP_Term $stored ): void {
+	private static function render_location_field( int $catch_id, ?\WP_Term $stored, int $session_id ): void {
 		$position  = current_user_can( Permissions::SEE_EXACT_POSITIONS ) ? Catches::position( $catch_id ) : null;
-		$listed    = $position ? Locations::by_distance( $position ) : array_map(
-			static fn( \WP_Term $location ): array => array(
-				'location' => $location,
-				'distance' => null,
-			),
-			Locations::all()
-		);
-		$suggested = null === $stored && $position ? Locations::suggestion( $position ) : null;
+		$listed    = Locations::by_distance( $position );
+		$suggested = null === $stored ? Locations::suggestion( $position, $session_id ) : null;
 		$shown     = $stored ?? ( $suggested ? $suggested['location'] : null );
 		?>
 		<p class="creel-location">
@@ -433,7 +509,9 @@ final class Catch_Edit_Screen {
 			<span id="creel-location-help" class="description"><?php esc_html_e( 'Pick one as you type, or type a new name to add it.', 'creel' ); ?></span>
 			<span id="creel-location-suggestion" class="description" aria-live="polite">
 				<?php
-				if ( $suggested ) {
+				if ( $suggested && null === $suggested['distance'] ) {
+					esc_html_e( 'Suggested: its fishing session\'s location.', 'creel' );
+				} elseif ( $suggested ) {
 					/* translators: %s: how far from the pin the suggested location's nearest catch was made, such as 0.2 km. */
 					echo esc_html( sprintf( __( 'Suggested, as one of its catches was made %s from the pin.', 'creel' ), self::distance_label( $suggested['distance'] ) ) );
 				}
@@ -599,6 +677,13 @@ final class Catch_Edit_Screen {
 
 		$changes += self::species_change( $stored );
 
+		if ( isset( $_POST[ self::SESSION_FIELD ] ) ) {
+			$session = absint( $_POST[ self::SESSION_FIELD ] );
+			if ( $session !== $stored->session ) {
+				$changes['session'] = $session;
+			}
+		}
+
 		$position = self::position_change( $catch_id );
 		if ( $position ) {
 			$changes['position'] = $position['position'];
@@ -621,61 +706,6 @@ final class Catch_Edit_Screen {
 		);
 
 		Catches::declare_changes( $catch_id, $changes );
-	}
-
-	/**
-	 * When the form asked for a catch to be published but it was saved as a draft, brings the edit
-	 * screen back saying so, instead of WordPress's "published" or "updated". The form asks for it
-	 * when Publish is pressed, or when Update is pressed with the status left at Published.
-	 * Hooked to redirect_post_location.
-	 *
-	 * @param string $location The edit screen's address.
-	 * @param int    $post_id  The saved post's ID.
-	 */
-	public static function flag_refused_publish( string $location, int $post_id ): string {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- wp-admin/post.php checked the form's nonce.
-		$asked_to_publish = isset( $_POST['publish'] )
-			|| ( isset( $_POST['post_status'] ) && 'publish' === $_POST['post_status'] );
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
-		if ( ! $asked_to_publish || Catches::POST_TYPE !== get_post_type( $post_id ) || 'publish' === get_post_status( $post_id ) ) {
-			return $location;
-		}
-
-		return add_query_arg(
-			array(
-				'message'           => 10, // WordPress's "draft updated".
-				self::NOT_PUBLISHED => 1,
-			),
-			$location
-		);
-	}
-
-	/**
-	 * Says why a catch wasn't published, on its edit screen. Hooked to admin_notices.
-	 */
-	public static function render_notices(): void {
-		$screen = get_current_screen();
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only decides whether to show a notice.
-		if ( ! $screen || 'post' !== $screen->base || Catches::POST_TYPE !== $screen->post_type || empty( $_GET[ self::NOT_PUBLISHED ] ) || empty( $_GET['post'] ) ) {
-			return;
-		}
-
-		$missing = Catches::missing_to_publish( (int) $_GET['post'] );
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
-		if ( ! $missing ) {
-			return;
-		}
-
-		wp_admin_notice(
-			esc_html(
-				sprintf(
-					/* translators: %s: why the catch can't be published, such as "A catch needs a species to be published." */
-					__( 'Saved as a draft. %s', 'creel' ),
-					Catches::publish_refusal( $missing )->get_error_message()
-				)
-			),
-			array( 'type' => 'error' )
-		);
 	}
 
 	/**
@@ -729,19 +759,5 @@ final class Catch_Edit_Screen {
 		$position = new Position( (float) $typed['latitude'], (float) $typed['longitude'] );
 
 		return true === Catches::validate( array( 'position' => $position ) ) ? array( 'position' => $position ) : null;
-	}
-
-	/**
-	 * Every offset from UTC in quarter hours, from -12:00 to +14:00.
-	 *
-	 * @return string[]
-	 */
-	private static function offsets(): array {
-		$offsets = array();
-		for ( $minutes = -12 * 60; $minutes <= 14 * 60; $minutes += 15 ) {
-			$offsets[] = sprintf( '%s%02d:%02d', $minutes < 0 ? '-' : '+', intdiv( abs( $minutes ), 60 ), abs( $minutes ) % 60 );
-		}
-
-		return $offsets;
 	}
 }

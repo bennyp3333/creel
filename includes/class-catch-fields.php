@@ -47,6 +47,8 @@ final class Catch_Fields {
 	 * @param int[]         $media            The catch's photos, as attachment IDs, in the angler's order.
 	 *                                        The first photo is its cover.
 	 * @param \WP_Term|null $location         The catch's location, or null if it has none.
+	 * @param int           $session          The fishing session the catch belongs to, by its ID, or 0
+	 *                                        for none.
 	 */
 	public function __construct(
 		public readonly ?\WP_Term $species,
@@ -65,5 +67,6 @@ final class Catch_Fields {
 		public readonly string $privacy_level,
 		public readonly array $media,
 		public readonly ?\WP_Term $location,
+		public readonly int $session,
 	) {}
 }

@@ -83,7 +83,7 @@ final class Location_Screen {
 						<option value="<?php echo esc_attr( (string) $other->term_id ); ?>"><?php echo esc_html( Locations::plain_name( $other ) ); ?></option>
 					<?php endforeach; ?>
 				</select>
-				<p id="creel-merge-into-help" class="description"><?php esc_html_e( 'Pressing Update moves this location\'s catches, drafts and trashed ones included, to the location picked, and deletes this one: its name, description and level aren\'t kept. A catch this location kept more private keeps that level as its own.', 'creel' ); ?></p>
+				<p id="creel-merge-into-help" class="description"><?php esc_html_e( 'Pressing Update moves this location\'s catches and fishing sessions, drafts and trashed ones included, to the location picked, and deletes this one: its name, description and level aren\'t kept. A catch this location kept more private keeps that level as its own. A session names the location picked, unless it\'s Hidden.', 'creel' ); ?></p>
 			</td>
 		</tr>
 		<?php
@@ -232,7 +232,7 @@ final class Location_Screen {
 	 */
 	public static function render_list_help(): void {
 		?>
-		<p class="description"><?php esc_html_e( 'A location that has catches, drafts and trashed ones included, can\'t be deleted. Merge it into another location on its edit screen instead.', 'creel' ); ?></p>
+		<p class="description"><?php esc_html_e( 'A location that has catches or fishing sessions, drafts and trashed ones included, can\'t be deleted. Merge it into another location on its edit screen instead.', 'creel' ); ?></p>
 		<?php
 	}
 

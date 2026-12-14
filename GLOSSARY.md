@@ -82,6 +82,10 @@ _Avoid_: Override, custom title
 What the angler writes about a catch or fishing session for readers, in their own words. They're shown as written, with paragraphs and links.
 _Avoid_: Description, caption, comments (those are readers')
 
+**Story**:
+A fishing session's notes: the angler's telling of that day, written with formatting, with its photos and videos placed in it. A catch's notes stay plain text.
+_Avoid_: Report, write-up (a piece that goes beyond one day is a post)
+
 **Private note**:
 What the angler writes about a catch or fishing session for themselves alone, such as the exact spot. Readers never see it.
 _Avoid_: Hidden notes, secret notes, internal notes

@@ -57,26 +57,47 @@ final class Plugin {
 		add_action( 'rest_api_init', array( Catch_Rest::class, 'register_fields' ) );
 		add_filter( 'rest_pre_insert_' . Catches::POST_TYPE, array( Catch_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( 'set_object_terms', array( Catches::class, 'keep_one_term' ), 10, 4 );
+
+		// Fishing sessions: the data layer.
+		add_action( 'init', array( Sessions::class, 'register' ) );
+		add_filter( 'wp_insert_post_data', array( Sessions::class, 'derive_post_fields' ), 10, 2 );
+		add_action( 'save_post_' . Sessions::POST_TYPE, array( Sessions::class, 'write_declared_changes' ) );
+		// A location renamed anywhere, such as on the Locations screen, renames its sessions.
+		add_action( 'edited_' . Locations::TAXONOMY, array( Sessions::class, 'remake_titles' ), 20 );
+		add_action( 'wp_trash_post', array( Sessions::class, 'let_go_of_catches' ) );
+		add_action( 'before_delete_post', array( Sessions::class, 'let_go_of_catches' ) );
+		add_action( 'rest_api_init', array( Session_Rest::class, 'register_fields' ) );
+		add_filter( 'rest_pre_insert_' . Sessions::POST_TYPE, array( Session_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
 		add_action( 'delete_attachment', array( Catches::class, 'let_go_of_file' ) );
 		add_action( 'before_delete_post', array( Catches::class, 'delete_files' ) );
 		add_filter( 'get_post_status', array( Catches::class, 'status_of_file' ), 10, 2 );
 
+		// The edit screens of catches and sessions say why one asked to be published is a draft.
+		add_filter( 'redirect_post_location', array( Publish_Notice::class, 'flag_refused_publish' ), 10, 2 );
+		add_action( 'admin_notices', array( Publish_Notice::class, 'render' ) );
+
 		// The catch edit screen.
 		add_filter( 'use_block_editor_for_post_type', array( Catch_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
 		add_action( 'add_meta_boxes_' . Catches::POST_TYPE, array( Catch_Edit_Screen::class, 'add_meta_boxes' ) );
 		add_action( 'load-post.php', array( Catch_Edit_Screen::class, 'declare_form_changes' ) );
-		add_filter( 'redirect_post_location', array( Catch_Edit_Screen::class, 'flag_refused_publish' ), 10, 2 );
-		add_action( 'admin_notices', array( Catch_Edit_Screen::class, 'render_notices' ) );
 		add_action( 'post_submitbox_misc_actions', array( Catch_Edit_Screen::class, 'render_featured_tick' ) );
 		add_filter( 'enter_title_here', array( Catch_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
 		add_action( 'edit_form_after_title', array( Catch_Edit_Screen::class, 'render_title_help' ) );
 		add_action( 'admin_enqueue_scripts', array( Catch_Edit_Screen::class, 'enqueue_scripts' ) );
+		add_action( 'admin_notices', array( Catch_Edit_Screen::class, 'render_session_warning' ) );
+
+		// The session edit screen.
+		add_filter( 'use_block_editor_for_post_type', array( Session_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
+		add_action( 'add_meta_boxes_' . Sessions::POST_TYPE, array( Session_Edit_Screen::class, 'add_meta_boxes' ) );
+		add_action( 'load-post.php', array( Session_Edit_Screen::class, 'declare_form_changes' ) );
+		add_filter( 'enter_title_here', array( Session_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
+		add_action( 'edit_form_after_title', array( Session_Edit_Screen::class, 'render_title_help' ) );
 
 		// Species: two never share a name, wherever one is added.
 		add_filter( 'pre_insert_term', array( Species::class, 'refuse_names_in_use' ), 10, 2 );
 
-		// Locations: the Locations screen, and never deleting one that has catches.
+		// Locations: the Locations screen, and never deleting one in use.
 		add_filter( 'map_meta_cap', array( Locations::class, 'refuse_deleting_in_use' ), 10, 4 );
 		add_action( 'pre_delete_term', array( Locations::class, 'refuse_deleting' ), 10, 2 );
 		add_action( Locations::TAXONOMY . '_add_form_fields', array( Location_Screen::class, 'render_add_fields' ) );
@@ -94,6 +115,11 @@ final class Plugin {
 		add_filter( 'display_post_states', array( Catch_List_Screen::class, 'add_states' ), 10, 2 );
 		add_action( 'admin_post_' . Catch_List_Screen::FEATURE, array( Catch_List_Screen::class, 'set_featured' ) );
 		add_action( 'wp_ajax_inline-save', array( Catch_List_Screen::class, 'declare_quick_edit' ), 0 );
+		add_filter( 'bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'add_bulk_actions' ) );
+		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'group_into_session' ), 10, 3 );
+		add_action( 'admin_notices', array( Catch_List_Screen::class, 'render_grouped_notice' ) );
+		add_filter( 'manage_' . Catches::POST_TYPE . '_posts_columns', array( Catch_List_Screen::class, 'add_session_column' ) );
+		add_action( 'manage_' . Catches::POST_TYPE . '_posts_custom_column', array( Catch_List_Screen::class, 'render_session_column' ), 10, 2 );
 
 		// Every image uploaded to the site: what creel needs read, then stripped before it reaches the uploads folder.
 		add_action( 'init', array( Media_Pipeline::class, 'register' ) );

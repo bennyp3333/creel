@@ -11,12 +11,13 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The only way public code reads catches and locations: every block, layout and other public
- * output goes through here, so the privacy rules are applied in one place.
+ * The only way public code reads catches, fishing sessions and locations: every block, layout and
+ * other public output goes through here, so the privacy rules are applied in one place.
  *
  * It gives a catch's position only to the catch's own page, and only while the catch is Exact.
  * Otherwise it gives the cell (Exact elsewhere, or Approximate) or no position (Location name
- * only, Hidden). A Hidden catch doesn't even give its location. What it gives never depends on
+ * only, Hidden). A Hidden catch doesn't even give its location, nor its session, and a session
+ * leaves it out of its catches. A session at a Hidden location gives no location. What it gives never depends on
  * who's reading, so the logged-in owner gets exactly what visitors get, and a page cache can never
  * store more than visitors may see. WordPress's own outputs see locations through here too (see
  * Public_Locations).
@@ -37,7 +38,7 @@ final class Public_View {
 			return null;
 		}
 
-		$own_page = self::is_own_page( $catch_id );
+		$own_page = self::is_own_page( $catch_id, Catches::POST_TYPE );
 		if ( 'publish' !== get_post_status( $catch_id ) && ! $own_page ) {
 			return null;
 		}
@@ -70,17 +71,54 @@ final class Public_View {
 			position: $position,
 			media: $fields->media,
 			location: Privacy_Rules::HIDDEN !== $level ? $fields->location : null,
+			session: Privacy_Rules::HIDDEN !== $level && $fields->session && 'publish' === get_post_status( $fields->session ) ? $fields->session : 0,
 		);
 	}
 
 	/**
-	 * What the public may see of a location: one that shows where catches were made, with a page
-	 * of its own.
+	 * What the public may see of a fishing session.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return Public_Session|null The session, or null if there's no such session or the public
+	 *                             can't see it. A session that isn't published is seen only on its
+	 *                             own page, which WordPress shows only to those who may preview it.
+	 */
+	public static function session( int $session_id ): ?Public_Session {
+		$fields = Sessions::get( $session_id );
+		if ( ! $fields || ( 'publish' !== get_post_status( $session_id ) && ! self::is_own_page( $session_id, Sessions::POST_TYPE ) ) ) {
+			return null;
+		}
+
+		// WordPress asks for a password in the post content block, which the session layout hasn't:
+		// while the session has one, its story stays unseen.
+		$story = '' === get_post_field( 'post_password', $session_id, 'raw' ) ? $fields->story : '';
+
+		return new Public_Session(
+			id: $session_id,
+			local_date: $fields->local_date,
+			start_time: $fields->start_time,
+			end_time: $fields->end_time,
+			title: $fields->title,
+			story: $story,
+			location: $fields->location && Privacy_Rules::HIDDEN !== Locations::level_in_effect( $fields->location->term_id ) ? $fields->location : null,
+			catches: array_values(
+				array_filter(
+					$fields->catches,
+					static fn( int $catch_id ): bool => 'publish' === get_post_status( $catch_id ) && Privacy_Rules::HIDDEN !== Catches::effective_level( $catch_id )
+				)
+			),
+		);
+	}
+
+	/**
+	 * What the public may see of a location: one that shows where catches were made, or that a
+	 * published fishing session names, with a page of its own.
 	 *
 	 * @param int $location_id The location's term ID.
 	 * @return \WP_Term|null The location, or null if there's no such location or the public can't
 	 *                       see it: it's Hidden (by its own level or the site's default), or none
-	 *                       of its published catches shows where it was made.
+	 *                       of its published catches shows where it was made and no published
+	 *                       session names it.
 	 */
 	public static function location( int $location_id ): ?\WP_Term {
 		$location = get_term( $location_id, Locations::TAXONOMY );
@@ -99,9 +137,10 @@ final class Public_View {
 			return array();
 		}
 
-		$catch_ids = get_posts(
+		// A session has no level of its own, so it passes the catches' meta query.
+		$record_ids = get_posts(
 			array(
-				'post_type'      => Catches::POST_TYPE,
+				'post_type'      => array( Catches::POST_TYPE, Sessions::POST_TYPE ),
 				'post_status'    => 'publish',
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
@@ -120,11 +159,11 @@ final class Public_View {
 				'meta_query'     => Catches::not_hidden_by_own_level(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- As above.
 			)
 		);
-		if ( ! $catch_ids ) {
+		if ( ! $record_ids ) {
 			return array();
 		}
 
-		$location_ids = wp_get_object_terms( $catch_ids, Locations::TAXONOMY, array( 'fields' => 'ids' ) );
+		$location_ids = wp_get_object_terms( $record_ids, Locations::TAXONOMY, array( 'fields' => 'ids' ) );
 		if ( ! is_array( $location_ids ) ) {
 			return array();
 		}
@@ -139,12 +178,13 @@ final class Public_View {
 	}
 
 	/**
-	 * Whether the page being drawn is a catch's own page: the page of that one catch, not a list,
-	 * an embed card or another page showing it.
+	 * Whether the page being drawn is a record's own page: the page of that one catch or session,
+	 * not a list, an embed card or another page showing it.
 	 *
-	 * @param int $catch_id The catch's ID.
+	 * @param int    $record_id The record's ID.
+	 * @param string $post_type Its post type.
 	 */
-	private static function is_own_page( int $catch_id ): bool {
-		return is_singular( Catches::POST_TYPE ) && ! is_embed() && get_queried_object_id() === $catch_id;
+	private static function is_own_page( int $record_id, string $post_type ): bool {
+		return is_singular( $post_type ) && ! is_embed() && get_queried_object_id() === $record_id;
 	}
 }

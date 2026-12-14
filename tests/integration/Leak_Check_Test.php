@@ -9,6 +9,7 @@
 use Creel\Catches;
 use Creel\Locations;
 use Creel\Position;
+use Creel\Sessions;
 use Creel\Species;
 
 /**
@@ -69,6 +70,34 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @var array<string, int>
 	 */
 	private array $locations = array();
+
+	/**
+	 * The published fishing sessions, by name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $published_sessions = array();
+
+	/**
+	 * The fishing sessions that aren't published, by name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $unpublished_sessions = array();
+
+	/**
+	 * Each seeded session's photo, by the session's name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $session_photos = array();
+
+	/**
+	 * The page listing fishing sessions that the owner built.
+	 *
+	 * @var int
+	 */
+	private int $session_list_page;
 
 	/**
 	 * A species no catch has, as the species picker adds them.
@@ -239,17 +268,62 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'trash'
 		);
 
+		// Fishing sessions: one with catches at the location the public sees (the Hidden catch among
+		// them, which it leaves out), one at a Hidden location, and ones that aren't published, at
+		// locations the public doesn't see.
+		$this->seed_session(
+			'Published',
+			array( 'location' => $this->locations['Breakwater Light'] ),
+			array( $this->published['Exact'], $this->published['Hidden'] ),
+			new Position( 21.6141357, -38.2971357 )
+		);
+		$this->seed_session(
+			'At a Hidden location',
+			array( 'location' => $this->locations['Hushwater Pond'] ),
+			array( $this->published['At a Hidden location'] ),
+			new Position( 22.8521357, -37.5381357 )
+		);
+		$this->seed_session(
+			'Draft',
+			array(
+				'title'    => 'Unshared session',
+				'location' => $this->locations['Driftwood Cove'],
+			),
+			array(),
+			new Position( 23.4071357, -36.9141357 ),
+			'draft'
+		);
+		$this->seed_session(
+			'Trashed',
+			array(
+				'title'    => 'Session deleted by mistake',
+				'location' => $this->locations['Tidewrack Flats'],
+			),
+			array(),
+			new Position( 24.1931357, -35.6721357 ),
+			'trash'
+		);
+
 		// The only list of catches so far: a page the owner builds with a query loop and creel's blocks.
 		$this->list_page = self::factory()->post->create(
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'All my catches',
-				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
+				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
 					// And the locations, as WordPress's blocks list a taxonomy's terms.
 					. '<!-- wp:tag-cloud {"taxonomy":"creel_location"} /-->'
 					. '<!-- wp:categories {"taxonomy":"creel_location"} /-->'
 					. '<!-- wp:categories {"taxonomy":"creel_location","displayAsDropdown":true} /-->'
 					. '<!-- wp:terms-query {"termQuery":{"perPage":10,"taxonomy":"creel_location","order":"asc","orderBy":"name","include":[],"hideEmpty":false,"showNested":false,"inherit":false}} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- wp:term-description /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->',
+			)
+		);
+
+		// And of sessions.
+		$this->session_list_page = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'All my sessions',
+				'post_content' => '<!-- wp:query {"queryId":2,"query":{"postType":"creel_session","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/session-details /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->',
 			)
 		);
 
@@ -270,9 +344,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @return array<string, array<string, mixed>>
 	 */
 	private function public_outputs(): array {
-		$titles      = array_map( 'get_the_title', array_values( $this->published ) );
-		$addresses   = array_map( 'get_permalink', array_values( $this->published ) );
-		$every_catch = $this->seeded_catches();
+		$titles         = array_map( 'get_the_title', array_values( $this->published ) );
+		$addresses      = array_map( 'get_permalink', array( ...array_values( $this->published ), ...array_values( $this->published_sessions ) ) );
+		$every_catch    = $this->seeded_catches();
+		$session_titles = array_map( 'get_the_title', array_values( $this->published_sessions ) );
 
 		$outputs = array(
 			'the home page'                => array( 'page' => home_url( '/' ) ),
@@ -287,6 +362,14 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'the catches, by address'      => array(
 				'page'  => home_url( '/?post_type=' . Catches::POST_TYPE ),
 				'shows' => $titles,
+			),
+			'the page listing sessions'    => array(
+				'page'  => get_permalink( $this->session_list_page ),
+				'shows' => $session_titles,
+			),
+			'the sessions, by address'     => array(
+				'page'  => home_url( '/?post_type=' . Sessions::POST_TYPE ),
+				'shows' => $session_titles,
 			),
 			'the owner\'s author page'     => array( 'page' => get_author_posts_url( $this->owner ) ),
 			'the owner\'s author feed'     => array( 'feed' => get_author_feed_link( $this->owner ) ),
@@ -315,11 +398,46 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			),
 		);
 		foreach ( array( 'rss2', 'atom', 'rss', 'rdf' ) as $format ) {
-			$outputs[ "the catches' feed ({$format})" ] = array(
+			$outputs[ "the catches' feed ({$format})" ]  = array(
 				'feed'  => home_url( '/?post_type=' . Catches::POST_TYPE . '&feed=' . $format ),
 				'shows' => $titles,
 			);
+			$outputs[ "the sessions' feed ({$format})" ] = array(
+				'feed'  => home_url( '/?post_type=' . Sessions::POST_TYPE . '&feed=' . $format ),
+				'shows' => $session_titles,
+			);
 		}
+
+		foreach ( $this->published_sessions + $this->unpublished_sessions as $name => $session_id ) {
+			$published = isset( $this->published_sessions[ $name ] );
+			$session   = array(
+				'shows'   => $published ? array( get_the_title( $session_id ) ) : array(),
+				'preview' => ! $published,
+			);
+
+			$outputs[ "the {$name} session's page" ]          = array( 'page' => get_permalink( $session_id ) ) + $session;
+			$outputs[ "the {$name} session's embed card" ]    = array( 'page' => get_post_embed_url( $session_id ) ) + $session;
+			$outputs[ "the {$name} session's embed route" ]   = array(
+				'rest'   => '/oembed/1.0/embed',
+				'params' => array( 'url' => get_permalink( $session_id ) ),
+			) + $session;
+			$outputs[ "the {$name} session's comments feed" ] = array( 'feed' => add_query_arg( 'feed', 'rss2', get_permalink( $session_id ) ) ) + $session;
+			$outputs[ "the {$name} session's photo's page" ]  = array( 'page' => get_attachment_link( $this->session_photos[ $name ] ) );
+			if ( ! $published ) {
+				// Asked for at its address, a feed links back to what was asked for.
+				$this->may_hold[ "the {$name} session's comments feed" ] = array( "the {$name} session's address" );
+				continue;
+			}
+
+			// A published session's photo shows on its own page, and its embed card's cover.
+			$outputs[ "the {$name} session's photo's page" ]['shows'] = array( sanitize_title( $name ) . '-session-photo' );
+			foreach ( array( 'photo\'s page', 'embed card', 'embed route' ) as $output ) {
+				$this->may_hold[ "the {$name} session's {$output}" ][] = "the {$name} session's photo";
+			}
+		}
+		// The Published session shows its story and its location, and a catch of it links back to it.
+		array_push( $outputs['the Published session\'s page']['shows'], 'Breakwater Light', 'story of the Published session' );
+		$outputs['the Exact catch\'s page']['shows'][] = get_the_title( $this->published_sessions['Published'] );
 
 		foreach ( $every_catch as $name => $catch_id ) {
 			$published = isset( $this->published[ $name ] );
@@ -393,6 +511,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			}
 		}
 		$this->assertArrayHasKey( 'GET /wp/v2/catches/' . $this->published['Exact'], $outputs, 'The REST crawl should fill in routes with the seeded records.' );
+		$this->assertArrayHasKey( 'GET /wp/v2/sessions/' . $this->published_sessions['Published'], $outputs, 'The REST crawl should fill in routes with the seeded sessions.' );
 
 		return $outputs;
 	}
@@ -448,6 +567,61 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		if ( 'Exact' === $name ) {
 			$this->may_hold['the Exact catch\'s page'] = array( 'the Exact catch\'s latitude', 'the Exact catch\'s longitude' );
 		}
+	}
+
+	/**
+	 * Adds a fishing session to the journal, dated today, with a private note and a photo, and notes
+	 * its secrets.
+	 *
+	 * @param string               $name     What the session is, such as Published.
+	 * @param array<string, mixed> $fields   Its fields, as Sessions::create() takes them.
+	 * @param int[]                $catches  The catches it holds.
+	 * @param Position             $photo_at Where its photo says it was taken.
+	 * @param string               $status   publish, draft or trash.
+	 */
+	private function seed_session( string $name, array $fields, array $catches, Position $photo_at, string $status = 'publish' ): void {
+		$fields    += array(
+			'local_date'   => wp_date( 'Y-m-d' ),
+			'start_time'   => '06:00',
+			'end_time'     => '11:30',
+			'story'        => "The story of the {$name} session: worked the breakline as the fog lifted.",
+			'private_note' => 'Left the spare reel in the truck.',
+		);
+		$session_id = Sessions::create( $fields );
+		$this->assertIsInt( $session_id );
+		if ( $catches ) {
+			$this->assertTrue( Sessions::add_catches( $session_id, $catches ) );
+		}
+		// A photo through creel's uploader, saying where it was taken.
+		$photo_name = sanitize_title( $name ) . '-session-photo';
+		$uploaded   = $this->upload_file(
+			Sample_Image::jpeg( 400, 200 )->taken( '2025:06:15 07:12:40', '47', '-05:00' )->at( $photo_at->latitude, $photo_at->longitude )->bytes(),
+			$photo_name . '.jpg',
+			array( 'record' => $session_id )
+		);
+		$this->assertSame( 200, $uploaded->get_status(), "The {$name} session's photo should upload." );
+		$this->session_photos[ $name ]                              = $uploaded->get_data()['added']['attachment'];
+		$this->secrets[ "the {$name} session's photo" ]             = $this->pattern_for( $photo_name );
+		$this->secrets[ "the {$name} session's photo's latitude" ]  = $this->pattern_for( $this->degrees_as_written( $photo_at->latitude ) );
+		$this->secrets[ "the {$name} session's photo's longitude" ] = $this->pattern_for( $this->degrees_as_written( $photo_at->longitude ) );
+		if ( 'draft' !== $status ) {
+			$this->assertTrue( Sessions::publish( $session_id ) );
+		}
+		if ( 'trash' === $status ) {
+			wp_trash_post( $session_id );
+		}
+
+		$this->secrets['a session\'s private note'] = $this->pattern_for( 'spare reel' );
+		if ( 'publish' === $status ) {
+			$this->published_sessions[ $name ] = $session_id;
+			return;
+		}
+		$this->unpublished_sessions[ $name ]            = $session_id;
+		$this->secrets[ "the {$name} session's title" ] = $this->pattern_for( $fields['title'] );
+		$this->secrets[ "the {$name} session's story" ] = $this->pattern_for( "story of the {$name} session" );
+		// Its address, such as ?p=12 or ?post_type=creel_session&p=12, and its REST route.
+		$this->secrets[ "the {$name} session's address" ] = "@[?&]p={$session_id}(?!\\d)@";
+		$this->secrets[ "the {$name} session's route" ]   = "@/sessions/{$session_id}(?!\\d)@";
 	}
 
 	/**
@@ -534,7 +708,11 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @return string[] The routes to request.
 	 */
 	private function rest_routes_filled_in(): array {
-		$values = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...array_values( $this->photos ), $this->list_page, $this->owner ) );
+		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->session_photos ), $this->list_page, $this->session_list_page, $this->owner ) );
+		foreach ( $sessions as $session_id ) {
+			$values[] = get_post_field( 'post_name', $session_id );
+		}
 		foreach ( $this->seeded_catches() as $catch_id ) {
 			$values[] = get_post_field( 'post_name', $catch_id );
 			foreach ( wp_get_object_terms( $catch_id, Catches::SPECIES ) as $species ) {
@@ -646,8 +824,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 		try {
 			$response = $this->rest( 'GET', $output['rest'], $output['params'] ?? array() );
-			// With what it links to embedded, as a program asking with _embed gets it.
-			$body = (string) wp_json_encode( rest_get_server()->response_to_data( $response, true ) );
+			// With what it links to embedded, as a program asking with _embed gets it, and its text
+			// as read (· rather than \u00b7).
+			$body = (string) wp_json_encode( rest_get_server()->response_to_data( $response, true ), JSON_UNESCAPED_UNICODE );
 		} finally {
 			add_action( 'doing_it_wrong_run', array( $this, 'doing_it_wrong_run' ), 10, 3 );
 		}

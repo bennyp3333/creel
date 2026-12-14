@@ -1,0 +1,28 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "creel/fishing-session",
+	"title": "Fishing session",
+	"category": "widgets",
+	"description": "The fishing session of the catch shown on the page, with the session's other catches.",
+	"keywords": [ "fishing", "session", "catches" ],
+	"textdomain": "creel",
+	"usesContext": [ "postId", "postType" ],
+	"supports": {
+		"autoRegister": true,
+		"html": false,
+		"color": {
+			"background": true,
+			"text": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true
+		}
+	},
+	"render": "file:./render.php"
+}

@@ -267,7 +267,8 @@ final class Settings {
 
 	/**
 	 * Follows a change to the settings: catches' made titles are made again in a new unit system,
-	 * and their cells at a new cell size. Hooked to update_option_creel_settings.
+	 * and their cells at a new cell size, and sessions' made titles with a new default level.
+	 * Hooked to update_option_creel_settings.
 	 *
 	 * @param mixed $before The settings before.
 	 * @param mixed $after  The settings now.
@@ -276,8 +277,14 @@ final class Settings {
 		if ( self::units_in( $before ) !== self::units_in( $after ) ) {
 			Catches::remake_titles();
 		}
-		if ( self::privacy_in( is_array( $before ) ? $before : array() )->cell_size !== self::privacy_in( is_array( $after ) ? $after : array() )->cell_size ) {
+		$privacy_before = self::privacy_in( is_array( $before ) ? $before : array() );
+		$privacy_after  = self::privacy_in( is_array( $after ) ? $after : array() );
+		if ( $privacy_before->cell_size !== $privacy_after->cell_size ) {
 			Catches::remake_cells();
+		}
+		// A session's made title never names a Hidden location, and the default may make one Hidden.
+		if ( $privacy_before->default_level !== $privacy_after->default_level ) {
+			Sessions::remake_titles();
 		}
 	}
 

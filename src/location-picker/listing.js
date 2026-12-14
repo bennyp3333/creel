@@ -1,7 +1,7 @@
 /**
  * How the location field in a catch's Where box lists locations, and what it holds as the pin
- * moves. The server lists them the same way when it draws the field
- * (Catch_Edit_Screen::render_location_field()).
+ * moves or the catch's fishing session changes. The server lists them the same way when it draws
+ * the field (Catch_Edit_Screen::render_location_field()).
  *
  * License: GPL-2.0-or-later
  */
@@ -9,7 +9,8 @@ import { __, sprintf } from '@wordpress/i18n';
 
 /**
  * A location as the field lists it: its ID, its name as typed, and the distance from the pin to
- * its nearest catch in metres, or null if there's no pin or it has no catch with a position.
+ * its nearest catch in metres, or null if there's no pin or it has no catch with a position. A
+ * suggestion with no distance is the catch's fishing session's location.
  *
  * @typedef {Object} Located
  * @property {number}      id       The location's term ID.
@@ -77,4 +78,55 @@ export function afterPinMoved( value, filled, suggestion ) {
 	return suggestion
 		? { value: suggestion.name, filled: suggestion.name }
 		: { value: '', filled: null };
+}
+
+/**
+ * The note under the field for the location suggested: how far from the pin one of its catches
+ * was made, or that it's the fishing session's location.
+ *
+ * @param {Located|null} suggestion The location suggested, or null for none.
+ * @param {string}       locale     The screen's language.
+ * @return {string} The note, or nothing with nothing suggested.
+ */
+export function suggestionNote( suggestion, locale ) {
+	if ( ! suggestion ) {
+		return '';
+	}
+	if ( null === suggestion.distance ) {
+		return __( "Suggested: its fishing session's location.", 'creel' );
+	}
+
+	return sprintf(
+		/* translators: %s: how far from the pin the suggested location's nearest catch was made, such as 0.2 km. */
+		__(
+			'Suggested, as one of its catches was made %s from the pin.',
+			'creel'
+		),
+		distanceLabel( suggestion.distance, locale )
+	);
+}
+
+/**
+ * The location route to ask about a catch at a position and in a fishing session
+ * (Location_Routes).
+ *
+ * @param {{latitude: number, longitude: number}|null} at        The pin, or null for none.
+ * @param {number}                                     sessionId The fishing session, or 0 for none.
+ * @return {string|null} The route's path, or null with nothing to ask about.
+ */
+export function suggestPath( at, sessionId ) {
+	const asked = [];
+	if ( at ) {
+		asked.push(
+			`latitude=${ at.latitude }`,
+			`longitude=${ at.longitude }`
+		);
+	}
+	if ( sessionId ) {
+		asked.push( `session=${ sessionId }` );
+	}
+
+	return asked.length
+		? `/creel/v1/locations/suggest?${ asked.join( '&' ) }`
+		: null;
 }

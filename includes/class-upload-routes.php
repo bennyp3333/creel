@@ -59,7 +59,7 @@ final class Upload_Routes {
 						'default'     => 0,
 					),
 					'record'    => array(
-						'description' => __( 'The record the file joins: for now, a catch.', 'creel' ),
+						'description' => __( 'The record the file joins: a catch or a fishing session.', 'creel' ),
 						'type'        => 'integer',
 						'minimum'     => 1,
 					),
@@ -81,7 +81,7 @@ final class Upload_Routes {
 				'permission_callback' => array( self::class, 'may_check' ),
 				'args'                => array(
 					'record' => array(
-						'description' => __( 'The record the files would join (for now, a catch), or none for new draft catches.', 'creel' ),
+						'description' => __( 'The record the files would join (a catch or a fishing session), or none for new draft catches.', 'creel' ),
 						'type'        => 'integer',
 						'minimum'     => 1,
 					),
@@ -192,7 +192,7 @@ final class Upload_Routes {
 			$existing  = Uploads::existing( $file['capture_moment'], $file['image_id'], '', $record );
 			$answers[] = array(
 				'existing'       => $existing,
-				'fills_position' => $existing && $file['has_position'] && ! Catches::position( $existing['record'] ),
+				'fills_position' => $existing && $file['has_position'] && Catches::POST_TYPE === get_post_type( $existing['record'] ) && ! Catches::position( $existing['record'] ),
 				'resume'         => Uploads::resumable( $file['name'], $file['size'], $file['modified'], $record ),
 			);
 		}
@@ -231,8 +231,8 @@ final class Upload_Routes {
 	}
 
 	/**
-	 * Whether the signed-in user may upload a file onto what the request names: a catch they may
-	 * edit, or a new draft catch.
+	 * Whether the signed-in user may upload a file onto what the request names: a catch or fishing
+	 * session they may edit, or a new draft catch.
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return true|\WP_Error
@@ -248,7 +248,7 @@ final class Upload_Routes {
 			return $target;
 		}
 		if ( $target && ! current_user_can( 'edit_post', $target ) ) {
-			return new \WP_Error( 'rest_forbidden', __( 'You can\'t add files to this catch.', 'creel' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'rest_forbidden', __( 'You can\'t add files to this record.', 'creel' ), array( 'status' => 403 ) );
 		}
 
 		return true;
@@ -311,14 +311,14 @@ final class Upload_Routes {
 	}
 
 	/**
-	 * The catch a request names, or 0 for a new draft catch.
+	 * The catch or fishing session a request names, or 0 for a new draft catch.
 	 *
 	 * @param \WP_REST_Request $request The request.
-	 * @return int|\WP_Error The catch's ID or 0, or why the request names nothing it can upload to.
+	 * @return int|\WP_Error The record's ID or 0, or why the request names nothing it can upload to.
 	 */
 	private static function target( \WP_REST_Request $request ): int|\WP_Error {
 		$record = (int) $request['record'];
-		if ( $record && ! $request['new_catch'] && Catches::POST_TYPE === get_post_type( $record ) ) {
+		if ( $record && ! $request['new_catch'] && in_array( get_post_type( $record ), array( Catches::POST_TYPE, Sessions::POST_TYPE ), true ) ) {
 			return $record;
 		}
 		if ( ! $record && $request['new_catch'] ) {
@@ -327,7 +327,7 @@ final class Upload_Routes {
 
 		return new \WP_Error(
 			'creel_upload_target',
-			__( 'An upload joins one catch (record) or a new draft catch (new_catch).', 'creel' ),
+			__( 'An upload joins one catch or fishing session (record), or a new draft catch (new_catch).', 'creel' ),
 			array( 'status' => 400 )
 		);
 	}

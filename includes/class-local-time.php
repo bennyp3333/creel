@@ -1,0 +1,157 @@
+<?php
+/**
+ * Local_Time class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Dates and times as the clock read where the angler fished: a date, a time of day and that
+ * clock's offset from UTC, as catches and fishing sessions keep them.
+ */
+final class Local_Time {
+
+	/**
+	 * Whether a value is a real date written as YYYY-MM-DD, or ''.
+	 *
+	 * @param mixed $value The value.
+	 */
+	public static function is_date( mixed $value ): bool {
+		return '' === $value
+			|| ( is_string( $value ) && preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts ) && checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) );
+	}
+
+	/**
+	 * Whether a value is a time of day written as HH:MM or HH:MM:SS on a 24-hour clock, or ''.
+	 *
+	 * @param mixed $value The value.
+	 */
+	public static function is_time( mixed $value ): bool {
+		return '' === $value || ( is_string( $value ) && 1 === preg_match( '/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $value ) );
+	}
+
+	/**
+	 * Whether a value is an offset from UTC written as +HH:MM or -HH:MM, from -12:00 to +14:00, or ''.
+	 *
+	 * @param mixed $value The value.
+	 */
+	public static function is_offset( mixed $value ): bool {
+		if ( '' === $value ) {
+			return true;
+		}
+		if ( ! is_string( $value ) || ! preg_match( '/^([+-])(\d{2}):([0-5]\d)$/', $value, $parts ) ) {
+			return false;
+		}
+
+		$minutes = ( '-' === $parts[1] ? -1 : 1 ) * ( (int) $parts[2] * 60 + (int) $parts[3] );
+
+		return $minutes >= -12 * 60 && $minutes <= 14 * 60;
+	}
+
+	/**
+	 * The moment a clock read a date and time. With no time of day it counts as noon by that clock,
+	 * which keeps WordPress's date on the same day for any site within 12 hours of the place.
+	 *
+	 * @param string $local_date The date, as YYYY-MM-DD.
+	 * @param string $local_time The time of day, as HH:MM or HH:MM:SS, or '' if it isn't known.
+	 * @param string $utc_offset The clock's offset from UTC, such as -05:00, or '' to take it from
+	 *                           the time zone.
+	 * @param string $time_zone  The time zone the offset comes from when none is given, as
+	 *                           wp_timezone_string() gives it.
+	 */
+	public static function moment( string $local_date, string $local_time, string $utc_offset, string $time_zone ): \DateTimeImmutable {
+		$offset = '' !== $utc_offset ? $utc_offset : self::zone_offset( $time_zone, $local_date, $local_time );
+
+		return new \DateTimeImmutable( $local_date . ' ' . self::time_or_noon( $local_time ), new \DateTimeZone( $offset ) );
+	}
+
+	/**
+	 * A time zone's offset from UTC at a date and time, such as -05:00 in a Chicago summer.
+	 *
+	 * @param string $time_zone  The time zone, as wp_timezone_string() gives it.
+	 * @param string $local_date The date, as YYYY-MM-DD.
+	 * @param string $local_time The time of day, as HH:MM or HH:MM:SS, or '' if it isn't known.
+	 */
+	public static function zone_offset( string $time_zone, string $local_date, string $local_time ): string {
+		return ( new \DateTimeImmutable( $local_date . ' ' . self::time_or_noon( $local_time ), new \DateTimeZone( $time_zone ) ) )->format( 'P' );
+	}
+
+	/**
+	 * Every offset from UTC in quarter hours, from -12:00 to +14:00, as the edit screens offer them.
+	 *
+	 * @return string[]
+	 */
+	public static function offsets(): array {
+		$offsets = array();
+		for ( $minutes = -12 * 60; $minutes <= 14 * 60; $minutes += 15 ) {
+			$offsets[] = sprintf( '%s%02d:%02d', $minutes < 0 ? '-' : '+', intdiv( abs( $minutes ), 60 ), abs( $minutes ) % 60 );
+		}
+
+		return $offsets;
+	}
+
+	/**
+	 * A date as the site writes dates, such as December 11, 2026, from its stored YYYY-MM-DD.
+	 * The stored date is already the local clock's, so it's formatted without conversion.
+	 *
+	 * @param string $local_date The date, as YYYY-MM-DD.
+	 */
+	public static function date_label( string $local_date ): string {
+		return (string) wp_date( get_option( 'date_format' ), strtotime( $local_date . ' 12:00 UTC' ), new \DateTimeZone( 'UTC' ) );
+	}
+
+	/**
+	 * A time of day as the site writes times, such as 6:00 am, from its stored HH:MM or HH:MM:SS.
+	 * The stored time is already the local clock's, so it's formatted without conversion.
+	 *
+	 * @param string $local_time The time of day.
+	 */
+	public static function time_label( string $local_time ): string {
+		return (string) wp_date( get_option( 'time_format' ), strtotime( '1970-01-01 ' . $local_time . ' UTC' ), new \DateTimeZone( 'UTC' ) );
+	}
+
+	/**
+	 * When a stretch of the day ran, as the site writes times: "6:00 am to 11:30 am", with "the next
+	 * day" for an end before the start, "from 6:00 am" with no end and "until 11:30 am" with no
+	 * start. The stored times are already the local clock's, so they're formatted without conversion.
+	 *
+	 * @param string $start_time When it started, as HH:MM or HH:MM:SS, or '' if it isn't known.
+	 * @param string $end_time   When it ended, as HH:MM or HH:MM:SS, or '' if it isn't known.
+	 * @return string The times, or '' with neither.
+	 */
+	public static function span_label( string $start_time, string $end_time ): string {
+		$time = array( self::class, 'time_label' );
+
+		if ( '' !== $start_time && '' !== $end_time ) {
+			return $end_time < $start_time
+				/* translators: 1: when a fishing session started, such as 10:30 pm. 2: when it ended, after midnight, such as 2:15 am. */
+				? sprintf( __( '%1$s to %2$s the next day', 'creel' ), $time( $start_time ), $time( $end_time ) )
+				/* translators: 1: when a fishing session started, such as 6:00 am. 2: when it ended, such as 11:30 am. */
+				: sprintf( __( '%1$s to %2$s', 'creel' ), $time( $start_time ), $time( $end_time ) );
+		}
+		if ( '' !== $start_time ) {
+			/* translators: %s: when a fishing session started, such as 6:00 am. */
+			return sprintf( __( 'from %s', 'creel' ), $time( $start_time ) );
+		}
+		if ( '' !== $end_time ) {
+			/* translators: %s: when a fishing session ended, such as 11:30 am. */
+			return sprintf( __( 'until %s', 'creel' ), $time( $end_time ) );
+		}
+
+		return '';
+	}
+
+	/**
+	 * A time of day, or noon when it isn't known.
+	 *
+	 * @param string $local_time The time of day, or ''.
+	 */
+	private static function time_or_noon( string $local_time ): string {
+		return '' !== $local_time ? $local_time : '12:00';
+	}
+}

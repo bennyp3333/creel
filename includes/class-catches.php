@@ -45,6 +45,7 @@ final class Catches {
 		'private_note'     => '_creel_private_note',
 		'featured'         => '_creel_featured',
 		'privacy_level'    => '_creel_privacy_level',
+		'session'          => '_creel_session',
 	);
 
 	/**
@@ -160,12 +161,14 @@ final class Catches {
 	 * Adds a draft catch.
 	 *
 	 * @param array<string, mixed> $fields The catch's fields: species and location (each a term ID
-	 *                                     or a name, found or added, or null for none), local_date,
-	 *                                     local_time and utc_offset (left out
+	 *                                     or a name, found or added, or null for none), local_date
+	 *                                     (left out or '' to start on its session's date, if it has
+	 *                                     one), local_time and utc_offset (left out
 	 *                                     or '' to take it from the site's time zone), position (a
 	 *                                     Position, or null for none), privacy_level (one of
-	 *                                     OWN_PRIVACY_LEVELS, or '' for none) and the rest of
-	 *                                     what validate() checks.
+	 *                                     OWN_PRIVACY_LEVELS, or '' for none), session (a fishing
+	 *                                     session's ID, or 0 for none) and the rest of what
+	 *                                     validate() checks.
 	 * @return int|\WP_Error The new catch's ID, or why it couldn't be added.
 	 */
 	public static function create( array $fields ): int|\WP_Error {
@@ -174,7 +177,7 @@ final class Catches {
 			return $valid;
 		}
 
-		self::declare_changes( 0, $fields );
+		self::declare_changes( 0, self::starting_fields( $fields ) );
 
 		return wp_insert_post(
 			array(
@@ -183,6 +186,22 @@ final class Catches {
 			),
 			true
 		);
+	}
+
+	/**
+	 * The fields a new catch starts with, wherever it's made: one made in a fishing session starts
+	 * on the session's date unless it's given its own.
+	 *
+	 * @param array<string, mixed> $fields The fields given, as create() takes them, already valid.
+	 * @return array<string, mixed> The fields to make it with.
+	 */
+	public static function starting_fields( array $fields ): array {
+		$session = empty( $fields['session'] ) ? null : Sessions::get( (int) $fields['session'] );
+		if ( $session && '' === (string) ( $fields['local_date'] ?? '' ) ) {
+			$fields['local_date'] = $session->local_date;
+		}
+
+		return $fields;
 	}
 
 	/**
@@ -273,7 +292,7 @@ final class Catches {
 
 		$utc_offset = $given;
 		if ( '' === $utc_offset && '' !== $local_date ) {
-			$utc_offset = self::zone_offset( $time_zone, $local_date, $local_time );
+			$utc_offset = Local_Time::zone_offset( $time_zone, $local_date, $local_time );
 		}
 
 		return new Catch_Fields(
@@ -293,7 +312,20 @@ final class Catches {
 			privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
 			media: self::stored_media( $catch_id ),
 			location: self::stored_location( $catch_id ),
+			session: self::stored_session( $catch_id ),
 		);
+	}
+
+	/**
+	 * A catch's fishing session as stored, while it's a session outside the Trash.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return int The session's ID, or 0 for none.
+	 */
+	private static function stored_session( int $catch_id ): int {
+		$session_id = (int) get_post_meta( $catch_id, self::META_KEYS['session'], true );
+
+		return self::is_session( $session_id ) ? $session_id : 0;
 	}
 
 	/**
@@ -373,6 +405,44 @@ final class Catches {
 	}
 
 	/**
+	 * Takes every catch out of a fishing session, in any status and trashed ones included, so each
+	 * stands on its own, as the session is deleted.
+	 *
+	 * @param int $session_id The session's ID.
+	 */
+	public static function leave_session( int $session_id ): void {
+		// Deleted from every catch at once, each one's meta cache cleared.
+		delete_metadata( 'post', 0, self::META_KEYS['session'], (string) $session_id, true );
+	}
+
+	/**
+	 * The catches of a fishing session, except those in the Trash, in the order they were caught.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return int[] Their IDs.
+	 */
+	public static function in_session( int $session_id ): array {
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'orderby'        => array(
+						'date' => 'ASC',
+						'ID'   => 'ASC',
+					),
+					'meta_key'       => self::META_KEYS['session'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One session's catches.
+					'meta_value'     => (string) $session_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+				)
+			)
+		);
+	}
+
+	/**
 	 * A catch's private note: the angler's own, seen only in wp-admin. It's kept out of get(), which
 	 * public pages read, so no page can show it by mistake.
 	 *
@@ -406,9 +476,9 @@ final class Catches {
 			$message = match ( $field ) {
 				'species'    => self::is_species( $value ) ? '' : __( 'A catch\'s species must be one of the species, or a name for a new one.', 'creel' ),
 				'location'   => self::is_location( $value ) ? '' : __( 'A catch\'s location must be one of the locations, a name for a new one, or empty for none.', 'creel' ),
-				'local_date' => self::is_date( $value ) ? '' : __( 'A catch\'s date must be a real date written as YYYY-MM-DD, or empty.', 'creel' ),
-				'local_time' => self::is_time( $value ) ? '' : __( 'A catch\'s time of day must be written as HH:MM on a 24-hour clock, or empty.', 'creel' ),
-				'utc_offset' => self::is_offset( $value ) ? '' : __( 'A catch\'s UTC offset must be written as +HH:MM or -HH:MM, from -12:00 to +14:00, or empty.', 'creel' ),
+				'local_date' => Local_Time::is_date( $value ) ? '' : __( 'A catch\'s date must be a real date written as YYYY-MM-DD, or empty.', 'creel' ),
+				'local_time' => Local_Time::is_time( $value ) ? '' : __( 'A catch\'s time of day must be written as HH:MM on a 24-hour clock, or empty.', 'creel' ),
+				'utc_offset' => Local_Time::is_offset( $value ) ? '' : __( 'A catch\'s UTC offset must be written as +HH:MM or -HH:MM, from -12:00 to +14:00, or empty.', 'creel' ),
 				'length_cm'  => self::is_size( $value ) ? '' : __( 'A catch\'s length must be a number of centimetres above 0 and up to 1000, or empty.', 'creel' ),
 				'weight_kg'  => self::is_size( $value ) ? '' : __( 'A catch\'s weight must be a number of kilograms above 0 and up to 1000, or empty.', 'creel' ),
 				'kept_or_released' => '' === $value || isset( self::kept_or_released_choices()[ $value ] ) ? '' : __( 'Whether a catch was kept or released must be kept, released, or empty if it wasn\'t recorded.', 'creel' ),
@@ -418,6 +488,7 @@ final class Catches {
 				'featured'   => is_bool( $value ) ? '' : __( 'Whether a catch is featured must be true or false.', 'creel' ),
 				'position'   => self::is_position( $value ) ? '' : __( 'A catch\'s position must have a latitude from -90 to 90 and a longitude from -180 to 180, or be empty.', 'creel' ),
 				'media'      => self::is_media_order( $value ) ? '' : __( 'A catch\'s media must be a list of its photos\' attachment IDs, in order.', 'creel' ),
+				'session'    => null === $value || 0 === $value || ( is_int( $value ) && self::is_session( $value ) ) ? '' : __( 'A catch\'s fishing session must be one of the sessions, by its ID, or 0 for none.', 'creel' ),
 				'privacy_level' => '' === $value || in_array( $value, self::OWN_PRIVACY_LEVELS, true ) ? '' : __( 'A catch\'s own privacy level can only make it more private: approximate, location_name or hidden, or empty to go by its location or the site\'s default.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default      => sprintf( __( 'Catches have no field called %s.', 'creel' ), $field ),
@@ -536,11 +607,11 @@ final class Catches {
 
 		// The public notes are the post's content, as plain text, so WordPress search finds them.
 		if ( array_key_exists( 'notes', $changes ) ) {
-			$data['post_content'] = wp_slash( self::clean_text( $changes['notes'] ) );
+			$data['post_content'] = wp_slash( Plain_Text::as_kept( $changes['notes'] ) );
 		}
 
 		if ( '' !== $fields['local_date'] ) {
-			$moment                = self::moment( $fields );
+			$moment                = Local_Time::moment( $fields['local_date'], $fields['local_time'], $fields['utc_offset'], $fields['time_zone'] );
 			$data['post_date']     = $moment->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
 			$data['post_date_gmt'] = $moment->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
 		}
@@ -614,6 +685,12 @@ final class Catches {
 		if ( '' !== (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true )
 			&& '' === (string) get_post_meta( $catch_id, self::TIME_ZONE_KEY, true ) ) {
 			update_post_meta( $catch_id, self::TIME_ZONE_KEY, wp_timezone_string() );
+		}
+
+		// A session with no location takes its first catch's, however the catch joins it.
+		$session_id = self::stored_session( $catch_id );
+		if ( $session_id && ( array_key_exists( 'session', $changes ) || array_key_exists( 'location', $changes ) || array_key_exists( 'privacy_level', $changes ) ) ) {
+			Sessions::fill_in_location( $session_id );
 		}
 	}
 
@@ -787,14 +864,14 @@ final class Catches {
 	}
 
 	/**
-	 * Deletes a catch's files as the catch is deleted for good (not when it goes to the Trash), so
-	 * no stray file of it stays reachable. A file is the catch's own, so it goes with it. Hooked to
-	 * before_delete_post.
+	 * Deletes a catch's or fishing session's files as it's deleted for good (not when it goes to
+	 * the Trash), so no stray file of it stays reachable. A file is its record's own, so it goes
+	 * with it. Hooked to before_delete_post.
 	 *
 	 * @param int $post_id The post being deleted.
 	 */
 	public static function delete_files( int $post_id ): void {
-		if ( self::POST_TYPE !== get_post_type( $post_id ) ) {
+		if ( ! in_array( get_post_type( $post_id ), array( self::POST_TYPE, Sessions::POST_TYPE ), true ) ) {
 			return;
 		}
 
@@ -811,9 +888,10 @@ final class Catches {
 	}
 
 	/**
-	 * Treats a trashed catch's files as trashed too. WordPress gives a trashed post's file the status
-	 * the post had before it was trashed, so a published catch's photos would stay public on their
-	 * own pages after the catch went to the Trash. Hooked to get_post_status.
+	 * Treats a trashed catch's or fishing session's files as trashed too. WordPress gives a trashed
+	 * post's file the status the post had before it was trashed, so a published catch's photos
+	 * would stay public on their own pages after the catch went to the Trash. Hooked to
+	 * get_post_status.
 	 *
 	 * @param string   $status The status WordPress gives the post.
 	 * @param \WP_Post $post   The post.
@@ -824,8 +902,8 @@ final class Catches {
 			return $status;
 		}
 
-		$catch = get_post( $post->post_parent );
-		if ( $catch && self::POST_TYPE === $catch->post_type && 'trash' === $catch->post_status ) {
+		$record = get_post( $post->post_parent );
+		if ( $record && in_array( $record->post_type, array( self::POST_TYPE, Sessions::POST_TYPE ), true ) && 'trash' === $record->post_status ) {
 			return 'trash';
 		}
 
@@ -1065,16 +1143,6 @@ final class Catches {
 	}
 
 	/**
-	 * Text as a catch keeps it: as typed, with one kind of line break and nothing that isn't UTF-8.
-	 * It's escaped wherever it's shown.
-	 *
-	 * @param string $text The text given.
-	 */
-	private static function clean_text( string $text ): string {
-		return wp_check_invalid_utf8( str_replace( array( "\r\n", "\r" ), "\n", $text ), true );
-	}
-
-	/**
 	 * A length or weight as it's given, or null for none.
 	 *
 	 * @param mixed $size The size given, already validated.
@@ -1119,10 +1187,13 @@ final class Catches {
 		}
 
 		if ( 'private_note' === $field ) {
-			return self::clean_text( $value );
+			return Plain_Text::as_kept( $value );
 		}
 		if ( 'featured' === $field ) {
 			return $value ? '1' : '';
+		}
+		if ( 'session' === $field ) {
+			return $value ? (string) $value : '';
 		}
 
 		return (string) $value;
@@ -1192,6 +1263,15 @@ final class Catches {
 	}
 
 	/**
+	 * Whether a post is a fishing session outside the Trash, which catches can belong to.
+	 *
+	 * @param int $session_id The post's ID.
+	 */
+	private static function is_session( int $session_id ): bool {
+		return $session_id > 0 && Sessions::POST_TYPE === get_post_type( $session_id ) && 'trash' !== get_post_status( $session_id );
+	}
+
+	/**
 	 * Whether a value can be a catch's location: an existing location's term ID, a name, or null or
 	 * '' for none.
 	 *
@@ -1203,77 +1283,6 @@ final class Catches {
 		}
 
 		return null === $value || is_string( $value );
-	}
-
-	/**
-	 * Whether a value is a real date written as YYYY-MM-DD, or ''.
-	 *
-	 * @param mixed $value The value.
-	 */
-	private static function is_date( mixed $value ): bool {
-		return '' === $value
-			|| ( is_string( $value ) && preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts ) && checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) );
-	}
-
-	/**
-	 * Whether a value is a time of day written as HH:MM or HH:MM:SS on a 24-hour clock, or ''.
-	 *
-	 * @param mixed $value The value.
-	 */
-	private static function is_time( mixed $value ): bool {
-		return '' === $value || ( is_string( $value ) && 1 === preg_match( '/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/', $value ) );
-	}
-
-	/**
-	 * Whether a value is an offset from UTC written as +HH:MM or -HH:MM, from -12:00 to +14:00, or ''.
-	 *
-	 * @param mixed $value The value.
-	 */
-	private static function is_offset( mixed $value ): bool {
-		if ( '' === $value ) {
-			return true;
-		}
-		if ( ! is_string( $value ) || ! preg_match( '/^([+-])(\d{2}):([0-5]\d)$/', $value, $parts ) ) {
-			return false;
-		}
-
-		$minutes = ( '-' === $parts[1] ? -1 : 1 ) * ( (int) $parts[2] * 60 + (int) $parts[3] );
-
-		return $minutes >= -12 * 60 && $minutes <= 14 * 60;
-	}
-
-	/**
-	 * The moment a dated catch was made.
-	 *
-	 * A catch with no time of day counts as caught at noon by the clock where it was caught, which
-	 * keeps WordPress's date on the same day for any site within 12 hours of that place.
-	 *
-	 * @param array{local_date: string, local_time: string, utc_offset: string, time_zone: string} $fields The catch's fields.
-	 */
-	private static function moment( array $fields ): \DateTimeImmutable {
-		$offset = '' !== $fields['utc_offset'] ? $fields['utc_offset'] : self::zone_offset( $fields['time_zone'], $fields['local_date'], $fields['local_time'] );
-
-		return new \DateTimeImmutable( $fields['local_date'] . ' ' . self::time_or_noon( $fields['local_time'] ), new \DateTimeZone( $offset ) );
-	}
-
-	/**
-	 * A time zone's offset from UTC at a date and time, such as -05:00 in a Chicago summer.
-	 *
-	 * @param string $time_zone  The time zone, as wp_timezone_string() gives it.
-	 * @param string $local_date The date, as YYYY-MM-DD.
-	 * @param string $local_time The time of day, as HH:MM or HH:MM:SS, or '' if it isn't known.
-	 */
-	private static function zone_offset( string $time_zone, string $local_date, string $local_time ): string {
-		return ( new \DateTimeImmutable( $local_date . ' ' . self::time_or_noon( $local_time ), new \DateTimeZone( $time_zone ) ) )->format( 'P' );
-	}
-
-	/**
-	 * A catch's time of day, or noon when it isn't known.
-	 *
-	 * @param string $local_time The time of day, or ''.
-	 */
-	private static function time_or_noon( string $local_time ): string {
-		return '' !== $local_time ? $local_time : '12:00';
 	}
 
 	/**

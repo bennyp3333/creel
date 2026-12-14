@@ -261,7 +261,8 @@ final class Uploads {
 	}
 
 	/**
-	 * Puts a whole file through the media pipeline onto its catch, and lets go of its pieces.
+	 * Puts a whole file through the media pipeline onto its catch or session, and lets go of its
+	 * pieces.
 	 *
 	 * @param string               $upload The upload's ID.
 	 * @param array<string, mixed> $state  What the upload is.
@@ -286,17 +287,17 @@ final class Uploads {
 
 		$copy = self::copy_of( $attachment_id, $state['record'] );
 		if ( $copy ) {
-			// creel has this photo already, so the copy isn't kept, but it may say more.
+			// creel has this photo already, so the copy isn't kept, but it may say more of a catch.
 			$facts = Media_Pipeline::facts( $attachment_id );
 			wp_delete_attachment( $attachment_id, true );
 			$record = $copy['record'];
-			$filled = $facts ? Catches::fill_in( $record, $facts ) : array();
+			$filled = $facts && Catches::POST_TYPE === get_post_type( $record ) ? Catches::fill_in( $record, $facts ) : array();
 		} else {
 			$record = $state['record'] ? $state['record'] : self::new_catch_for( $attachment_id );
 			if ( is_wp_error( $record ) ) {
 				return $record;
 			}
-			$filled = Catches::add_file( $record, $attachment_id );
+			$filled = Sessions::POST_TYPE === get_post_type( $record ) ? Sessions::add_file( $record, $attachment_id ) : Catches::add_file( $record, $attachment_id );
 		}
 		if ( is_wp_error( $filled ) ) {
 			return $filled;
@@ -311,16 +312,22 @@ final class Uploads {
 	}
 
 	/**
-	 * The copy creel already has of a file, on the catch it's joining, or anywhere in the journal.
-	 * Copies on catches in the Trash don't count.
+	 * The copy creel already has of a file, on the catch it's joining, or on any catch in the
+	 * journal. Copies on catches in the Trash don't count. A file joining a fishing session counts
+	 * only the session's own copy: a photo of a catch may join its session too.
 	 *
 	 * @param string $capture_moment When the file was taken, as File_Facts holds it, or ''.
 	 * @param string $image_id       The camera's ID for it, or ''.
 	 * @param string $content_hash   The hash of its contents, or ''.
-	 * @param int    $record         The catch it's joining, whose copy comes first, or 0.
-	 * @return array{attachment: int, record: int}|null The copy and its catch, or null if there's none.
+	 * @param int    $record         The catch or session it's joining, whose copy comes first, or 0.
+	 * @return array{attachment: int, record: int}|null The copy and its record, or null if there's
+	 *                                                 none.
 	 */
 	public static function existing( string $capture_moment, string $image_id, string $content_hash, int $record ): ?array {
+		if ( Sessions::POST_TYPE === get_post_type( $record ) ) {
+			return self::sessions_copy( Media_Pipeline::copies( $capture_moment, $image_id, $content_hash ), $record );
+		}
+
 		$found = null;
 		foreach ( Media_Pipeline::copies( $capture_moment, $image_id, $content_hash ) as $attachment_id ) {
 			$catch_id = Catches::catch_of_file( $attachment_id );
@@ -341,12 +348,14 @@ final class Uploads {
 	}
 
 	/**
-	 * The copy creel already has of a file that has just arrived: on the catch it's joining, as a
-	 * photo added to two catches is stored twice, or for a new draft catch, anywhere in the journal.
+	 * The copy creel already has of a file that has just arrived: on the catch or session it's
+	 * joining, as a photo added to two records is stored twice, or for a new draft catch, on any
+	 * catch in the journal.
 	 *
 	 * @param int $attachment_id The file that has arrived.
-	 * @param int $record        The catch it's joining, or 0 for a new draft catch.
-	 * @return array{attachment: int, record: int}|null The copy and its catch, or null if there's none.
+	 * @param int $record        The catch or session it's joining, or 0 for a new draft catch.
+	 * @return array{attachment: int, record: int}|null The copy and its record, or null if there's
+	 *                                                 none.
 	 */
 	private static function copy_of( int $attachment_id, int $record ): ?array {
 		$facts = Media_Pipeline::facts( $attachment_id );
@@ -354,12 +363,37 @@ final class Uploads {
 			return null;
 		}
 
-		foreach ( Media_Pipeline::copies( $facts->capture_moment, $facts->image_id, $facts->content_hash ) as $copy ) {
-			$catch_id = $copy === $attachment_id ? 0 : Catches::catch_of_file( $copy );
+		$copies = array_diff( Media_Pipeline::copies( $facts->capture_moment, $facts->image_id, $facts->content_hash ), array( $attachment_id ) );
+		if ( Sessions::POST_TYPE === get_post_type( $record ) ) {
+			return self::sessions_copy( $copies, $record );
+		}
+
+		foreach ( $copies as $copy ) {
+			$catch_id = Catches::catch_of_file( $copy );
 			if ( $catch_id && ( $record ? $catch_id === $record : 'trash' !== get_post_status( $catch_id ) ) ) {
 				return array(
 					'attachment' => $copy,
 					'record'     => $catch_id,
+				);
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * A fishing session's own copy among copies of a file.
+	 *
+	 * @param int[] $copies     The copies' attachment IDs.
+	 * @param int   $session_id The session's ID.
+	 * @return array{attachment: int, record: int}|null The session's copy, or null if it has none.
+	 */
+	private static function sessions_copy( array $copies, int $session_id ): ?array {
+		foreach ( $copies as $copy ) {
+			if ( Sessions::session_of_file( $copy ) === $session_id ) {
+				return array(
+					'attachment' => $copy,
+					'record'     => $session_id,
 				);
 			}
 		}

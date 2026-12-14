@@ -101,7 +101,11 @@ final class Public_Locations {
 			return $terms;
 		}
 
-		$location = Catches::POST_TYPE === get_post_type( $post_id ) ? Public_View::catch( $post_id )?->location : null;
+		$location = match ( get_post_type( $post_id ) ) {
+			Catches::POST_TYPE  => Public_View::catch( $post_id )?->location,
+			Sessions::POST_TYPE => Public_View::session( $post_id )?->location,
+			default             => null,
+		};
 
 		return $location ? array( $location ) : false;
 	}

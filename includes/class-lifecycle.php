@@ -39,6 +39,9 @@ final class Lifecycle {
 		if ( ! post_type_exists( Catches::POST_TYPE ) ) {
 			Catches::register();
 		}
+		if ( ! post_type_exists( Sessions::POST_TYPE ) ) {
+			Sessions::register();
+		}
 		if ( ! taxonomy_exists( Species::TAXONOMY ) ) {
 			Species::register();
 		}

@@ -110,6 +110,10 @@ final class Catch_Rest {
 				'type'        => 'array',
 				'items'       => array( 'type' => 'integer' ),
 			),
+			'session'          => array(
+				'description' => __( 'The fishing session the catch belongs to, by its ID, or 0 for none.', 'creel' ),
+				'type'        => 'integer',
+			),
 			'private_note'     => array(
 				'description' => __( 'The angler\'s private note, never shown on the site. Only in the edit context.', 'creel' ),
 				'type'        => 'string',
@@ -212,6 +216,10 @@ final class Catch_Rest {
 			if ( isset( $request[ $param ] ) ) {
 				$changes[ $field ] = Catches::last_term_given( array_map( 'intval', (array) $request[ $param ] ) );
 			}
+		}
+
+		if ( ! $catch_id ) {
+			$changes = Catches::starting_fields( $changes );
 		}
 
 		$status = $prepared_post->post_status ?? ( $catch_id ? get_post_status( $catch_id ) : 'draft' );

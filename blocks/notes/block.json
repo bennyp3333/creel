@@ -4,7 +4,7 @@
 	"name": "creel/notes",
 	"title": "Notes",
 	"category": "widgets",
-	"description": "The notes of the catch shown on the page.",
+	"description": "The notes of the catch shown on the page, or the story of the fishing session.",
 	"keywords": [ "fishing", "catch", "notes" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId", "postType" ],

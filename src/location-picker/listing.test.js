@@ -6,7 +6,13 @@
  * License: GPL-2.0-or-later
  */
 import { describe, expect, it } from 'vitest';
-import { afterPinMoved, distanceLabel, listedLabel } from './listing';
+import {
+	afterPinMoved,
+	distanceLabel,
+	listedLabel,
+	suggestionNote,
+	suggestPath,
+} from './listing';
 
 const REEF = { id: 7, name: 'The Reef', distance: 1600 };
 
@@ -84,5 +90,47 @@ describe( 'afterPinMoved', () => {
 			value: 'The Reef',
 			filled: 'The Reef',
 		} );
+	} );
+} );
+
+describe( 'suggestionNote', () => {
+	it( 'says how far from the pin the suggested location has a catch', () => {
+		expect( suggestionNote( REEF, 'en' ) ).toBe(
+			'Suggested, as one of its catches was made 1.6 km from the pin.'
+		);
+	} );
+
+	it( "says the suggestion is the fishing session's location when no catch is close", () => {
+		expect(
+			suggestionNote( { id: 3, name: 'Harbor', distance: null }, 'en' )
+		).toBe( "Suggested: its fishing session's location." );
+	} );
+
+	it( 'says nothing with nothing suggested', () => {
+		expect( suggestionNote( null, 'en' ) ).toBe( '' );
+	} );
+} );
+
+describe( 'suggestPath', () => {
+	it( 'asks about the position and the fishing session', () => {
+		expect( suggestPath( { latitude: 30.5, longitude: -40.25 }, 12 ) ).toBe(
+			'/creel/v1/locations/suggest?latitude=30.5&longitude=-40.25&session=12'
+		);
+	} );
+
+	it( 'asks about the position alone outside a session', () => {
+		expect( suggestPath( { latitude: 30.5, longitude: -40.25 }, 0 ) ).toBe(
+			'/creel/v1/locations/suggest?latitude=30.5&longitude=-40.25'
+		);
+	} );
+
+	it( 'asks about the session alone with no position', () => {
+		expect( suggestPath( null, 12 ) ).toBe(
+			'/creel/v1/locations/suggest?session=12'
+		);
+	} );
+
+	it( 'has nothing to ask with neither', () => {
+		expect( suggestPath( null, 0 ) ).toBeNull();
 	} );
 } );

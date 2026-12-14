@@ -45,9 +45,10 @@ final class Locations {
 	 * Registers the location taxonomy and its meta. Hooked to init.
 	 */
 	public static function register(): void {
+		// Catches and fishing sessions each have one location or none.
 		register_taxonomy(
 			self::TAXONOMY,
-			Catches::POST_TYPE,
+			array( Catches::POST_TYPE, Sessions::POST_TYPE ),
 			array(
 				'labels'                => array(
 					'name'                       => __( 'Locations', 'creel' ),
@@ -226,10 +227,11 @@ final class Locations {
 	}
 
 	/**
-	 * Merges a location into another: its catches, in any status and trashed ones included, move to
-	 * the other location, and it's deleted. A catch that the old location kept more private than the
-	 * other one would takes the old location's level as its own, so merging never shows more of a
-	 * catch than before.
+	 * Merges a location into another: its catches and fishing sessions, in any status and trashed
+	 * ones included, move to the other location, and it's deleted. A catch that the old location
+	 * kept more private than the other one would takes the old location's level as its own, so
+	 * merging never shows more of a catch than before. A session has no level of its own: it names
+	 * the other location unless that one is Hidden, its title made again.
 	 *
 	 * @param int $location_id The location merged, which is deleted.
 	 * @param int $into_id     The location it's merged into.
@@ -247,31 +249,36 @@ final class Locations {
 		$new_level  = self::level_in_effect( $into_id );
 		$kept_level = Privacy_Rules::most_private( $old_level, $new_level ) === $new_level ? '' : $old_level;
 
-		foreach ( self::catch_ids( $location_id ) as $catch_id ) {
+		foreach ( self::record_ids( $location_id ) as $record_id ) {
+			if ( Sessions::POST_TYPE === get_post_type( $record_id ) ) {
+				Sessions::move_to_location( $record_id, $into_id );
+				continue;
+			}
 			Catches::move_to_location(
-				$catch_id,
+				$record_id,
 				$into_id,
-				'' === $kept_level ? null : Privacy_Rules::most_private( Catches::get( $catch_id )->privacy_level, $kept_level )
+				'' === $kept_level ? null : Privacy_Rules::most_private( Catches::get( $record_id )->privacy_level, $kept_level )
 			);
 		}
 
 		$deleted = wp_delete_term( $location_id, self::TAXONOMY );
+		Sessions::remake_titles( $into_id );
 
 		return is_wp_error( $deleted ) ? $deleted : true;
 	}
 
 	/**
-	 * Whether a location has catches, in any status and trashed ones included. A location that has is
-	 * never deleted (see refuse_deleting()), only merged into another.
+	 * Whether a location has catches or fishing sessions, in any status and trashed ones included.
+	 * A location that has is never deleted (see refuse_deleting()), only merged into another.
 	 *
 	 * @param int $location_id The location's term ID.
 	 */
 	public static function in_use( int $location_id ): bool {
-		return (bool) self::catch_ids( $location_id );
+		return (bool) self::record_ids( $location_id );
 	}
 
 	/**
-	 * Takes away the right to delete a location that has catches: its row on the Locations screen
+	 * Takes away the right to delete a location in use (see in_use()): its row on the Locations screen
 	 * has no Delete link, and WordPress's routes refuse it. Hooked to map_meta_cap.
 	 *
 	 * @param string[] $caps    The capabilities the user needs.
@@ -291,7 +298,7 @@ final class Locations {
 	}
 
 	/**
-	 * Stops a location that has catches from being deleted where WordPress doesn't ask about each
+	 * Stops a location in use (see in_use()) from being deleted where WordPress doesn't ask about each
 	 * location, as the Locations screen's bulk Delete does. Hooked to pre_delete_term.
 	 *
 	 * @param int    $term_id  The term's ID.
@@ -307,11 +314,11 @@ final class Locations {
 			esc_html(
 				sprintf(
 					/* translators: %s: a location's name. */
-					__( '%s has catches, so it can\'t be deleted. Merge it into another location instead, on its edit screen.', 'creel' ),
+					__( '%s has catches or fishing sessions, so it can\'t be deleted. Merge it into another location instead, on its edit screen.', 'creel' ),
 					$location instanceof \WP_Term ? self::plain_name( $location ) : ''
 				)
 			),
-			esc_html__( 'The location has catches', 'creel' ),
+			esc_html__( 'The location is in use', 'creel' ),
 			array(
 				'response'  => 409,
 				'back_link' => true,
@@ -351,14 +358,25 @@ final class Locations {
 
 	/**
 	 * Every location, nearest first: by the distance from a position to the location's nearest
-	 * catch with a position, drafts included. Locations with no such catch come last, by name.
+	 * catch with a position, drafts included. Locations with no such catch come last, by name, as
+	 * every location does with no position.
 	 *
-	 * @param Position $from The position.
+	 * @param Position|null $from The position, or null for none.
 	 * @return array<int, array{location: \WP_Term, distance: float|null}> Each location, with its
 	 *                                                                     distance in metres, or
 	 *                                                                     null if it has none.
 	 */
-	public static function by_distance( Position $from ): array {
+	public static function by_distance( ?Position $from ): array {
+		if ( ! $from ) {
+			return array_map(
+				static fn( \WP_Term $location ): array => array(
+					'location' => $location,
+					'distance' => null,
+				),
+				self::all()
+			);
+		}
+
 		$catch_ids = get_posts(
 			array(
 				'post_type'      => Catches::POST_TYPE,
@@ -402,18 +420,30 @@ final class Locations {
 	}
 
 	/**
-	 * The location suggested for a position: the nearest (see by_distance()), if its nearest catch
-	 * is within the suggestion distance (Settings › creel › Privacy). Farther away, a new place
-	 * never quietly gets an old name.
+	 * The location suggested for a catch: the nearest to its position (see by_distance()), if that
+	 * location's nearest catch is within the suggestion distance (Settings › creel › Privacy), or
+	 * else its fishing session's location. Farther away, a new place never quietly gets an old name.
 	 *
-	 * @param Position $from The position.
-	 * @return array{location: \WP_Term, distance: float}|null The location with its distance in
-	 *                                                         metres, or null for none.
+	 * @param Position|null $from       The catch's position, or null if it has none.
+	 * @param int           $session_id The catch's fishing session, or 0 for none.
+	 * @return array{location: \WP_Term, distance: float|null}|null The location with its distance
+	 *                                                              in metres (null for the
+	 *                                                              session's), or null for none.
 	 */
-	public static function suggestion( Position $from ): ?array {
+	public static function suggestion( ?Position $from, int $session_id = 0 ): ?array {
 		$nearest = self::by_distance( $from )[0] ?? null;
+		if ( null !== $nearest && null !== $nearest['distance'] && $nearest['distance'] <= Settings::privacy()->suggestion_distance_km * 1000 ) {
+			return $nearest;
+		}
 
-		return null !== $nearest && null !== $nearest['distance'] && $nearest['distance'] <= Settings::privacy()->suggestion_distance_km * 1000 ? $nearest : null;
+		$session = $session_id ? Sessions::get( $session_id ) : null;
+
+		return $session?->location
+			? array(
+				'location' => $session->location,
+				'distance' => null,
+			)
+			: null;
 	}
 
 	/**
@@ -485,18 +515,21 @@ final class Locations {
 		} else {
 			update_term_meta( $location_id, self::PRIVACY_LEVEL_KEY, $level );
 		}
+
+		// A session's made title never names a Hidden location.
+		Sessions::remake_titles( $location_id );
 	}
 
 	/**
-	 * The catches at a location, in any status and trashed ones included.
+	 * The catches and fishing sessions at a location, in any status and trashed ones included.
 	 *
 	 * @param int $location_id The location's term ID.
 	 * @return int[] Their IDs.
 	 */
-	private static function catch_ids( int $location_id ): array {
-		$catch_ids = get_objects_in_term( $location_id, self::TAXONOMY );
+	private static function record_ids( int $location_id ): array {
+		$record_ids = get_objects_in_term( $location_id, self::TAXONOMY );
 
-		return is_array( $catch_ids ) ? array_map( 'intval', $catch_ids ) : array();
+		return is_array( $record_ids ) ? array_map( 'intval', $record_ids ) : array();
 	}
 
 	/**

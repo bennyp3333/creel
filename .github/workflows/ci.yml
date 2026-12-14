@@ -210,7 +210,10 @@ jobs:
             creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/map/render.php \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \
-            creel/templates/single-creel_catch.html creel/templates/taxonomy-creel_location.html \
+            creel/blocks/session-details/block.json creel/blocks/session-details/render.php \
+            creel/blocks/fishing-session/block.json creel/blocks/fishing-session/render.php \
+            creel/templates/single-creel_catch.html creel/templates/single-creel_session.html \
+            creel/templates/taxonomy-creel_location.html \
             creel/data/species-list.json; do
             grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
           done
