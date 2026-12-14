@@ -194,6 +194,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.
 - **Local's PHP writes JSON floats with 17 digits** (`12.345678899999999`). Tests look for a shorter prefix of a position.
 - **Imagick isn't installed on the PC,** so the Imagick and HEIC cases skip there. CI's Debian runs have it (HEIC support comes with `php-imagick`), and set `CREEL_TESTS_NEED_HEIC` so the HEIC cases fail rather than skip.
+- **Debian 12's ImageMagick 6 reads a HEIC's EXIF but not its colour profile or XMP,** so a converted iPhone photo there loses its Display P3 profile and looks a little duller. ImageMagick 7 (Debian 13) keeps it. `tests/support/imagick-reads-heic.php` prints what each CI job's Imagick reads.
 - **Upload pieces use a real PUT, not apiFetch,** which turns PUT into POST, and PHP drops a POST body over `post_max_size`. A proxy in front must allow 16 MB bodies.
 - **`exif_read_data()` names `OffsetTimeOriginal` only from PHP 8.5;** before that it's `UndefinedTag:0x9011`. `File_Facts` reads both.
 - **CI's integration jobs have no `build/`,** so wp-admin there shows creel's missing-build notice. A notice test looks for its own notice's ID, never for no notices.
