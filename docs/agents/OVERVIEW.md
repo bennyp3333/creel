@@ -414,7 +414,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #43, catch photos with creel's uploader (pushed, CI green on every set-up after a fix for PHP 8.2 and the newest PHP, closed). Sessions as an upload target aren't built; a comment on #48 lists what to add.
 - Done (2026-12-13): #44, data upgrades (pushed, CI green on every set-up after a fix for CI's missing build/, closed). The CI upgrade run skips until there's a release; `bin/check-upgrade.sh` passed end to end on the PC (Local's MariaDB, WP-CLI, a made-up step to data version 2 in the new zip).
 - Done (2026-12-13): #45, locations (pushed, CI green on every set-up, closed).
-- Done (2026-12-13): #46, species list build (committed, not pushed).
+- Done (2026-12-13): #46, species list build (pushed, CI green on every set-up, closed).
 - Next: `/implement 47`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
