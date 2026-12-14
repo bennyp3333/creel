@@ -1,0 +1,128 @@
+/**
+ * A catch's page, as a visitor sees it on WordPress's default block theme, at a PC's size and a
+ * phone's: every section shows, nothing spills sideways, and its links work. The page is
+ * measured, never compared with screenshots.
+ *
+ * License: GPL-2.0-or-later
+ */
+import { test, expect } from './fixtures';
+import { loadWholePage, spillingSideways } from './layout';
+
+test.describe( 'A catch page', () => {
+	test.beforeEach( async ( { page, journal } ) => {
+		await page.goto( journal.catches.full.url );
+	} );
+
+	test( 'shows every section', async ( { page, journal } ) => {
+		const full = journal.catches.full;
+		const main = page.getByRole( 'main' );
+
+		await test.step( 'Title', async () => {
+			await expect(
+				main.getByRole( 'heading', { level: 1 } ),
+			).toHaveText( full.title );
+		} );
+
+		await test.step( 'Catch facts', async () => {
+			const facts = main.locator( '.wp-block-creel-catch-facts' );
+			await expect(
+				facts.getByRole( 'definition' ).filter( { hasText: full.species } ),
+			).toBeVisible();
+			await expect(
+				facts.getByRole( 'link', { name: full.location } ),
+			).toBeVisible();
+		} );
+
+		await test.step( 'Photos & videos', async () => {
+			const media = main.locator( '.wp-block-creel-photos-and-videos' );
+			const photos = media.getByRole( 'img' );
+			await expect( photos ).toHaveCount( full.photos );
+			for ( const photo of await photos.all() ) {
+				await photo.scrollIntoViewIfNeeded();
+				await expect( photo ).toBeVisible();
+				await expect
+					.poll( () => photo.evaluate( ( image ) => image.naturalWidth ) )
+					.toBeGreaterThan( 0 );
+			}
+			const videos = media.locator( 'video' );
+			await expect( videos ).toHaveCount( full.videos );
+			for ( const video of await videos.all() ) {
+				await video.scrollIntoViewIfNeeded();
+				await expect( video ).toBeVisible();
+			}
+		} );
+
+		await test.step( 'Map', async () => {
+			const map = main.locator( '.wp-block-creel-map' );
+			await map.scrollIntoViewIfNeeded();
+			await expect( map.locator( '.creel-map.leaflet-container' ) ).toBeVisible();
+			await expect(
+				map.locator( '.creel-map-pin, .leaflet-overlay-pane path' ),
+			).toBeVisible();
+			await expect( map.locator( '.creel-map-caption' ) ).toBeVisible();
+		} );
+
+		await test.step( 'Gear used', async () => {
+			const gear = main.locator( '.wp-block-creel-gear-used' );
+			await expect(
+				gear.getByRole( 'heading', { name: 'Gear used' } ),
+			).toBeVisible();
+			for ( const name of full.gear ) {
+				await expect( gear.getByText( name ).first() ).toBeVisible();
+			}
+		} );
+
+		await test.step( 'Notes', async () => {
+			await expect(
+				main.locator( '.wp-block-creel-notes' ).getByText( full.notes ),
+			).toBeVisible();
+		} );
+
+		await test.step( 'Fishing session', async () => {
+			const session = main.locator( '.wp-block-creel-fishing-session' );
+			await expect(
+				session.getByRole( 'link', { name: journal.session.title } ),
+			).toBeVisible();
+			await expect(
+				session.getByRole( 'link', {
+					name: journal.catches.other.title,
+				} ),
+			).toBeVisible();
+		} );
+	} );
+
+	test( 'spills nothing sideways', async ( { page } ) => {
+		await loadWholePage( page );
+		expect( await spillingSideways( page ) ).toEqual( [] );
+	} );
+
+	// Links off the site, such as the sample gear's shops, are made up, so they aren't followed.
+	test( 'has links that work', async ( { page, journal, press, baseURL } ) => {
+		const links = page
+			.getByRole( 'main' )
+			.locator( 'a[href]:not([role="button"])' );
+		const addresses = await links.evaluateAll( ( found ) =>
+			found.map( ( link ) => link.href ),
+		);
+		const site = new URL( baseURL ).origin;
+		const onSite = addresses
+			.map( ( address, index ) => ( { address, index } ) )
+			.filter( ( { address } ) => new URL( address ).origin === site );
+		// The location, the two photos, the fishing session and its other catch.
+		expect( onSite.length ).toBeGreaterThanOrEqual( 5 );
+
+		for ( const { address, index } of onSite ) {
+			await test.step( address, async () => {
+				await page.goto( journal.catches.full.url );
+				const opened = page.waitForResponse(
+					( response ) =>
+						response.request().isNavigationRequest() &&
+						response.frame() === page.mainFrame(),
+				);
+				await press( links.nth( index ) );
+				expect( ( await opened ).status() ).toBe( 200 );
+				await expect( page ).toHaveURL( address );
+			} );
+		}
+	} );
+} );

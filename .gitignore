@@ -8,5 +8,6 @@
 /languages/*.pot
 /creel.zip
 
-# Test runner caches
+# Test runner caches and results
 .phpunit.result.cache
+/test-results/

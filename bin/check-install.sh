@@ -6,54 +6,20 @@
 #
 #   bin/check-install.sh <12|13> <creel.zip>
 #
-# It needs Docker and the right to run a privileged container. GitHub Actions runs it on Debian 12
-# and 13, on amd64 and arm64.
+# It needs Docker and the right to run a privileged container (bin/debian-machine.sh). GitHub Actions
+# runs it on Debian 12 and 13, on amd64 and arm64.
 #
 # License: GPL-2.0-or-later
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# shellcheck source=bin/debian-machine.sh
+source bin/debian-machine.sh
+
 debian=${1:?Give the Debian version: 12 or 13.}
 zip=${2:?Give the path to creel.zip.}
-machine=creel-install-check-$debian
-image=creel-install-check:debian-$debian
 title='My fishing journal'
-
-# A fresh Debian machine, as near as a container gets: systemd is its first process.
-docker build --quiet --tag "$image" - <<EOF
-FROM debian:$debian
-ENV container=docker
-# Docker's Debian images stop packages starting their services, which a real machine lets them do.
-RUN apt-get update \
-	&& DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends systemd systemd-sysv \
-	&& rm -rf /var/lib/apt/lists/* /usr/sbin/policy-rc.d
-STOPSIGNAL SIGRTMIN+3
-CMD ["/sbin/init"]
-EOF
-
-docker rm --force "$machine" > /dev/null 2>&1 || true
-docker run --detach --name "$machine" --privileged --cgroupns=host \
-	--volume /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock "$image" > /dev/null
-
-on_exit() {
-	local status=$?
-	if (( status != 0 )); then
-		echo "::group::What the machine logged"
-		docker exec "$machine" tail -n 100 /var/log/creel-install.log || true
-		docker exec "$machine" journalctl --no-pager -n 60 -u nginx -u 'php*-fpm' -u mariadb -u creel-cron || true
-		docker exec "$machine" tail -n 30 /var/log/nginx/error.log || true
-		echo "::endgroup::"
-	fi
-	docker rm --force "$machine" > /dev/null 2>&1 || true
-	exit "$status"
-}
-trap on_exit EXIT
-
-# Runs a command on the machine.
-on() {
-	docker exec "$machine" "$@"
-}
 
 expect() {
 	local description=$1
@@ -69,11 +35,6 @@ expect() {
 # What a page sends: the page, then its status code on a line of its own.
 fetch() {
 	on curl -sS --max-time 60 -o - -w '\n%{http_code}' "$@"
-}
-
-# The admin password the install script saved.
-saved_admin_password() {
-	on sed -n 's/^Password: //p' /root/creel-credentials.txt
 }
 
 responds_with() {
@@ -132,7 +93,7 @@ check_site() {
 	expect "the timer is on" on systemctl is-active --quiet creel-cron.timer
 	expect "the timer's job runs due events as www-data" on systemctl start creel-cron.service
 
-	password=$(saved_admin_password)
+	password=$(saved_admin Password)
 	expect "the admin password is saved for root alone" [ "$(on stat -c %a /root/creel-credentials.txt)" = 600 ]
 	expect "the admin signs in with it" signs_in "$address" angler "$password"
 	db_password=$(on wp config get DB_PASSWORD)
@@ -157,18 +118,7 @@ no_passwords_kept() {
 	done
 }
 
-run_install_script() {
-	echo "::group::install/install.sh $*"
-	on bash /root/creel/install/install.sh "$@"
-	echo "::endgroup::"
-}
-
-on systemctl is-system-running --wait > /dev/null || true
-
-# The install script as a clone holds it, though without .git, and the zip.
-on mkdir -p /root/creel
-docker cp install "$machine:/root/creel/install"
-docker cp "$zip" "$machine:/root/creel.zip"
+start_machine "$debian" "creel-install-check-$debian" "$zip"
 
 echo "== A first install, unattended"
 run_install_script --yes --zip /root/creel.zip
@@ -176,10 +126,10 @@ on bash -c 'head -c 100000000 /dev/zero > /srv/creel/tmp/100mb'
 check_site
 
 echo "== A re-run"
-password=$(saved_admin_password)
+password=$(saved_admin Password)
 run_install_script --yes --zip /root/creel.zip
 check_site
-expect "the re-run kept the admin password" [ "$(saved_admin_password)" = "$password" ]
+expect "the re-run kept the admin password" [ "$(saved_admin Password)" = "$password" ]
 
 echo "== A move to http://localhost"
 old=$(on wp option get home)

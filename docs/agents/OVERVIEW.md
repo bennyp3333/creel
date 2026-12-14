@@ -41,9 +41,10 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
   - A new REST route needs no entry: every GET route is crawled.
 - **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
-- **Tests** sit at two seams:
+- **Tests** sit at three seams:
   - the journal seam: PHP integration tests on `Journal_Test_Case`;
-  - unit tests for pure modules: PHP in `tests/unit/`, and JavaScript with Vitest beside the module.
+  - unit tests for pure modules: PHP in `tests/unit/`, and JavaScript with Vitest beside the module;
+  - browser tests: Playwright on the install script's site (`tests/browser/`). A UI ticket adds its tests and what they need of a journal there.
 
 ## Structure
 ```text
@@ -133,19 +134,21 @@ tests/
     Leak_Check_Test.php    the leak check
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, press()), layout.js
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), check-upgrade.sh, species-list/,
-                       check-install.sh (the install check: Docker, so CI only)
+                       check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
 .github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip and its required
-                       files, Plugin Check, the upgrade from the last release (skipped while there's none) and the install check
+                       files, Plugin Check, the upgrade from the last release (skipped while there's none), the install check, browser tests
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/ (its BUNDLED list)
-composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, vitest.config.mjs, .nvmrc   tools, scripts and settings
+composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, vitest.config.mjs, playwright.config.mjs,
+                       eslint.config.mjs, .nvmrc   tools, scripts and settings
 readme.txt             WordPress-format readme, shipped (its Stable tag must match the plugin Version)
 README.md, LICENSE, project-plan.md, next-steps.md, CLAUDE.md, GLOSSARY.md
 docs/agents/           this overview, OVERVIEW-ARCHIVE.md, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
 docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 0003 cell grid
 ```
-Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot` and `creel.zip`. The translation template and the zip are made only in CI.
+Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot`, `creel.zip` and `test-results/`. The translation template and the zip are made only in CI.
 
 Research and prototypes live on unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets. A checked-out one is at `http://creel.local/wp-content/plugins/creel/prototype/<name>/`.
 
@@ -158,6 +161,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Integration tests:** `composer test:integration` (`-- --filter <Test>` for one file), on the `creel_tests` database on Local's MariaDB (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty their database.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
+- **Browser tests:** `bin/check-browser.sh 13 creel.zip` (CI only).
 - **Species list:** `npm run species-list` rebuilds `data/species-list.json` yearly. Then delete `%TEMP%\creel-species-list` (1 GB).
 - **WP-CLI** isn't installed. Run a hash-checked `wp-cli.phar` with `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`.
 
@@ -170,6 +174,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list. A site never contacts them.
 - **Tooling:**
   - `gh`, the mattpocock-skills plugin, Node 24 with `@wordpress/scripts` 37 and Vitest 5;
+  - Playwright 1.66 and WordPress's `e2e-test-utils-playwright`;
   - PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, WPCS 3.4 and PHPCompatibilityWP 2.1;
   - in CI: WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
 
