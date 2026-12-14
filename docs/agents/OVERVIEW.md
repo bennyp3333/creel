@@ -4,15 +4,15 @@ Last verified: 2026-12-14
 A map, not documentation: where things are, not how features behave. Keep it under 25 KB. A task edits only its lines: a new file gets one line, a real surprise one gotcha; no feature write-ups or progress notes.
 
 ## What it does
-creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps a gear catalog, maps catches and publishes reports on their own site. It isn't multi-user or social. Everything works without external services; outside data such as weather is optional.
+creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps a gear catalog, maps catches and publishes reports on their own site. It isn't multi-user or social, and needs no outside services.
 
 ## Where the truth lives
-- **What to build:** the first-release spec, issue #36, which supersedes [`project-plan.md`](../../project-plan.md). It is split into build tickets #37 to #77, and each ticket is self-contained.
+- **What to build:** the first-release spec, issue #36, which supersedes [`project-plan.md`](../../project-plan.md). It's split into self-contained build tickets, #37 to #77.
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md). Use its terms, and not the words it says to avoid.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour:** the code and its tests.
 - **History:** git, the closed issues and [`CHANGELOG.md`](CHANGELOG.md).
-- **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** this overview as of 2026-12-14, with a write-up per built ticket (#38 to #50) and the wayfinder map's decisions (#1 to #35). Frozen: grep it when a ticket touches those areas; never add to it.
+- **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** this overview as of 2026-12-14, with a write-up per built ticket (#38 to #50) and the map's decisions (#1 to #35). Frozen: grep it, never add to it.
 
 ## Project facts
 - **Repo:** GitHub `bennyp3333/creel`, branch `main`. Issues are in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
@@ -21,9 +21,9 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
 - **Dev site:** made with Local (WP Engine), at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`). It runs WordPress 7.2, PHP 8.4, MariaDB 10.11 and nginx.
   - Its `wp-content\plugins\creel` is a junction to this working copy.
   - Its `wp-config.php` defines `CREEL_FFMPEG` as `C:\Program Files\ffmpeg\bin\ffmpeg.exe`, since Local's PHP doesn't see ffmpeg on the PATH.
-  - The home server isn't built yet. It will be a Debian LXC set up by creel's install script.
-  - Docker isn't used on the PC; containers in GitHub Actions are fine.
-- **Nextcloud:** the working copy is in a Nextcloud-synced folder. Nextcloud's ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`) holds `node_modules/`, `vendor/` and this repo's `build/` path: update it if the working copy moves (read on restart).
+  - The home server (a Debian LXC from the install script) isn't built yet.
+  - No Docker or WSL on the PC; GitHub Actions containers are fine.
+- **Nextcloud:** the working copy syncs through Nextcloud, whose ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`) holds `node_modules/`, `vendor/` and this repo's `build/` path: update it if the working copy moves (read on restart).
 - **PC tools:** PHP 8.4 (winget, with a hand-made `php.ini`), Composer 2 and Node 24, all on the user PATH.
 
 ## How it fits together
@@ -140,9 +140,11 @@ tests/
     Leak_Check_Test.php    the leak check
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
-bin/                   install-wp-tests.sh, build-zip.sh (top-level folders and files listed), check-upgrade.sh, species-list/
+bin/                   install-wp-tests.sh, build-zip.sh (top-level folders and files listed), check-upgrade.sh, species-list/,
+                       check-install.sh (the install check: Docker, so CI only)
+install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
 .github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip and its required
-                       files, Plugin Check, and the upgrade from the last release (skipped while there's none)
+                       files, Plugin Check, the upgrade from the last release (skipped while there's none) and the install check
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/ (its BUNDLED list)
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, vitest.config.mjs, .nvmrc   tools, scripts and settings
 readme.txt             WordPress-format readme, shipped (its Stable tag must match the plugin Version)
@@ -152,7 +154,7 @@ docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 
 ```
 Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot` and `creel.zip`. The translation template and the zip are made only in CI.
 
-Research findings and prototypes live on unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets. A checked-out prototype is served at `http://creel.local/wp-content/plugins/creel/prototype/<name>/`.
+Research and prototypes live on unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets. A checked-out one is at `http://creel.local/wp-content/plugins/creel/prototype/<name>/`.
 
 ## Commands
 Run these from the repo root after `composer install` and `npm install`.
@@ -183,7 +185,7 @@ Run these from the repo root after `composer install` and `npm install`.
 ## Workflow
 - **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets are implemented with `/implement`, one per session.
 - **Next ticket:** the lowest-numbered open `ready-for-agent` ticket after #36: `gh issue list --state open --label ready-for-agent --search "sort:created-asc"`. Tickets are numbered in dependency order.
-- **Commits:** name the ticket as "(#N)". Close the ticket by hand once CI is green. Don't record progress in this overview.
+- **Commits:** name the ticket as "(#N)". Close the ticket by hand once CI is green. Don't record progress here.
 
 ## Gotchas
 - **"Fix #N" (or Fixes, Closes, Resolves) in a commit closes issue N on push to `main`,** before CI runs. Write "(#N)".
@@ -192,7 +194,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Plugin Check's page checks are off in CI** (its demo catch can't be published), and not yet run by hand (wp-env, a published catch, `wp plugin check`).
 - **Plugin Check fails when WordPress ships a new major version.** Test on it, then bump `Tested up to` in `readme.txt`.
 - **Plugin Check forbids `proc_open()`,** so `Ffmpeg` uses `exec()` with ffmpeg's `-timelimit` (CPU time; none on Windows).
-- **The PHP check is PHPCompatibility 9.3.5** (up to about PHP 7.4; CI's PHP 8.2 runs catch the rest). It takes a multi-condition `match` arm then a ternary for a chained ternary: use a helper. Move to PHPCompatibilityWP 3 once PHPCompatibility 10 is stable.
+- **The PHP check is PHPCompatibility 9.3.5** (up to about PHP 7.4; CI's PHP 8.2 runs catch the rest). It reads a multi-condition `match` arm then a ternary as a chained ternary: use a helper. Move to PHPCompatibilityWP 3 with PHPCompatibility 10.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** to Windows programs: avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.
 - **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.

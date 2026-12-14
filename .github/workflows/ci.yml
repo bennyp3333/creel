@@ -1,5 +1,6 @@
 # creel's checks: code standards, unit tests, integration tests on three server set-ups,
-# and the release zip with WordPress's Plugin Check. Runs on every push and pull request,
+# the release zip with WordPress's Plugin Check, and the install script on throwaway Debian
+# machines. Runs on every push and pull request,
 # and every Monday so changes in WordPress, PHP or the databases show up between pushes.
 #
 # License: GPL-2.0-or-later
@@ -49,7 +50,7 @@ jobs:
         run: composer test
 
       - name: Shell scripts (ShellCheck)
-        run: shellcheck bin/*.sh
+        run: shellcheck bin/*.sh install/*.sh
 
   js-checks:
     name: JavaScript checks and unit tests
@@ -252,6 +253,33 @@ jobs:
         with:
           name: creel.zip
           path: creel.zip
+
+  # The install script, unattended, on a throwaway Debian machine (a container running systemd) with
+  # this build's zip: the site and creel respond, a re-run keeps them working, and --url moves them.
+  install:
+    name: Install script (Debian ${{ matrix.debian }}, ${{ matrix.arch }})
+    needs: zip
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: ['12', '13']
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: creel.zip
+          path: dist
+
+      - name: Install creel on Debian ${{ matrix.debian }} and check it
+        run: bash bin/check-install.sh ${{ matrix.debian }} dist/creel.zip
 
   # A journal made with the last release, updated to this build: creel upgrades its data by itself,
   # and its pages and data come through. Skips until creel has a release to upgrade from.
