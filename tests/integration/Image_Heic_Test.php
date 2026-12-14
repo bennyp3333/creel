@@ -25,7 +25,7 @@ final class Image_Heic_Test extends Journal_Test_Case {
 
 		$response = $this->upload_to_media_library( $this->iphone_photo()->bytes(), 'IMG_0001.HEIC' );
 
-		$this->assertSame( 201, $response->get_status(), 'The photo should upload.' );
+		$this->assertSame( 201, $response->get_status(), 'The photo should upload. ' . $this->refusal( $response ) );
 		$attachment_id = $response->get_data()['id'];
 		$this->assertSame( 'image/jpeg', get_post_mime_type( $attachment_id ) );
 		$this->assertSame( 'IMG_0001.jpg', basename( get_attached_file( $attachment_id ) ) );
@@ -43,9 +43,10 @@ final class Image_Heic_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$heic = $this->iphone_photo()->bytes();
 
-		$attachment_id = $this->upload_to_media_library( $heic, 'IMG_0001.HEIC' )->get_data()['id'];
+		$response = $this->upload_to_media_library( $heic, 'IMG_0001.HEIC' );
 
-		$facts = Media_Pipeline::facts( $attachment_id );
+		$this->assertSame( 201, $response->get_status(), 'The photo should upload. ' . $this->refusal( $response ) );
+		$facts = Media_Pipeline::facts( $response->get_data()['id'] );
 		$this->assertNotNull( $facts );
 		$this->assertSame( '2026-06-14 06:32:10.47', $facts->capture_moment );
 		$this->assertSame( '-05:00', $facts->utc_offset );
@@ -62,7 +63,7 @@ final class Image_Heic_Test extends Journal_Test_Case {
 
 		$response = $this->upload_file( $this->iphone_photo()->bytes(), 'IMG_0001.HEIC', array( 'record' => $catch_id ), 100000 );
 
-		$this->assertSame( 200, $response->get_status(), 'The photo should upload.' );
+		$this->assertSame( 200, $response->get_status(), 'The photo should upload. ' . $this->refusal( $response ) );
 		$attachment_id = $response->get_data()['added']['attachment'];
 		$this->assertSame( 'image/jpeg', get_post_mime_type( $attachment_id ) );
 		$this->assertSame( $catch_id, wp_get_post_parent_id( $attachment_id ) );
@@ -77,11 +78,13 @@ final class Image_Heic_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create( array() );
 		$heic     = $this->iphone_photo()->bytes();
-		$first    = $this->upload_file( $heic, 'IMG_0001.HEIC', array( 'record' => $catch_id ) )->get_data()['added'];
+		$first    = $this->upload_file( $heic, 'IMG_0001.HEIC', array( 'record' => $catch_id ) );
+		$this->assertSame( 200, $first->get_status(), 'The photo should upload. ' . $this->refusal( $first ) );
 
 		$again = $this->upload_file( $heic, 'IMG_0001.HEIC', array( 'record' => $catch_id ) )->get_data()['added'];
 
 		$this->assertTrue( $again['duplicate'] );
+		$first = $first->get_data()['added'];
 		$this->assertSame( $first['attachment'], $again['attachment'] );
 	}
 
@@ -135,7 +138,7 @@ final class Image_Heic_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 201, $response->get_status(), $this->refusal( $response ) );
 	}
 
 	public function test_a_catchs_photos_box_offers_heic_photos_where_creel_converts_them(): void {
@@ -236,6 +239,16 @@ final class Image_Heic_Test extends Journal_Test_Case {
 			->with_image_id( 'C0FFEE00C0FFEE00C0FFEE00C0FFEE00' )
 			->by_camera( 'Made-up Camera Co' )
 			->with_xmp( '<x:xmpmeta xmlns:x="adobe:ns:meta/">Made-up XMP</x:xmpmeta>' );
+	}
+
+	/**
+	 * Why a request was refused, for a failing test's message.
+	 *
+	 * @param WP_REST_Response $response The response.
+	 * @return string The refusal's message, or ''.
+	 */
+	private function refusal( WP_REST_Response $response ): string {
+		return $response->is_error() ? $response->as_error()->get_error_message() : '';
 	}
 
 	/**

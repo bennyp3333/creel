@@ -126,6 +126,7 @@ tests/
   unit/                  PHPUnit without WordPress (composer test): Privacy_Rules, Image_File, File_Facts, Built_Files
   support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP samples with fake EXIF and GPS out at sea, and iphone_heic(): iphone.heic
                          (a real iPhone HEIC, MIT, no position: iphone.heic.txt) with the sample's EXIF and XMP written over its own
+  support/imagick-reads-heic.php  prints what Imagick reads from that HEIC (CI runs it before the integration tests)
   integration/           WordPress's test suite on a real database (composer test:integration), <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
     Journal_Test_Case.php  the base class and its helpers: forms, pages, feeds, sitemaps, REST, uploads, the catch list, notices
