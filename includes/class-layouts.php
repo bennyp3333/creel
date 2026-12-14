@@ -38,6 +38,15 @@ final class Layouts {
 				'content'     => self::markup( 'single-' . Catches::POST_TYPE ),
 			)
 		);
+
+		register_block_template(
+			'creel//taxonomy-' . Locations::TAXONOMY,
+			array(
+				'title'       => __( 'Location', 'creel' ),
+				'description' => __( 'The page of one location. A Hidden location has none.', 'creel' ),
+				'content'     => self::markup( 'taxonomy-' . Locations::TAXONOMY ),
+			)
+		);
 	}
 
 	/**

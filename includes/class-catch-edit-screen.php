@@ -44,6 +44,11 @@ final class Catch_Edit_Screen {
 	);
 
 	/**
+	 * The Where box's location field: a location's name, picked or typed.
+	 */
+	private const LOCATION_FIELD = 'creel_location';
+
+	/**
 	 * The sizes of the Details box: form field names by catch field.
 	 */
 	private const SIZE_FIELDS = array(
@@ -262,9 +267,9 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Prints the Where box: the catch's position, placed as a pin on a map or typed, and its own
-	 * privacy level. Without JavaScript the map is left out and the position is typed. The position
-	 * is shown only to those who may see exact positions.
+	 * Prints the Where box: the catch's position, placed as a pin on a map or typed, its location
+	 * and its own privacy level. Without JavaScript the map is left out and the position is typed.
+	 * The position is shown only to those who may see exact positions.
 	 *
 	 * @param \WP_Post $post The catch.
 	 */
@@ -280,6 +285,7 @@ final class Catch_Edit_Screen {
 			<p class="description"><?php esc_html_e( 'Only those who may see exact positions can see or move this catch\'s pin.', 'creel' ); ?></p>
 			<?php
 		}
+		self::render_location_field( $post->ID, $fields->location );
 		?>
 		<p>
 			<label for="creel-privacy-level"><?php esc_html_e( 'Privacy level', 'creel' ); ?></label><br>
@@ -330,8 +336,73 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Loads the Photos & videos box's script on a catch's edit screen, and the Where box's map for
-	 * those who may see exact positions. Hooked to admin_enqueue_scripts.
+	 * Prints the Where box's location: a field that offers every location as the angler types and
+	 * takes a new name for a new location. To those who may see exact positions, locations are
+	 * listed nearest the pin first, and an empty field is filled in with the location suggested for
+	 * the pin (see Locations::suggestion()). Its script lists them again as the pin moves.
+	 *
+	 * @param int           $catch_id The catch's ID.
+	 * @param \WP_Term|null $stored   The catch's location, or null for none.
+	 */
+	private static function render_location_field( int $catch_id, ?\WP_Term $stored ): void {
+		$position  = current_user_can( Permissions::SEE_EXACT_POSITIONS ) ? Catches::position( $catch_id ) : null;
+		$listed    = $position ? Locations::by_distance( $position ) : array_map(
+			static fn( \WP_Term $location ): array => array(
+				'location' => $location,
+				'distance' => null,
+			),
+			Locations::all()
+		);
+		$suggested = null === $stored && $position ? Locations::suggestion( $position ) : null;
+		$shown     = $stored ?? ( $suggested ? $suggested['location'] : null );
+		?>
+		<p class="creel-location">
+			<label for="creel-location"><?php esc_html_e( 'Location', 'creel' ); ?></label><br>
+			<input type="text" id="creel-location" class="regular-text" name="<?php echo esc_attr( self::LOCATION_FIELD ); ?>" value="<?php echo esc_attr( $shown ? Locations::plain_name( $shown ) : '' ); ?>" list="creel-location-list" autocomplete="off" aria-describedby="creel-location-help creel-location-suggestion" data-locations="<?php echo esc_attr( (string) wp_json_encode( array_map( array( Locations::class, 'described' ), $listed ) ) ); ?>"<?php echo $suggested ? ' data-suggested="1"' : ''; ?>>
+			<datalist id="creel-location-list">
+				<?php foreach ( $listed as $located ) : ?>
+					<option value="<?php echo esc_attr( Locations::plain_name( $located['location'] ) ); ?>"<?php echo null === $located['distance'] ? '' : ' label="' . esc_attr( self::listed_label( $located ) ) . '"'; ?>></option>
+				<?php endforeach; ?>
+			</datalist>
+			<span id="creel-location-help" class="description"><?php esc_html_e( 'Pick one as you type, or type a new name to add it.', 'creel' ); ?></span>
+			<span id="creel-location-suggestion" class="description" aria-live="polite">
+				<?php
+				if ( $suggested ) {
+					/* translators: %s: how far from the pin the suggested location's nearest catch was made, such as 0.2 km. */
+					echo esc_html( sprintf( __( 'Suggested, as one of its catches was made %s from the pin.', 'creel' ), self::distance_label( $suggested['distance'] ) ) );
+				}
+				?>
+			</span>
+		</p>
+		<?php
+	}
+
+	/**
+	 * A location as the location field lists it, with its distance: "McKinley Marina · 0.2 km".
+	 *
+	 * @param array{location: \WP_Term, distance: float} $located The location and its distance in metres.
+	 */
+	private static function listed_label( array $located ): string {
+		/* translators: 1: a location's name. 2: how far away its nearest catch is, such as 0.2 km. */
+		return sprintf( __( '%1$s · %2$s', 'creel' ), Locations::plain_name( $located['location'] ), self::distance_label( $located['distance'] ) );
+	}
+
+	/**
+	 * A distance in kilometres, to a tenth under 10 km: "0.2 km".
+	 *
+	 * @param float $metres The distance in metres.
+	 */
+	private static function distance_label( float $metres ): string {
+		$kilometres = $metres / 1000;
+
+		/* translators: %s: a distance in kilometres, such as 0.2. */
+		return sprintf( __( '%s km', 'creel' ), number_format_i18n( $kilometres, $kilometres < 10 ? 1 : 0 ) );
+	}
+
+	/**
+	 * Loads the Photos & videos box's script on a catch's edit screen, and the Where box's map and
+	 * the script that lists locations nearest its pin for those who may see exact positions.
+	 * Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The wp-admin screen being loaded, such as post.php.
 	 */
@@ -347,6 +418,7 @@ final class Catch_Edit_Screen {
 		if ( current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
 			wp_enqueue_script( Assets::CATCH_POSITION );
 			wp_enqueue_style( Assets::CATCH_POSITION );
+			wp_enqueue_script( Assets::LOCATION_PICKER );
 		}
 	}
 
@@ -459,6 +531,15 @@ final class Catch_Edit_Screen {
 		$position = self::position_change( $catch_id );
 		if ( $position ) {
 			$changes['position'] = $position['position'];
+		}
+
+		// A location's name typed over the one shown picks that location, or makes a new one.
+		if ( isset( $_POST[ self::LOCATION_FIELD ] ) ) {
+			$typed = trim( sanitize_text_field( wp_unslash( $_POST[ self::LOCATION_FIELD ] ) ) );
+			$shown = $stored->location ? Locations::plain_name( $stored->location ) : '';
+			if ( $shown !== $typed ) {
+				$changes['location'] = '' === $typed ? null : $typed;
+			}
 		}
 
 		// A field the browser sent malformed keeps its stored value.

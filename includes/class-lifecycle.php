@@ -39,6 +39,9 @@ final class Lifecycle {
 		if ( ! post_type_exists( Catches::POST_TYPE ) ) {
 			Catches::register();
 		}
+		if ( ! taxonomy_exists( Locations::TAXONOMY ) ) {
+			Locations::register();
+		}
 		flush_rewrite_rules( false );
 
 		// A journal left by an older creel is upgraded, as on the first page load after an update.

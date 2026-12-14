@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What the public may see of one catch, as Public_View gives it to public pages. It never holds
- * the private note, and it holds a position only on the catch's own page while the catch is Exact.
+ * the private note, it holds a position only on the catch's own page while the catch is Exact, and
+ * it holds no location while the catch is Hidden.
  */
 final class Public_Catch {
 
@@ -36,6 +37,7 @@ final class Public_Catch {
 	 * @param Position|null $position         Its exact position, only on its own page while it's Exact;
 	 *                                        otherwise null.
 	 * @param int[]         $media            Its photos, as attachment IDs, in the angler's order.
+	 * @param \WP_Term|null $location         Its location, unless it's Hidden; otherwise null.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -52,5 +54,6 @@ final class Public_Catch {
 		public readonly ?Cell $cell,
 		public readonly ?Position $position,
 		public readonly array $media,
+		public readonly ?\WP_Term $location,
 	) {}
 }

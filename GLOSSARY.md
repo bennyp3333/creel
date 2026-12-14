@@ -40,6 +40,10 @@ _Avoid_: Weather (it's only part of it), environment
 A named place the angler fishes, such as a river, part of a lake or a marina ("Milwaukee River", "McKinley Marina"). It's a name with no boundary or coordinates of its own: it sits wherever its catches are.
 _Avoid_: Spot, water, area
 
+**Suggested location**:
+The location filled in for a catch that has a position but no location yet: the one with a catch nearest that position, if that catch is within the suggestion distance (2 km by default). Drafts count.
+_Avoid_: Nearest location (the nearest may be too far to be suggested), auto-location
+
 **Position**:
 The exact GPS point where a catch was made.
 _Avoid_: Location, spot, coordinates

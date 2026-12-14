@@ -30,10 +30,11 @@ final class Settings {
 	 * nothing fades unless the angler turns it on.
 	 */
 	private const PRIVACY_DEFAULTS = array(
-		'default_level'     => Privacy_Rules::APPROXIMATE,
-		'cell_size'         => '1km',
-		'exact_period_days' => 0,
-		'fade_to'           => Privacy_Rules::APPROXIMATE,
+		'default_level'          => Privacy_Rules::APPROXIMATE,
+		'cell_size'              => '1km',
+		'exact_period_days'      => 0,
+		'fade_to'                => Privacy_Rules::APPROXIMATE,
+		'suggestion_distance_km' => 2,
 	);
 
 	/**
@@ -45,6 +46,11 @@ final class Settings {
 	 * The longest exact period creel accepts, in days: about a hundred years.
 	 */
 	private const LONGEST_EXACT_PERIOD = 36500;
+
+	/**
+	 * The longest suggestion distance creel accepts, in kilometres.
+	 */
+	private const LONGEST_SUGGESTION_DISTANCE = 100;
 
 	/**
 	 * Adds Settings › creel to wp-admin's menu. Hooked to admin_menu.
@@ -75,6 +81,7 @@ final class Settings {
 		add_settings_field( 'creel-cell-size', __( 'Cell size', 'creel' ), array( self::class, 'render_cell_size_field' ), self::PAGE, 'creel-privacy' );
 		add_settings_field( 'creel-exact-period', __( 'Exact period', 'creel' ), array( self::class, 'render_exact_period_field' ), self::PAGE, 'creel-privacy', array( 'label_for' => 'creel-exact-period' ) );
 		add_settings_field( 'creel-fade-to', __( 'Fade to', 'creel' ), array( self::class, 'render_fade_to_field' ), self::PAGE, 'creel-privacy' );
+		add_settings_field( 'creel-suggestion-distance', __( 'Location suggestion distance', 'creel' ), array( self::class, 'render_suggestion_distance_field' ), self::PAGE, 'creel-privacy', array( 'label_for' => 'creel-suggestion-distance' ) );
 	}
 
 	/**
@@ -174,6 +181,17 @@ final class Settings {
 	}
 
 	/**
+	 * Prints the Location suggestion distance field: a number of kilometres.
+	 */
+	public static function render_suggestion_distance_field(): void {
+		?>
+		<input type="number" id="creel-suggestion-distance" name="<?php echo esc_attr( self::OPTION ); ?>[suggestion_distance_km]" value="<?php echo esc_attr( (string) self::privacy()->suggestion_distance_km ); ?>" min="0.1" max="<?php echo esc_attr( (string) self::LONGEST_SUGGESTION_DISTANCE ); ?>" step="0.1" class="small-text" aria-describedby="creel-suggestion-distance-help">
+		<?php esc_html_e( 'km', 'creel' ); ?>
+		<p class="description" id="creel-suggestion-distance-help"><?php esc_html_e( 'A catch with a position and no location gets the location of the nearest catch, drafts included, if that catch is within this distance. Farther away, its location is left for you to name.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
 	 * The privacy levels as the angler reads them.
 	 *
 	 * @return array<string, string> Labels by level, least private first.
@@ -223,6 +241,10 @@ final class Settings {
 		}
 		if ( in_array( $input['fade_to'] ?? null, self::FADE_TO_LEVELS, true ) ) {
 			$settings['fade_to'] = $input['fade_to'];
+		}
+		$distance = str_replace( ',', '.', trim( (string) ( $input['suggestion_distance_km'] ?? '' ) ) );
+		if ( is_numeric( $distance ) && (float) $distance > 0 && (float) $distance <= self::LONGEST_SUGGESTION_DISTANCE ) {
+			$settings['suggestion_distance_km'] = (float) $distance;
 		}
 		if ( array_key_exists( 'exact_period_days', $input ) ) {
 			$days = trim( (string) $input['exact_period_days'] );
@@ -342,13 +364,15 @@ final class Settings {
 	 * @param array<string, mixed> $settings The settings, as the option holds them.
 	 */
 	private static function privacy_in( array $settings ): Privacy_Settings {
-		$days = $settings['exact_period_days'] ?? 0;
+		$days     = $settings['exact_period_days'] ?? 0;
+		$distance = $settings['suggestion_distance_km'] ?? null;
 
 		return new Privacy_Settings(
 			default_level: in_array( $settings['default_level'] ?? null, Privacy_Rules::LEVELS, true ) ? $settings['default_level'] : self::PRIVACY_DEFAULTS['default_level'],
 			cell_size: in_array( $settings['cell_size'] ?? null, Privacy_Rules::CELL_SIZES, true ) ? $settings['cell_size'] : self::PRIVACY_DEFAULTS['cell_size'],
 			exact_period_days: is_int( $days ) && $days > 0 ? $days : 0,
 			fade_to: in_array( $settings['fade_to'] ?? null, self::FADE_TO_LEVELS, true ) ? $settings['fade_to'] : self::PRIVACY_DEFAULTS['fade_to'],
+			suggestion_distance_km: ( is_int( $distance ) || is_float( $distance ) ) && $distance > 0 ? (float) $distance : (float) self::PRIVACY_DEFAULTS['suggestion_distance_km'],
 		);
 	}
 

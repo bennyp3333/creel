@@ -1,7 +1,7 @@
 <?php
 /**
- * Renders the Catch facts block: the species, size, whether it was released or kept, and the date
- * and time of the catch whose page it's on.
+ * Renders the Catch facts block: the species, size, whether it was released or kept, the date
+ * and time, and the location (unless it's Hidden) of the catch whose page it's on.
  *
  * The date and time are shown as the clock read where the fish was caught, wherever the visitor or
  * the site is.
@@ -34,6 +34,8 @@ if ( ! $creel_catch && Creel\Blocks::is_editor_preview() ) {
 			<dd><?php esc_html_e( 'The day it was caught', 'creel' ); ?></dd>
 			<dt><?php esc_html_e( 'Time', 'creel' ); ?></dt>
 			<dd><?php esc_html_e( 'The time it was caught, if known', 'creel' ); ?></dd>
+			<dt><?php esc_html_e( 'Location', 'creel' ); ?></dt>
+			<dd><?php esc_html_e( 'Where it was caught, unless its privacy level is Hidden', 'creel' ); ?></dd>
 		</dl>
 	</div>
 	<?php
@@ -78,6 +80,16 @@ $creel_units     = Creel\Settings::units();
 		<?php if ( '' !== $creel_catch->local_time ) : ?>
 			<dt><?php esc_html_e( 'Time', 'creel' ); ?></dt>
 			<dd><time datetime="<?php echo esc_attr( $creel_catch->local_time ); ?>"><?php echo esc_html( wp_date( get_option( 'time_format' ), strtotime( '1970-01-01 ' . $creel_catch->local_time . ' UTC' ), $creel_as_stored ) ); ?></time></dd>
+		<?php endif; ?>
+
+		<?php if ( $creel_catch->location ) : ?>
+			<dt><?php esc_html_e( 'Location', 'creel' ); ?></dt>
+			<?php if ( Creel\Public_View::location( $creel_catch->location->term_id ) ) : ?>
+				<dd><a href="<?php echo esc_url( get_term_link( $creel_catch->location ) ); ?>"><?php echo esc_html( $creel_catch->location->name ); ?></a></dd>
+			<?php else : ?>
+				<?php // A draft's preview names a location that has no page yet. ?>
+				<dd><?php echo esc_html( $creel_catch->location->name ); ?></dd>
+			<?php endif; ?>
 		<?php endif; ?>
 	</dl>
 </div>

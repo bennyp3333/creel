@@ -7,17 +7,19 @@
  */
 
 use Creel\Catches;
+use Creel\Locations;
 use Creel\Position;
 
 /**
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
  * output, logged out and then signed in as the owner, and checks that none holds an exact
- * position (except the one Exact catch's own page), a private note or anything unpublished, and
- * that a catch's photos show only where the catch does. No stored file may say where it was taken.
+ * position (except the one Exact catch's own page), a private note, anything unpublished or a
+ * location the public doesn't see, and that a catch's photos show only where the catch does. No
+ * stored file may say where it was taken.
  *
  * Later parts of creel extend it in two places: seed_journal() for a new kind of private data
- * (Hidden locations, media, gear, sessions…), and public_outputs() for a new public output (the
- * Map and Catches pages, species and location pages…). Every REST route is crawled by itself.
+ * (media, gear, sessions…), and public_outputs() for a new public output (the Map and Catches
+ * pages, species pages…). Every REST route is crawled by itself.
  *
  * The positions here are made up, out at sea.
  */
@@ -59,6 +61,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @var array<string, int>
 	 */
 	private array $photos = array();
+
+	/**
+	 * The seeded locations, by name.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $locations = array();
 
 	/**
 	 * The page listing catches that the owner built.
@@ -123,8 +132,30 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			)
 		);
 
+		// Locations: one the public sees, and the ones it doesn't. A Hidden location's name and
+		// description are kept off the site, and so is a location whose catches are all unpublished
+		// or hide where they were made.
+		$this->seed_location( 'Breakwater Light' );
+		$this->seed_location( 'Hushwater Pond', 'hidden', 'Past the beaver dam, by the old culvert.' );
+		$this->secrets['a Hidden location\'s name']        = $this->pattern_for( 'hushwater' );
+		$this->secrets['a Hidden location\'s description'] = $this->pattern_for( 'beaver dam' );
+		foreach ( array(
+			'Driftwood Cove'  => 'the Draft catch\'s location',
+			'Tidewrack Flats' => 'the Trashed catch\'s location',
+			'Gullwing Shoal'  => 'the Hidden catch\'s location',
+		) as $name => $secret ) {
+			$this->seed_location( $name );
+			$this->secrets[ $secret ] = $this->pattern_for( strtok( $name, ' ' ) );
+		}
+
 		// A catch at each privacy level. The site's default is Exact, so the others set their own.
-		$this->seed_catch( 'Exact', array( 'position' => new Position( 12.3451357, -45.6781357 ) ) );
+		$this->seed_catch(
+			'Exact',
+			array(
+				'position' => new Position( 12.3451357, -45.6781357 ),
+				'location' => $this->locations['Breakwater Light'],
+			)
+		);
 		$this->seed_catch(
 			'Approximate',
 			array(
@@ -144,6 +175,15 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array(
 				'privacy_level' => 'hidden',
 				'position'      => new Position( 15.9751357, -48.6421357 ),
+				'location'      => $this->locations['Gullwing Shoal'],
+			)
+		);
+		// Published at a Hidden location, so it's Hidden too.
+		$this->seed_catch(
+			'At a Hidden location',
+			array(
+				'position' => new Position( 19.4831357, -41.2591357 ),
+				'location' => $this->locations['Hushwater Pond'],
 			)
 		);
 		// Past its exact period, so it has faded to Approximate.
@@ -162,6 +202,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'species'  => 'Sturgeon',
 				'title'    => 'Not ready to share',
 				'position' => new Position( 17.3691357, -43.1471357 ),
+				'location' => $this->locations['Driftwood Cove'],
 			),
 			'draft'
 		);
@@ -171,6 +212,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'species'  => 'Muskellunge',
 				'title'    => 'Deleted by mistake',
 				'position' => new Position( 18.7411357, -42.9631357 ),
+				'location' => $this->locations['Tidewrack Flats'],
 			),
 			'trash'
 		);
@@ -180,7 +222,12 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'All my catches',
-				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- /wp:post-template --></div><!-- /wp:query -->',
+				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
+					// And the locations, as WordPress's blocks list a taxonomy's terms.
+					. '<!-- wp:tag-cloud {"taxonomy":"creel_location"} /-->'
+					. '<!-- wp:categories {"taxonomy":"creel_location"} /-->'
+					. '<!-- wp:categories {"taxonomy":"creel_location","displayAsDropdown":true} /-->'
+					. '<!-- wp:terms-query {"termQuery":{"perPage":10,"taxonomy":"creel_location","order":"asc","orderBy":"name","include":[],"hideEmpty":false,"showNested":false,"inherit":false}} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- wp:term-description /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->',
 			)
 		);
 
@@ -287,6 +334,30 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// The check finds what pages hold: the Exact catch's page shows its position.
 		$outputs['the Exact catch\'s page']['shows'][] = $this->degrees_as_written( Catches::position( $this->published['Exact'] )->latitude );
 
+		// The location the public sees is shown where its catch is, and listed; the others are not
+		// found at any address.
+		$outputs['the Exact catch\'s page']['shows'][]  = 'Breakwater Light';
+		$outputs['the page listing catches']['shows'][] = 'Breakwater Light';
+		$outputs['the sitemaps']['shows'][]             = get_term_link( $this->locations['Breakwater Light'] );
+		foreach ( $this->locations as $name => $location_id ) {
+			$seen = 'Breakwater Light' === $name;
+			$slug = get_term( $location_id )->slug;
+			// A feed the public doesn't see is a "not found" page.
+			$feed = $seen ? 'feed' : 'page';
+
+			$outputs[ "the {$name} location's page" ]                  = array(
+				'page'  => get_term_link( $location_id ),
+				'shows' => $seen ? array( $name ) : array(),
+			);
+			$outputs[ "the {$name} location's feed" ]                  = array(
+				$feed   => get_term_feed_link( $location_id, Locations::TAXONOMY ),
+				'shows' => $seen ? array( get_the_title( $this->published['Exact'] ) ) : array(),
+			);
+			$outputs[ "the {$name} location's page, by address" ]      = array( 'page' => home_url( '/?' . Locations::TAXONOMY . '=' . $slug ) );
+			$outputs[ "the {$name} location's feed, by address" ]      = array( $feed => home_url( '/?' . Locations::TAXONOMY . '=' . $slug . '&feed=rss2' ) );
+			$outputs[ "the {$name} location's page, by its taxonomy" ] = array( 'page' => home_url( '/?taxonomy=' . Locations::TAXONOMY . '&term=' . $slug ) );
+		}
+
 		foreach ( $this->rest_routes_filled_in() as $route ) {
 			foreach ( array(
 				''              => array(),
@@ -355,6 +426,25 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		if ( 'Exact' === $name ) {
 			$this->may_hold['the Exact catch\'s page'] = array( 'the Exact catch\'s latitude', 'the Exact catch\'s longitude' );
 		}
+	}
+
+	/**
+	 * Adds a location to the journal.
+	 *
+	 * @param string $name        Its name.
+	 * @param string $level       Its own privacy level, or '' to go by the site's default.
+	 * @param string $description Its description.
+	 */
+	private function seed_location( string $name, string $level = '', string $description = '' ): void {
+		$location_id = Locations::create(
+			$name,
+			array(
+				'privacy_level' => $level,
+				'description'   => $description,
+			)
+		);
+		$this->assertIsInt( $location_id );
+		$this->locations[ $name ] = $location_id;
 	}
 
 	/**
@@ -429,6 +519,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				$values[] = (string) $species->term_id;
 				$values[] = $species->slug;
 			}
+		}
+		foreach ( $this->locations as $location_id ) {
+			$values[] = (string) $location_id;
+			$values[] = get_term( $location_id )->slug;
 		}
 		foreach ( array( ...get_post_types(), ...get_taxonomies() ) as $type ) {
 			if ( str_starts_with( $type, 'creel_' ) ) {

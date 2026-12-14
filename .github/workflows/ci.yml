@@ -206,11 +206,11 @@ jobs:
           fi
           for required in creel/creel.php creel/readme.txt creel/LICENSE creel/languages/creel.pot \
             creel/build/catch-map.asset.php creel/build/catch-position.asset.php creel/build/catch-photos.asset.php \
-            creel/build/upgrade-notice.asset.php \
+            creel/build/location-picker.asset.php creel/build/upgrade-notice.asset.php \
             creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/map/render.php \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \
-            creel/templates/single-creel_catch.html; do
+            creel/templates/single-creel_catch.html creel/templates/taxonomy-creel_location.html; do
             grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
           done
           if grep -E '^creel/(bin|node_modules|src|tests|vendor)/|/(package(-lock)?|composer)\.(json|lock)$|/\.' zip-files.txt; then

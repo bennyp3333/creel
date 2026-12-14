@@ -157,6 +157,22 @@ final class Settings_Test extends Journal_Test_Case {
 		$this->assertSame( 'location_name', $privacy->fade_to );
 	}
 
+	public function test_privacy_sets_how_near_a_location_is_suggested(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+		$this->assertSame( 2.0, Settings::privacy()->suggestion_distance_km, 'A fresh install suggests locations within 2 km.' );
+		$this->sign_in_as( 'administrator' );
+
+		$this->assertSame( array( '2' ), $this->choices( $this->settings_screen(), 'creel_settings[suggestion_distance_km]' )['picked'] );
+
+		update_option( 'creel_settings', array( 'suggestion_distance_km' => '0,5' ) + get_option( 'creel_settings' ) );
+		$this->assertSame( 0.5, Settings::privacy()->suggestion_distance_km, 'A decimal comma should count.' );
+
+		foreach ( array( '0', '-1', '101', 'far' ) as $refused ) {
+			update_option( 'creel_settings', array( 'suggestion_distance_km' => $refused ) + get_option( 'creel_settings' ) );
+			$this->assertSame( 0.5, Settings::privacy()->suggestion_distance_km, "{$refused} should keep the distance saved before." );
+		}
+	}
+
 	/**
 	 * The choices a form field offers and which are picked: its radio buttons, or a text field's value.
 	 *

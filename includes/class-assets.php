@@ -33,6 +33,11 @@ final class Assets {
 	public const CATCH_PHOTOS = 'creel-catch-photos';
 
 	/**
+	 * The location field in a catch's Where box, which lists locations nearest the pin as it moves.
+	 */
+	public const LOCATION_PICKER = 'creel-location-picker';
+
+	/**
 	 * The wp-admin notice that counts up while creel upgrades the journal's data, through Heartbeat.
 	 */
 	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
@@ -41,10 +46,11 @@ final class Assets {
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
-		self::CATCH_MAP      => 'catch-map',
-		self::CATCH_POSITION => 'catch-position',
-		self::CATCH_PHOTOS   => 'catch-photos',
-		self::UPGRADE_NOTICE => 'upgrade-notice',
+		self::CATCH_MAP       => 'catch-map',
+		self::CATCH_POSITION  => 'catch-position',
+		self::CATCH_PHOTOS    => 'catch-photos',
+		self::LOCATION_PICKER => 'location-picker',
+		self::UPGRADE_NOTICE  => 'upgrade-notice',
 	);
 
 	/**

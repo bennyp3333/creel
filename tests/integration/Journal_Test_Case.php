@@ -446,7 +446,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @param string $html The form's HTML.
 	 * @return array<string, string> Values by field name.
 	 */
-	private function form_fields( string $html ): array {
+	protected function form_fields( string $html ): array {
 		$fields = array();
 		$form   = new WP_HTML_Tag_Processor( $html );
 		$select = null;

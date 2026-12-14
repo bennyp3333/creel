@@ -20,6 +20,7 @@
  */
 
 use Creel\Catches;
+use Creel\Locations;
 use Creel\Position;
 
 defined( 'ABSPATH' ) || exit;
@@ -46,9 +47,37 @@ wp_set_current_user(
 	)
 );
 
+// Locations: one the public sees, and a Hidden one whose name no page may show.
+$locations      = array(
+	'seen'   => array(
+		'name'          => 'Sample Breakwater',
+		'privacy_level' => 'exact',
+		'description'   => 'A made-up location for the upgrade check.',
+	),
+	'hidden' => array(
+		'name'          => 'Sample Hidden Pond',
+		'privacy_level' => 'hidden',
+		'description'   => 'Sample description of a hidden location',
+	),
+);
+$made_locations = array();
+foreach ( $locations as $name => $sample ) {
+	$location_id = Locations::create(
+		$sample['name'],
+		array(
+			'privacy_level' => $sample['privacy_level'],
+			'description'   => $sample['description'],
+		)
+	);
+	if ( is_wp_error( $location_id ) ) {
+		WP_CLI::error( "Couldn't make the {$name} location: " . $location_id->get_error_message() );
+	}
+	$made_locations[ $name ] = array( 'id' => $location_id ) + $sample;
+}
+
 $catches = array(
 	'published'   => array(
-		'fields'  => array(
+		'fields'   => array(
 			'species'          => 'Smallmouth Bass',
 			'local_date'       => '2026-06-14',
 			'local_time'       => '06:32',
@@ -60,20 +89,22 @@ $catches = array(
 			'private_note'     => 'Sample private note, never shown to visitors',
 			'featured'         => true,
 		),
-		'at'      => array( 12.3451789, -45.6781123 ),
-		'publish' => true,
-		'photo'   => array( 12.3451789, -45.6781123 ),
+		'at'       => array( 12.3451789, -45.6781123 ),
+		'location' => 'seen',
+		'publish'  => true,
+		'photo'    => array( 12.3451789, -45.6781123 ),
 	),
 	'given_title' => array(
-		'fields'  => array(
+		'fields'   => array(
 			'species'       => 'Walleye',
 			'local_date'    => '2026-07-02',
 			'title'         => 'Sample given title',
 			'privacy_level' => 'hidden',
 			'private_note'  => 'Sample private note of a hidden catch',
 		),
-		'at'      => array( -20.5431101, 60.2461013 ),
-		'publish' => true,
+		'at'       => array( -20.5431101, 60.2461013 ),
+		'location' => 'hidden',
+		'publish'  => true,
 	),
 	'draft'       => array(
 		'fields'  => array(
@@ -89,6 +120,9 @@ foreach ( $catches as $name => $sample ) {
 	$fields = $sample['fields'];
 	if ( isset( $sample['at'] ) ) {
 		$fields['position'] = new Position( ...$sample['at'] );
+	}
+	if ( isset( $sample['location'] ) ) {
+		$fields['location'] = $made_locations[ $sample['location'] ]['id'];
 	}
 
 	$catch_id = Catches::create( $fields );
@@ -129,6 +163,7 @@ foreach ( $catches as $name => $sample ) {
 		'published' => $sample['publish'],
 		'fields'    => $sample['fields'],
 		'position'  => $sample['at'] ?? null,
+		'location'  => isset( $sample['location'] ) ? $made_locations[ $sample['location'] ]['name'] : null,
 		'photos'    => $photos,
 	);
 }
@@ -137,10 +172,11 @@ file_put_contents(
 	$args[0],
 	wp_json_encode(
 		array(
-			'release' => get_file_data( CREEL_FILE, array( 'version' => 'Version' ) )['version'],
-			'catches' => $made,
+			'release'   => get_file_data( CREEL_FILE, array( 'version' => 'Version' ) )['version'],
+			'locations' => $made_locations,
+			'catches'   => $made,
 		),
 		JSON_PRETTY_PRINT
 	)
 );
-WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches.', count( $made ) ) );
+WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches at %d locations.', count( $made ), count( $made_locations ) ) );

@@ -11,13 +11,15 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The only way public code reads catches: every block, layout and other public output goes
- * through here, so the privacy rules are applied in one place.
+ * The only way public code reads catches and locations: every block, layout and other public
+ * output goes through here, so the privacy rules are applied in one place.
  *
  * It gives a catch's position only to the catch's own page, and only while the catch is Exact.
- * Otherwise it gives the cell (Exact elsewhere, or Approximate) or nothing about where (Location
- * name only, Hidden). What it gives never depends on who's reading, so the logged-in owner gets
- * exactly what visitors get, and a page cache can never store more than visitors may see.
+ * Otherwise it gives the cell (Exact elsewhere, or Approximate) or no position (Location name
+ * only, Hidden). A Hidden catch doesn't even give its location. What it gives never depends on
+ * who's reading, so the logged-in owner gets exactly what visitors get, and a page cache can never
+ * store more than visitors may see. WordPress's own outputs see locations through here too (see
+ * Public_Locations).
  */
 final class Public_View {
 
@@ -67,6 +69,72 @@ final class Public_View {
 			cell: $cell,
 			position: $position,
 			media: $fields->media,
+			location: Privacy_Rules::HIDDEN !== $level ? $fields->location : null,
+		);
+	}
+
+	/**
+	 * What the public may see of a location: one that shows where catches were made, with a page
+	 * of its own.
+	 *
+	 * @param int $location_id The location's term ID.
+	 * @return \WP_Term|null The location, or null if there's no such location or the public can't
+	 *                       see it: it's Hidden (by its own level or the site's default), or none
+	 *                       of its published catches shows where it was made.
+	 */
+	public static function location( int $location_id ): ?\WP_Term {
+		$location = get_term( $location_id, Locations::TAXONOMY );
+
+		return $location instanceof \WP_Term && in_array( $location_id, self::shown_location_ids( array( $location_id ) ), true ) ? $location : null;
+	}
+
+	/**
+	 * The locations the public may see (see location()).
+	 *
+	 * @param int[]|null $among Only these locations' term IDs, or null for every location.
+	 * @return int[] Their term IDs.
+	 */
+	public static function shown_location_ids( ?array $among = null ): array {
+		if ( array() === $among ) {
+			return array();
+		}
+
+		$catch_ids = get_posts(
+			array(
+				'post_type'      => Catches::POST_TYPE,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One query for every location shown.
+					null === $among
+						? array(
+							'taxonomy' => Locations::TAXONOMY,
+							'operator' => 'EXISTS',
+						)
+						: array(
+							'taxonomy' => Locations::TAXONOMY,
+							'terms'    => $among,
+						),
+				),
+				'meta_query'     => Catches::not_hidden_by_own_level(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- As above.
+			)
+		);
+		if ( ! $catch_ids ) {
+			return array();
+		}
+
+		$location_ids = wp_get_object_terms( $catch_ids, Locations::TAXONOMY, array( 'fields' => 'ids' ) );
+		if ( ! is_array( $location_ids ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				array_unique( array_map( 'intval', $location_ids ) ),
+				static fn( int $location_id ): bool => ( null === $among || in_array( $location_id, $among, true ) )
+					&& Privacy_Rules::HIDDEN !== Locations::level_in_effect( $location_id )
+			)
 		);
 	}
 

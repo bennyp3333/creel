@@ -13,9 +13,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * creel's data layer for catches: every read and write of a catch goes through here.
  *
- * A catch is a post of the creel_catch type, its species a creel_species term, and its other
- * fields post meta. WordPress itself writes a catch's post when it's saved on the edit screen or
- * through REST, so those screens and routes declare the fields they're changing first. Whoever
+ * A catch is a post of the creel_catch type, its species a creel_species term, its location a
+ * creel_location term (see Locations), and its other fields post meta. WordPress itself writes a
+ * catch's post when it's saved on the edit screen or through REST, so those screens and routes
+ * declare the fields they're changing first. Whoever
  * writes the post, the hooks here then work out what follows from the fields: WordPress's date
  * (the catch moment in the site's time zone, so catches sort by when the fish was caught) and the address.
  */
@@ -179,8 +180,9 @@ final class Catches {
 	/**
 	 * Adds a draft catch.
 	 *
-	 * @param array<string, mixed> $fields The catch's fields: species (a term ID or a name, found or
-	 *                                     added), local_date, local_time and utc_offset (left out
+	 * @param array<string, mixed> $fields The catch's fields: species and location (each a term ID
+	 *                                     or a name, found or added, or null for none), local_date,
+	 *                                     local_time and utc_offset (left out
 	 *                                     or '' to take it from the site's time zone), position (a
 	 *                                     Position, or null for none), privacy_level (one of
 	 *                                     OWN_PRIVACY_LEVELS, or '' for none) and the rest of
@@ -230,6 +232,23 @@ final class Catches {
 		$result = wp_update_post( array( 'ID' => $catch_id ), true );
 
 		return is_wp_error( $result ) ? $result : true;
+	}
+
+	/**
+	 * Moves a catch to another location, as merging locations does, whatever its status, trashed
+	 * included. Unlike update(), it doesn't save the catch's post, which a trashed catch can't be.
+	 *
+	 * @param int         $catch_id      The catch's ID.
+	 * @param int         $location_id   The location's term ID.
+	 * @param string|null $privacy_level Its own privacy level from now on, one of
+	 *                                   OWN_PRIVACY_LEVELS, or null to keep the one it has.
+	 */
+	public static function move_to_location( int $catch_id, int $location_id, ?string $privacy_level ): void {
+		// The level first, so the new location counts the catch by it.
+		if ( null !== $privacy_level ) {
+			update_post_meta( $catch_id, self::META_KEYS['privacy_level'], $privacy_level );
+		}
+		wp_set_object_terms( $catch_id, array( $location_id ), Locations::TAXONOMY );
 	}
 
 	/**
@@ -294,7 +313,20 @@ final class Catches {
 			featured: '1' === get_post_meta( $catch_id, self::META_KEYS['featured'], true ),
 			privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
 			media: self::stored_media( $catch_id ),
+			location: self::stored_location( $catch_id ),
 		);
+	}
+
+	/**
+	 * A catch's location as stored. It's read past get_the_terms(), which public outputs see only as
+	 * Public_View allows (see Public_Locations).
+	 *
+	 * @param int $catch_id The catch's ID.
+	 */
+	private static function stored_location( int $catch_id ): ?\WP_Term {
+		$locations = wp_get_object_terms( $catch_id, Locations::TAXONOMY );
+
+		return is_array( $locations ) && $locations ? reset( $locations ) : null;
 	}
 
 	/**
@@ -334,9 +366,31 @@ final class Catches {
 	 * @return string One of Privacy_Rules::LEVELS.
 	 */
 	public static function effective_level( int $catch_id ): string {
-		$fields = self::get( $catch_id );
+		$fields   = self::get( $catch_id );
+		$location = $fields?->location ? Locations::level( $fields->location->term_id ) : '';
 
-		return Privacy_Rules::effective_level( Settings::privacy(), $fields ? $fields->privacy_level : '', '', $fields ? $fields->local_date : '', wp_date( 'Y-m-d' ) );
+		return Privacy_Rules::effective_level( Settings::privacy(), $fields ? $fields->privacy_level : '', $location, $fields ? $fields->local_date : '', wp_date( 'Y-m-d' ) );
+	}
+
+	/**
+	 * A meta query for catches whose own privacy level isn't Hidden: those that may show where they
+	 * were made, as far as their location and the site allow.
+	 *
+	 * @return array<int|string, mixed> The meta query, as WP_Query takes it.
+	 */
+	public static function not_hidden_by_own_level(): array {
+		return array(
+			'relation' => 'OR',
+			array(
+				'key'     => self::META_KEYS['privacy_level'],
+				'compare' => 'NOT EXISTS',
+			),
+			array(
+				'key'     => self::META_KEYS['privacy_level'],
+				'value'   => Privacy_Rules::HIDDEN,
+				'compare' => '!=',
+			),
+		);
 	}
 
 	/**
@@ -372,6 +426,7 @@ final class Catches {
 		foreach ( $changes as $field => $value ) {
 			$message = match ( $field ) {
 				'species'    => self::is_species( $value ) ? '' : __( 'A catch\'s species must be one of the species, or a name for a new one.', 'creel' ),
+				'location'   => self::is_location( $value ) ? '' : __( 'A catch\'s location must be one of the locations, a name for a new one, or empty for none.', 'creel' ),
 				'local_date' => self::is_date( $value ) ? '' : __( 'A catch\'s date must be a real date written as YYYY-MM-DD, or empty.', 'creel' ),
 				'local_time' => self::is_time( $value ) ? '' : __( 'A catch\'s time of day must be written as HH:MM on a 24-hour clock, or empty.', 'creel' ),
 				'utc_offset' => self::is_offset( $value ) ? '' : __( 'A catch\'s UTC offset must be written as +HH:MM or -HH:MM, from -12:00 to +14:00, or empty.', 'creel' ),
@@ -479,7 +534,7 @@ final class Catches {
 
 		// The edit screen's Species box, Quick Edit and bulk edit give WordPress the species to save.
 		if ( ! array_key_exists( 'species', $changes ) && isset( $postarr['tax_input'][ self::SPECIES ] ) ) {
-			$changes['species'] = self::last_species_given( $postarr['tax_input'][ self::SPECIES ] );
+			$changes['species'] = self::last_term_given( $postarr['tax_input'][ self::SPECIES ] );
 		}
 
 		$fields = self::fields_after( $catch_id, $changes );
@@ -551,6 +606,15 @@ final class Catches {
 
 		if ( array_key_exists( 'species', $changes ) ) {
 			wp_set_object_terms( $catch_id, $changes['species'] ? array( $changes['species'] ) : array(), self::SPECIES );
+		}
+
+		if ( array_key_exists( 'location', $changes ) ) {
+			$location = is_string( $changes['location'] ) ? trim( $changes['location'] ) : $changes['location'];
+			wp_set_object_terms( $catch_id, $location ? array( $location ) : array(), Locations::TAXONOMY );
+		}
+		// A location doesn't count catches Hidden by their own level.
+		if ( array_key_exists( 'privacy_level', $changes ) ) {
+			Locations::count_again_for( $catch_id );
 		}
 
 		if ( array_key_exists( 'position', $changes ) ) {
@@ -920,33 +984,34 @@ final class Catches {
 	}
 
 	/**
-	 * Keeps one species on a catch: when it's given more, the last one given stays. Hooked to set_object_terms.
+	 * Keeps one species and one location on a catch: when it's given more, the last one given stays.
+	 * Hooked to set_object_terms.
 	 *
 	 * @param int    $object_id The ID of the post whose terms were set.
 	 * @param array  $terms     The terms given (unused).
 	 * @param int[]  $tt_ids    The term taxonomy IDs set, in the order given.
 	 * @param string $taxonomy  The taxonomy.
 	 */
-	public static function keep_one_species( int $object_id, array $terms, array $tt_ids, string $taxonomy ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The hook passes them in this order.
-		if ( self::SPECIES !== $taxonomy || ! $tt_ids ) {
+	public static function keep_one_term( int $object_id, array $terms, array $tt_ids, string $taxonomy ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The hook passes them in this order.
+		if ( ! in_array( $taxonomy, array( self::SPECIES, Locations::TAXONOMY ), true ) || ! $tt_ids ) {
 			return;
 		}
 
-		$species = wp_get_object_terms( $object_id, self::SPECIES, array( 'fields' => 'tt_ids' ) );
-		if ( is_array( $species ) && count( $species ) > 1 ) {
-			$last = get_term_by( 'term_taxonomy_id', (int) end( $tt_ids ), self::SPECIES );
-			wp_set_object_terms( $object_id, array( $last->term_id ), self::SPECIES );
+		$set = wp_get_object_terms( $object_id, $taxonomy, array( 'fields' => 'tt_ids' ) );
+		if ( is_array( $set ) && count( $set ) > 1 ) {
+			$last = get_term_by( 'term_taxonomy_id', (int) end( $tt_ids ), $taxonomy );
+			wp_set_object_terms( $object_id, array( $last->term_id ), $taxonomy );
 		}
 	}
 
 	/**
-	 * The species that will stay on a catch given a list of species: the last one given.
+	 * The term that will stay on a catch given a list of species or locations: the last one given.
 	 *
 	 * @param int[]|string[]|string $given Term IDs and names, or names separated by commas, as
 	 *                                     WordPress's tax_input and the REST route hold them.
 	 * @return int|string|null The last one given, or null for none.
 	 */
-	public static function last_species_given( array|string $given ): int|string|null {
+	public static function last_term_given( array|string $given ): int|string|null {
 		if ( is_string( $given ) ) {
 			$given = explode( ',', $given );
 		}
@@ -1114,6 +1179,20 @@ final class Catches {
 		}
 
 		return null === $value || ( is_string( $value ) && '' !== trim( $value ) );
+	}
+
+	/**
+	 * Whether a value can be a catch's location: an existing location's term ID, a name, or null or
+	 * '' for none.
+	 *
+	 * @param mixed $value The value.
+	 */
+	private static function is_location( mixed $value ): bool {
+		if ( is_int( $value ) ) {
+			return (bool) term_exists( $value, Locations::TAXONOMY );
+		}
+
+		return null === $value || is_string( $value );
 	}
 
 	/**

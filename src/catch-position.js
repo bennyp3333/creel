@@ -1,7 +1,8 @@
 /**
  * The pin map in a catch's Where box, on its edit screen. Clicking the map places the pin, dragging
  * moves it, and Remove pin takes it off. The pin and the Latitude and Longitude fields follow each
- * other; the fields are what the form sends.
+ * other; the fields are what the form sends. A pin moved on the map tells the location field
+ * (location-picker.js) with a creel-pin-moved event on the Latitude field.
  *
  * License: GPL-2.0-or-later
  */
@@ -38,13 +39,20 @@ if ( element && latitude && longitude ) {
 	};
 
 	/**
-	 * Writes a position into the fields, to 7 decimals (about a centimetre).
+	 * Writes a position into the fields, to 7 decimals (about a centimetre), or empties them.
 	 *
-	 * @param {L.LatLng} position The position.
+	 * @param {L.LatLng|null} position The position, or null for none.
 	 */
 	const write = ( position ) => {
-		latitude.value = String( Number( position.lat.toFixed( 7 ) ) );
-		longitude.value = String( Number( position.lng.toFixed( 7 ) ) );
+		latitude.value = position
+			? String( Number( position.lat.toFixed( 7 ) ) )
+			: '';
+		longitude.value = position
+			? String( Number( position.lng.toFixed( 7 ) ) )
+			: '';
+		latitude.dispatchEvent(
+			new Event( 'creel-pin-moved', { bubbles: true } )
+		);
 	};
 
 	/**
@@ -95,8 +103,7 @@ if ( element && latitude && longitude ) {
 	document
 		.getElementById( 'creel-position-clear' )
 		?.addEventListener( 'click', () => {
-			latitude.value = '';
-			longitude.value = '';
+			write( null );
 			place( null );
 		} );
 }

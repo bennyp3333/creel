@@ -39,14 +39,23 @@ final class Plugin {
 		add_filter( 'rest_queried_resource_route', array( Rest_Lockdown::class, 'leave_out_of_head_links' ) );
 		add_filter( 'rest_attachment_query', array( Rest_Lockdown::class, 'leave_out_of_media_list' ) );
 		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'refuse_media_to_non_editors' ), 10, 3 );
+		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'note_answer_start' ), 10, 3 );
+		add_filter( 'rest_request_after_callbacks', array( Rest_Lockdown::class, 'note_answer_end' ) );
+
+		// WordPress's own public outputs see locations as Public_View gives them.
+		add_filter( 'request', array( Public_Locations::class, 'refuse_unseen_addresses' ) );
+		add_action( 'pre_get_posts', array( Public_Locations::class, 'leave_hidden_catches_out_of_lists' ) );
+		add_filter( 'get_the_terms', array( Public_Locations::class, 'show_records_locations' ), 10, 3 );
+		add_filter( 'terms_clauses', array( Public_Locations::class, 'leave_unseen_out_of_term_queries' ), 10, 3 );
 
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
+		add_action( 'init', array( Locations::class, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( Catches::class, 'derive_post_fields' ), 10, 2 );
 		add_action( 'save_post_' . Catches::POST_TYPE, array( Catches::class, 'write_declared_changes' ) );
 		add_action( 'rest_api_init', array( Catch_Rest::class, 'register_fields' ) );
 		add_filter( 'rest_pre_insert_' . Catches::POST_TYPE, array( Catch_Rest::class, 'check_and_declare_save' ), 10, 2 );
-		add_action( 'set_object_terms', array( Catches::class, 'keep_one_species' ), 10, 4 );
+		add_action( 'set_object_terms', array( Catches::class, 'keep_one_term' ), 10, 4 );
 		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
 		add_action( 'delete_attachment', array( Catches::class, 'let_go_of_file' ) );
 		add_action( 'before_delete_post', array( Catches::class, 'delete_files' ) );
@@ -62,6 +71,19 @@ final class Plugin {
 		add_filter( 'enter_title_here', array( Catch_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
 		add_action( 'edit_form_after_title', array( Catch_Edit_Screen::class, 'render_title_help' ) );
 		add_action( 'admin_enqueue_scripts', array( Catch_Edit_Screen::class, 'enqueue_scripts' ) );
+
+		// Locations: the Locations screen, and never deleting one that has catches.
+		add_filter( 'map_meta_cap', array( Locations::class, 'refuse_deleting_in_use' ), 10, 4 );
+		add_action( 'pre_delete_term', array( Locations::class, 'refuse_deleting' ), 10, 2 );
+		add_action( Locations::TAXONOMY . '_add_form_fields', array( Location_Screen::class, 'render_add_fields' ) );
+		add_action( Locations::TAXONOMY . '_edit_form_fields', array( Location_Screen::class, 'render_edit_fields' ) );
+		add_action( 'created_' . Locations::TAXONOMY, array( Location_Screen::class, 'save_level' ) );
+		add_action( 'edited_' . Locations::TAXONOMY, array( Location_Screen::class, 'save_level' ) );
+		add_action( 'load-edit-tags.php', array( Location_Screen::class, 'merge_from_form' ) );
+		add_action( 'admin_notices', array( Location_Screen::class, 'render_notices' ) );
+		add_filter( 'manage_edit-' . Locations::TAXONOMY . '_columns', array( Location_Screen::class, 'add_columns' ) );
+		add_filter( 'manage_' . Locations::TAXONOMY . '_custom_column', array( Location_Screen::class, 'render_column' ), 10, 3 );
+		add_action( 'after-' . Locations::TAXONOMY . '-table', array( Location_Screen::class, 'render_list_help' ) );
 
 		// The catch list.
 		add_filter( 'post_row_actions', array( Catch_List_Screen::class, 'add_row_actions' ), 10, 2 );
@@ -79,6 +101,7 @@ final class Plugin {
 
 		// creel's uploader: files sent in pieces onto their catch.
 		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );
+		add_action( 'rest_api_init', array( Location_Routes::class, 'register' ) );
 		add_action( Uploads::CLEAN_UP, array( Uploads::class, 'clean_up' ) );
 
 		// Scripts and styles, built from src/.

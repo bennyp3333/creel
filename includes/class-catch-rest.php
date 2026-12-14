@@ -203,10 +203,15 @@ final class Catch_Rest {
 			$changes['position'] = $position;
 		}
 
-		// The route takes a list of species. A catch has one.
-		$species_param = get_taxonomy( Catches::SPECIES )->rest_base;
-		if ( isset( $request[ $species_param ] ) ) {
-			$changes['species'] = Catches::last_species_given( array_map( 'intval', (array) $request[ $species_param ] ) );
+		// The route takes a list of species and of locations. A catch has one of each.
+		foreach ( array(
+			'species'  => Catches::SPECIES,
+			'location' => Locations::TAXONOMY,
+		) as $field => $taxonomy ) {
+			$param = get_taxonomy( $taxonomy )->rest_base;
+			if ( isset( $request[ $param ] ) ) {
+				$changes[ $field ] = Catches::last_term_given( array_map( 'intval', (array) $request[ $param ] ) );
+			}
 		}
 
 		$status = $prepared_post->post_status ?? ( $catch_id ? get_post_status( $catch_id ) : 'draft' );

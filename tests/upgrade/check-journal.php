@@ -15,6 +15,7 @@
  */
 
 use Creel\Catches;
+use Creel\Locations;
 use Creel\Settings;
 use Creel\Upgrade_Status;
 use Creel\Upgrades;
@@ -49,6 +50,23 @@ $expect( 'The data version', Upgrades::code_version(), Settings::data_version(),
 $expect( 'Where the data stands', Upgrade_Status::CURRENT, Upgrades::status()->state, $problems );
 
 $private = array();
+
+// Locations, which loaders of releases before them didn't make. A Hidden location's name is private.
+foreach ( $journal['locations'] ?? array() as $name => $made ) {
+	$location = get_term( (int) $made['id'], Locations::TAXONOMY );
+	if ( ! $location instanceof WP_Term ) {
+		$problems[] = "The {$name} location ({$made['id']}) is gone.";
+		continue;
+	}
+
+	$expect( "The {$name} location's name", $made['name'], Locations::plain_name( $location ), $problems );
+	$expect( "The {$name} location's description", $made['description'], $location->description, $problems );
+	$expect( "The {$name} location's privacy level", $made['privacy_level'], Locations::level( $location->term_id ), $problems );
+	if ( 'hidden' === $made['privacy_level'] ) {
+		$private[] = $made['name'];
+	}
+}
+
 foreach ( $journal['catches'] as $name => $made ) {
 	$catch_id = (int) $made['id'];
 	$given    = $made['fields'];
@@ -78,6 +96,9 @@ foreach ( $journal['catches'] as $name => $made ) {
 		$expect( "The {$name} catch's title", $given['title'], $catch->title, $problems );
 	}
 	$expect( "The {$name} catch's photos", $made['photos'], count( $catch->media ), $problems );
+	if ( array_key_exists( 'location', $made ) ) {
+		$expect( "The {$name} catch's location", $made['location'], $catch->location ? Locations::plain_name( $catch->location ) : null, $problems );
+	}
 
 	$position = Catches::position( $catch_id );
 	if ( ! $position || ! $made['position'] ) {

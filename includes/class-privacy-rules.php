@@ -98,7 +98,7 @@ final class Privacy_Rules {
 	 * @param string ...$levels Levels, with '' for none.
 	 * @return string One of LEVELS.
 	 */
-	private static function most_private( string ...$levels ): string {
+	public static function most_private( string ...$levels ): string {
 		$rank = 0;
 		foreach ( array_filter( $levels, static fn( string $level ): bool => '' !== $level ) as $level ) {
 			$found = array_search( $level, self::LEVELS, true );
