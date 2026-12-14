@@ -38,6 +38,12 @@ final class Assets {
 	public const LOCATION_PICKER = 'creel-location-picker';
 
 	/**
+	 * The species picker in a catch's Details box: recent species as chips over a search of the
+	 * angler's species and the species list.
+	 */
+	public const SPECIES_PICKER = 'creel-species-picker';
+
+	/**
 	 * The wp-admin notice that counts up while creel upgrades the journal's data, through Heartbeat.
 	 */
 	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
@@ -50,6 +56,7 @@ final class Assets {
 		self::CATCH_POSITION  => 'catch-position',
 		self::CATCH_PHOTOS    => 'catch-photos',
 		self::LOCATION_PICKER => 'location-picker',
+		self::SPECIES_PICKER  => 'species-picker',
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
 	);
 

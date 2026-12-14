@@ -17,6 +17,7 @@
 use Creel\Catches;
 use Creel\Locations;
 use Creel\Settings;
+use Creel\Species;
 use Creel\Upgrade_Status;
 use Creel\Upgrades;
 
@@ -50,6 +51,19 @@ $expect( 'The data version', Upgrades::code_version(), Settings::data_version(),
 $expect( 'Where the data stands', Upgrade_Status::CURRENT, Upgrades::status()->state, $problems );
 
 $private = array();
+
+// Species with their names and list fish, which loaders of releases before them didn't make.
+foreach ( $journal['species'] ?? array() as $name => $made ) {
+	$species = Species::get( (int) $made['id'] );
+	if ( ! $species ) {
+		$problems[] = "The {$name} species ({$made['id']}) is gone.";
+		continue;
+	}
+
+	foreach ( array( 'name', 'scientific_name', 'other_names', 'list_fish' ) as $field ) {
+		$expect( "The {$name} species' {$field}", $made[ $field ], $species->{$field}, $problems );
+	}
+}
 
 // Locations, which loaders of releases before them didn't make. A Hidden location's name is private.
 foreach ( $journal['locations'] ?? array() as $name => $made ) {

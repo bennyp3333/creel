@@ -32,8 +32,8 @@
 		"vitest": "^5.1.2"
 	},
 	"scripts": {
-		"build": "wp-scripts build src/catch-map.js src/catch-position.js src/catch-photos.js src/location-picker.js src/upgrade-notice.js",
-		"start": "wp-scripts start src/catch-map.js src/catch-position.js src/catch-photos.js src/location-picker.js src/upgrade-notice.js",
+		"build": "wp-scripts build src/catch-map.js src/catch-position.js src/catch-photos.js src/location-picker.js src/species-picker.js src/upgrade-notice.js",
+		"start": "wp-scripts start src/catch-map.js src/catch-position.js src/catch-photos.js src/location-picker.js src/species-picker.js src/upgrade-notice.js",
 		"lint": "npm run lint:js && npm run lint:css && npm run lint:pkg-json",
 		"lint:js": "wp-scripts lint-js",
 		"lint:css": "wp-scripts lint-style --allow-empty-input",

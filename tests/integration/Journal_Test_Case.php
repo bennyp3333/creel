@@ -15,6 +15,13 @@ use Creel\Catches;
 abstract class Journal_Test_Case extends WP_UnitTestCase {
 
 	/**
+	 * The made-up species lists the test wrote, to delete afterwards.
+	 *
+	 * @var string[]
+	 */
+	private array $species_lists = array();
+
+	/**
 	 * Starts each test as a request starts on a site.
 	 */
 	public function set_up(): void {
@@ -27,11 +34,32 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Removes the files the test uploaded, so the next starts with an empty uploads folder.
+	 * Removes the files the test uploaded, so the next starts with an empty uploads folder, and the
+	 * made-up species lists it wrote.
 	 */
 	public function tear_down(): void {
 		$this->remove_added_uploads();
+		array_map( 'unlink', $this->species_lists );
 		parent::tear_down();
+	}
+
+	/**
+	 * Has creel read a made-up species list, in the shipped list's layout, from now on, so tests
+	 * don't depend on the fish of the list as it ships.
+	 *
+	 * @param array ...$fish The list's fish: ID, scientific name, fame score and names by language.
+	 */
+	protected function use_species_list( array ...$fish ): void {
+		$file = wp_tempnam( 'species-list.json' );
+		file_put_contents(
+			$file,
+			'{"format":1,"built":"2026-12-13","sources":{},"columns":["id","scientific","fame","names"],"fish":[' . "\n"
+			. implode( ",\n", array_map( 'wp_json_encode', $fish ) ) . "\n]}\n"
+		);
+		$this->species_lists[] = $file;
+
+		remove_all_filters( 'creel_species_list_file' );
+		add_filter( 'creel_species_list_file', static fn(): string => $file );
 	}
 
 	/**
@@ -175,7 +203,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 *
 	 * @param int                    $catch_id The catch's ID.
 	 * @param array<string, ?string> $typed    What the user types or picks, by field name, such as
-	 *                                         creel_local_date or tax_input[creel_species]. Null unticks a box.
+	 *                                         creel_local_date or creel_species. Null unticks a box.
 	 * @param string                 $button   The button pressed: publish (Publish) or save (Save Draft).
 	 * @return string The notices on the edit screen WordPress returns to.
 	 */

@@ -50,6 +50,7 @@ final class Plugin {
 
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
+		add_action( 'init', array( Species::class, 'register' ) );
 		add_action( 'init', array( Locations::class, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( Catches::class, 'derive_post_fields' ), 10, 2 );
 		add_action( 'save_post_' . Catches::POST_TYPE, array( Catches::class, 'write_declared_changes' ) );
@@ -71,6 +72,9 @@ final class Plugin {
 		add_filter( 'enter_title_here', array( Catch_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
 		add_action( 'edit_form_after_title', array( Catch_Edit_Screen::class, 'render_title_help' ) );
 		add_action( 'admin_enqueue_scripts', array( Catch_Edit_Screen::class, 'enqueue_scripts' ) );
+
+		// Species: two never share a name, wherever one is added.
+		add_filter( 'pre_insert_term', array( Species::class, 'refuse_names_in_use' ), 10, 2 );
 
 		// Locations: the Locations screen, and never deleting one that has catches.
 		add_filter( 'map_meta_cap', array( Locations::class, 'refuse_deleting_in_use' ), 10, 4 );
@@ -102,6 +106,7 @@ final class Plugin {
 		// creel's uploader: files sent in pieces onto their catch.
 		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Location_Routes::class, 'register' ) );
+		add_action( 'rest_api_init', array( Species_Routes::class, 'register' ) );
 		add_action( Uploads::CLEAN_UP, array( Uploads::class, 'clean_up' ) );
 
 		// Scripts and styles, built from src/.

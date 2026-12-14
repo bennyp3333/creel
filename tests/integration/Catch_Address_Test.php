@@ -112,7 +112,7 @@ final class Catch_Address_Test extends Journal_Test_Case {
 
 		// Publish is refused for want of a species, then pressed again once it's given.
 		$this->submit_catch_form( $catch_id, array( 'post_title' => 'Walleye at Hidden Lake' ) );
-		$this->submit_catch_form( $catch_id, array( 'tax_input[creel_species]' => 'Walleye' ) );
+		$this->submit_catch_form( $catch_id, array( 'creel_species' => 'Walleye' ) );
 
 		$this->assertSame( home_url( '/catches/walleye-2026-05-02/' ), get_permalink( $catch_id ) );
 		$this->assertSame( 404, $this->request_page( home_url( '/catches/walleye-at-hidden-lake/' ) )['status'] );

@@ -22,6 +22,7 @@
 use Creel\Catches;
 use Creel\Locations;
 use Creel\Position;
+use Creel\Species;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -73,6 +74,33 @@ foreach ( $locations as $name => $sample ) {
 		WP_CLI::error( "Couldn't make the {$name} location: " . $location_id->get_error_message() );
 	}
 	$made_locations[ $name ] = array( 'id' => $location_id ) + $sample;
+}
+
+// Species: one from the species list, with other names the angler added, and one typed. The
+// published catch's Smallmouth Bass is the one from the list.
+$made_species = array();
+foreach ( array(
+	'from_list' => array(
+		'list_fish'   => 'itis:550562',
+		'other_names' => array( 'Smallie', 'Bronzeback' ),
+	),
+	'typed'     => array( 'name' => 'Sample Tiger Muskie' ),
+) as $name => $sample ) {
+	$species_id = isset( $sample['list_fish'] ) ? Species::create_from_list( $sample['list_fish'] ) : Species::create( array( 'name' => $sample['name'] ) );
+	if ( ! is_wp_error( $species_id ) && isset( $sample['other_names'] ) ) {
+		$species_id = true === Species::update( $species_id, array( 'other_names' => $sample['other_names'] ) ) ? $species_id : new WP_Error( 'other_names', 'Its other names weren\'t saved.' );
+	}
+	if ( is_wp_error( $species_id ) ) {
+		WP_CLI::error( "Couldn't make the {$name} species: " . $species_id->get_error_message() );
+	}
+	$species               = Species::get( $species_id );
+	$made_species[ $name ] = array(
+		'id'              => $species->id,
+		'name'            => $species->name,
+		'scientific_name' => $species->scientific_name,
+		'other_names'     => $species->other_names,
+		'list_fish'       => $species->list_fish,
+	);
 }
 
 $catches = array(
@@ -173,10 +201,11 @@ file_put_contents(
 	wp_json_encode(
 		array(
 			'release'   => get_file_data( CREEL_FILE, array( 'version' => 'Version' ) )['version'],
+			'species'   => $made_species,
 			'locations' => $made_locations,
 			'catches'   => $made,
 		),
 		JSON_PRETTY_PRINT
 	)
 );
-WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches at %d locations.', count( $made ), count( $made_locations ) ) );
+WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches of %d species at %d locations.', count( $made ), count( $made_species ), count( $made_locations ) ) );

@@ -50,9 +50,9 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 		$this->submit_catch_form(
 			$catch_id,
 			array(
-				'tax_input[creel_species]' => 'Largemouth Bass',
-				'creel_local_date'         => '2026-07-04',
-				'creel_local_time'         => '06:15',
+				'creel_species'    => 'Largemouth Bass',
+				'creel_local_date' => '2026-07-04',
+				'creel_local_time' => '06:15',
 			)
 		);
 
@@ -82,7 +82,7 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 			)
 		);
 
-		$notices = $this->submit_catch_form( $catch_id, array( 'tax_input[creel_species]' => '' ), 'save' );
+		$notices = $this->submit_catch_form( $catch_id, array( 'creel_species' => '' ), 'save' );
 
 		$this->assertSame( 'draft', get_post_status( $catch_id ) );
 		$this->assertStringContainsString( 'needs a species', $notices );
@@ -100,8 +100,8 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 		$notices = $this->submit_catch_form(
 			$catch_id,
 			array(
-				'tax_input[creel_species]' => '',
-				'post_status'              => 'draft',
+				'creel_species' => '',
+				'post_status'   => 'draft',
 			),
 			'save'
 		);
@@ -110,21 +110,20 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'needs a species', $notices );
 	}
 
-	public function test_on_the_edit_screen_a_second_species_replaces_the_first(): void {
+	public function test_in_quick_edit_a_second_species_replaces_the_first(): void {
 		$this->sign_in_as( 'editor' );
-		$catch_id = Catches::create( array( 'species' => 'Smallmouth Bass' ) );
-
-		$this->submit_catch_form(
-			$catch_id,
+		$catch_id = Catches::create(
 			array(
-				'tax_input[creel_species]' => 'Smallmouth Bass,Spotted Bass',
-				'creel_local_date'         => '2026-07-04',
+				'species'    => 'Smallmouth Bass',
+				'local_date' => '2026-07-04',
 			)
 		);
 
+		$this->quick_edit_catch( $catch_id, array( 'tax_input' => array( Catches::SPECIES => 'Smallmouth Bass,Spotted Bass' ) ) );
+
 		$this->assertSame( 'Spotted Bass', Catches::get( $catch_id )->species->name );
 		$this->assertCount( 1, get_the_terms( $catch_id, Catches::SPECIES ) );
-		$this->assertSame( home_url( '/catches/spotted-bass-2026-07-04/' ), get_permalink( $catch_id ) );
+		$this->assertSame( 'spotted-bass-2026-07-04', get_post_field( 'post_name', $catch_id ) );
 	}
 
 	public function test_through_rest_a_catch_with_a_species_and_a_date_is_published_at_its_address(): void {

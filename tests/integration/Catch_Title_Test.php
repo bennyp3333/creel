@@ -52,8 +52,8 @@ final class Catch_Title_Test extends Journal_Test_Case {
 		$this->submit_catch_form(
 			$catch_id,
 			array(
-				'tax_input[creel_species]' => 'Largemouth Bass',
-				'creel_length'             => '18',
+				'creel_species' => 'Largemouth Bass',
+				'creel_length'  => '18',
 			),
 			'save'
 		);

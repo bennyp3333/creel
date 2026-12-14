@@ -9,6 +9,7 @@
 use Creel\Catches;
 use Creel\Locations;
 use Creel\Position;
+use Creel\Species;
 
 /**
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
@@ -68,6 +69,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @var array<string, int>
 	 */
 	private array $locations = array();
+
+	/**
+	 * A species no catch has, as the species picker adds them.
+	 *
+	 * @var int
+	 */
+	private int $unused_species;
 
 	/**
 	 * The page listing catches that the owner built.
@@ -147,6 +155,20 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->seed_location( $name );
 			$this->secrets[ $secret ] = $this->pattern_for( strtok( $name, ' ' ) );
 		}
+
+		// A species no catch has, as the species picker adds them. Until a published catch has
+		// it, none of its names shows.
+		$this->unused_species = Species::create(
+			array(
+				'name'            => 'Glimmerfin Darter',
+				'scientific_name' => 'Etheostoma glimmerum',
+				'other_names'     => array( 'Lanternback' ),
+			)
+		);
+
+		$this->secrets['an unused species\' name']            = $this->pattern_for( 'glimmerfin' );
+		$this->secrets['an unused species\' scientific name'] = $this->pattern_for( 'etheostoma' );
+		$this->secrets['an unused species\' other name']      = $this->pattern_for( 'lanternback' );
 
 		// A catch at each privacy level. The site's default is Exact, so the others set their own.
 		$this->seed_catch(
@@ -520,9 +542,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				$values[] = $species->slug;
 			}
 		}
-		foreach ( $this->locations as $location_id ) {
-			$values[] = (string) $location_id;
-			$values[] = get_term( $location_id )->slug;
+		foreach ( array( ...array_values( $this->locations ), $this->unused_species ) as $term_id ) {
+			$values[] = (string) $term_id;
+			$values[] = get_term( $term_id )->slug;
 		}
 		foreach ( array( ...get_post_types(), ...get_taxonomies() ) as $type ) {
 			if ( str_starts_with( $type, 'creel_' ) ) {

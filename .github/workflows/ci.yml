@@ -206,7 +206,7 @@ jobs:
           fi
           for required in creel/creel.php creel/readme.txt creel/LICENSE creel/languages/creel.pot \
             creel/build/catch-map.asset.php creel/build/catch-position.asset.php creel/build/catch-photos.asset.php \
-            creel/build/location-picker.asset.php creel/build/upgrade-notice.asset.php \
+            creel/build/location-picker.asset.php creel/build/species-picker.asset.php creel/build/upgrade-notice.asset.php \
             creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/map/render.php \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \

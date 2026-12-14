@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * A catch's edit screen: WordPress's classic edit screen, with creel's boxes.
  *
- * WordPress saves the form itself (title, status and the Species box). creel's fields are declared
+ * WordPress saves the form itself (title and status). creel's fields, the species included, are declared
  * to the data layer just before, and the data layer keeps a catch that lacks a species or a date
  * from being published. The screen then says what's missing.
  */
@@ -47,6 +47,15 @@ final class Catch_Edit_Screen {
 	 * The Where box's location field: a location's name, picked or typed.
 	 */
 	private const LOCATION_FIELD = 'creel_location';
+
+	/**
+	 * The Details box's species picker: form field names by part. The name is picked or typed; the
+	 * ID is the species picked, kept by the picker's script.
+	 */
+	private const SPECIES_FIELDS = array(
+		'name' => 'creel_species',
+		'id'   => 'creel_species_id',
+	);
 
 	/**
 	 * The sizes of the Details box: form field names by catch field.
@@ -224,14 +233,15 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Prints the Details box: the fish's length and weight, in the site's unit system, and whether
-	 * it was released or kept.
+	 * Prints the Details box: the fish's species, its length and weight, in the site's unit system,
+	 * and whether it was released or kept.
 	 *
 	 * @param \WP_Post $post The catch.
 	 */
 	public static function render_details_box( \WP_Post $post ): void {
 		$fields = Catches::get( $post->ID );
 		$units  = Settings::units();
+		self::render_species_field( $fields->species );
 		?>
 		<p>
 			<label for="creel-length">
@@ -264,6 +274,62 @@ final class Catch_Edit_Screen {
 			<?php endforeach; ?>
 		</fieldset>
 		<?php
+	}
+
+	/**
+	 * Prints the Details box's species: the species picker. Its script shows the angler's recent
+	 * species as chips over a search of their species and the species list, and adds a species
+	 * picked from the list or typed as new. It sends the species picked by its ID, with its name.
+	 * Without the script, the field offers the angler's species as they type, and takes a name.
+	 *
+	 * @param \WP_Term|null $stored The catch's species, or null for none.
+	 */
+	private static function render_species_field( ?\WP_Term $stored ): void {
+		?>
+		<div class="creel-species" data-list="<?php echo esc_url( Species_List::url() ); ?>">
+			<label for="creel-species"><?php esc_html_e( 'Species', 'creel' ); ?></label><br>
+			<input type="text" id="creel-species" class="regular-text" name="<?php echo esc_attr( self::SPECIES_FIELDS['name'] ); ?>" value="<?php echo esc_attr( $stored ? Species::plain_name( $stored ) : '' ); ?>" list="creel-species-list" autocomplete="off" aria-describedby="creel-species-help">
+			<input type="hidden" id="creel-species-id" name="<?php echo esc_attr( self::SPECIES_FIELDS['id'] ); ?>" value="<?php echo esc_attr( $stored ? (string) $stored->term_id : '' ); ?>">
+			<datalist id="creel-species-list">
+				<?php foreach ( Species::all() as $species ) : ?>
+					<option value="<?php echo esc_attr( $species->name ); ?>"></option>
+				<?php endforeach; ?>
+			</datalist>
+			<span id="creel-species-help" class="description"><?php esc_html_e( 'Needed to publish. Pick one of your species or a fish from the species list, or type a new name to add it.', 'creel' ); ?></span>
+		</div>
+		<?php
+	}
+
+	/**
+	 * What the species field sent means for a catch's species. The species picked counts by its ID
+	 * while the field holds its name; otherwise the name typed finds the species using it, or adds
+	 * one (see Catches). A species left as shown stays.
+	 *
+	 * @param Catch_Fields $stored The catch as it was shown.
+	 * @return array<string, int|string|null> The species to declare, or nothing.
+	 */
+	private static function species_change( Catch_Fields $stored ): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- declare_form_changes() checked the nonce.
+		if ( ! isset( $_POST[ self::SPECIES_FIELDS['name'] ] ) ) {
+			return array();
+		}
+
+		$typed  = trim( sanitize_text_field( wp_unslash( $_POST[ self::SPECIES_FIELDS['name'] ] ) ) );
+		$picked = isset( $_POST[ self::SPECIES_FIELDS['id'] ] ) ? Species::get( absint( $_POST[ self::SPECIES_FIELDS['id'] ] ) ) : null;
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( $picked && sanitize_text_field( $picked->name ) === $typed ) {
+			$species = $picked->id;
+		} else {
+			$species = '' === $typed ? null : $typed;
+		}
+
+		$shown = $stored->species ? Species::plain_name( $stored->species ) : '';
+		if ( $species === $stored->species?->term_id || ( is_string( $species ) && $species === $shown ) ) {
+			return array();
+		}
+
+		return array( 'species' => $species );
 	}
 
 	/**
@@ -400,8 +466,9 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Loads the Photos & videos box's script on a catch's edit screen, and the Where box's map and
-	 * the script that lists locations nearest its pin for those who may see exact positions.
+	 * Loads the Photos & videos box's script and the species picker on a catch's edit screen, and
+	 * the Where box's map and the script that lists locations nearest its pin for those who may see
+	 * exact positions.
 	 * Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The wp-admin screen being loaded, such as post.php.
@@ -414,6 +481,8 @@ final class Catch_Edit_Screen {
 
 		wp_enqueue_script( Assets::CATCH_PHOTOS );
 		wp_enqueue_style( Assets::CATCH_PHOTOS );
+		wp_enqueue_script( Assets::SPECIES_PICKER );
+		wp_enqueue_style( Assets::SPECIES_PICKER );
 
 		if ( current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
 			wp_enqueue_script( Assets::CATCH_POSITION );
@@ -527,6 +596,8 @@ final class Catch_Edit_Screen {
 			}
 			$changes[ $field ] = 'length_cm' === $field ? Units::length_to_cm( (float) $typed, $units ) : Units::weight_to_kg( (float) $typed, $units );
 		}
+
+		$changes += self::species_change( $stored );
 
 		$position = self::position_change( $catch_id );
 		if ( $position ) {

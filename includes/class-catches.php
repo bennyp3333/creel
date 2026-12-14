@@ -28,9 +28,9 @@ final class Catches {
 	public const POST_TYPE = 'creel_catch';
 
 	/**
-	 * The species taxonomy. A catch has one species.
+	 * The species taxonomy (see Species). A catch has one species.
 	 */
-	public const SPECIES = 'creel_species';
+	public const SPECIES = Species::TAXONOMY;
 
 	/**
 	 * Where each field is stored: post meta keys, hidden from WordPress's Custom Fields box.
@@ -107,7 +107,7 @@ final class Catches {
 	private static ?array $saving = null;
 
 	/**
-	 * Registers the catch post type, the species taxonomy and the catch meta. Hooked to init.
+	 * Registers the catch post type and the catch meta. Hooked to init.
 	 */
 	public static function register(): void {
 		register_post_type(
@@ -136,27 +136,6 @@ final class Catches {
 				),
 				'map_meta_cap'     => true,
 				'delete_with_user' => false,
-			)
-		);
-
-		register_taxonomy(
-			self::SPECIES,
-			self::POST_TYPE,
-			array(
-				'labels'            => array(
-					'name'          => __( 'Species', 'creel' ),
-					'singular_name' => __( 'Species', 'creel' ),
-				),
-				// Species pages come later, so for now species are seen only in wp-admin.
-				'public'            => false,
-				'show_ui'           => true,
-				'show_admin_column' => true,
-				'show_in_rest'      => true,
-				'rest_base'         => 'species',
-				'hierarchical'      => false,
-				'rewrite'           => false,
-				'query_var'         => false,
-				'capabilities'      => array_fill_keys( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ), Permissions::EDIT_CATCHES ),
 			)
 		);
 
@@ -527,15 +506,21 @@ final class Catches {
 			return $data;
 		}
 
-		$catch_id     = (int) ( $postarr['ID'] ?? 0 );
-		$changes      = self::$declared[ $catch_id ] ?? array();
-		self::$saving = $changes;
+		$catch_id = (int) ( $postarr['ID'] ?? 0 );
+		$changes  = self::$declared[ $catch_id ] ?? array();
 		unset( self::$declared[ $catch_id ] );
 
-		// The edit screen's Species box, Quick Edit and bulk edit give WordPress the species to save.
+		// Quick Edit and bulk edit give WordPress the species to save, by name. A name another
+		// species uses is that species, which WordPress wouldn't find (see Species::named()).
 		if ( ! array_key_exists( 'species', $changes ) && isset( $postarr['tax_input'][ self::SPECIES ] ) ) {
-			$changes['species'] = self::last_term_given( $postarr['tax_input'][ self::SPECIES ] );
+			$given       = self::last_term_given( $postarr['tax_input'][ self::SPECIES ] );
+			$given_slug  = self::species_given( $given )['slug'];
+			$stored_slug = self::fields_after( $catch_id, array() )['species_slug'];
+			if ( $given_slug !== $stored_slug ) {
+				$changes['species'] = $given;
+			}
 		}
+		self::$saving = $changes;
 
 		$fields = self::fields_after( $catch_id, $changes );
 
@@ -605,7 +590,7 @@ final class Catches {
 		}
 
 		if ( array_key_exists( 'species', $changes ) ) {
-			wp_set_object_terms( $catch_id, $changes['species'] ? array( $changes['species'] ) : array(), self::SPECIES );
+			self::write_species( $catch_id, $changes['species'] );
 		}
 
 		if ( array_key_exists( 'location', $changes ) ) {
@@ -629,6 +614,31 @@ final class Catches {
 		if ( '' !== (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true )
 			&& '' === (string) get_post_meta( $catch_id, self::TIME_ZONE_KEY, true ) ) {
 			update_post_meta( $catch_id, self::TIME_ZONE_KEY, wp_timezone_string() );
+		}
+	}
+
+	/**
+	 * Gives a catch its species, or takes it away. A name finds the species using it (see
+	 * Species::named()), or else adds a new species of that name, so no two species share a name.
+	 *
+	 * @param int             $catch_id The catch's ID.
+	 * @param int|string|null $species  A species' term ID or a name, already validated, or null for none.
+	 */
+	private static function write_species( int $catch_id, int|string|null $species ): void {
+		if ( is_string( $species ) ) {
+			// A name named() doesn't find is one the duplicate rule takes, so adding the species
+			// fails only if WordPress can't add a term at all; the catch then keeps its species.
+			$species = Species::named( $species ) ?? Species::create( array( 'name' => $species ) );
+			if ( is_wp_error( $species ) ) {
+				return;
+			}
+		}
+
+		wp_set_object_terms( $catch_id, $species ? array( $species ) : array(), self::SPECIES );
+
+		// The angler's recent species are those they last gave to a catch.
+		if ( $species && get_current_user_id() ) {
+			Species::note_used( get_current_user_id(), $species );
 		}
 	}
 
@@ -1267,8 +1277,8 @@ final class Catches {
 	}
 
 	/**
-	 * The species a catch is given, by its address slug and name: an existing species', or those a
-	 * new species of that name will get.
+	 * The species a catch is given, by its address slug and name: an existing species' (by its term
+	 * ID, or the one using a name), or those a new species of that name will get.
 	 *
 	 * @param int|string|null $species A species' term ID or name, or null for none.
 	 * @return array{slug: string, name: string} Both '' for none.
@@ -1282,10 +1292,9 @@ final class Catches {
 			return $none;
 		}
 
-		$existing = term_exists( $species, self::SPECIES );
-		if ( is_array( $existing ) ) {
-			$term = get_term( (int) $existing['term_id'], self::SPECIES );
-
+		$existing = is_string( $species ) ? Species::named( $species ) : $species;
+		$term     = $existing ? get_term( $existing, self::SPECIES ) : null;
+		if ( $term instanceof \WP_Term ) {
 			return array(
 				'slug' => $term->slug,
 				'name' => $term->name,
