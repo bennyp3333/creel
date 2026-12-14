@@ -18,7 +18,8 @@ final class Lifecycle {
 	/**
 	 * Runs when creel is activated. Refuses multisite's network activation, because creel is
 	 * one journal per site. Otherwise gives Administrators and Editors creel's permissions, gives a
-	 * fresh install its starting settings and registers creel's addresses.
+	 * fresh install its starting settings, registers creel's addresses and starts any upgrade the
+	 * journal's data is missing.
 	 *
 	 * @param bool $network_wide Whether creel is being activated for a whole multisite network.
 	 */
@@ -32,12 +33,15 @@ final class Lifecycle {
 		}
 
 		Permissions::grant();
-		Settings::seed();
+		Settings::seed( Upgrades::code_version() );
 
 		// WordPress activates a plugin after init has run, so creel's types aren't registered yet.
 		if ( ! post_type_exists( Catches::POST_TYPE ) ) {
 			Catches::register();
 		}
 		flush_rewrite_rules( false );
+
+		// A journal left by an older creel is upgraded, as on the first page load after an update.
+		Upgrades::check();
 	}
 }

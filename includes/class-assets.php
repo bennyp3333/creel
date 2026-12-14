@@ -33,12 +33,25 @@ final class Assets {
 	public const CATCH_PHOTOS = 'creel-catch-photos';
 
 	/**
+	 * The wp-admin notice that counts up while creel upgrades the journal's data, through Heartbeat.
+	 */
+	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
 		self::CATCH_MAP      => 'catch-map',
 		self::CATCH_POSITION => 'catch-position',
 		self::CATCH_PHOTOS   => 'catch-photos',
+		self::UPGRADE_NOTICE => 'upgrade-notice',
+	);
+
+	/**
+	 * WordPress scripts a built script uses without importing them, by handle.
+	 */
+	private const ALSO_NEEDS = array(
+		self::UPGRADE_NOTICE => array( 'heartbeat' ),
 	);
 
 	/**
@@ -59,7 +72,7 @@ final class Assets {
 			wp_register_script(
 				$handle,
 				plugins_url( 'build/' . $file . '.js', __DIR__ ),
-				$asset['dependencies'],
+				array( ...$asset['dependencies'], ...( self::ALSO_NEEDS[ $handle ] ?? array() ) ),
 				$asset['version'],
 				array(
 					'in_footer' => true,

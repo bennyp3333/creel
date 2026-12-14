@@ -1,0 +1,140 @@
+<?php
+/**
+ * Checks a sample journal after creel has been updated and has upgraded it, for the "upgrade from
+ * the last release" check (bin/check-upgrade.sh): the data, read back through this release's data
+ * layer, is what the last release's load-sample-journal.php made, and the pages show it without
+ * anything private.
+ *
+ * What the loader wrote is in its own release's words. When a release changes how a field is
+ * given, this reads the old words too, for as long as a release that used them may be upgraded from.
+ *
+ * Run it with WP-CLI once the upgrade has finished: wp eval-file tests/upgrade/check-journal.php <journal.json>
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+use Creel\Catches;
+use Creel\Settings;
+use Creel\Upgrade_Status;
+use Creel\Upgrades;
+
+defined( 'ABSPATH' ) || exit;
+
+$journal  = json_decode( (string) file_get_contents( $args[0] ?? '' ), true );
+$problems = array();
+if ( ! is_array( $journal ) || empty( $journal['catches'] ) ) {
+	WP_CLI::error( 'Give the file load-sample-journal.php wrote.' );
+}
+
+/**
+ * Notes a problem if two values differ.
+ *
+ * @param string   $what     What's compared.
+ * @param mixed    $expected The value expected.
+ * @param mixed    $found    The value found.
+ * @param string[] $problems The problems so far.
+ */
+$expect = static function ( string $what, mixed $expected, mixed $found, array &$problems ): void {
+	$same = is_float( $expected ) || is_float( $found )
+		? null !== $found && abs( (float) $expected - (float) $found ) < 0.0001
+		: $expected === $found;
+	if ( ! $same ) {
+		$problems[] = sprintf( '%s: expected %s, found %s', $what, wp_json_encode( $expected ), wp_json_encode( $found ) );
+	}
+};
+
+// The upgrade finished.
+$expect( 'The data version', Upgrades::code_version(), Settings::data_version(), $problems );
+$expect( 'Where the data stands', Upgrade_Status::CURRENT, Upgrades::status()->state, $problems );
+
+$private = array();
+foreach ( $journal['catches'] as $name => $made ) {
+	$catch_id = (int) $made['id'];
+	$given    = $made['fields'];
+	$catch    = Catches::get( $catch_id );
+	if ( ! $catch ) {
+		$problems[] = "The {$name} catch ({$catch_id}) is gone.";
+		continue;
+	}
+
+	$expect( "The {$name} catch's status", $made['published'] ? 'publish' : 'draft', get_post_status( $catch_id ), $problems );
+	$expect( "The {$name} catch's species", $given['species'], $catch->species?->name, $problems );
+	$expect( "The {$name} catch's date", $given['local_date'] ?? '', $catch->local_date, $problems );
+	if ( isset( $given['local_time'] ) ) {
+		$expect( "The {$name} catch's time", $given['local_time'], $catch->local_time, $problems );
+	}
+	if ( isset( $given['utc_offset'] ) ) {
+		$expect( "The {$name} catch's UTC offset", $given['utc_offset'], $catch->utc_offset, $problems );
+	}
+	$expect( "The {$name} catch's length", isset( $given['length_cm'] ) ? (float) $given['length_cm'] : null, $catch->length_cm, $problems );
+	$expect( "The {$name} catch's weight", isset( $given['weight_kg'] ) ? (float) $given['weight_kg'] : null, $catch->weight_kg, $problems );
+	$expect( "Whether the {$name} catch was kept or released", $given['kept_or_released'] ?? '', $catch->kept_or_released, $problems );
+	$expect( "The {$name} catch's notes", $given['notes'] ?? '', $catch->notes, $problems );
+	$expect( "The {$name} catch's private note", $given['private_note'] ?? '', Catches::private_note( $catch_id ), $problems );
+	$expect( "Whether the {$name} catch is featured", $given['featured'] ?? false, $catch->featured, $problems );
+	$expect( "The {$name} catch's own privacy level", $given['privacy_level'] ?? '', $catch->privacy_level, $problems );
+	if ( isset( $given['title'] ) ) {
+		$expect( "The {$name} catch's title", $given['title'], $catch->title, $problems );
+	}
+	$expect( "The {$name} catch's photos", $made['photos'], count( $catch->media ), $problems );
+
+	$position = Catches::position( $catch_id );
+	if ( ! $position || ! $made['position'] ) {
+		$expect( "Whether the {$name} catch has a position", (bool) $made['position'], (bool) $position, $problems );
+	} else {
+		$expect( "The {$name} catch's latitude", (float) $made['position'][0], $position->latitude, $problems );
+		$expect( "The {$name} catch's longitude", (float) $made['position'][1], $position->longitude, $problems );
+	}
+
+	// What no page may show: private notes, and positions as whole degrees with three decimals.
+	if ( '' !== ( $given['private_note'] ?? '' ) ) {
+		$private[] = $given['private_note'];
+	}
+	foreach ( (array) $made['position'] as $degrees ) {
+		$written   = sprintf( '%.7F', abs( (float) $degrees ) );
+		$private[] = substr( $written, 0, strpos( $written, '.' ) + 4 );
+	}
+
+	// The stored photos hold no GPS.
+	foreach ( $catch->media as $attachment_id ) {
+		$file = get_attached_file( $attachment_id );
+		$exif = $file && function_exists( 'exif_read_data' ) ? @exif_read_data( $file, 'GPS' ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file without the section warns.
+		if ( $exif ) {
+			$problems[] = "The {$name} catch's stored photo {$file} holds GPS.";
+		}
+	}
+}
+
+// The pages: the home page, and each published catch's page with its species.
+$page_shows = array( home_url( '/' ) => '' );
+foreach ( $journal['catches'] as $made ) {
+	if ( $made['published'] ) {
+		$page_shows[ get_permalink( (int) $made['id'] ) ] = $made['fields']['species'];
+	}
+}
+foreach ( $page_shows as $url => $shows ) {
+	$response = wp_remote_get( $url, array( 'timeout' => 30 ) );
+	$answered = wp_remote_retrieve_response_code( $response );
+	$html     = html_entity_decode( wp_remote_retrieve_body( $response ), ENT_QUOTES );
+	if ( 200 !== $answered ) {
+		$problems[] = "{$url} answered {$answered}.";
+		continue;
+	}
+	if ( '' !== $shows && ! str_contains( $html, $shows ) ) {
+		$problems[] = "{$url} doesn't show {$shows}.";
+	}
+	if ( str_contains( $html, 'critical error' ) ) {
+		$problems[] = "{$url} shows a critical error.";
+	}
+	foreach ( $private as $secret ) {
+		if ( str_contains( $html, $secret ) ) {
+			$problems[] = "{$url} shows {$secret}.";
+		}
+	}
+}
+
+if ( $problems ) {
+	WP_CLI::error( "The journal made by creel {$journal['release']} isn't right after the update:\n- " . implode( "\n- ", $problems ) );
+}
+WP_CLI::success( sprintf( 'The journal made by creel %s upgraded to data version %d, and its pages work.', $journal['release'], Settings::data_version() ) );

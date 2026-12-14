@@ -1,0 +1,146 @@
+<?php
+/**
+ * Loads a sample journal into a site running this release of creel, for the "upgrade from the last
+ * release" check (bin/check-upgrade.sh), then writes what it made as JSON to the file it's given.
+ *
+ * The check runs the loader of the release it upgrades from, so the journal is made through that
+ * release's own data layer, in that release's shape. A later release's check-journal.php reads the
+ * JSON and checks the journal through its own data layer once creel has upgraded it. Whatever a
+ * release adds to the journal goes here too, and into what's written.
+ *
+ * Everything is made up: the positions are out at sea, and the photo is drawn, with fake GPS. As in
+ * the leak check, each position has a 1 as its fourth decimal, so check-journal.php finds it in a page
+ * that rounds it to three decimals as well as one that cuts it there.
+ *
+ * Run it with WP-CLI on a site with creel active:
+ * wp eval-file tests/upgrade/load-sample-journal.php <journal.json>
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+use Creel\Catches;
+use Creel\Position;
+
+defined( 'ABSPATH' ) || exit;
+
+if ( empty( $args[0] ) ) {
+	WP_CLI::error( 'Give the file to write the journal to.' );
+}
+
+require_once __DIR__ . '/../support/Sample_Image.php';
+require_once ABSPATH . 'wp-admin/includes/file.php';
+require_once ABSPATH . 'wp-admin/includes/media.php';
+require_once ABSPATH . 'wp-admin/includes/image.php';
+
+// The journal belongs to the site's angler, its first administrator.
+wp_set_current_user(
+	(int) current(
+		get_users(
+			array(
+				'role'   => 'administrator',
+				'fields' => 'ID',
+				'number' => 1,
+			)
+		)
+	)
+);
+
+$catches = array(
+	'published'   => array(
+		'fields'  => array(
+			'species'          => 'Smallmouth Bass',
+			'local_date'       => '2026-06-14',
+			'local_time'       => '06:32',
+			'utc_offset'       => '-05:00',
+			'length_cm'        => '43.815',
+			'weight_kg'        => '1.5',
+			'kept_or_released' => 'released',
+			'notes'            => "Sample notes: a made-up catch for the upgrade check.\n\nA second paragraph.",
+			'private_note'     => 'Sample private note, never shown to visitors',
+			'featured'         => true,
+		),
+		'at'      => array( 12.3451789, -45.6781123 ),
+		'publish' => true,
+		'photo'   => array( 12.3451789, -45.6781123 ),
+	),
+	'given_title' => array(
+		'fields'  => array(
+			'species'       => 'Walleye',
+			'local_date'    => '2026-07-02',
+			'title'         => 'Sample given title',
+			'privacy_level' => 'hidden',
+			'private_note'  => 'Sample private note of a hidden catch',
+		),
+		'at'      => array( -20.5431101, 60.2461013 ),
+		'publish' => true,
+	),
+	'draft'       => array(
+		'fields'  => array(
+			'species' => 'Yellow Perch',
+			'notes'   => 'Sample notes of a draft, which has no date yet.',
+		),
+		'publish' => false,
+	),
+);
+
+$made = array();
+foreach ( $catches as $name => $sample ) {
+	$fields = $sample['fields'];
+	if ( isset( $sample['at'] ) ) {
+		$fields['position'] = new Position( ...$sample['at'] );
+	}
+
+	$catch_id = Catches::create( $fields );
+	if ( is_wp_error( $catch_id ) ) {
+		WP_CLI::error( "Couldn't make the {$name} catch: " . $catch_id->get_error_message() );
+	}
+
+	$photos = 0;
+	if ( isset( $sample['photo'] ) ) {
+		$file = wp_tempnam( 'creel-sample.jpg' );
+		file_put_contents( $file, Sample_Image::jpeg( 400, 200 )->taken( '2026:06:14 06:32:10', '47', '-05:00' )->at( ...$sample['photo'] )->bytes() );
+		$attachment_id = media_handle_sideload(
+			array(
+				'name'     => 'creel-sample-photo.jpg',
+				'tmp_name' => $file,
+			),
+			$catch_id
+		);
+		if ( is_wp_error( $attachment_id ) ) {
+			WP_CLI::error( "Couldn't add the {$name} catch's photo: " . $attachment_id->get_error_message() );
+		}
+		$added = Catches::add_file( $catch_id, $attachment_id );
+		if ( is_wp_error( $added ) ) {
+			WP_CLI::error( "Couldn't add the {$name} catch's photo: " . $added->get_error_message() );
+		}
+		++$photos;
+	}
+
+	if ( $sample['publish'] ) {
+		$published = Catches::publish( $catch_id );
+		if ( is_wp_error( $published ) ) {
+			WP_CLI::error( "Couldn't publish the {$name} catch: " . $published->get_error_message() );
+		}
+	}
+
+	$made[ $name ] = array(
+		'id'        => $catch_id,
+		'published' => $sample['publish'],
+		'fields'    => $sample['fields'],
+		'position'  => $sample['at'] ?? null,
+		'photos'    => $photos,
+	);
+}
+
+file_put_contents(
+	$args[0],
+	wp_json_encode(
+		array(
+			'release' => get_file_data( CREEL_FILE, array( 'version' => 'Version' ) )['version'],
+			'catches' => $made,
+		),
+		JSON_PRETTY_PRINT
+	)
+);
+WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches.', count( $made ) ) );

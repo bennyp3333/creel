@@ -16,6 +16,18 @@ defined( 'ABSPATH' ) || exit;
 final class Plugin {
 
 	/**
+	 * This copy of creel's release number, such as 0.6.0, from the Version in creel.php's header.
+	 */
+	public static function release(): string {
+		static $release = null;
+		if ( null === $release ) {
+			$release = (string) get_file_data( CREEL_FILE, array( 'version' => 'Version' ) )['version'];
+		}
+
+		return $release;
+	}
+
+	/**
 	 * Hooks creel into WordPress. Called once, when creel.php loads.
 	 */
 	public static function boot(): void {
@@ -86,5 +98,14 @@ final class Plugin {
 		add_action( 'add_option_' . Settings::OPTION, array( Settings::class, 'after_first_save' ), 10, 2 );
 
 		add_action( 'admin_notices', array( new Admin_Notices( CREEL_DIR ), 'render' ) );
+
+		// Upgrades: a journal's stored data brought up to date after any update, by itself.
+		add_action( 'wp_loaded', array( Upgrades::class, 'check' ) );
+		add_action( Upgrades::JOB, array( Upgrades::class, 'run_in_background' ) );
+		add_action( 'admin_notices', array( Upgrade_Notices::class, 'render' ) );
+		add_action( 'admin_enqueue_scripts', array( Upgrade_Notices::class, 'enqueue_script' ) );
+		add_filter( 'heartbeat_received', array( Upgrade_Notices::class, 'heartbeat' ), 10, 2 );
+		add_action( 'admin_post_' . Upgrade_Notices::TRY_AGAIN, array( Upgrade_Notices::class, 'try_again' ) );
+		add_filter( 'site_status_tests', array( Upgrade_Notices::class, 'add_site_health_test' ) );
 	}
 }

@@ -316,6 +316,79 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Prints wp-admin's notices for the signed-in user, as WordPress does at the top of each screen.
+	 */
+	protected function admin_notices(): string {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		set_current_screen( 'dashboard' );
+		ob_start();
+		do_action( 'admin_notices' );
+
+		return trim( (string) ob_get_clean() );
+	}
+
+	/**
+	 * Follows a link to an admin-post.php action as the signed-in user, as wp-admin/admin-post.php does.
+	 *
+	 * @param string $link The link.
+	 * @return string Where WordPress goes back to afterwards.
+	 */
+	protected function follow_admin_link( string $link ): string {
+		wp_parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $_GET );
+		$_REQUEST = $_GET;
+		$this->in_wp_admin();
+		add_filter( 'wp_redirect', array( Redirect_Exception::class, 'raise' ), PHP_INT_MAX, 2 );
+		try {
+			do_action( 'admin_post_' . $_GET['action'] );
+			$this->fail( 'The action should go back to wp-admin.' );
+		} catch ( Redirect_Exception $redirect ) {
+			return $redirect->location;
+		} finally {
+			remove_filter( 'wp_redirect', array( Redirect_Exception::class, 'raise' ), PHP_INT_MAX );
+			$_GET     = array();
+			$_REQUEST = array();
+		}
+	}
+
+	/**
+	 * Does what every wp-admin request does before its screen or action (admin_init), such as
+	 * registering Settings › creel's sanitizing of creel's settings, as wp-admin/admin.php,
+	 * admin-post.php and admin-ajax.php do. The Plugins screen activates a plugin after it.
+	 */
+	protected function in_wp_admin(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		set_current_screen( 'dashboard' );
+		// A test can't send HTTP headers, and these two do on every wp-admin request.
+		remove_action( 'admin_init', 'wp_admin_headers' );
+		remove_action( 'admin_init', 'send_frame_options_header' );
+		// Nor ask WordPress.org for updates, which would show WordPress's own notices too.
+		remove_action( 'admin_init', '_maybe_update_core' );
+		remove_action( 'admin_init', '_maybe_update_plugins' );
+		remove_action( 'admin_init', '_maybe_update_themes' );
+		do_action( 'admin_init' );
+	}
+
+	/**
+	 * Starts a request as every page load, REST call and WP-CLI command does once WordPress has
+	 * loaded (wp_loaded), which is when creel looks at its data version and starts any upgrade the
+	 * journal is missing.
+	 */
+	protected function start_a_request(): void {
+		do_action( 'wp_loaded' );
+	}
+
+	/**
+	 * Leaves the journal at an older data version, as an older creel left it. A test of an upgrade
+	 * step starts here: it writes the data in the old shape, then starts a request (start_a_request()) and
+	 * runs the background jobs (run_background_jobs()) as the first page loads after an update do.
+	 *
+	 * @param int $version The data version the journal's data is in.
+	 */
+	protected function journal_at_data_version( int $version ): void {
+		update_option( 'creel_settings', array( 'data_version' => $version ) + (array) get_option( 'creel_settings', array() ) );
+	}
+
+	/**
 	 * Runs creel's background jobs that are due, as WP-Cron does on a later page load, until none
 	 * is left: a job may schedule the next.
 	 */

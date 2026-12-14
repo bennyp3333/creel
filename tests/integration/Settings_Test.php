@@ -60,6 +60,26 @@ final class Settings_Test extends Journal_Test_Case {
 		$this->assertSame( 'imperial', Settings::units() );
 	}
 
+	public function test_saving_settings_keeps_the_journals_data_version(): void {
+		update_option(
+			'creel_settings',
+			array(
+				'units'                => 'imperial',
+				'data_version'         => 7,
+				'data_version_release' => '0.6.0',
+			)
+		);
+		$this->sign_in_as( 'administrator' );
+		$this->settings_screen();
+
+		// The form as Settings › creel posts it: it has no data version.
+		update_option( 'creel_settings', array( 'units' => 'metric' ) );
+
+		$this->assertSame( 'metric', Settings::units() );
+		$this->assertSame( 7, Settings::data_version() );
+		$this->assertSame( '0.6.0', Settings::data_version_release() );
+	}
+
 	public function test_a_fresh_install_is_approximate_with_1_km_cells_and_no_fading(): void {
 		$this->activate_fresh_install_in( 'en_US' );
 

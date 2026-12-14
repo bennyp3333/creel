@@ -233,6 +233,13 @@ final class Settings {
 			}
 		}
 
+		// The data version has no field on the screen, so the screen's form keeps the saved one.
+		// creel sets it itself (set_data_version() and seed()), in requests where this runs too.
+		if ( is_numeric( $input['data_version'] ?? null ) && (int) $input['data_version'] >= 1 ) {
+			$settings['data_version']         = (int) $input['data_version'];
+			$settings['data_version_release'] = is_string( $input['data_version_release'] ?? null ) ? $input['data_version_release'] : '';
+		}
+
 		return $settings;
 	}
 
@@ -265,14 +272,53 @@ final class Settings {
 
 	/**
 	 * Gives a fresh install its starting settings, keeping any already saved. Called on activation.
+	 *
+	 * A fresh journal starts at the newest data version, since it has nothing in an older shape.
+	 * Settings saved before creel kept a data version are at version 1.
+	 *
+	 * @param int $data_version The data version this creel's code expects.
 	 */
-	public static function seed(): void {
-		$saved  = get_option( self::OPTION, array() );
+	public static function seed( int $data_version ): void {
+		// Passing false skips the default register_setting() gives in wp-admin, where it would hide a fresh install.
+		$saved  = get_option( self::OPTION, false );
+		$fresh  = false === $saved;
 		$saved  = is_array( $saved ) ? $saved : array();
 		$seeded = $saved + array( 'units' => self::default_units() ) + self::PRIVACY_DEFAULTS;
+		if ( $fresh ) {
+			$seeded += self::data_version_set( $data_version );
+		}
 		if ( $seeded !== $saved ) {
 			update_option( self::OPTION, $seeded );
 		}
+	}
+
+	/**
+	 * The journal's data version: the shape creel's stored data is in. It's a whole number, separate
+	 * from creel's release number, and goes up by one with each upgrade step (see Upgrades).
+	 */
+	public static function data_version(): int {
+		$version = self::saved()['data_version'] ?? 1;
+
+		// A whole number, though a copy of the settings may hold it as text.
+		return is_numeric( $version ) ? max( 1, (int) $version ) : 1;
+	}
+
+	/**
+	 * The release of creel that last set the data version, such as 0.6.0, or '' if none has.
+	 */
+	public static function data_version_release(): string {
+		$release = self::saved()['data_version_release'] ?? '';
+
+		return is_string( $release ) ? $release : '';
+	}
+
+	/**
+	 * Records that the journal's data is now at a data version, set by this release of creel.
+	 *
+	 * @param int $version The data version.
+	 */
+	public static function set_data_version( int $version ): void {
+		update_option( self::OPTION, self::data_version_set( $version ) + self::saved() );
 	}
 
 	/**
@@ -280,9 +326,7 @@ final class Settings {
 	 * fresh install's.
 	 */
 	public static function privacy(): Privacy_Settings {
-		$saved = get_option( self::OPTION, array() );
-
-		return self::privacy_in( is_array( $saved ) ? $saved : array() );
+		return self::privacy_in( self::saved() );
 	}
 
 	/**
@@ -355,6 +399,30 @@ final class Settings {
 		$units = is_array( $settings ) ? ( $settings['units'] ?? '' ) : '';
 
 		return in_array( $units, array( Units::IMPERIAL, Units::METRIC ), true ) ? $units : self::default_units();
+	}
+
+	/**
+	 * The settings as saved, or none if there are none.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function saved(): array {
+		$saved = get_option( self::OPTION, array() );
+
+		return is_array( $saved ) ? $saved : array();
+	}
+
+	/**
+	 * The settings that record a data version, set by this release of creel.
+	 *
+	 * @param int $version The data version.
+	 * @return array<string, mixed>
+	 */
+	private static function data_version_set( int $version ): array {
+		return array(
+			'data_version'         => $version,
+			'data_version_release' => Plugin::release(),
+		);
 	}
 
 	/**

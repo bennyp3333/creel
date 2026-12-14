@@ -64,6 +64,20 @@ final class Permissions {
 	}
 
 	/**
+	 * Whether the signed-in user is one of creel's editors: has any of the permissions creel's
+	 * types are looked after with.
+	 */
+	public static function is_editor(): bool {
+		foreach ( self::EDITING as $permission ) {
+			if ( current_user_can( $permission ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Whether the signed-in user is one of the editors of a creel post type or taxonomy: has the
 	 * creel permission it's looked after with. A type looked after with any other permission, such
 	 * as WordPress's own, has no editors, so a type registered without creel's stays closed.

@@ -4,7 +4,7 @@ Last verified: 2026-12-13
 ## What it does
 creel is an open-source, self-hosted fishing journal built as a WordPress plugin. Each install belongs to one angler, who logs fishing sessions and catches, keeps an equipment catalog, maps their catches and publishes reports on their own WordPress site. It is not meant to be a multi-user or social platform. Everything an angler needs works without external services, and outside data such as weather is an optional extra.
 
-**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39), metadata stripped from every image upload (#40), privacy levels, positions and the catch page's map (#41), the REST lockdown with the leak check (#42), and catch photos with creel's uploader (#43). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
+**Status: building.** The design is settled in the first-release spec (#36) and split into build tickets #37 to #77. Built so far: the plugin skeleton, build and CI (#37), catches with a species and a date that get their own page (#38), catch details: sizes and units, kept or released, titles, notes, the private note and featured (#39), metadata stripped from every image upload (#40), privacy levels, positions and the catch page's map (#41), the REST lockdown with the leak check (#42), catch photos with creel's uploader (#43), and data upgrades (#44). The original requirements are in [`project-plan.md`](../../project-plan.md), and the spec supersedes them wherever they differ; this overview doesn't repeat either.
 
 ## Project facts
 - Repo: GitHub `bennyp3333/creel`, branch `main`. Issues are tracked in GitHub Issues (see [`issue-tracker.md`](issue-tracker.md)).
@@ -19,12 +19,14 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
 creel.php              main plugin file: header, CREEL_FILE/CREEL_DIR, autoloader, activation hook (it needs the main file's path), Plugin::boot()
 includes/              PHP classes in the Creel namespace, one per file
   autoload.php           maps Creel\Foo_Bar to class-foo-bar.php (sub-namespaces to lower-case folders)
-  class-plugin.php       Plugin::boot(): every add_action/add_filter lives here (only the activation hook stays in creel.php)
-  class-lifecycle.php    activation: refuses network activation ("one journal per site"), grants Permissions, seeds Settings, registers the types and flushes addresses
+  class-plugin.php       Plugin::boot(): every add_action/add_filter lives here (only the activation hook stays in creel.php);
+                         Plugin::release(), the Version in creel.php's header
+  class-lifecycle.php    activation: refuses network activation ("one journal per site"), grants Permissions, seeds Settings (a fresh journal at the newest
+                         data version), registers the types, flushes addresses and runs Upgrades::check()
   class-admin-notices.php  wp-admin notices: missing build/ (to activate_plugins users), classic theme (to switch_themes users)
   class-built-files.php  Built_Files::present(): build/ exists and isn't empty
   class-permissions.php  creel's four capabilities; grant() gives them to Administrators and Editors; is_editor_of() a type: has the creel
-                         permission it's looked after with (a type looked after with anything else has no editors)
+                         permission it's looked after with (a type looked after with anything else has no editors); is_editor(): any of them
   class-rest-lockdown.php  Rest_Lockdown: every creel_ post type and taxonomy gets the editors-only REST controllers as it's registered,
                          is left out of /wp/v2/search except for its editors, and loses the REST link in its pages' heads (see "Leak check");
                          creel's files are left out of /wp/v2/media's list for everyone, and only their record's editors may read one
@@ -42,7 +44,8 @@ includes/              PHP classes in the Creel namespace, one per file
   class-catch-rest.php   the catch REST fields (local_date, local_time, utc_offset, length_cm, weight_kg, kept_or_released, notes, featured,
                          privacy_level, media; private_note, latitude and longitude in the edit context only) and the publish check on REST saves
   class-settings.php     Settings › creel (Settings API, one `creel_settings` option): General (the unit system, seeded on activation from the
-                         site language) and Privacy (default level, cell size, exact period, fade-to level, seeded on activation)
+                         site language) and Privacy (default level, cell size, exact period, fade-to level, seeded on activation); the data
+                         version and the release that set it (no field on the screen; see "Data upgrades")
   class-privacy-rules.php    Privacy_Rules (pure): the four levels, effective_level() (most private of own, location or site default, and the fade;
                          today is an argument) and cell(); unit-tested on the PC
   class-privacy-settings.php Privacy_Settings: the site's privacy settings as Settings::privacy() gives them
@@ -67,6 +70,13 @@ includes/              PHP classes in the Creel namespace, one per file
   class-unreadable-image.php   Unreadable_Image, thrown for a damaged image or one creel can't strip
   class-editors-only-posts-controller.php, class-editors-only-terms-controller.php   REST controllers that refuse reads to non-editors
                          (Permissions::is_editor_of()); Rest_Lockdown sets them, so types don't name them
+  class-upgrades.php     Upgrades: the data version the code expects (steps()), check() on wp_loaded and activation, background batches
+                         (WP-Cron creel_upgrade_journal), failure and try_again(), status() (see "Data upgrades")
+  class-upgrade-step.php Upgrade_Step, the interface of one numbered step: count(), records_after(), upgrade() one record, progress(), record_name()
+  class-catch-upgrade-step.php  Catch_Upgrade_Step: a step through every catch (any status); a real step adds only upgrade()
+  class-upgrade-status.php      Upgrade_Status, the read model Upgrades::status() gives: current, underway (progress), failed (record, error), newer
+  class-upgrade-notices.php     Upgrade_Notices: the wp-admin notice for creel's editors, its Heartbeat answer and script, Try again (admin-post.php),
+                         and the Site Health test creel_journal_data
   class-blocks.php       registers blocks/*; is_editor_preview() is true while the block-renderer route draws a creel block
   class-layouts.php      registers templates/*.html as Site Editor layouts (block themes only)
 blocks/                PHP-only blocks (block.json + render.php, no JavaScript), one folder each
@@ -88,6 +98,8 @@ src/                   JavaScript sources, built by @wordpress/scripts into buil
                          ordering by dragging or the Move button's arrow keys (saved at once through /wp/v2/catches), removing, and filling
                          the When and Where fields still empty
   catch-photos/fields-to-fill.js   which empty fields a photo fills on the form (pure, unit-tested): a time only beside the date the server holds
+  upgrade-notice.js      keeps the upgrade notice counting up: asks Heartbeat (every 15 s, then its usual pace again) and swaps in the notice the server sends; uses
+                         WordPress's jQuery through its `heartbeat` dependency (Assets::ALSO_NEEDS)
   uploader/              creel's uploader, plain JavaScript that photo import (#56) reuses, unit-tested against a fake server
     uploader.js            createUploader(): one file at a time, check, start or resume, 16 MB pieces, retries with backoff then Retry,
                            cancel, skipping files creel has; isUnderway() and mayCancel() name its state groups
@@ -108,7 +120,8 @@ tests/
                            redirect and HTML), request_feed() (RSS 2.0, Atom, RSS 0.92 or RDF, posts or comments), request_sitemap() (what
                            render_sitemaps() sends, without its exit), section() (one creel block's HTML),
                            quick_edit_catch() (sends the catch list's Quick Edit through admin-ajax's handler), catch_edit_screen_boxes(),
-                           set_privacy(), map_data() (a page's map data), run_background_jobs() (runs creel's due WP-Cron jobs as wp-cron.php does)
+                           set_privacy(), map_data() (a page's map data), run_background_jobs() (runs creel's due WP-Cron jobs as wp-cron.php does),
+                           start_a_request() (fires wp_loaded, when creel checks its data version), admin_notices(), in_wp_admin() (admin_init as wp-admin runs it, minus headers and update checks), follow_admin_link() (an admin-post.php link, in wp-admin), journal_at_data_version() (where a step's test starts)
     Redirect_Exception.php thrown from wp_redirect so tests can read a redirect
     Catch_*_Test.php       the journal seam for catches: publishing, time, addresses, page and layout, access, sizes, titles, notes, featured,
                            position and privacy level (Catch_Position_Test), the catch page's map (Catch_Map_Test), photos (Catch_Photos_Test:
@@ -118,15 +131,23 @@ tests/
                            no stored file may hold GPS
     Rest_Lockdown_Test.php REST routes of types added later, editors only and fail-closed; the search route; REST links in page heads
     Cell_Size_Test.php     changing the cell size remakes every catch's cell, in background batches for big journals
+    Data_Upgrades_Test.php upgrades with made-up steps (Test_Upgrade_Step.php, which go through every catch and log what they did): the
+                           first page load, activation, a fresh install, background batches with the notice, Heartbeat and Site Health,
+                           failure and Try again, who may see and press it, a leftover background job, and the newer-creel warning
     Settings_Test.php      Settings › creel: the unit system's default, the screen and what it accepts
     Image_Upload_Test.php  uploads through REST, the Media Library and wp_upload_bits: every stored copy stripped, the facts kept, refusals,
                            and sideways photos upright with GD and Imagick (the Imagick cases skip where it isn't installed)
     fixtures/themes/       a classic and a block theme (creel-test-block, with header and footer parts, and home and search templates
                            that list their results with a query loop) for the theme and page tests
+  upgrade/               the "upgrade from the last release" check (bin/check-upgrade.sh): load-sample-journal.php (run from the last
+                         release's tag: makes made-up catches with fake GPS through that release's data layer and writes them as JSON),
+                         check-journal.php (this build's: reads them back after the upgrade and checks the pages), router.php (php -S)
 bin/
   install-wp-tests.sh    downloads WordPress and its matching test library (sparse git checkout of wordpress-develop) and writes wp-tests-config.php
   build-zip.sh           builds creel.zip from an explicit list of release files under a creel/ top folder
-.github/workflows/ci.yml  every push, pull request, Monday 06:00 UTC and manual run (see "Build, test and release")
+  check-upgrade.sh       a throwaway WordPress site with the last release's zip and sample journal, updated to a new zip, upgraded and checked
+.github/workflows/ci.yml  every push, pull request, Monday 06:00 UTC and manual run (see "Build, test and release"); its "Upgrade from the last
+                       release" job runs bin/check-upgrade.sh on the newest published release with creel.zip attached, and skips while there's none
 webpack.config.js      @wordpress/scripts' build plus copying each bundled package's licence into build/licenses/ (minifying drops the notices),
                        headed with where its source is
 composer.json          PHP dev tools and scripts: test, test:integration, lint, lint:fix
@@ -200,6 +221,16 @@ These are the plan's entity names. [`GLOSSARY.md`](../../GLOSSARY.md) is authori
 - **Media and cover:** a catch's order is `_creel_media` (attachment IDs; only files whose parent is the catch count), written through `Catches` like every field (REST `media`), and the first photo is kept as WordPress's featured image, which is the cover. Deleting a file takes it out of the order; deleting a catch for good deletes its files; a trashed catch's files count as trashed (`get_post_status` filter), so their pages stop showing.
 - **The box:** `catch-photos.js` sends files through `uploader.js` with `rest-server.js`, shows a row per file, saves the order at once, deletes through `/wp/v2/media/<id>?force=true`, and fills the form's empty When and Where fields from `filled`, a time only beside the date the server holds (`fields-to-fill.js`), so saving the form keeps them.
 - **In the browser:** ExifReader reads a file's capture moment, image ID and whether it has a position from its first 128 KB before the check. A WebP keeps its EXIF after the image, so a big one gives no facts until it arrives, and the server still finds the copy by its contents.
+
+**Data upgrades (built 2026-12-13, #44):** a release can change how data is stored without stranding a journal.
+- **Data version:** a whole number in `creel_settings` (`data_version`, with `data_version_release`, the release that set it), separate from the release number. Missing means 1, the first release's shape. A fresh install is seeded at the newest version on activation, so it runs no steps. Saving Settings › creel keeps it: `Settings::sanitize()` takes a data version only from creel's own writes, since the form has no field for it and register_setting() sanitizes every write in a wp-admin request (Try again, activation from the Plugins screen).
+- **Steps:** `Upgrades::steps()` lists them under the version each brings the journal to, from 2 up with no gaps; there are none yet, so the code's version is 1. A step implements `Upgrade_Step` (`Catch_Upgrade_Step` does everything but `upgrade()` for a step through every catch). `upgrade()` must leave a record already in the new shape alone, since a record can be upgraded twice (after a failure, a lost lock or a step started over) and the angler adds new-shape records meanwhile. While a big step runs, the rest of creel reads both shapes. A released step is never changed or removed. Tests add made-up steps through the `creel_upgrade_steps` filter.
+- **Running:** `Upgrades::check()` on `wp_loaded` (every request, WP-CLI included) and on activation: a journal below the code's version upgrades up to one batch (50 records, step changes included) in that request, then WP-Cron's `creel_upgrade_journal` carries on 20 seconds at a time. Never on `upgrader_process_complete`, which runs with the old code loaded. One request at a time holds the lock, a `creel_upgrade_lock` row added with `INSERT IGNORE` (as WordPress's own upgrader locks), taken over after 5 minutes. Progress is the non-autoloaded option `creel_upgrade` (step, last record done, done, total, failure). A saved state for any step but the journal's next was left by another copy of creel and is ignored, so that step starts over. A run that finds the journal current does nothing, such as a job scheduled during the last batch. If PHP itself stops while a step upgrades a record (out of memory or time), a shutdown function keeps the progress and the next run carries on from that record; a second crash there fails the step, naming it. No test covers the crash handling, since PHPUnit can't stop PHP.
+- **Failure:** any `Throwable` from a step stops it at that record (named by `record_name()`); the data version stays, later steps wait, page loads don't retry, creel keeps running. Try again (admin-post `creel_try_upgrade_again`, nonce and `Permissions::is_editor()`) carries on from that record, or starts the step over if it failed before reaching one (while counting).
+- **Telling the angler:** `Upgrade_Notices` shows creel's editors a notice on every wp-admin screen ("creel is updating your journal: 120 of 312 catches.", the failure with Try again, or the newer-creel warning). While underway it loads `upgrade-notice.js`, which asks Heartbeat (`creel_upgrade`) every 15 seconds and swaps in the server's notice until it says "creel has finished updating your journal." Site Health's `creel_journal_data` says the same: good, recommended, or critical with Try again. The block editor (posts and pages) doesn't show wp-admin notices; creel's upgrades never touch posts.
+- **An older creel on newer data** keeps working, never lowers the version, and warns: "This journal's data was updated by a newer creel (0.6.0). This version (0.5.2) may show some things wrongly…".
+- **A real step's test** starts from data in the old shape: `journal_at_data_version( N - 1 )`, write the old shape, `start_a_request()`, `run_background_jobs()`, then read back through the data layer.
+- **Upgrade from the last release (CI):** the `upgrade` job finds the newest published release with `creel.zip` attached (none yet, so it skips with a notice; a release being made has no zip until its own run is done, so it upgrades from the one before), downloads its `creel.zip`, checks out its tag, and runs `bin/check-upgrade.sh`: a throwaway site with that zip, its own `tests/upgrade/load-sample-journal.php`, then this build's zip over it (`wp plugin install --force`), a page load through `php -S`, `creel_upgrade_journal` run until none is left (`DISABLE_WP_CRON`), and this build's `check-journal.php`. On failure it prints the PHP server's log. Each release keeps its loader working, since the next release runs it; a release that adds data to the journal adds it to the loader and the checker.
 
 **Storage (decided 2026-12-11, [ADR 0001](../adr/0001-wordpress-native-storage.md)):** WordPress-native, with no creel database tables. Catches and sessions are public post types, edited on the classic edit screen. Species and locations are taxonomies with merge actions, gear is a private post type, and photos and videos are Media Library attachments owned by one record each. The project plan's call for custom tables is superseded. Uploaded videos joined the first release on the same day.
 
@@ -337,7 +368,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block, with Ctrl + scroll and two-finger map gestures added after the owner tried it (pushed, CI green, closed).
 - Done (2026-12-13): #42, the REST lockdown and the leak check (pushed, CI green on every set-up including WordPress nightly, closed). Follow-up: #78.
 - Done (2026-12-13): #43, catch photos with creel's uploader (pushed, CI green on every set-up after a fix for PHP 8.2 and the newest PHP, closed). Sessions as an upload target aren't built; a comment on #48 lists what to add.
-- Next: `/implement 44`, then one ticket per session, clearing between tickets.
+- Done (2026-12-13): #44, data upgrades (committed to `main`). The CI upgrade run skips until there's a release; `bin/check-upgrade.sh` passed end to end on the PC (Local's MariaDB, WP-CLI, a made-up step to data version 2 in the new zip).
+- Next: `/implement 45`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access), including its `wp-i18n` and `wp-api-fetch` scripts (`@wordpress/i18n` and `@wordpress/api-fetch` 8.3.0 in package.json, never bundled). Leaflet 1.9.4 and ExifReader 4.58.0 (MPL-2.0, composed for JPEG, PNG and WebP and ten EXIF tags), both bundled into build/ with their licences in build/licenses/, with OpenStreetMap's tiles loaded by readers' browsers (readme.txt's "External services").
@@ -358,6 +390,9 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - **WordPress gives a trashed post's attachments the post's status from before the Trash** (`_wp_trash_meta_status`), so a published catch's photos would stay public after it's trashed. `Catches::status_of_file()` on `get_post_status` makes them trashed too.
 - **PHP 8.2 keeps a file's cached size after writing to it** (PHP 8.4 doesn't), so `Uploads` calls `clearstatcache()` after each piece; without it WordPress took a photo sent in one piece for an empty file. CI's Debian 12 run caught it; the PC runs PHP 8.4.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors, so the class doesn't load. The routes' constant is `REST_NAMESPACE`.
+- **`wp_send_json()` ends PHP outright unless the request is admin-ajax,** so a test of an admin-ajax answer (Heartbeat's, in `Data_Upgrades_Test`) filters `wp_doing_ajax` true and `wp_die_ajax_handler` to the test case's die handler, which throws.
+- **The upgrade check runs the last release's own loader** (`tests/upgrade/load-sample-journal.php` at its tag) against that release's zip, so the loader must keep working with the data layer of the release it ships in; this build's `check-journal.php` reads the file it wrote.
+- **`register_setting()`'s default hides a missing option in wp-admin:** once admin_init has registered `creel_settings`, `get_option( 'creel_settings' )` gives `array()` rather than false. `Settings::seed()` passes `false` as the default, which skips the registered one, to tell a fresh install apart.
 - **WordPress doesn't fill the defaults of properties in a REST list's objects** (uploads/check's `files`), so the route fills them itself.
 - **The catch wp-admin makes on Add New is an `auto-draft`,** which `Catches` doesn't derive fields for and WordPress deletes after a week, so `add_file()` makes it a draft once a photo arrives.
 - **`bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`** (`C:\...`), since WordPress's `path_is_absolute()` doesn't take `C:/...` as absolute and media tests would write under the wrong folder.

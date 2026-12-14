@@ -206,6 +206,7 @@ jobs:
           fi
           for required in creel/creel.php creel/readme.txt creel/LICENSE creel/languages/creel.pot \
             creel/build/catch-map.asset.php creel/build/catch-position.asset.php creel/build/catch-photos.asset.php \
+            creel/build/upgrade-notice.asset.php \
             creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/map/render.php \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \
@@ -232,3 +233,74 @@ jobs:
         with:
           name: creel.zip
           path: creel.zip
+
+  # A journal made with the last release, updated to this build: creel upgrades its data by itself,
+  # and its pages and data come through. Skips until creel has a release to upgrade from.
+  upgrade:
+    name: Upgrade from the last release
+    needs: zip
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: wordpress
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find the last release
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # The newest published release with its zip attached. A release being made now has no zip
+        # until its own run is done, so the check upgrades from the one before.
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '
+            [.[] | select((.draft or .prerelease) | not) | select(any(.assets[]; .name == "creel.zip"))]
+            | sort_by(.published_at) | last | .tag_name // empty')
+          if [ -z "$tag" ]; then
+            echo "::notice::creel has no release yet, so there's nothing to upgrade from."
+          else
+            echo "Upgrading from $tag."
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - if: steps.last.outputs.tag != ''
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          # The sample journal's photo is drawn with GD, and the check reads stored photos with exif.
+          extensions: mysqli, gd, exif, intl, zip
+          tools: wp-cli
+          coverage: none
+
+      - if: steps.last.outputs.tag != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: creel.zip
+          path: new
+
+      - if: steps.last.outputs.tag != ''
+        name: Get the last release's zip and source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.last.outputs.tag }}
+        run: |
+          gh release download "$TAG" --pattern creel.zip --dir last
+          git fetch --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
+          git worktree add --detach last-source "$TAG"
+
+      - if: steps.last.outputs.tag != ''
+        name: Load a sample journal with the last release, update to this build and check it
+        env:
+          DB_NAME: wordpress
+          DB_USER: root
+          DB_PASSWORD: root
+          DB_HOST: 127.0.0.1:3306
+        run: bash bin/check-upgrade.sh last/creel.zip last-source new/creel.zip
