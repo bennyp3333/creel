@@ -29,3 +29,7 @@ Install creel from its release zip, not from a copy of its git repository, which
 == External services ==
 
 The maps on catch pages and on a catch's edit screen are drawn over OpenStreetMap's map tiles. When a page with a map opens, the reader's browser loads those tiles from tile.openstreetmap.org, which receives the browser's address and the part of the map shown, as with any image on the web. creel sends OpenStreetMap nothing else. See OpenStreetMap's tile usage policy (https://operations.osmfoundation.org/policies/tiles/) and the OpenStreetMap Foundation's privacy policy (https://osmfoundation.org/wiki/Privacy_Policy).
+
+== Credits ==
+
+The species list creel suggests species from is built from the Integrated Taxonomic Information System (ITIS) on-line database, www.itis.gov, CC0, https://doi.org/10.5066/F7KH0KBK, as its data stood on the date given as "sources.itis" in data/species-list.json, with fish and English names from Wikidata (CC0, https://www.wikidata.org). creel's sites never contact either.

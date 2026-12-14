@@ -39,6 +39,7 @@
 		"lint:css": "wp-scripts lint-style --allow-empty-input",
 		"lint:pkg-json": "wp-scripts lint-pkg-json",
 		"test": "wp-scripts test-unit-js",
-		"check-licenses": "wp-scripts check-licenses --prod --gpl2"
+		"check-licenses": "wp-scripts check-licenses --prod --gpl2",
+		"species-list": "node --disable-warning=ExperimentalWarning bin/species-list/build.mjs"
 	}
 }
