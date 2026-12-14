@@ -26,8 +26,8 @@ final class Ffmpeg {
 	private const DEFAULT_PATH = array( '/usr/local/bin', '/usr/bin', '/bin' );
 
 	/**
-	 * How long a rewrap or a frame may take before ffmpeg is stopped, in seconds. A rewrap only
-	 * copies a clip, so even a 500 MB one takes seconds.
+	 * How long a rewrap or a frame may take before ffmpeg stops itself, in seconds of its CPU time.
+	 * A rewrap only copies a clip, so even a 500 MB one takes seconds.
 	 */
 	private const REWRAP_TIME = 600;
 	private const FRAME_TIME  = 60;
@@ -139,7 +139,8 @@ final class Ffmpeg {
 	}
 
 	/**
-	 * Runs ffmpeg, waiting until it finishes or runs out of time.
+	 * Runs ffmpeg and waits for it to finish. It stops itself once it has used its time, where the
+	 * system lets it (not Windows). Plugin Check forbids proc_open(), so it runs through exec().
 	 *
 	 * @param string[]    $arguments What to tell it, after its quiet options.
 	 * @param int         $seconds   How long it may take.
@@ -149,39 +150,15 @@ final class Ffmpeg {
 	 */
 	private static function run( array $arguments, int $seconds, ?string &$said = null, ?string $ffmpeg = null ): bool {
 		$ffmpeg ??= self::path();
-		if ( null === $ffmpeg || ! function_exists( 'proc_open' ) ) {
+		if ( null === $ffmpeg || ! function_exists( 'exec' ) ) {
 			return false;
 		}
 
-		// What it writes goes to a file, as PHP can't wait on a program's pipes on Windows.
-		$output = tempnam( get_temp_dir(), 'creel-ffmpeg' );
-		if ( false === $output ) {
-			return false;
-		}
-		$command = array( $ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'error', '-y', ...$arguments );
-		// phpcs:disable WordPress.WP.AlternativeFunctions -- A program and its output, outside WordPress's filesystem.
-		$process = @proc_open( $command, array( array( 'pipe', 'r' ), array( 'file', $output, 'a' ), array( 'file', $output, 'a' ) ), $pipes ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- creel runs ffmpeg itself; a server that forbids it has no videos, and one that can't start is a failure.
+		$command = array( $ffmpeg, '-nostdin', '-hide_banner', '-loglevel', 'error', '-timelimit', (string) $seconds, '-y', ...$arguments );
+		$lines   = array();
 		$status  = -1;
-		if ( is_resource( $process ) ) {
-			fclose( $pipes[0] );
-			$until = microtime( true ) + $seconds;
-			while ( true ) {
-				$state = proc_get_status( $process );
-				if ( ! $state['running'] ) {
-					$status = $state['exitcode'];
-					break;
-				}
-				if ( microtime( true ) > $until ) {
-					proc_terminate( $process );
-					break;
-				}
-				usleep( 20000 );
-			}
-			proc_close( $process );
-		}
-		$said = (string) file_get_contents( $output );
-		// phpcs:enable WordPress.WP.AlternativeFunctions
-		wp_delete_file( $output );
+		@exec( implode( ' ', array_map( 'escapeshellarg', $command ) ) . ' 2>&1', $lines, $status ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- creel runs ffmpeg itself; a server that forbids it has no videos, and one that can't start is a failure.
+		$said = implode( "\n", $lines );
 
 		return 0 === $status;
 	}

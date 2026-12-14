@@ -190,9 +190,8 @@ Run these from the repo root after `composer install` and `npm install`.
 - **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`). A new or renamed built entry or block file goes there. A newly bundled package also goes in `webpack.config.js`'s `BUNDLED` list, because minifying drops its licence notice.
 - **Plugin Check's page checks are off in CI.** Its demo catch can't be published. They're due to be run by hand (wp-env, a published catch, `wp plugin check`), which isn't done yet.
 - **Plugin Check fails when WordPress ships a new major version.** Test on it, then bump `Tested up to` in `readme.txt`.
-- **The PHP check is PHPCompatibility 9.3.5,** which knows nothing newer than about PHP 7.4. CI's PHP 8.2 runs catch newer functions.
-  - It takes a `match` arm with several conditions followed by a ternary for a chained ternary, even in parentheses. Use a helper method.
-  - Move to PHPCompatibilityWP 3 once PHPCompatibility 10 is stable.
+- **Plugin Check forbids `proc_open()`,** so `Ffmpeg` uses `exec()` with ffmpeg's `-timelimit` (CPU time; none on Windows).
+- **The PHP check is PHPCompatibility 9.3.5,** which knows nothing newer than about PHP 7.4; CI's PHP 8.2 runs catch newer functions. It takes a multi-condition `match` arm then a ternary for a chained ternary: use a helper. Move to PHPCompatibilityWP 3 once PHPCompatibility 10 is stable.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** passed to Windows programs. Avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.
 - **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.
@@ -203,7 +202,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Upload pieces use a real PUT, not apiFetch,** which turns PUT into POST, and PHP drops a POST body over `post_max_size`. A proxy in front must allow 16 MB bodies.
 - **`exif_read_data()` names `OffsetTimeOriginal` only from PHP 8.5;** before that it's `UndefinedTag:0x9011`. `File_Facts` reads both.
 - **CI's integration jobs have no `build/`,** so wp-admin there shows creel's missing-build notice. A notice test looks for its own notice's ID, never for no notices.
-- **WordPress newer than 7.0 escapes differently from the PC's 7.0.** It gives Settings section headings an `id`, and writes `&` in a notice's link as `&#38;`. Match its markup with patterns that allow attributes, and decode entities first.
+- **WordPress newer than the PC's 7.0 escapes differently:** Settings section headings get an `id`, a notice link's `&` is `&#38;`. Match with patterns that allow attributes; decode entities first.
 - **WordPress's test case quirks:**
   - It unregisters meta keys after each test, so nothing may depend on meta being registered.
   - It gives each test a new `$wp` without creel's query vars, which `Journal_Test_Case::set_up()` adds back.
