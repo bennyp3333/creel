@@ -527,24 +527,6 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Every file WordPress stores for an attachment: the file, any original it was made from, and
-	 * each smaller size.
-	 *
-	 * @param int $attachment_id The attachment.
-	 * @return string[] The files' paths.
-	 */
-	private function stored_files( int $attachment_id ): array {
-		$file     = get_attached_file( $attachment_id );
-		$metadata = wp_get_attachment_metadata( $attachment_id );
-		$files    = array( $file );
-		foreach ( $metadata['sizes'] ?? array() as $size ) {
-			$files[] = dirname( $file ) . '/' . $size['file'];
-		}
-
-		return $files;
-	}
-
-	/**
 	 * Adds a photo to a catch through creel's uploader, as the signed-in user.
 	 *
 	 * @param int    $catch_id The catch.

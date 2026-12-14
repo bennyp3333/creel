@@ -164,13 +164,26 @@ final class Catch_Edit_Screen {
 			</ul>
 			<template class="creel-photo-buttons-template"><?php self::render_photo_buttons( 0, 0 ); ?></template>
 			<?php if ( current_user_can( 'upload_files' ) ) : ?>
+				<?php
+				$takes_heic = Media_Pipeline::converts_heic();
+				// A browser that doesn't know HEIC's type goes by its name.
+				$accept = implode( ',', Uploads::types() ) . ( $takes_heic ? ',.heic,.heif' : '' );
+				?>
 				<div class="creel-photos-drop hide-if-no-js">
 					<p>
 						<?php esc_html_e( 'Drop photos here, or', 'creel' ); ?>
-						<input type="file" id="creel-photos-pick" class="screen-reader-text" accept="image/jpeg,image/png,image/gif,image/webp" multiple>
+						<input type="file" id="creel-photos-pick" class="screen-reader-text" accept="<?php echo esc_attr( $accept ); ?>" multiple>
 						<label class="button" for="creel-photos-pick"><?php esc_html_e( 'Choose photos', 'creel' ); ?></label>
 					</p>
-					<p class="description"><?php esc_html_e( 'JPEG, PNG, GIF or WebP. A photo that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' ); ?></p>
+					<p class="description">
+						<?php
+						if ( $takes_heic ) {
+							esc_html_e( 'JPEG, PNG, GIF, WebP or HEIC. A photo that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' );
+						} else {
+							esc_html_e( 'JPEG, PNG, GIF or WebP. A photo that says when and where it was taken fills in the catch\'s empty date, time and position.', 'creel' );
+						}
+						?>
+					</p>
 				</div>
 				<ul class="creel-photos-uploads" aria-label="<?php esc_attr_e( 'Uploads', 'creel' ); ?>"></ul>
 			<?php endif; ?>

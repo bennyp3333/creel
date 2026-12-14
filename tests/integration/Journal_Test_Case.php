@@ -161,6 +161,96 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Uploads a file to the Media Library through WordPress's media route as the signed-in user,
+	 * as the block editor and other programs do.
+	 *
+	 * @param string $bytes The file.
+	 * @param string $name  Its name.
+	 */
+	protected function upload_to_media_library( string $bytes, string $name ): WP_REST_Response {
+		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
+		$request->set_header( 'Content-Type', wp_check_filetype( $name )['type'] ? wp_check_filetype( $name )['type'] : 'application/octet-stream' );
+		$request->set_header( 'Content-Disposition', 'attachment; filename="' . $name . '"' );
+		$request->set_body( $bytes );
+
+		return rest_do_request( $request );
+	}
+
+	/**
+	 * Every file in the uploads folder.
+	 *
+	 * @return string[] The files' paths.
+	 */
+	protected function files_in_uploads(): array {
+		$basedir = wp_upload_dir()['basedir'];
+		if ( ! is_dir( $basedir ) ) {
+			return array();
+		}
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $basedir, FilesystemIterator::SKIP_DOTS ) );
+
+		return array_values( array_map( static fn( SplFileInfo $file ): string => $file->getPathname(), iterator_to_array( $files ) ) );
+	}
+
+	/**
+	 * Every file WordPress stores for an attachment: the file shown, the original it was made
+	 * from (when WordPress made a scaled or turned copy), and each smaller size.
+	 *
+	 * @param int $attachment_id The attachment.
+	 * @return string[] The files' paths.
+	 */
+	protected function stored_files( int $attachment_id ): array {
+		$file     = get_attached_file( $attachment_id );
+		$metadata = wp_get_attachment_metadata( $attachment_id );
+		$files    = array( $file );
+		if ( ! empty( $metadata['original_image'] ) ) {
+			$files[] = dirname( $file ) . '/' . $metadata['original_image'];
+		}
+		foreach ( $metadata['sizes'] ?? array() as $size ) {
+			$files[] = dirname( $file ) . '/' . $size['file'];
+		}
+		foreach ( $files as $stored ) {
+			$this->assertFileExists( $stored );
+		}
+
+		return array_values( array_unique( $files ) );
+	}
+
+	/**
+	 * Checks that a stored file holds none of a sample's metadata: no EXIF besides its rotation,
+	 * and none of the made-up camera, image ID, XMP, caption, comment or trailer.
+	 *
+	 * @param string $file The file's path.
+	 */
+	protected function assert_no_metadata( string $file ): void {
+		$name = basename( $file );
+		$exif = @exif_read_data( $file, null, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It warns about files without EXIF.
+		if ( is_array( $exif ) ) {
+			$this->assertArrayNotHasKey( 'GPS', $exif, "{$name} should hold no position." );
+			$this->assertArrayNotHasKey( 'EXIF', $exif, "{$name} should hold no time or camera details." );
+			$this->assertSame( array(), array_diff( array_keys( $exif['IFD0'] ?? array() ), array( 'Orientation' ) ), "{$name} should hold no EXIF besides its rotation." );
+		}
+
+		$bytes = (string) file_get_contents( $file );
+		foreach ( array( 'Made-up', 'C0FFEE00' ) as $left_out ) {
+			$this->assertStringNotContainsString( $left_out, $bytes, "{$name} should hold none of the sample's metadata." );
+		}
+	}
+
+	/**
+	 * Runs one of creel's Site Health tests, as Tools › Site Health does.
+	 *
+	 * @param string $test The test's ID.
+	 * @return array<string, mixed> Its result: status, label, description and actions.
+	 */
+	protected function site_health( string $test ): array {
+		require_once ABSPATH . 'wp-admin/includes/class-wp-site-health.php';
+		$found = WP_Site_Health::get_tests()['direct'][ $test ] ?? null;
+		$this->assertIsArray( $found, "creel should add the {$test} Site Health test." );
+
+		return call_user_func( $found['test'] );
+	}
+
+	/**
 	 * A photo as the owner's phone takes it: when, where and which image, with a camera and a
 	 * comment. The position is made up, out at sea.
 	 *

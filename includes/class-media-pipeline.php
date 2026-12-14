@@ -20,6 +20,10 @@ defined( 'ABSPATH' ) || exit;
  * stripped file, so no stored copy holds where it was taken, even for a moment. Images creel
  * can't strip are refused.
  *
+ * A HEIC photo is converted to a JPEG before WordPress looks at it, where the server can (see
+ * Heic_Converter), and creel's facts are read from the HEIC. WordPress then sees only the JPEG,
+ * so it never keeps the HEIC as an original. Elsewhere HEIC photos are refused.
+ *
  * Images already on the site before creel was installed are left alone. So, for now, are files
  * the WordPress Importer downloads into the uploads folder itself (see #77).
  */
@@ -47,6 +51,19 @@ final class Media_Pipeline {
 	private static array $received = array();
 
 	/**
+	 * Facts read from the HEIC photos converted during this request, by the path of the JPEG
+	 * that replaced each, until they're stripped.
+	 *
+	 * @var array<string, File_Facts>
+	 */
+	private static array $converted = array();
+
+	/**
+	 * creel's Site Health test of HEIC photos.
+	 */
+	public const HEIC_SITE_HEALTH_TEST = 'creel_heic_photos';
+
+	/**
 	 * Registers creel's facts on files. Hooked to init.
 	 */
 	public static function register(): void {
@@ -66,9 +83,32 @@ final class Media_Pipeline {
 	}
 
 	/**
+	 * Whether creel converts HEIC photos to JPEG as they're uploaded, rather than refusing them.
+	 */
+	public static function converts_heic(): bool {
+		/**
+		 * Filters whether creel converts HEIC photos to JPEG as they're uploaded. Where it doesn't,
+		 * it refuses them.
+		 *
+		 * @param bool $converts Whether this server's Imagick reads HEIC.
+		 */
+		return (bool) apply_filters( 'creel_converts_heic', Heic_Converter::available() );
+	}
+
+	/**
+	 * Why creel refuses HEIC photos where it doesn't convert them, for the person uploading.
+	 */
+	public static function heic_refusal(): string {
+		return __( 'This photo wasn’t uploaded: creel converts HEIC photos to JPEG to remove where they were taken, and this server can’t. Save it as a JPEG and upload that instead.', 'creel' );
+	}
+
+	/**
 	 * Refuses an upload creel couldn't strip: a kind of image it can't strip yet, or a damaged
 	 * one. Hooked to wp_handle_upload_prefilter and wp_handle_sideload_prefilter, which run before
 	 * WordPress checks the file, so the person uploading is told why.
+	 *
+	 * A HEIC photo is converted to a JPEG here, where creel converts them, so WordPress checks,
+	 * names and stores the JPEG.
 	 *
 	 * @param array<string, mixed> $file The upload, as in $_FILES.
 	 * @return array<string, mixed> The upload, with an error if it's refused.
@@ -78,7 +118,12 @@ final class Media_Pipeline {
 			return $file;
 		}
 
-		$refusal = self::refusal( self::image_in( (string) ( $file['tmp_name'] ?? '' ) ) );
+		$image = self::image_in( (string) ( $file['tmp_name'] ?? '' ) );
+		if ( null !== $image && 'heif' === $image->format() && self::converts_heic() ) {
+			return self::convert_heic( $file );
+		}
+
+		$refusal = self::refusal( $image );
 		if ( '' !== $refusal ) {
 			$file['error'] = $refusal;
 		}
@@ -105,12 +150,16 @@ final class Media_Pipeline {
 			return $move;
 		}
 
+		// A converted HEIC's facts were read before it became a JPEG, which holds none.
+		$key = wp_normalize_path( $path );
 		try {
-			$facts    = $image->facts();
+			$facts    = self::$converted[ $key ] ?? $image->facts();
 			$stripped = $image->stripped();
 		} catch ( Unreadable_Image $unreadable ) {
 			wp_delete_file( $path );
 			return $move;
+		} finally {
+			unset( self::$converted[ $key ] );
 		}
 
 		if ( ! self::write( $path, $stripped ) ) {
@@ -134,12 +183,14 @@ final class Media_Pipeline {
 			return $upload_bits;
 		}
 
-		$image   = Image_File::from_bytes( $upload_bits['bits'] );
-		$refusal = self::refusal( $image );
+		$image = Image_File::from_bytes( $upload_bits['bits'] );
+		// WordPress writes bytes under the name it was given, so a HEIC can't become a JPEG here.
+		$converts_here = null !== $image && 'heif' === $image->format() && self::converts_heic();
+		$refusal       = $converts_here ? '' : self::refusal( $image );
 		if ( '' !== $refusal ) {
 			return $refusal;
 		}
-		if ( null !== $image && $image->stripped() !== $upload_bits['bits'] ) {
+		if ( null !== $image && ( $converts_here || $image->stripped() !== $upload_bits['bits'] ) ) {
 			return __( 'This image wasn’t uploaded: creel removes where a photo was taken before storing it, and can’t for images sent this way. Upload it in the Media Library instead.', 'creel' );
 		}
 
@@ -239,6 +290,45 @@ final class Media_Pipeline {
 	}
 
 	/**
+	 * Adds creel's media tests to Tools › Site Health. Hooked to site_status_tests.
+	 *
+	 * @param array<string, mixed> $tests Site Health's tests.
+	 * @return array<string, mixed>
+	 */
+	public static function add_site_health_tests( array $tests ): array {
+		$tests['direct'][ self::HEIC_SITE_HEALTH_TEST ] = array(
+			'label' => __( 'HEIC photos', 'creel' ),
+			'test'  => array( self::class, 'heic_site_health' ),
+		);
+
+		return $tests;
+	}
+
+	/**
+	 * creel's Site Health test of HEIC photos: whether creel converts them or refuses them.
+	 *
+	 * @return array<string, mixed> The result, as Site Health takes it.
+	 */
+	public static function heic_site_health(): array {
+		$ready = self::converts_heic();
+
+		return array(
+			'test'        => self::HEIC_SITE_HEALTH_TEST,
+			'status'      => $ready ? 'good' : 'recommended',
+			'label'       => $ready ? __( 'HEIC photos: ready', 'creel' ) : __( 'HEIC photos: off', 'creel' ),
+			'badge'       => array(
+				'label' => 'creel',
+				'color' => 'blue',
+			),
+			'description' => '<p>' . ( $ready
+				? esc_html__( 'creel converts HEIC photos, as iPhones take them, to JPEG as they’re uploaded. It keeps only the JPEG, which holds nothing of where the photo was taken.', 'creel' )
+				: esc_html__( 'creel refuses HEIC photos, as iPhones take them, on this site: save them as JPEGs before uploading. It converts them to JPEG by itself where PHP’s Imagick extension reads HEIC.', 'creel' )
+			) . '</p>',
+			'actions'     => '',
+		);
+	}
+
+	/**
 	 * Why creel refuses an image, if it does.
 	 *
 	 * @param Image_File|null $image The image, or null for a file that isn't one.
@@ -249,6 +339,9 @@ final class Media_Pipeline {
 			return '';
 		}
 
+		if ( 'heif' === $image->format() && ! self::converts_heic() ) {
+			return self::heic_refusal();
+		}
 		if ( ! $image->can_strip() ) {
 			return sprintf(
 				/* translators: %s: a kind of image file, such as HEIC or TIFF. */
@@ -260,10 +353,49 @@ final class Media_Pipeline {
 		try {
 			$image->stripped();
 		} catch ( Unreadable_Image $unreadable ) {
-			return __( 'This image wasn’t uploaded: it seems damaged, so creel couldn’t remove where it was taken.', 'creel' );
+			return self::damaged_refusal();
 		}
 
 		return '';
+	}
+
+	/**
+	 * Why creel refuses a damaged image, for the person uploading.
+	 */
+	private static function damaged_refusal(): string {
+		return __( 'This image wasn’t uploaded: it seems damaged, so creel couldn’t remove where it was taken.', 'creel' );
+	}
+
+	/**
+	 * Converts an uploaded HEIC photo to a stripped JPEG in its place, and names it as a JPEG,
+	 * having read creel's facts from the HEIC.
+	 *
+	 * @param array<string, mixed> $file The upload, as in $_FILES.
+	 * @return array<string, mixed> The upload, now a JPEG, or with an error if it's refused.
+	 */
+	private static function convert_heic( array $file ): array {
+		$path = (string) $file['tmp_name'];
+		$heic = self::read( $path );
+		try {
+			$converted = Heic_Converter::convert( $heic );
+			$facts     = File_Facts::read( $heic, $converted['exif'] );
+			$jpeg      = Image_File::from_bytes( $converted['jpeg'] )?->stripped();
+		} catch ( Unreadable_Image $unreadable ) {
+			$jpeg = null;
+		}
+
+		// Imagick fails alike on a damaged HEIC and on one its libheif can't decode.
+		if ( null === $jpeg || ! self::write( $path, $jpeg ) ) {
+			$file['error'] = __( 'This photo wasn’t uploaded: creel couldn’t convert it from HEIC to JPEG. It seems damaged, or this server can’t read it.', 'creel' );
+			return $file;
+		}
+		self::$converted[ wp_normalize_path( $path ) ] = $facts;
+
+		$file['name'] = preg_replace( '/\.[^.]*$/', '', (string) ( $file['name'] ?? 'photo' ) ) . '.jpg';
+		$file['type'] = 'image/jpeg';
+		$file['size'] = strlen( $jpeg );
+
+		return $file;
 	}
 
 	/**

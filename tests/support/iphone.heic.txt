@@ -1,0 +1,32 @@
+iphone.heic is an HDR photo taken on an iPhone 13 Pro (iOS 17.6.1), 1512 x 850 pixels, as Apple
+writes HEIC: a grid of HEVC tiles, an Exif item, XMP, a Display P3 colour profile and an HDR gain
+map. It holds no position.
+
+It is tests/data/hdr-sample.heic from apple-hdr-heic by John Charankattu
+(https://github.com/johncf/apple-hdr-heic), unchanged, under the MIT License below.
+SHA-256: c690fa4ecc6ae71ee9a926de869a95835a5d41e764ccbc200647e2fb9d0800cc
+
+creel's tests never upload it as it is: Sample_Image::iphone_heic() writes a made-up EXIF block,
+with a position out at sea, and a made-up XMP packet over the photo's own.
+
+MIT License
+
+Copyright (c) 2024 John Charankattu
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

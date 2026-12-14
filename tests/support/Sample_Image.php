@@ -12,9 +12,18 @@
  * comments and data after the image's end.
  *
  * GD draws the picture: the left half red and the right half blue, so a test can tell which
- * way up it's shown. Positions are made up, out at sea; the repo never holds a real photo.
+ * way up it's shown. Positions are made up, out at sea; the repo never holds the owner's photos.
+ * The one real photo, an iPhone HEIC under the MIT License with no position, gets the sample's
+ * metadata in place of its own.
  */
 final class Sample_Image {
+
+	/**
+	 * The iPhone HEIC, and where its Exif and XMP items' bytes are in it, as its iloc box says.
+	 */
+	private const IPHONE_HEIC      = __DIR__ . '/iphone.heic';
+	private const IPHONE_HEIC_EXIF = array( 1779, 2586 );
+	private const IPHONE_HEIC_XMP  = array( 4365, 2543 );
 
 	/**
 	 * EXIF value types.
@@ -96,7 +105,7 @@ final class Sample_Image {
 	/**
 	 * Starts a sample.
 	 *
-	 * @param string $format jpeg, png, gif or webp.
+	 * @param string $format jpeg, png, gif, webp or heic.
 	 * @param int    $width  The picture's width as stored, in pixels.
 	 * @param int    $height The picture's height as stored, in pixels.
 	 */
@@ -140,6 +149,16 @@ final class Sample_Image {
 	 */
 	public static function webp( int $width = 40, int $height = 20 ): self {
 		return new self( 'webp', $width, $height );
+	}
+
+	/**
+	 * An iPhone's HEIC photo, 1512 × 850: a real iPhone file (see iphone.heic.txt), with the
+	 * sample's EXIF block, big-endian as iPhones write it, and XMP packet in place of its own. It
+	 * keeps none of the photo's own metadata but its colour profile, and has no colour profile,
+	 * comment, caption, segment or trailer of the sample's.
+	 */
+	public static function iphone_heic(): self {
+		return ( new self( 'heic', 1512, 850 ) )->big_endian();
 	}
 
 	/**
@@ -321,6 +340,7 @@ final class Sample_Image {
 			'png'  => $this->png_bytes(),
 			'gif'  => $this->gif_bytes(),
 			'webp' => $this->webp_bytes(),
+			'heic' => $this->heic_bytes(),
 		};
 	}
 
@@ -667,5 +687,36 @@ final class Sample_Image {
 	 */
 	private static function webp_chunk( string $fourcc, string $data ): string {
 		return $fourcc . pack( 'V', strlen( $data ) ) . $data . ( strlen( $data ) % 2 ? "\0" : '' );
+	}
+
+	/**
+	 * The iPhone HEIC with the sample's EXIF block and XMP packet in place of its own. HEIF keeps
+	 * them as items of their own in the file, so each is written over its item's bytes and padded
+	 * to its length, and the rest of the file stays as the iPhone wrote it.
+	 */
+	private function heic_bytes(): string {
+		$heic = (string) file_get_contents( self::IPHONE_HEIC );
+		// An Exif item starts with the offset to its TIFF structure, past EXIF's JPEG header, as iPhones write it.
+		$heic = self::heic_item( $heic, self::IPHONE_HEIC_EXIF, "\0\0\0\x06Exif\0\0" . $this->exif_block(), "\0" );
+
+		return self::heic_item( $heic, self::IPHONE_HEIC_XMP, $this->xmp, ' ' );
+	}
+
+	/**
+	 * A HEIC with one of its items' bytes written over.
+	 *
+	 * @param string          $heic    The HEIC.
+	 * @param array{int, int} $item    Where the item's bytes are and how many there are.
+	 * @param string          $data    What the item should hold.
+	 * @param string          $padding What fills the rest of the item.
+	 * @throws LengthException If the data doesn't fit the item.
+	 */
+	private static function heic_item( string $heic, array $item, string $data, string $padding ): string {
+		list( $at, $length ) = $item;
+		if ( strlen( $data ) > $length ) {
+			throw new LengthException( 'The sample\'s metadata doesn\'t fit the iPhone HEIC\'s item.' );
+		}
+
+		return substr_replace( $heic, str_pad( $data, $length, $padding ), $at, $length );
 	}
 }

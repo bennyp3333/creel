@@ -108,7 +108,11 @@ jobs:
     env:
       WP_CORE_DIR: /tmp/wordpress
       WP_TESTS_DIR: /tmp/wordpress-tests-lib
+      # Debian's Imagick reads HEIC (ImageMagick 6 on Debian 12, 7 on 13), so the HEIC tests
+      # fail here rather than skip if it can't.
+      CREEL_TESTS_NEED_HEIC: '1'
     steps:
+      # ImageMagick's HEIC coder and libheif, with its HEVC decoder, come with php-imagick.
       - name: Install Debian's PHP, Composer, ffmpeg and Imagick
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -119,7 +123,7 @@ jobs:
             php-cli php-curl php-gd php-imagick php-intl php-mbstring php-mysql php-xml php-zip \
             composer ffmpeg
           php --version
-          php -r 'echo Imagick::getVersion()["versionString"], PHP_EOL;'
+          php -r 'echo Imagick::getVersion()["versionString"], ", reads ", implode(" ", Imagick::queryFormats("HEI*")), PHP_EOL;'
           ffmpeg -hide_banner -version | head -n 1
 
       - uses: actions/checkout@v7

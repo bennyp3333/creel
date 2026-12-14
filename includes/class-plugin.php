@@ -157,6 +157,7 @@ final class Plugin {
 		add_filter( 'pre_move_uploaded_file', array( Media_Pipeline::class, 'strip_upload' ), 0, 3 );
 		add_filter( 'wp_upload_bits', array( Media_Pipeline::class, 'check_bits' ) );
 		add_action( 'add_attachment', array( Media_Pipeline::class, 'record_facts' ) );
+		add_filter( 'site_status_tests', array( Media_Pipeline::class, 'add_site_health_tests' ) );
 
 		// creel's uploader: files sent in pieces onto their catch.
 		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );

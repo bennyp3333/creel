@@ -18,6 +18,8 @@ creel is still being built. This version sets up the plugin and does nothing vis
 
 creel's pages need a block theme, and creel is one journal per site, so it can't be network activated on multisite.
 
+HEIC photos, as iPhones take them, need PHP's Imagick extension with HEIC support: creel converts them to JPEG, or refuses them where the server can't. Tools › Site Health says which.
+
 == Installation ==
 
 1. Download creel.zip from creel's latest release: https://github.com/bennyp3333/creel/releases/latest

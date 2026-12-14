@@ -41,16 +41,27 @@ final class Uploads {
 	public const CLEAN_UP = 'creel_clean_up_uploads';
 
 	/**
-	 * The kinds of file creel's uploader takes: the photos the media pipeline strips.
+	 * The kinds of file creel's uploader takes: the photos the media pipeline strips, and HEIC
+	 * photos where it converts them.
 	 */
-	private const TYPES = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' );
+	private const TYPES      = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' );
+	private const HEIC_TYPES = array( 'image/heic', 'image/heif' );
+
+	/**
+	 * The kinds of file creel's uploader takes on this site.
+	 *
+	 * @return string[] Their types, such as image/jpeg.
+	 */
+	public static function types(): array {
+		return Media_Pipeline::converts_heic() ? array_merge( self::TYPES, self::HEIC_TYPES ) : self::TYPES;
+	}
 
 	/**
 	 * Starts an upload for the signed-in user.
 	 *
 	 * @param string $name     The file's name.
 	 * @param int    $size     Its size in bytes.
-	 * @param string $type     Its type, such as image/jpeg.
+	 * @param string $type     Its type, such as image/jpeg, or '' if the browser doesn't know it.
 	 * @param int    $modified When the file was last changed, as the browser read it, in
 	 *                         milliseconds since 1970, or 0 if it isn't known. A file picked again
 	 *                         resumes only if it's the same.
@@ -58,11 +69,19 @@ final class Uploads {
 	 * @return string|\WP_Error The upload's ID, or why it can't start.
 	 */
 	public static function start( string $name, int $size, string $type, int $modified, int $record ): string|\WP_Error {
-		$kind = wp_check_filetype( $name )['type'];
-		if ( ! in_array( $kind, self::TYPES, true ) || ! in_array( $type, self::TYPES, true ) ) {
+		$kind     = wp_check_filetype( $name )['type'];
+		$heic     = in_array( $kind, self::HEIC_TYPES, true );
+		$converts = Media_Pipeline::converts_heic();
+		if ( $heic && ! $converts ) {
+			return new \WP_Error( 'creel_upload_type', Media_Pipeline::heic_refusal(), array( 'status' => 415 ) );
+		}
+		// A browser on a PC that can't show HEIC may not know a HEIC's type. The media pipeline
+		// goes by what the file holds anyway.
+		$types = self::types();
+		if ( ! in_array( $kind, $types, true ) || ! ( in_array( $type, $types, true ) || ( $heic && '' === $type ) ) ) {
 			return new \WP_Error(
 				'creel_upload_type',
-				__( 'creel adds JPEG, PNG, GIF and WebP photos to catches.', 'creel' ),
+				$converts ? __( 'creel adds JPEG, PNG, GIF, WebP and HEIC photos to catches.', 'creel' ) : __( 'creel adds JPEG, PNG, GIF and WebP photos to catches.', 'creel' ),
 				array( 'status' => 415 )
 			);
 		}

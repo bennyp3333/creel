@@ -52,7 +52,7 @@ creel is an open-source, self-hosted fishing journal built as a WordPress plugin
   - the journal seam: PHP integration tests on `Journal_Test_Case`;
   - unit tests for pure modules: PHP in `tests/unit/`, and JavaScript with Vitest beside the module.
 
-  Samples are made up, with fake GPS only.
+  Samples are made up, with fake GPS only. The one real photo, a freely licensed iPhone HEIC with no position, gets made-up metadata.
 
 ## Structure
 ```text
@@ -96,7 +96,9 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
                          (pure, ADR 0003)
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
-  class-media-pipeline.php  every image upload on the site: refused or stripped before it's moved, its facts kept as attachment meta
+  class-media-pipeline.php  every image upload on the site: refused or stripped before it's moved, its facts kept as attachment meta;
+                         HEIC converted to JPEG first where it can be (converts_heic(), the creel_converts_heic filter), the HEIC Site Health test
+  class-heic-converter.php  HEIC to JPEG through Imagick, with the EXIF block it held
   class-image-file.php, class-file-facts.php, class-unreadable-image.php   format detection and lossless stripping, the facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads
   -- upgrades
@@ -122,7 +124,8 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
 tests/
   unit/                  PHPUnit without WordPress (composer test): Privacy_Rules, Image_File, File_Facts, Built_Files
-  support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP samples with fake EXIF and GPS out at sea
+  support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP samples with fake EXIF and GPS out at sea, and iphone_heic(): iphone.heic
+                         (a real iPhone HEIC, MIT, no position: iphone.heic.txt) with the sample's EXIF and XMP written over its own
   integration/           WordPress's test suite on a real database (composer test:integration), <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
     Journal_Test_Case.php  the base class and its helpers: forms, pages, feeds, sitemaps, REST, uploads, the catch list, notices
@@ -189,7 +192,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Git Bash rewrites leading-slash arguments** passed to Windows programs. Avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.
 - **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.
 - **Local's PHP writes JSON floats with 17 digits** (`12.345678899999999`). Tests look for a shorter prefix of a position.
-- **Imagick isn't installed on the PC,** so the Imagick cases skip there. CI's Debian runs have it.
+- **Imagick isn't installed on the PC,** so the Imagick and HEIC cases skip there. CI's Debian runs have it (HEIC support comes with `php-imagick`), and set `CREEL_TESTS_NEED_HEIC` so the HEIC cases fail rather than skip.
 - **Upload pieces use a real PUT, not apiFetch,** which turns PUT into POST, and PHP drops a POST body over `post_max_size`. A proxy in front must allow 16 MB bodies.
 - **`exif_read_data()` names `OffsetTimeOriginal` only from PHP 8.5;** before that it's `UndefinedTag:0x9011`. `File_Facts` reads both.
 - **CI's integration jobs have no `build/`,** so wp-admin there shows creel's missing-build notice. A notice test looks for its own notice's ID, never for no notices.
@@ -229,4 +232,4 @@ Run these from the repo root after `composer install` and `npm install`.
   - ITIS's `hierarchy` table has no index on TSN.
   - `node:sqlite` needs `--disable-warning=ExperimentalWarning`.
 - **Plugin skills carry a prefix:** `/mattpocock-skills:implement`.
-- **The repo is public.** Test images are made up (`tests/support/Sample_Image.php`), with fake GPS at sea: never commit the owner's photos or a real position. Don't hardcode personal data (locations, gear, species).
+- **The repo is public.** Test images are made up (`tests/support/Sample_Image.php`), with fake GPS at sea, bar one freely licensed iPhone HEIC with no position: never commit the owner's photos or a real position. Don't hardcode personal data (locations, gear, species).

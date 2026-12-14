@@ -18,7 +18,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 	public function test_a_photo_uploaded_to_the_media_library_is_stored_without_its_metadata(): void {
 		$this->sign_in_as( 'editor' );
 
-		$response = $this->upload( $this->phone_photo()->bytes(), 'catch.jpg' );
+		$response = $this->upload_to_media_library( $this->phone_photo()->bytes(), 'catch.jpg' );
 
 		$this->assertSame( 201, $response->get_status(), 'The photo should upload.' );
 		$files = $this->stored_files( $response->get_data()['id'] );
@@ -32,7 +32,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$photo = $this->phone_photo()->bytes();
 
-		$attachment_id = $this->upload( $photo, 'catch.jpg' )->get_data()['id'];
+		$attachment_id = $this->upload_to_media_library( $photo, 'catch.jpg' )->get_data()['id'];
 
 		$facts = Media_Pipeline::facts( $attachment_id );
 		$this->assertNotNull( $facts );
@@ -47,7 +47,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 	public function test_what_creel_keeps_is_not_public(): void {
 		$this->sign_in_as( 'editor' );
 
-		$attachment_id = $this->upload( $this->phone_photo()->bytes(), 'catch.jpg' )->get_data()['id'];
+		$attachment_id = $this->upload_to_media_library( $this->phone_photo()->bytes(), 'catch.jpg' )->get_data()['id'];
 
 		$this->assertNotNull( Media_Pipeline::facts( $attachment_id ) );
 		$media = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/media/{$attachment_id}" ) );
@@ -68,7 +68,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 			->with_xmp( 'Made-up XMP' )
 			->bytes();
 
-		$attachment_id = $this->upload( $png, 'screenshot.png' )->get_data()['id'];
+		$attachment_id = $this->upload_to_media_library( $png, 'screenshot.png' )->get_data()['id'];
 
 		foreach ( $this->stored_files( $attachment_id ) as $file ) {
 			$this->assert_no_metadata( $file );
@@ -92,7 +92,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 			PHP_INT_MIN
 		);
 
-		$this->upload( $this->phone_photo()->bytes(), 'catch.jpg' );
+		$this->upload_to_media_library( $this->phone_photo()->bytes(), 'catch.jpg' );
 
 		$this->assertCount( 1, $first_seen );
 		$exif = @exif_read_data( 'data://image/jpeg;base64,' . base64_encode( $first_seen[0] ), null, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- It warns about files without EXIF; the data: address carries the bytes.
@@ -103,7 +103,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 	public function test_wordpress_records_no_camera_time_or_caption_from_the_photo(): void {
 		$this->sign_in_as( 'editor' );
 
-		$photo = $this->upload( $this->phone_photo()->bytes(), 'catch.jpg' )->get_data();
+		$photo = $this->upload_to_media_library( $this->phone_photo()->bytes(), 'catch.jpg' )->get_data();
 
 		$image_meta = $photo['media_details']['image_meta'];
 		$this->assertSame( '', $image_meta['camera'] );
@@ -114,15 +114,15 @@ final class Image_Upload_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Images creel can't strip yet, by the name it gives their kind in its message.
+	 * Images creel can't strip yet, by the name it gives their kind in its message. (HEIC photos
+	 * are converted to JPEGs where the server can: see Image_Heic_Test.)
 	 *
 	 * @return array<string, array{0: string, 1: string, 2: string}>
 	 */
 	public static function images_creel_cannot_strip(): array {
 		return array(
-			'an iPhone HEIC' => array( "\0\0\0\x18ftypheic\0\0\0\0mif1heic", 'photo.heic', 'HEIC' ),
-			'an AVIF'        => array( "\0\0\0\x1Cftypavif\0\0\0\0avifmif1miaf", 'photo.avif', 'AVIF' ),
-			'a TIFF'         => array( "II*\0\x08\0\0\0", 'photo.tif', 'TIFF' ),
+			'an AVIF' => array( "\0\0\0\x1Cftypavif\0\0\0\0avifmif1miaf", 'photo.avif', 'AVIF' ),
+			'a TIFF'  => array( "II*\0\x08\0\0\0", 'photo.tif', 'TIFF' ),
 		);
 	}
 
@@ -138,7 +138,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 	public function test_an_image_creel_cannot_strip_is_refused_saying_why( string $start, string $name, string $kind ): void {
 		$this->sign_in_as( 'editor' );
 
-		$response = $this->upload( $start . str_repeat( "\0", 256 ), $name );
+		$response = $this->upload_to_media_library( $start . str_repeat( "\0", 256 ), $name );
 
 		$this->assertTrue( $response->is_error() );
 		$this->assertStringContainsString( $kind, $response->as_error()->get_error_message() );
@@ -150,11 +150,11 @@ final class Image_Upload_Test extends Journal_Test_Case {
 	public function test_the_media_librarys_uploader_refuses_an_image_creel_cannot_strip(): void {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		$this->sign_in_as( 'editor' );
-		$tmp_name = wp_tempnam( 'photo.heic' );
-		file_put_contents( $tmp_name, "\0\0\0\x18ftypheic\0\0\0\0mif1heic" . str_repeat( "\0", 256 ) );
+		$tmp_name = wp_tempnam( 'photo.avif' );
+		file_put_contents( $tmp_name, "\0\0\0\x1Cftypavif\0\0\0\0avifmif1miaf" . str_repeat( "\0", 256 ) );
 		$_FILES['async-upload'] = array(
-			'name'     => 'photo.heic',
-			'type'     => 'image/heic',
+			'name'     => 'photo.avif',
+			'type'     => 'image/avif',
 			'tmp_name' => $tmp_name,
 			'error'    => 0,
 			'size'     => filesize( $tmp_name ),
@@ -168,17 +168,17 @@ final class Image_Upload_Test extends Journal_Test_Case {
 		}
 
 		$this->assertWPError( $result );
-		$this->assertStringContainsString( 'HEIC', $result->get_error_message() );
+		$this->assertStringContainsString( 'AVIF', $result->get_error_message() );
 	}
 
 	public function test_an_image_creel_cannot_strip_is_not_stored_by_another_plugins_own_upload(): void {
 		// A plugin handling uploads under its own name, which runs none of WordPress's upload
 		// checks creel refuses images in.
-		$tmp_name = wp_tempnam( 'photo.heic' );
-		file_put_contents( $tmp_name, "\0\0\0\x18ftypheic\0\0\0\0mif1heic" . str_repeat( "\0", 256 ) );
+		$tmp_name = wp_tempnam( 'photo.avif' );
+		file_put_contents( $tmp_name, "\0\0\0\x1Cftypavif\0\0\0\0avifmif1miaf" . str_repeat( "\0", 256 ) );
 		$file = array(
-			'name'     => 'photo.heic',
-			'type'     => 'image/heic',
+			'name'     => 'photo.avif',
+			'type'     => 'image/avif',
 			'tmp_name' => $tmp_name,
 			'error'    => 0,
 			'size'     => filesize( $tmp_name ),
@@ -201,7 +201,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 	public function test_a_damaged_photo_is_refused(): void {
 		$this->sign_in_as( 'editor' );
 
-		$response = $this->upload( substr( $this->phone_photo()->bytes(), 0, 120 ), 'damaged.jpg' );
+		$response = $this->upload_to_media_library( substr( $this->phone_photo()->bytes(), 0, 120 ), 'damaged.jpg' );
 
 		$this->assertTrue( $response->is_error() );
 		$this->assertStringContainsString( 'damaged', $response->as_error()->get_error_message() );
@@ -295,7 +295,7 @@ final class Image_Upload_Test extends Journal_Test_Case {
 		}
 		$this->sign_in_as( 'editor' );
 
-		$attachment_id = $this->upload( $this->phone_photo( 400, 200 )->turned( 6 )->bytes(), 'upright.jpg' )->get_data()['id'];
+		$attachment_id = $this->upload_to_media_library( $this->phone_photo( 400, 200 )->turned( 6 )->bytes(), 'upright.jpg' )->get_data()['id'];
 
 		$files = $this->stored_files( $attachment_id );
 		$this->assertGreaterThanOrEqual( 4, count( $files ), 'WordPress should keep the original and make a scaled or turned copy and two sizes.' );
@@ -364,81 +364,5 @@ final class Image_Upload_Test extends Journal_Test_Case {
 			->with_iptc_caption( 'Made-up caption' )
 			->with_comment( 'Made-up comment' )
 			->with_trailer( 'Made-up trailer' );
-	}
-
-	/**
-	 * Uploads a file to the Media Library through WordPress's media route as the signed-in user,
-	 * as the block editor and other programs do.
-	 *
-	 * @param string $bytes The file.
-	 * @param string $name  Its name.
-	 */
-	private function upload( string $bytes, string $name ): WP_REST_Response {
-		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
-		$request->set_header( 'Content-Type', wp_check_filetype( $name )['type'] ? wp_check_filetype( $name )['type'] : 'application/octet-stream' );
-		$request->set_header( 'Content-Disposition', 'attachment; filename="' . $name . '"' );
-		$request->set_body( $bytes );
-
-		return rest_do_request( $request );
-	}
-
-	/**
-	 * Every file in the uploads folder.
-	 *
-	 * @return string[] The files' paths.
-	 */
-	private function files_in_uploads(): array {
-		$basedir = wp_upload_dir()['basedir'];
-		if ( ! is_dir( $basedir ) ) {
-			return array();
-		}
-		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $basedir, FilesystemIterator::SKIP_DOTS ) );
-
-		return array_values( array_map( static fn( SplFileInfo $file ): string => $file->getPathname(), iterator_to_array( $files ) ) );
-	}
-
-	/**
-	 * Every file WordPress stores for an attachment: the file shown, the original it was made
-	 * from (when WordPress made a scaled or turned copy), and each smaller size.
-	 *
-	 * @param int $attachment_id The attachment.
-	 * @return string[] The files' paths.
-	 */
-	private function stored_files( int $attachment_id ): array {
-		$file     = get_attached_file( $attachment_id );
-		$metadata = wp_get_attachment_metadata( $attachment_id );
-		$files    = array( $file );
-		if ( ! empty( $metadata['original_image'] ) ) {
-			$files[] = dirname( $file ) . '/' . $metadata['original_image'];
-		}
-		foreach ( $metadata['sizes'] ?? array() as $size ) {
-			$files[] = dirname( $file ) . '/' . $size['file'];
-		}
-		foreach ( $files as $stored ) {
-			$this->assertFileExists( $stored );
-		}
-
-		return array_values( array_unique( $files ) );
-	}
-
-	/**
-	 * Checks that a stored file holds none of the sample's metadata: no EXIF besides its
-	 * rotation, and none of the made-up camera, image ID, XMP, caption, comment or trailer.
-	 *
-	 * @param string $file The file's path.
-	 */
-	private function assert_no_metadata( string $file ): void {
-		$name = basename( $file );
-		$exif = @exif_read_data( $file, null, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It warns about files without EXIF.
-		if ( is_array( $exif ) ) {
-			$this->assertArrayNotHasKey( 'GPS', $exif, "{$name} should hold no position." );
-			$this->assertArrayNotHasKey( 'EXIF', $exif, "{$name} should hold no time or camera details." );
-			$this->assertSame( array(), array_diff( array_keys( $exif['IFD0'] ?? array() ), array( 'Orientation' ) ), "{$name} should hold no EXIF besides its rotation." );
-		}
-
-		$bytes = (string) file_get_contents( $file );
-		foreach ( array( 'Made-up', 'C0FFEE00' ) as $left_out ) {
-			$this->assertStringNotContainsString( $left_out, $bytes, "{$name} should hold none of the sample's metadata." );
-		}
 	}
 }

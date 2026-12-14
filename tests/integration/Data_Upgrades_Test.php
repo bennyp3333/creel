@@ -103,7 +103,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 		$notices = $this->admin_notices();
 		$this->assertStringContainsString( $failure, $this->text( $notices ) );
 		$this->assertStringContainsString( $failure, $this->text( $this->heartbeat()['notice'] ) );
-		$health = $this->site_health();
+		$health = $this->site_health( Upgrade_Notices::SITE_HEALTH_TEST );
 		$this->assertSame( 'critical', $health['status'] );
 		$this->assertStringContainsString( "It stopped at the catch “Made-up Walleye” (ID {$failing}): Made-up problem with this catch", $this->text( $health['description'] ) );
 		$this->assertStringContainsString( 'Try again', $health['actions'] );
@@ -116,7 +116,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 		$this->assertSame( array( "first:{$first}", "first:{$failing}", "first:{$last}", "later:{$first}", "later:{$failing}", "later:{$last}" ), Test_Upgrade_Step::$log, 'The steps should run in order.' );
 		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
 		$this->assertStringNotContainsString( self::UPGRADE_NOTICE, $this->admin_notices(), 'The upgrade notice should go once the upgrade is done.' );
-		$this->assertSame( 'good', $this->site_health()['status'] );
+		$this->assertSame( 'good', $this->site_health( Upgrade_Notices::SITE_HEALTH_TEST )['status'] );
 	}
 
 	public function test_a_background_job_left_over_once_the_upgrade_has_finished_holds_nothing_up(): void {
@@ -129,7 +129,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 
 		$this->run_background_jobs();
 
-		$this->assertSame( 'good', $this->site_health()['status'] );
+		$this->assertSame( 'good', $this->site_health( Upgrade_Notices::SITE_HEALTH_TEST )['status'] );
 		$next = new Test_Upgrade_Step( 'next' );
 		$this->update_creel_with( $next );
 		$this->start_a_request();
@@ -190,7 +190,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $this->request_page( get_permalink( $published ) )['status'] );
 		$warning = "This journal's data was updated by a newer creel (0.6.0). This version ({$this->this_release()}) may show some things wrongly, and changes you make now may be lost when you update again. Install 0.6.0 or later, or restore a backup from before the update.";
 		$this->assertStringContainsString( $warning, $this->text( $this->admin_notices() ) );
-		$health = $this->site_health();
+		$health = $this->site_health( Upgrade_Notices::SITE_HEALTH_TEST );
 		$this->assertSame( 'critical', $health['status'] );
 		$this->assertStringContainsString( $warning, $this->text( $health['description'] ) );
 	}
@@ -202,7 +202,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 
 		$this->start_a_request();
 
-		$health = $this->site_health();
+		$health = $this->site_health( Upgrade_Notices::SITE_HEALTH_TEST );
 		$this->assertSame( 'recommended', $health['status'] );
 		$this->assertStringContainsString( 'creel is updating your journal: 50 of 60 catches.', $this->text( $health['description'] ) );
 	}
@@ -264,19 +264,6 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 	 */
 	private function text( string $html ): string {
 		return html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES );
-	}
-
-	/**
-	 * Runs creel's Site Health test, as Tools › Site Health does.
-	 *
-	 * @return array<string, mixed> Its result: status, label, description and actions.
-	 */
-	private function site_health(): array {
-		require_once ABSPATH . 'wp-admin/includes/class-wp-site-health.php';
-		$test = WP_Site_Health::get_tests()['direct']['creel_journal_data'] ?? null;
-		$this->assertIsArray( $test, 'creel should add a Site Health test.' );
-
-		return call_user_func( $test['test'] );
 	}
 
 	/**
