@@ -368,7 +368,7 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #41, privacy levels, positions, Settings › creel › Privacy and the catch page's Map block, with Ctrl + scroll and two-finger map gestures added after the owner tried it (pushed, CI green, closed).
 - Done (2026-12-13): #42, the REST lockdown and the leak check (pushed, CI green on every set-up including WordPress nightly, closed). Follow-up: #78.
 - Done (2026-12-13): #43, catch photos with creel's uploader (pushed, CI green on every set-up after a fix for PHP 8.2 and the newest PHP, closed). Sessions as an upload target aren't built; a comment on #48 lists what to add.
-- Done (2026-12-13): #44, data upgrades (committed to `main`). The CI upgrade run skips until there's a release; `bin/check-upgrade.sh` passed end to end on the PC (Local's MariaDB, WP-CLI, a made-up step to data version 2 in the new zip).
+- Done (2026-12-13): #44, data upgrades (pushed, CI green on every set-up after a fix for CI's missing build/, closed). The CI upgrade run skips until there's a release; `bin/check-upgrade.sh` passed end to end on the PC (Local's MariaDB, WP-CLI, a made-up step to data version 2 in the new zip).
 - Next: `/implement 45`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
