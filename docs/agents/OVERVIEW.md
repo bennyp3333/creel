@@ -396,8 +396,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #42, the REST lockdown and the leak check (pushed, CI green on every set-up including WordPress nightly, closed). Follow-up: #78.
 - Done (2026-12-13): #43, catch photos with creel's uploader (pushed, CI green on every set-up after a fix for PHP 8.2 and the newest PHP, closed). Sessions as an upload target aren't built; a comment on #48 lists what to add.
 - Done (2026-12-13): #44, data upgrades (pushed, CI green on every set-up after a fix for CI's missing build/, closed). The CI upgrade run skips until there's a release; `bin/check-upgrade.sh` passed end to end on the PC (Local's MariaDB, WP-CLI, a made-up step to data version 2 in the new zip).
-- Done (2026-12-13): #45, locations (committed to `main`, not pushed yet).
-- Next: push #45 and close it once CI is green, then `/implement 46`, one ticket per session, clearing between tickets.
+- Done (2026-12-13): #45, locations (pushed, CI green on every set-up, closed).
+- Next: `/implement 46`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access), including its `wp-i18n` and `wp-api-fetch` scripts (`@wordpress/i18n` and `@wordpress/api-fetch` 8.3.0 in package.json, never bundled). Leaflet 1.9.4 and ExifReader 4.58.0 (MPL-2.0, composed for JPEG, PNG and WebP and ten EXIF tags), both bundled into build/ with their licences in build/licenses/, with OpenStreetMap's tiles loaded by readers' browsers (readme.txt's "External services").
