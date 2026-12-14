@@ -482,8 +482,8 @@ The work runs on the mattpocock-skills pipeline described in [`next-steps.md`](.
 - Done (2026-12-13): #45, locations (pushed, CI green on every set-up, closed).
 - Done (2026-12-13): #46, species list build (pushed, CI green on every set-up, closed).
 - Done (2026-12-13): #47, species picker (pushed, CI green on every set-up, closed).
-- Done (2026-12-14): #48, fishing sessions (committed to `main`, not pushed yet). Asked of the owner: a Hidden catch and its session are kept apart, grouping makes a draft, "Add to session" offers sessions within a day of the listed catches, and grouping goes back to the list with a notice.
-- Next: push #48 and watch CI, then `/implement 49`, one ticket per session, clearing between tickets.
+- Done (2026-12-14): #48, fishing sessions (pushed, CI green on every set-up after a fix for how newer WordPress escapes a notice's link, closed). Asked of the owner: a Hidden catch and its session are kept apart, grouping makes a draft, "Add to session" offers sessions within a day of the listed catches, and grouping goes back to the list with a notice.
+- Next: `/implement 49`, then one ticket per session, clearing between tickets.
 
 ## Dependencies
 - Runtime: WordPress core (CMS, auth, media, REST, database access), including its `wp-i18n` and `wp-api-fetch` scripts (`@wordpress/i18n` and `@wordpress/api-fetch` 8.3.0 in package.json, never bundled). Leaflet 1.9.4 and ExifReader 4.58.0 (MPL-2.0, composed for JPEG, PNG and WebP and ten EXIF tags), both bundled into build/ with their licences in build/licenses/, with OpenStreetMap's tiles loaded by readers' browsers (readme.txt's "External services").
