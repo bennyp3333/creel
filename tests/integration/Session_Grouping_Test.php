@@ -169,7 +169,8 @@ final class Session_Grouping_Test extends Journal_Test_Case {
 		$this->assertStringStartsWith( admin_url( 'edit.php?post_type=creel_catch' ), $back_to );
 		$notices = $this->catch_list_notices( $back_to );
 		$this->assertStringContainsString( '2 catches grouped into a new draft session', $notices );
-		$this->assertStringContainsString( "post.php?post={$session_id}&amp;action=edit\">Edit the session</a>", $notices );
+		// As a browser reads it: WordPress newer than 7.0 writes the link's & as &#38;, 7.0 as &amp;.
+		$this->assertStringContainsString( "post.php?post={$session_id}&action=edit\">Edit the session</a>", html_entity_decode( $notices, ENT_QUOTES | ENT_HTML5 ) );
 		$this->assertStringContainsString( '11 Dec 2026', $this->catch_list(), 'The list shows each catch\'s session.' );
 	}
 
