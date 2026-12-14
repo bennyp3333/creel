@@ -97,7 +97,19 @@ final class Ffmpeg {
 		return self::run(
 			array( '-i', $from, '-map', '0:V:0', '-map', '0:a:0?', '-c', 'copy', '-map_metadata', '-1', '-map_chapters', '-1', '-fflags', '+bitexact', '-movflags', '+faststart', '-f', 'mp4', $to ),
 			self::REWRAP_TIME
-		) && is_file( $to ) && filesize( $to ) > 0;
+		) && self::wrote( $to );
+	}
+
+	/**
+	 * Whether ffmpeg wrote a file. PHP may remember the size the file had before ffmpeg ran: the
+	 * empty file left where ffmpeg 5 found no frame to take, say, without failing.
+	 *
+	 * @param string $file The file.
+	 */
+	private static function wrote( string $file ): bool {
+		clearstatcache( true, $file );
+
+		return is_file( $file ) && filesize( $file ) > 0;
 	}
 
 	/**
@@ -112,7 +124,7 @@ final class Ffmpeg {
 		return self::run(
 			array( '-ss', sprintf( '%.3F', max( 0.0, $seconds ) ), '-i', $video, '-frames:v', '1', '-q:v', '2', '-fflags', '+bitexact', '-flags:v', '+bitexact', '-f', 'image2', '-c:v', 'mjpeg', $to ),
 			self::FRAME_TIME
-		) && is_file( $to ) && filesize( $to ) > 0;
+		) && self::wrote( $to );
 	}
 
 	/**
@@ -147,8 +159,10 @@ final class Ffmpeg {
 		if ( $format->is_hdr() ) {
 			$filters[] = self::tone_maps()
 				// zimg needs the picture's colours named, so those the file leaves out are taken as HDR's.
+				// The brightest the picture may be is taken as 1000 nits (10 times normal white): HLG's
+				// peak, and HDR10's as most often mastered. Left to guess, ffmpeg 5 barely maps it.
 				? sprintf(
-					'zscale=tin=%s:pin=%s:min=%s:t=linear:p=%2$s:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv',
+					'zscale=tin=%s:pin=%s:min=%s:t=linear:p=%2$s:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0:peak=10,zscale=t=bt709:m=bt709:r=tv',
 					$format->transfer,
 					'' !== $format->primaries ? $format->primaries : 'bt2020',
 					'' !== $format->matrix ? $format->matrix : 'bt2020nc'
@@ -199,7 +213,7 @@ final class Ffmpeg {
 				$to,
 			),
 			$seconds
-		) && is_file( $to ) && filesize( $to ) > 0;
+		) && self::wrote( $to );
 	}
 
 	/**

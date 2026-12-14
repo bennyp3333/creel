@@ -109,7 +109,8 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 		$this->assertSame( 'bt709', $format->transfer );
 		$this->assertSame( 'yuv420p', $format->pixel_format );
 		// Only labelled normal range, the picture would be as bright as before, and washed out.
-		$this->assertGreaterThan( 10, abs( $hdr_brightness - $this->brightness_of( $video_id ) ), 'Its picture is mapped, not only labelled.' );
+		$brightness = $this->brightness_of( $video_id );
+		$this->assertGreaterThan( 10, abs( $hdr_brightness - $brightness ), sprintf( 'Its picture is mapped, not only labelled: %.1f before, %.1f after.', $hdr_brightness, $brightness ) );
 	}
 
 	public function test_a_clip_browsers_cant_play_is_remade_as_h264_with_aac_sound_at_128_kbits(): void {
