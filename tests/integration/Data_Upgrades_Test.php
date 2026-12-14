@@ -21,6 +21,12 @@ use Creel\Upgrades;
 final class Data_Upgrades_Test extends Journal_Test_Case {
 
 	/**
+	 * The ID of creel's upgrade notice, which upgrade-notice.js swaps by. wp-admin can show other
+	 * notices meanwhile, such as creel's own for a copy without its built files (CI's tests run without them).
+	 */
+	private const UPGRADE_NOTICE = 'id="creel-upgrade-notice"';
+
+	/**
 	 * Starts each test with no step having run.
 	 */
 	public function set_up(): void {
@@ -56,7 +62,9 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 
 		$this->assertCount( 50, $step->upgrades(), 'The first page load should upgrade one batch, and leave the rest to the background.' );
 		$this->assertSame( Upgrades::code_version() - 1, Settings::data_version(), 'The step should stay unfinished.' );
-		$this->assertStringContainsString( 'creel is updating your journal: 50 of 120 catches', $this->admin_notices() );
+		$notices = $this->admin_notices();
+		$this->assertStringContainsString( 'creel is updating your journal: 50 of 120 catches', $notices );
+		$this->assertStringContainsString( self::UPGRADE_NOTICE, $notices, 'The notice should carry the ID upgrade-notice.js swaps it by.' );
 		$this->assertStringContainsString( 'creel is updating your journal: 50 of 120 catches', $this->heartbeat()['notice'] );
 		$this->assertTrue( $this->heartbeat()['underway'] );
 		do_action( 'admin_enqueue_scripts', 'index.php' );
@@ -72,7 +80,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
 		$this->assertStringContainsString( 'creel has finished updating your journal.', $this->heartbeat()['notice'] );
 		$this->assertFalse( $this->heartbeat()['underway'] );
-		$this->assertSame( '', $this->admin_notices() );
+		$this->assertStringNotContainsString( self::UPGRADE_NOTICE, $this->admin_notices(), 'The upgrade notice should go once the upgrade is done.' );
 	}
 
 	public function test_a_failed_step_names_the_catch_holds_later_steps_and_carries_on_from_that_catch_after_try_again(): void {
@@ -107,7 +115,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 		$this->assertSame( array_fill_keys( array( $first, $failing, $last ), 1 ), $later->upgrades() );
 		$this->assertSame( array( "first:{$first}", "first:{$failing}", "first:{$last}", "later:{$first}", "later:{$failing}", "later:{$last}" ), Test_Upgrade_Step::$log, 'The steps should run in order.' );
 		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
-		$this->assertSame( '', $this->admin_notices() );
+		$this->assertStringNotContainsString( self::UPGRADE_NOTICE, $this->admin_notices(), 'The upgrade notice should go once the upgrade is done.' );
 		$this->assertSame( 'good', $this->site_health()['status'] );
 	}
 
@@ -210,7 +218,7 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 		$step->fix();
 
 		$this->sign_in_as( 'author' );
-		$this->assertSame( '', $this->admin_notices(), 'Only creel\'s editors should be told about the upgrade.' );
+		$this->assertStringNotContainsString( self::UPGRADE_NOTICE, $this->admin_notices(), 'Only creel\'s editors should be told about the upgrade.' );
 		$this->assertNull( $this->heartbeat() );
 		try {
 			// The author's own nonce, so only the permission check can refuse them.
