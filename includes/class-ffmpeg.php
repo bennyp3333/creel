@@ -160,9 +160,10 @@ final class Ffmpeg {
 			$filters[] = self::tone_maps()
 				// zimg needs the picture's colours named, so those the file leaves out are taken as HDR's.
 				// The brightest the picture may be is taken as 1000 nits (10 times normal white): HLG's
-				// peak, and HDR10's as most often mastered. Left to guess, ffmpeg 5 barely maps it.
+				// peak, and HDR10's as most often mastered. zimg's curves are worked out exactly
+				// (agamma=0): its quick approximations come out differently on different processors.
 				? sprintf(
-					'zscale=tin=%s:pin=%s:min=%s:t=linear:p=%2$s:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0:peak=10,zscale=t=bt709:m=bt709:r=tv',
+					'zscale=tin=%s:pin=%s:min=%s:t=linear:p=%2$s:npl=100:agamma=0,format=gbrpf32le,zscale=p=bt709:agamma=0,tonemap=tonemap=hable:desat=0:peak=10,zscale=t=bt709:m=bt709:r=tv:agamma=0',
 					$format->transfer,
 					'' !== $format->primaries ? $format->primaries : 'bt2020',
 					'' !== $format->matrix ? $format->matrix : 'bt2020nc'

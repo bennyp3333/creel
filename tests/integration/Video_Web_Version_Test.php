@@ -100,7 +100,8 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'administrator' );
 		$video_id = $this->add_clip( Sample_Video::encoded( hdr: true ) );
 		$this->assertTrue( $this->format_of( $video_id )->is_hdr(), 'The upload is HDR.' );
-		$hdr_brightness = $this->brightness_of( $video_id );
+		$upload = wp_tempnam( 'creel-hdr-upload.mp4' );
+		copy( get_attached_file( $video_id ), $upload );
 
 		$this->run_background_jobs();
 
@@ -108,9 +109,10 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 		$this->assertFalse( $format->is_hdr() );
 		$this->assertSame( 'bt709', $format->transfer );
 		$this->assertSame( 'yuv420p', $format->pixel_format );
-		// Only labelled normal range, the picture would be as bright as before, and washed out.
-		$brightness = $this->brightness_of( $video_id );
-		$this->assertGreaterThan( 10, abs( $hdr_brightness - $brightness ), sprintf( 'Its picture is mapped, not only labelled: %.1f before, %.1f after.', $hdr_brightness, $brightness ) );
+		// Only labelled normal range, the picture would be the upload's, and washed out.
+		$likeness = $this->likeness( $upload, get_attached_file( $video_id ) );
+		wp_delete_file( $upload );
+		$this->assertLessThan( 28, $likeness, "Its picture is mapped, not only labelled: {$likeness} dB alike." );
 	}
 
 	public function test_a_clip_browsers_cant_play_is_remade_as_h264_with_aac_sound_at_128_kbits(): void {
@@ -524,21 +526,24 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * How bright a stored video's first frame is on average, as ffmpeg measures it.
+	 * How alike two videos' pictures are, as ffmpeg measures them: the peak signal-to-noise ratio
+	 * of their brightness. A copy encoded again comes out over 30 dB.
 	 *
-	 * @param int $video_id The video's attachment ID.
-	 * @return float From 0 to 255.
+	 * @param string $video The one video.
+	 * @param string $other The other.
+	 * @return float In decibels.
 	 */
-	private function brightness_of( int $video_id ): float {
+	private function likeness( string $video, string $other ): float {
 		$command = sprintf(
-			'%s -hide_banner -nostats -i %s -vf signalstats,metadata=print:key=lavfi.signalstats.YAVG -frames:v 1 -f null - 2>&1',
+			'%s -hide_banner -nostats -i %s -i %s -lavfi %s -f null - 2>&1',
 			escapeshellarg( (string) Ffmpeg::path() ),
-			escapeshellarg( (string) get_attached_file( $video_id ) )
+			escapeshellarg( $video ),
+			escapeshellarg( $other ),
+			escapeshellarg( '[0:v][1:v]psnr' )
 		);
 		exec( $command, $said ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- ffmpeg, as creel runs it.
-		$this->assertMatchesRegularExpression( '/YAVG=(\d+(\.\d+)?)/', implode( "\n", $said ), 'ffmpeg should measure the frame.' );
-		preg_match( '/YAVG=(\d+(?:\.\d+)?)/', implode( "\n", $said ), $brightness );
+		$this->assertSame( 1, preg_match( '/\bPSNR y:(inf|\d+(?:\.\d+)?)/', implode( "\n", $said ), $likeness ), 'ffmpeg should compare the pictures.' );
 
-		return (float) $brightness[1];
+		return 'inf' === $likeness[1] ? INF : (float) $likeness[1];
 	}
 }
