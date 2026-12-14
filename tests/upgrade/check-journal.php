@@ -117,6 +117,22 @@ foreach ( $journal['catches'] as $name => $made ) {
 		$expect( "The {$name} catch's location", $made['location'], $catch->location ? Locations::plain_name( $catch->location ) : null, $problems );
 	}
 
+	// Gear, which loaders of releases before it didn't give catches: by field, the gear's names in
+	// the journal.
+	if ( isset( $made['gear'] ) ) {
+		foreach ( array_keys( Catches::GEAR_FIELDS ) as $field ) {
+			$gear_given = $made['gear'][ $field ] ?? null;
+			$expect(
+				"The {$name} catch's {$field}",
+				'tackle' === $field
+					? array_map( static fn( string $gear_name ): int => (int) $journal['gear'][ $gear_name ]['id'], (array) $gear_given )
+					: ( $gear_given ? (int) $journal['gear'][ $gear_given ]['id'] : 0 ),
+				$catch->gear->{$field},
+				$problems
+			);
+		}
+	}
+
 	$position = Catches::position( $catch_id );
 	if ( ! $position || ! $made['position'] ) {
 		$expect( "Whether the {$name} catch has a position", (bool) $made['position'], (bool) $position, $problems );
@@ -215,13 +231,20 @@ foreach ( $journal['gear'] ?? array() as $name => $made ) {
 	}
 }
 
-// The pages: the home page, each published catch's page with its species, each session's page
-// with its title, and the Gear page with the current gear.
+// The pages: the home page, each published catch's page with its species and the gear it was made
+// on, each session's page with its title, and the Gear page with the current gear.
 $page_shows = array( home_url( '/' ) => array() );
 foreach ( $journal['catches'] as $made ) {
-	if ( $made['published'] ) {
-		$page_shows[ get_permalink( (int) $made['id'] ) ] = array( $made['fields']['species'] );
+	if ( ! $made['published'] ) {
+		continue;
 	}
+	$shows = array( $made['fields']['species'] );
+	foreach ( $made['gear'] ?? array() as $gear_given ) {
+		foreach ( (array) $gear_given as $gear_name ) {
+			$shows[] = $journal['gear'][ $gear_name ]['name'];
+		}
+	}
+	$page_shows[ get_permalink( (int) $made['id'] ) ] = $shows;
 }
 foreach ( $journal['sessions'] ?? array() as $made ) {
 	$page_shows[ get_permalink( (int) $made['id'] ) ] = array( $made['title'] );

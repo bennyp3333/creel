@@ -399,6 +399,64 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The catch list as wp-admin/edit.php draws it for the signed-in user.
+	 *
+	 * @return string The list's HTML, with its bulk actions.
+	 */
+	protected function catch_list(): string {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		set_current_screen( 'edit-' . Catches::POST_TYPE );
+		// The request wp-admin/edit.php answers, whatever an earlier test left.
+		$server                 = $_SERVER;
+		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?post_type=' . Catches::POST_TYPE;
+		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
+		$_GET                   = array( 'post_type' => Catches::POST_TYPE );
+		$_REQUEST               = $_GET;
+		try {
+			$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => get_current_screen() ) );
+			$table->prepare_items();
+			ob_start();
+			$table->display();
+
+			return (string) ob_get_clean();
+		} finally {
+			$_SERVER  = $server; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Put back as it was.
+			$_GET     = array();
+			$_REQUEST = array();
+		}
+	}
+
+	/**
+	 * Runs one of the catch list's bulk actions on some catches as the signed-in user, as
+	 * wp-admin/edit.php does.
+	 *
+	 * @param string $action    The action picked.
+	 * @param int[]  $catch_ids The catches ticked.
+	 * @return string Where WordPress goes back to afterwards.
+	 */
+	protected function bulk_action( string $action, array $catch_ids ): string {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		set_current_screen( 'edit-' . Catches::POST_TYPE );
+
+		return apply_filters( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, admin_url( 'edit.php?post_type=' . Catches::POST_TYPE ), $action, $catch_ids ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
+	}
+
+	/**
+	 * The notices at the top of the catch list WordPress goes back to.
+	 *
+	 * @param string $url The list's address.
+	 */
+	protected function catch_list_notices( string $url ): string {
+		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $_GET );
+		set_current_screen( 'edit-' . Catches::POST_TYPE );
+		ob_start();
+		do_action( 'admin_notices' );
+		$_GET = array();
+
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * Follows a link to an admin-post.php action as the signed-in user, as wp-admin/admin-post.php does.
 	 *
 	 * @param string $link The link.

@@ -49,6 +49,7 @@ final class Catch_Fields {
 	 * @param \WP_Term|null $location         The catch's location, or null if it has none.
 	 * @param int           $session          The fishing session the catch belongs to, by its ID, or 0
 	 *                                        for none.
+	 * @param Catch_Gear    $gear             The gear the fish was caught with.
 	 */
 	public function __construct(
 		public readonly ?\WP_Term $species,
@@ -68,5 +69,6 @@ final class Catch_Fields {
 		public readonly array $media,
 		public readonly ?\WP_Term $location,
 		public readonly int $session,
+		public readonly Catch_Gear $gear,
 	) {}
 }

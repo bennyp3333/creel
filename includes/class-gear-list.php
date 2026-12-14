@@ -69,27 +69,13 @@ final class Gear_List {
 	 * Whether any item the list shows has a shop link.
 	 */
 	public function has_shop_link(): bool {
-		foreach ( $this->items() as $item ) {
-			if ( $item->shop_links ) {
-				return true;
-			}
-		}
-
-		return false;
+		return Public_Gear::any_has_shop_link( $this->items() );
 	}
 
 	/**
 	 * Whether any item the list shows has an affiliate link, so the list needs its disclosure.
 	 */
 	public function has_affiliate_link(): bool {
-		foreach ( $this->items() as $item ) {
-			foreach ( $item->shop_links as $link ) {
-				if ( $link->affiliate ) {
-					return true;
-				}
-			}
-		}
-
-		return false;
+		return Public_Gear::any_has_affiliate_link( $this->items() );
 	}
 }

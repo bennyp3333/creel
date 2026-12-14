@@ -400,6 +400,53 @@ final class Gear {
 	}
 
 	/**
+	 * The gear item of a kind that goes by a name, as one typed in a catch's gear field finds it:
+	 * names are compared whatever their case and spacing. The gear the angler fishes with now
+	 * (published and not retired) comes first, then any other in the catalog, oldest first.
+	 *
+	 * @param string $name The name.
+	 * @param string $kind One of KINDS.
+	 * @return int The item's ID, or 0 if no item of that kind goes by the name.
+	 */
+	public static function named( string $name, string $kind ): int {
+		$key      = self::name_key( $name );
+		$gear_ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => self::IN_CATALOG,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'meta_query'     => array( self::of_kind_query( $kind ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- A catalog of tens of items.
+			)
+		);
+
+		$found = 0;
+		foreach ( $gear_ids as $gear_id ) {
+			if ( self::name_key( get_post_field( 'post_title', $gear_id, 'raw' ) ) !== $key ) {
+				continue;
+			}
+			if ( 'publish' === get_post_status( $gear_id ) && '1' !== get_post_meta( $gear_id, self::META_KEYS['retired'], true ) ) {
+				return $gear_id;
+			}
+			$found = $found ? $found : $gear_id;
+		}
+
+		return $found;
+	}
+
+	/**
+	 * A name as names are compared: in lower case, with its spacing made single.
+	 *
+	 * @param string $name The name.
+	 */
+	private static function name_key( string $name ): string {
+		return mb_strtolower( (string) preg_replace( '/\s+/u', ' ', trim( $name ) ) );
+	}
+
+	/**
 	 * The shops the angler has linked to, each with whether their last link to it was an
 	 * affiliate link, so a new link to the same shop starts the same way. Names are compared
 	 * whatever their case and spacing, and each is given as the last link spelled it. "Last" is the
@@ -431,7 +478,7 @@ final class Gear {
 		$last = array();
 		foreach ( array_keys( $given ) as $gear_id ) {
 			foreach ( self::stored_links( $gear_id ) as $link ) {
-				$last[ mb_strtolower( (string) preg_replace( '/\s+/u', ' ', trim( $link->shop ) ) ) ] = array(
+				$last[ self::name_key( $link->shop ) ] = array(
 					'shop'      => $link->shop,
 					'affiliate' => $link->affiliate,
 				);
@@ -570,6 +617,38 @@ final class Gear {
 			'main_line' => __( 'Main line', 'creel' ),
 			'leader'    => __( 'Leader', 'creel' ),
 		);
+	}
+
+	/**
+	 * Takes away the right to delete a gear item a catch uses (see Catches::gear_in_use()), so the
+	 * catches keep their history: its row on the Gear screen has no Trash link, and WordPress's
+	 * routes refuse it. Retiring it takes it out of the pick lists and the Gear page instead.
+	 * Hooked to map_meta_cap.
+	 *
+	 * @param string[] $caps    The capabilities the user needs.
+	 * @param string   $cap     The capability asked for.
+	 * @param int      $user_id The user's ID.
+	 * @param mixed[]  $args    The capability's arguments: for delete_post, the post's ID.
+	 * @return string[] The capabilities the user needs.
+	 */
+	public static function refuse_deleting_in_use( array $caps, string $cap, int $user_id, array $args ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The hook passes them in this order.
+		if ( 'delete_post' !== $cap || ! isset( $args[0] ) || self::POST_TYPE !== get_post_type( (int) $args[0] ) ) {
+			return $caps;
+		}
+
+		return Catches::gear_in_use( (int) $args[0] ) ? array( 'do_not_allow' ) : $caps;
+	}
+
+	/**
+	 * Keeps a gear item a catch uses out of the Trash, and from being deleted for good, whatever
+	 * asks, such as WP-CLI or another plugin. Hooked to pre_trash_post and pre_delete_post.
+	 *
+	 * @param mixed    $check What WordPress does: null to go ahead.
+	 * @param \WP_Post $post  The post about to be trashed or deleted.
+	 * @return mixed False to refuse, or what WordPress was going to do.
+	 */
+	public static function refuse_removing_in_use( mixed $check, \WP_Post $post ): mixed {
+		return self::POST_TYPE === $post->post_type && Catches::gear_in_use( $post->ID ) ? false : $check;
 	}
 
 	/**
@@ -815,7 +894,7 @@ final class Gear {
 	 * @param int    $gear_id The ID.
 	 * @param string $kind    One of KINDS.
 	 */
-	private static function is_in_catalog( int $gear_id, string $kind ): bool {
+	public static function is_in_catalog( int $gear_id, string $kind ): bool {
 		return self::POST_TYPE === get_post_type( $gear_id )
 			&& in_array( get_post_status( $gear_id ), self::IN_CATALOG, true )
 			&& self::stored_kind( $gear_id ) === $kind;

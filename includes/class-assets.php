@@ -50,6 +50,12 @@ final class Assets {
 	public const GEAR_EDIT = 'creel-gear-edit';
 
 	/**
+	 * The Gear box on a catch's edit screen: a combo's parts filled in as it's picked, with the bait
+	 * and tackle of its latest catch in the session, and adding and removing terminal tackle.
+	 */
+	public const GEAR_PICKER = 'creel-gear-picker';
+
+	/**
 	 * The wp-admin notice that counts up while creel upgrades the journal's data, through Heartbeat.
 	 */
 	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
@@ -64,6 +70,7 @@ final class Assets {
 		self::LOCATION_PICKER => 'location-picker',
 		self::SPECIES_PICKER  => 'species-picker',
 		self::GEAR_EDIT       => 'gear-edit',
+		self::GEAR_PICKER     => 'gear-picker',
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
 	);
 

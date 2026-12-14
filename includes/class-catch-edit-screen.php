@@ -64,6 +64,12 @@ final class Catch_Edit_Screen {
 	);
 
 	/**
+	 * The Gear box's fields, sent as creel_gear[combo], creel_gear[rod]… and creel_gear[tackle][0],
+	 * creel_gear[tackle][1]…: each a gear item's name, picked or typed.
+	 */
+	private const GEAR_FIELD = 'creel_gear';
+
+	/**
 	 * The sizes of the Details box: form field names by catch field.
 	 */
 	private const SIZE_FIELDS = array(
@@ -127,6 +133,7 @@ final class Catch_Edit_Screen {
 		add_meta_box( 'creel-catch-when', __( 'When', 'creel' ), array( self::class, 'render_when_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-details', __( 'Details', 'creel' ), array( self::class, 'render_details_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-where', __( 'Where', 'creel' ), array( self::class, 'render_where_box' ), Catches::POST_TYPE, 'normal', 'high' );
+		add_meta_box( 'creel-catch-gear', __( 'Gear', 'creel' ), array( self::class, 'render_gear_box' ), Catches::POST_TYPE, 'normal', 'high' );
 		add_meta_box( 'creel-catch-notes', __( 'Notes', 'creel' ), array( self::class, 'render_notes_box' ), Catches::POST_TYPE, 'normal' );
 		add_meta_box( 'creel-catch-private-note', __( 'Private note', 'creel' ), array( self::class, 'render_private_note_box' ), Catches::POST_TYPE, 'normal' );
 	}
@@ -544,9 +551,175 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Loads the Photos & videos box's script and the species picker on a catch's edit screen, and
-	 * the Where box's map and the script that lists locations nearest its pin for those who may see
-	 * exact positions.
+	 * Prints the Gear box: the combo, its rod, reel, main line and leader as copied onto this catch,
+	 * the bait and the terminal tackle. Each field offers the angler's current gear of its kind as
+	 * they type, and takes a new name to add an item of that kind. A new catch opened from its
+	 * fishing session starts with the session's previous catch's gear.
+	 *
+	 * Its script fills in the parts as the combo changes, and, for a combo used earlier in the
+	 * catch's session, the bait and tackle of its latest catch there; without it, saving does the
+	 * same for the fields left as they were (see gear_changes()). The box sends the gear it showed,
+	 * and whether its script ran, so a field emptied stays empty.
+	 *
+	 * @param \WP_Post $post The catch.
+	 */
+	public static function render_gear_box( \WP_Post $post ): void {
+		$fields  = Catches::get( $post->ID );
+		$asked   = self::session_asked_for( $post );
+		$session = $fields->session ? $fields->session : $asked;
+		$gear    = $asked && $fields->gear->is_empty() ? Catches::carried_over_gear( $asked, $post->ID ) : $fields->gear;
+		$parts   = Gear::part_labels();
+		?>
+		<div class="creel-gear" data-combos="<?php echo esc_attr( (string) wp_json_encode( self::combos_described( $gear->combo ) ) ); ?>" data-recalled="<?php echo esc_attr( (string) wp_json_encode( self::recalled_described( $session, $post->ID ) ) ); ?>">
+			<p class="description"><?php esc_html_e( 'Pick your gear as you type, or type a new name to add it to your gear, then add its photo and shop links on the Gear screen. Retired gear isn\'t offered, but stays on the catches that have it.', 'creel' ); ?></p>
+			<?php self::render_gear_field( 'combo', __( 'Combo', 'creel' ), $gear->combo, __( 'Picking a combo fills in its rod, reel, main line and leader, which you can change for this catch. A combo used earlier in the catch\'s fishing session also brings back the bait and tackle of its latest catch there.', 'creel' ) ); ?>
+			<div class="creel-gear-parts">
+				<?php
+				foreach ( $gear->parts() as $part => $gear_id ) {
+					self::render_gear_field( $part, $parts[ $part ], $gear_id );
+				}
+				?>
+			</div>
+			<?php self::render_gear_field( 'bait', __( 'Bait', 'creel' ), $gear->bait ); ?>
+			<fieldset class="creel-gear-tackle">
+				<legend><?php esc_html_e( 'Terminal tackle', 'creel' ); ?></legend>
+				<?php
+				foreach ( $gear->tackle as $index => $gear_id ) {
+					self::render_tackle_row( $index, $gear_id );
+				}
+				self::render_tackle_row( count( $gear->tackle ), 0 );
+				?>
+				<p class="hide-if-no-js"><button type="button" class="button creel-gear-tackle-add"><?php esc_html_e( 'Add terminal tackle', 'creel' ); ?></button></p>
+			</fieldset>
+			<input type="hidden" name="<?php echo esc_attr( self::GEAR_FIELD . '[shown]' ); ?>" value="<?php echo esc_attr( (string) wp_json_encode( $gear->fields() ) ); ?>">
+			<input type="hidden" name="<?php echo esc_attr( self::GEAR_FIELD . '[script]' ); ?>" value="">
+			<?php foreach ( array_unique( Catches::GEAR_FIELDS ) as $kind ) : ?>
+				<datalist id="<?php echo esc_attr( 'creel-gear-' . $kind . '-list' ); ?>">
+					<?php foreach ( Gear::of_kind( $kind ) as $item ) : ?>
+						<option value="<?php echo esc_attr( $item->name ); ?>"></option>
+					<?php endforeach; ?>
+				</datalist>
+			<?php endforeach; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Prints one of the Gear box's fields: a gear item's name, offered from the current gear of the
+	 * field's kind as the angler types.
+	 *
+	 * @param string $field   One of Catches::GEAR_FIELDS, but tackle.
+	 * @param string $label   The field's label.
+	 * @param int    $gear_id The item it holds, or 0 for none.
+	 * @param string $help    What it does, or '' for nothing more.
+	 */
+	private static function render_gear_field( string $field, string $label, int $gear_id, string $help = '' ): void {
+		$id = 'creel-gear-' . str_replace( '_', '-', $field );
+		?>
+		<p>
+			<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></label><br>
+			<input type="text" id="<?php echo esc_attr( $id ); ?>" class="regular-text" name="<?php echo esc_attr( self::GEAR_FIELD . '[' . $field . ']' ); ?>" value="<?php echo esc_attr( self::gear_name( $gear_id ) ); ?>" list="<?php echo esc_attr( 'creel-gear-' . Catches::GEAR_FIELDS[ $field ] . '-list' ); ?>" autocomplete="off"<?php echo '' !== $help ? ' aria-describedby="' . esc_attr( $id . '-help' ) . '"' : ''; ?>>
+			<?php if ( '' !== $help ) : ?>
+				<span id="<?php echo esc_attr( $id . '-help' ); ?>" class="description"><?php echo esc_html( $help ); ?></span>
+			<?php endif; ?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * Prints one terminal tackle item's field, with its Remove button.
+	 *
+	 * @param int $index   Its place in the list, from 0.
+	 * @param int $gear_id The item it holds, or 0 for an empty one to fill in.
+	 */
+	private static function render_tackle_row( int $index, int $gear_id ): void {
+		$id = 'creel-gear-tackle-' . $index;
+		?>
+		<p class="creel-gear-tackle-item">
+			<label for="<?php echo esc_attr( $id ); ?>" class="screen-reader-text">
+				<?php
+				/* translators: %d: a terminal tackle item's place in the list, such as 2. */
+				echo esc_html( sprintf( __( 'Terminal tackle %d', 'creel' ), $index + 1 ) );
+				?>
+			</label>
+			<input type="text" id="<?php echo esc_attr( $id ); ?>" class="regular-text" name="<?php echo esc_attr( self::GEAR_FIELD . '[tackle][' . $index . ']' ); ?>" value="<?php echo esc_attr( self::gear_name( $gear_id ) ); ?>" list="creel-gear-tackle-list" autocomplete="off">
+			<button type="button" class="button-link button-link-delete creel-gear-tackle-remove hide-if-no-js"><?php esc_html_e( 'Remove', 'creel' ); ?></button>
+		</p>
+		<?php
+	}
+
+	/**
+	 * A gear item's name, as the Gear box shows it.
+	 *
+	 * @param int $gear_id The item's ID, or 0 for none.
+	 * @return string Its name, or '' for none.
+	 */
+	private static function gear_name( int $gear_id ): string {
+		return $gear_id ? (string) Gear::get( $gear_id )?->name : '';
+	}
+
+	/**
+	 * A catch's gear by name, as the Gear box's script fills it in.
+	 *
+	 * @param Catch_Gear $gear The gear.
+	 * @return array<string, string|string[]> Names by field, '' for none.
+	 */
+	private static function gear_names( Catch_Gear $gear ): array {
+		return array_map(
+			static fn( int|array $value ): string|array => is_array( $value ) ? array_map( array( self::class, 'gear_name' ), $value ) : self::gear_name( $value ),
+			$gear->fields()
+		);
+	}
+
+	/**
+	 * The combos the Gear box's script fills parts in from: the angler's current combos, and the
+	 * one the catch holds, each with its parts by name.
+	 *
+	 * @param int $shown The combo the box shows, or 0.
+	 * @return array<int, array{name: string, parts: array<string, string>}>
+	 */
+	private static function combos_described( int $shown ): array {
+		$combos = Gear::of_kind( 'combo' );
+		if ( $shown && ! in_array( $shown, array_map( static fn( Gear_Fields $combo ): int => $combo->id, $combos ), true ) ) {
+			$combos[] = Gear::get( $shown );
+		}
+
+		return array_map(
+			static fn( Gear_Fields $combo ): array => array(
+				'name'  => $combo->name,
+				'parts' => array_map( array( self::class, 'gear_name' ), $combo->parts() ),
+			),
+			$combos
+		);
+	}
+
+	/**
+	 * What each combo used in a catch's fishing session comes back with, for the Gear box's script
+	 * (see Catches::recalled_gear()).
+	 *
+	 * @param int $session_id The session the box was drawn for, or 0.
+	 * @param int $catch_id   The catch.
+	 * @return array{session: int, combos: array<int, array{name: string, gear: array<string, string|string[]>}>}
+	 */
+	private static function recalled_described( int $session_id, int $catch_id ): array {
+		$combos = array();
+		foreach ( $session_id ? Catches::recalled_gear_by_combo( $session_id, $catch_id ) : array() as $combo_id => $gear ) {
+			$combos[] = array(
+				'name' => self::gear_name( $combo_id ),
+				'gear' => self::gear_names( $gear ),
+			);
+		}
+
+		return array(
+			'session' => $session_id,
+			'combos'  => $combos,
+		);
+	}
+
+	/**
+	 * Loads the Photos & videos box's script, the species picker and the Gear box's script on a
+	 * catch's edit screen, and the Where box's map and the script that lists locations nearest its
+	 * pin for those who may see exact positions.
 	 * Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The wp-admin screen being loaded, such as post.php.
@@ -561,6 +734,7 @@ final class Catch_Edit_Screen {
 		wp_enqueue_style( Assets::CATCH_PHOTOS );
 		wp_enqueue_script( Assets::SPECIES_PICKER );
 		wp_enqueue_style( Assets::SPECIES_PICKER );
+		wp_enqueue_script( Assets::GEAR_PICKER );
 
 		if ( current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
 			wp_enqueue_script( Assets::CATCH_POSITION );
@@ -698,6 +872,8 @@ final class Catch_Edit_Screen {
 			}
 		}
 
+		$changes += self::gear_changes( $catch_id, $stored, $changes['session'] ?? $stored->session );
+
 		// A field the browser sent malformed keeps its stored value.
 		$changes = array_filter(
 			$changes,
@@ -706,6 +882,135 @@ final class Catch_Edit_Screen {
 		);
 
 		Catches::declare_changes( $catch_id, $changes );
+	}
+
+	/**
+	 * What the Gear box sent means for a catch's gear, field by field against the gear it showed: a
+	 * name left as it was keeps the item shown, retired or not; a name typed over picks the item
+	 * going by it, or adds one (see Catches); an emptied field holds nothing.
+	 *
+	 * Without the box's script, a combo typed over brings what the script would have filled in, for
+	 * the fields left as they were: the parts, bait and tackle of its latest catch in the catch's
+	 * fishing session, or else its parts (Catches copies them); emptied, it empties them. With the
+	 * script, the box is saved as it shows. A new catch in a session whose box was drawn empty and
+	 * is still empty on its first save starts with the session's previous catch's gear.
+	 *
+	 * @param int          $catch_id   The catch's ID.
+	 * @param Catch_Fields $stored     The catch as it was shown.
+	 * @param int          $session_id The fishing session it's saved in, or 0.
+	 * @return array<string, mixed> The gear to declare, or nothing.
+	 */
+	private static function gear_changes( int $catch_id, Catch_Fields $stored, int $session_id ): array {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- declare_form_changes() checked the nonce.
+		if ( ! isset( $_POST[ self::GEAR_FIELD ] ) || ! is_array( $_POST[ self::GEAR_FIELD ] ) ) {
+			return array();
+		}
+		$sent = wp_unslash( $_POST[ self::GEAR_FIELD ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each name is sanitized below, and the gear shown is read as IDs.
+		// The status the screen was drawn with: a new catch's is auto-draft, even once a photo has made it a draft.
+		$is_new = isset( $_POST['original_post_status'] ) && 'auto-draft' === $_POST['original_post_status'];
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		$shown = self::gear_shown( $sent['shown'] ?? null, $stored->gear )->fields();
+		$given = array();
+		foreach ( $shown as $field => $shown_value ) {
+			$given[ $field ] = 'tackle' === $field
+				? self::tackle_given( is_array( $sent['tackle'] ?? null ) ? $sent['tackle'] : array(), $shown_value )
+				: self::item_given( $sent[ $field ] ?? '', $shown_value );
+		}
+
+		if ( $is_new && $session_id && ! array_filter( $shown ) && ! array_filter( $given ) ) {
+			return Catches::carried_over_gear( $session_id, $catch_id )->fields();
+		}
+
+		$changed = array_filter( $given, static fn( int|string|array $value, string $field ): bool => $value !== $shown[ $field ], ARRAY_FILTER_USE_BOTH );
+		if ( isset( $changed['combo'] ) && empty( $sent['script'] ) ) {
+			$recalled = $changed['combo'] && $session_id ? Catches::recalled_gear( $session_id, Gear::named( (string) $changed['combo'], 'combo' ), $catch_id ) : null;
+
+			// The parts it doesn't bring back are copied from the combo; the bait and tackle stay as shown.
+			return $changed + ( $recalled ? $recalled->fields() : array() ) + array_intersect_key( $given, array_flip( array( 'bait', 'tackle' ) ) );
+		}
+
+		// Saved as it shows: what changed, and what the box showed that the catch doesn't hold yet, such
+		// as gear carried over. A combo saved keeps the parts the box showed, rather than its own.
+		$held    = $stored->gear->fields();
+		$changes = $changed + array_filter( $given, static fn( int|string|array $value, string $field ): bool => $value !== $held[ $field ], ARRAY_FILTER_USE_BOTH );
+		if ( isset( $changes['combo'] ) ) {
+			$changes += array_intersect_key( $given, Gear::PARTS );
+		}
+
+		return $changes;
+	}
+
+	/**
+	 * The gear the Gear box showed, as it sent it back: by field, each item's ID.
+	 *
+	 * @param mixed      $sent   What the box sent, as JSON.
+	 * @param Catch_Gear $stored The catch's gear, taken when the box sent nothing it can read.
+	 */
+	private static function gear_shown( mixed $sent, Catch_Gear $stored ): Catch_Gear {
+		$shown = is_string( $sent ) ? json_decode( $sent, true ) : null;
+		if ( ! is_array( $shown ) ) {
+			return $stored;
+		}
+
+		$id = static fn( mixed $value ): int => is_int( $value ) && $value > 0 ? $value : 0;
+
+		return new Catch_Gear(
+			combo: $id( $shown['combo'] ?? 0 ),
+			rod: $id( $shown['rod'] ?? 0 ),
+			reel: $id( $shown['reel'] ?? 0 ),
+			main_line: $id( $shown['main_line'] ?? 0 ),
+			leader: $id( $shown['leader'] ?? 0 ),
+			bait: $id( $shown['bait'] ?? 0 ),
+			tackle: array_values( array_filter( array_map( $id, is_array( $shown['tackle'] ?? null ) ? $shown['tackle'] : array() ) ) ),
+		);
+	}
+
+	/**
+	 * What one of the Gear box's fields holds: the item shown while its name is left as it was, or
+	 * the name typed, or 0 once it's emptied.
+	 *
+	 * @param mixed $sent  What the field sent.
+	 * @param int   $shown The item it showed, or 0.
+	 * @return int|string The item's ID, a name, or 0.
+	 */
+	private static function item_given( mixed $sent, int $shown ): int|string {
+		$typed = self::gear_typed( $sent );
+		if ( '' === $typed ) {
+			return 0;
+		}
+
+		return self::gear_typed( self::gear_name( $shown ) ) === $typed ? $shown : $typed;
+	}
+
+	/**
+	 * What the Gear box's terminal tackle fields hold, in order, the empty ones left out: each the
+	 * item shown under that name, or the name typed.
+	 *
+	 * @param array<mixed> $sent  What the fields sent.
+	 * @param int[]        $shown The items they showed.
+	 * @return array<int|string> Items' IDs and names.
+	 */
+	private static function tackle_given( array $sent, array $shown ): array {
+		$names = array_map( static fn( int $gear_id ): string => self::gear_typed( self::gear_name( $gear_id ) ), $shown );
+
+		return array_map(
+			static function ( string $name ) use ( $names, $shown ): int|string {
+				$index = array_search( $name, $names, true );
+
+				return false === $index ? $name : $shown[ $index ];
+			},
+			array_values( array_filter( array_map( array( self::class, 'gear_typed' ), $sent ), 'strlen' ) )
+		);
+	}
+
+	/**
+	 * A gear name as the Gear box sent it, or as it compares with one sent.
+	 *
+	 * @param mixed $value The value sent.
+	 */
+	private static function gear_typed( mixed $value ): string {
+		return is_string( $value ) ? trim( sanitize_text_field( $value ) ) : '';
 	}
 
 	/**

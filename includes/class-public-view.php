@@ -218,7 +218,52 @@ final class Public_View {
 	}
 
 	/**
-	 * What the public may see of a gear item the angler fishes with now.
+	 * The gear the public sees a catch was made on, as its Gear used block shows it: published gear
+	 * only, retired gear included. A combo shows the parts the catch had, not its parts now, and
+	 * with no combo the public sees, the parts show on their own. Its shop links are for creel's
+	 * gear blocks only, which label them (Gear_Html).
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return Gear_Used|null The gear, or null if the public can't see the catch (see catch()).
+	 */
+	public static function gear_used( int $catch_id ): ?Gear_Used {
+		$gear = self::catch( $catch_id ) ? Catches::get( $catch_id )?->gear : null;
+		if ( ! $gear ) {
+			return null;
+		}
+
+		$parts = array();
+		foreach ( $gear->parts() as $part => $gear_id ) {
+			$item = self::published_gear( $gear_id );
+			if ( $item ) {
+				$parts[ $part ] = $item;
+			}
+		}
+		$combo = self::published_gear( $gear->combo, $parts );
+
+		return new Gear_Used(
+			combo: $combo,
+			parts: $combo ? array() : $parts,
+			bait: self::published_gear( $gear->bait ),
+			tackle: array_values( array_filter( array_map( static fn( int $gear_id ): ?Public_Gear => self::published_gear( $gear_id ), $gear->tackle ) ) ),
+		);
+	}
+
+	/**
+	 * What the public may see of a gear item if it's published, retired or not.
+	 *
+	 * @param int                        $gear_id The item's ID, or 0 for none.
+	 * @param array<string, Public_Gear> $parts   A combo's parts the public sees, by part.
+	 * @return Public_Gear|null The item, or null if there's none or it isn't published.
+	 */
+	private static function published_gear( int $gear_id, array $parts = array() ): ?Public_Gear {
+		$fields = $gear_id && 'publish' === get_post_status( $gear_id ) ? Gear::get( $gear_id ) : null;
+
+		return $fields ? self::public_gear( $fields, $parts ) : null;
+	}
+
+	/**
+	 * What the public may see of a published gear item.
 	 *
 	 * @param Gear_Fields                $fields The item's fields.
 	 * @param array<string, Public_Gear> $parts  A combo's parts the public sees, by part.

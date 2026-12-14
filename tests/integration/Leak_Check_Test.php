@@ -337,7 +337,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'All my catches',
-				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
+				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:creel/gear-used /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
 					// And the locations, as WordPress's blocks list a taxonomy's terms.
 					. '<!-- wp:tag-cloud {"taxonomy":"creel_location"} /-->'
 					. '<!-- wp:categories {"taxonomy":"creel_location"} /-->'
@@ -363,8 +363,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 	/**
 	 * Adds gear to the journal: a combo with a current rod and parts the public doesn't see, a reel
-	 * of its own and a typed bait, each with shop links, one of them an affiliate link; and gear
-	 * that's retired or not published, which shows nowhere. Notes its secrets.
+	 * of its own, a typed bait and terminal tackle, each with shop links, two of them affiliate
+	 * links; and gear that's retired or not published. The Exact catch was made on the combo, the
+	 * bait and the tackle. Retired gear shows only where a catch made on it does, and gear that isn't
+	 * published shows nowhere. Notes its secrets.
 	 */
 	private function seed_gear(): void {
 		$this->gear['Retired'] = $this->seed_gear_item(
@@ -416,6 +418,25 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			)
 		);
 
+		$this->gear['Tackle'] = $this->seed_gear_item(
+			'Brinehook Jig Head',
+			array(
+				'kind'       => 'tackle',
+				'shop_links' => array( $this->shop_link( 'https://amzn.to/3LeakJig', true ) ),
+			)
+		);
+		// The Exact catch, made on the combo, has a copy of its parts, the retired and draft ones too.
+		$this->assertTrue(
+			Catches::update(
+				$this->published['Exact'],
+				array(
+					'combo'  => $this->gear['Combo'],
+					'bait'   => $this->gear['Bait'],
+					'tackle' => array( $this->gear['Tackle'] ),
+				)
+			)
+		);
+
 		// Retired after the combo picked it, and a draft after it did: neither shows in the combo.
 		$this->assertTrue( Gear::update( $this->gear['Retired'], array( 'retired' => true ) ) );
 		wp_update_post(
@@ -434,14 +455,26 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->secrets[ "the {$name} gear's route" ]     = "@/gear/{$this->gear[ $name ]}(?!\\d)@";
 		}
 
-		// Current gear's shop links show on the Gear page only, beside its label and disclosure.
+		// Current gear's shop links show only in gear blocks on pages, beside their labels and
+		// disclosure: the Gear page, and the Gear used of the Exact catch, on its page and in the list.
 		foreach ( array(
-			'the Seaspray Rod\'s shop link'   => 'tackle.example/seaspray-rod',
-			'the Seaspray Combo\'s shop link' => 'tag=creelleak-20',
-			'the Glow Grub\'s shop link'      => 'tackle.example/glow-grub',
+			'the Seaspray Rod\'s shop link'       => 'tackle.example/seaspray-rod',
+			'the Seaspray Combo\'s shop link'     => 'tag=creelleak-20',
+			'the Glow Grub\'s shop link'          => 'tackle.example/glow-grub',
+			'the Brinehook Jig Head\'s shop link' => 'amzn.to/3LeakJig',
 		) as $secret => $address ) {
-			$this->secrets[ $secret ]          = $this->pattern_for( $address );
-			$this->may_hold['the Gear page'][] = $secret;
+			$this->secrets[ $secret ] = $this->pattern_for( $address );
+			foreach ( array( 'the Gear page', 'the Exact catch\'s page', 'the page listing catches' ) as $output ) {
+				$this->may_hold[ $output ][] = $secret;
+			}
+		}
+		// The Exact catch was made on the retired reel, so its Gear used shows the reel with its links.
+		// Feeds and the pages route draw the list's Gear used too, without the links.
+		foreach ( array( 'the Exact catch\'s page', 'the page listing catches' ) as $output ) {
+			array_push( $this->may_hold[ $output ], 'the Retired gear\'s name', 'the Retired gear\'s shop link' );
+		}
+		foreach ( array( 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->list_page}", 'the search feed for Gear used' ) as $output ) {
+			$this->may_hold[ $output ][] = 'the Retired gear\'s name';
 		}
 	}
 
@@ -629,8 +662,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			foreach ( array( 'page', 'embed card', 'embed route', 'photo\'s page' ) as $output ) {
 				$this->may_hold[ "the {$name} catch's {$output}" ][] = "the {$name} catch's photo";
 			}
-			// WordPress's pages route draws the list as well.
-			foreach ( array( 'the page listing catches', 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->list_page}" ) as $output ) {
+			// WordPress's pages route draws the list as well, and so does the search feed for one of its blocks.
+			foreach ( array( 'the page listing catches', 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->list_page}", 'the search feed for Gear used' ) as $output ) {
 				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}
 		}
@@ -675,7 +708,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 		// The Gear page shows current gear and its shop links. Feeds and the pages route draw its list
 		// without the links, so a search for its block finds the list without them.
-		$current_gear                                 = array( 'Seaspray Combo', 'Seaspray Rod', 'Gullcry Reel', 'Glow Grub' );
+		$current_gear                                 = array( 'Seaspray Combo', 'Seaspray Rod', 'Gullcry Reel', 'Glow Grub', 'Brinehook Jig Head' );
 		$outputs['the Gear page']                     = array(
 			'page'  => get_permalink( $this->gear_page ),
 			'shows' => array( ...$current_gear, 'Smooth drag, salt-rated.', '(paid link)', 'tackle.example/glow-grub', 'tag=creelleak-20' ),
@@ -689,6 +722,15 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$outputs['the search feed for the Gear list'] = array(
 			'feed'  => home_url( '/?s=gear-list&feed=rss2' ),
 			'shows' => $current_gear,
+		);
+		// A catch's Gear used shows the gear it was made on, links and all, and the list draws it too.
+		$gear_used = array( 'Seaspray Combo', 'Seaspray Rod', 'Rustbucket Reel', 'Glow Grub', 'Brinehook Jig Head' );
+		array_push( $outputs['the Exact catch\'s page']['shows'], ...$gear_used, ...array( 'amzn.to/3LeakJig', 'old-reel-9931', 'creel-gear-disclosure' ) );
+		array_push( $outputs['the page listing catches']['shows'], ...$gear_used, ...array( 'amzn.to/3LeakJig', 'old-reel-9931' ) );
+		$outputs['the search for Gear used']      = array( 'page' => home_url( '/?s=gear-used' ) );
+		$outputs['the search feed for Gear used'] = array(
+			'feed'  => home_url( '/?s=gear-used&feed=rss2' ),
+			'shows' => array( ...$gear_used, 'Where to buy: see the catch' ),
 		);
 		foreach ( $this->gear as $name => $gear_id ) {
 			$outputs[ "the {$name} gear's address" ]              = array( 'page' => home_url( '/?p=' . $gear_id ) );

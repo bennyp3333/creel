@@ -242,8 +242,8 @@ foreach ( $sessions as $name => $sample ) {
 	);
 }
 
-// Gear: a combo of a rod, a reel and a line, a bait of a type with an affiliate link, and a retired
-// reel, which the Gear page never shows. Activation made the Gear page.
+// Gear: a combo of a rod, a reel and a line, a bait of a type with an affiliate link, terminal
+// tackle, and a retired reel, which the Gear page never shows. Activation made the Gear page.
 $gear      = array(
 	'rod'     => array(
 		'name' => 'Sample Surf Rod',
@@ -286,6 +286,10 @@ $gear      = array(
 			),
 		),
 	),
+	'tackle'  => array(
+		'name' => 'Sample Jig Head',
+		'kind' => 'tackle',
+	),
 	'retired' => array(
 		'name'    => 'Sample Worn-Out Reel',
 		'kind'    => 'reel',
@@ -306,6 +310,26 @@ foreach ( $gear as $name => $sample ) {
 	}
 	$made_gear[ $name ] = array( 'id' => $gear_id ) + $sample;
 }
+
+// The published catch was made on the combo, which copies its parts onto the catch, with the bait
+// and the tackle. The catch's gear is written by field as the gear's names here.
+$caught_on = Catches::update(
+	$made['published']['id'],
+	array(
+		'combo'  => $made_gear['combo']['id'],
+		'bait'   => $made_gear['bait']['id'],
+		'tackle' => array( $made_gear['tackle']['id'] ),
+	)
+);
+if ( is_wp_error( $caught_on ) ) {
+	WP_CLI::error( "Couldn't give the published catch its gear: " . $caught_on->get_error_message() );
+}
+$made['published']['gear'] = array(
+	'combo'  => 'combo',
+	'bait'   => 'bait',
+	'tackle' => array( 'tackle' ),
+) + $gear['combo']['parts'];
+
 if ( ! Starting_Content::gear_page() ) {
 	WP_CLI::error( 'Activation made no Gear page.' );
 }

@@ -58,6 +58,50 @@ final class Catch_Rest {
 				)
 			);
 		}
+
+		foreach ( array_keys( Catches::GEAR_FIELDS ) as $field ) {
+			register_rest_field(
+				Catches::POST_TYPE,
+				$field,
+				array(
+					'get_callback' => static fn( array $item ): int|array => Catches::get( (int) $item['id'] )->gear->{$field},
+					'schema'       => self::gear_schema( $field ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * The schema of one of a catch's gear fields. The route takes gear by its ID only: the data
+	 * layer would take a name as a new item, which a number sent as text must never become.
+	 *
+	 * @param string $field One of Catches::GEAR_FIELDS.
+	 * @return array<string, mixed>
+	 */
+	private static function gear_schema( string $field ): array {
+		$descriptions = array(
+			'combo'     => __( 'The combo the fish was caught with, by its gear ID, or 0 for none. Picking one copies its rod, reel, main line and leader onto the catch, unless they\'re sent with it; 0 takes them away with it.', 'creel' ),
+			'rod'       => __( 'The rod, by its gear ID, or 0 for none.', 'creel' ),
+			'reel'      => __( 'The reel, by its gear ID, or 0 for none.', 'creel' ),
+			'main_line' => __( 'The main line, by its gear ID, or 0 for none.', 'creel' ),
+			'leader'    => __( 'The leader, by its gear ID, or 0 for none.', 'creel' ),
+			'bait'      => __( 'The bait, by its gear ID, or 0 for none.', 'creel' ),
+			'tackle'    => __( 'The terminal tackle, by gear ID, in order.', 'creel' ),
+		);
+
+		return array(
+			'description' => $descriptions[ $field ],
+			'type'        => 'tackle' === $field ? 'array' : 'integer',
+			'context'     => array( 'view', 'edit' ),
+			'arg_options' => array(
+				// The type first, then the kind of gear, once the value is a number.
+				'validate_callback' => static function ( mixed $value, \WP_REST_Request $request, string $param ) use ( $field ): true|\WP_Error {
+					$valid = rest_validate_request_arg( $value, $request, $param );
+
+					return is_wp_error( $valid ) ? $valid : Catches::validate( array( $field => rest_sanitize_request_arg( $value, $request, $param ) ) );
+				},
+			),
+		) + ( 'tackle' === $field ? array( 'items' => array( 'type' => 'integer' ) ) : array() );
 	}
 
 	/**
@@ -183,7 +227,7 @@ final class Catch_Rest {
 		$catch_id = (int) ( $prepared_post->ID ?? 0 );
 		$changes  = array();
 
-		foreach ( array_keys( self::fields() ) as $field ) {
+		foreach ( array( ...array_keys( self::fields() ), ...array_keys( Catches::GEAR_FIELDS ) ) as $field ) {
 			if ( $request->has_param( $field ) ) {
 				$changes[ $field ] = $request[ $field ];
 			}

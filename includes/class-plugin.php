@@ -78,6 +78,10 @@ final class Plugin {
 		add_filter( 'wp_insert_post_data', array( Gear::class, 'derive_post_fields' ), 10, 2 );
 		add_action( 'save_post_' . Gear::POST_TYPE, array( Gear::class, 'write_declared_changes' ) );
 		add_filter( 'request', array( Gear::class, 'refuse_front_end_addresses' ) );
+		// Gear a catch uses is never deleted, so catches keep their history.
+		add_filter( 'map_meta_cap', array( Gear::class, 'refuse_deleting_in_use' ), 10, 4 );
+		add_filter( 'pre_trash_post', array( Gear::class, 'refuse_removing_in_use' ), 10, 2 );
+		add_filter( 'pre_delete_post', array( Gear::class, 'refuse_removing_in_use' ), 10, 2 );
 
 		// The gear edit screen.
 		add_action( 'add_meta_boxes_' . Gear::POST_TYPE, array( Gear_Edit_Screen::class, 'add_meta_boxes' ) );
@@ -140,6 +144,9 @@ final class Plugin {
 		add_filter( 'bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'add_bulk_actions' ) );
 		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'group_into_session' ), 10, 3 );
 		add_action( 'admin_notices', array( Catch_List_Screen::class, 'render_grouped_notice' ) );
+		add_filter( 'bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'add_gear_bulk_actions' ) );
+		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'set_gear' ), 10, 3 );
+		add_action( 'admin_notices', array( Catch_List_Screen::class, 'render_gear_set_notice' ) );
 		add_filter( 'manage_' . Catches::POST_TYPE . '_posts_columns', array( Catch_List_Screen::class, 'add_session_column' ) );
 		add_action( 'manage_' . Catches::POST_TYPE . '_posts_custom_column', array( Catch_List_Screen::class, 'render_session_column' ), 10, 2 );
 

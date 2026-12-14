@@ -152,6 +152,14 @@ _Avoid_: Paid link (that's only the label readers see), sponsored link
 The sentence telling readers that the angler earns from the affiliate links in a list of gear. It's shown once with each list of gear that has an affiliate link.
 _Avoid_: Disclaimer, tagline
 
+**Carry-over**:
+A new catch in a fishing session starting with the gear of the session's previous catch: its combo with the parts it had, its bait and its tackle, since the angler fishes on with them until they change something. A catch made outside a session starts with no gear.
+_Avoid_: Defaults, last used
+
+**Combo recall**:
+Switching a catch to a combo used earlier in its fishing session, which brings back the parts, bait and tackle of that combo's latest catch before it, since an angler with two or three rigged combos keeps each one's bait on it.
+_Avoid_: Preset, loadout
+
 **Retired gear**:
 Gear the angler no longer uses. It's gone from the pick lists and the public gear page but still shows on the catches made with it.
 _Avoid_: Deleted, archived

@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * wp-admin's list of catches: a "Featured" label after a featured catch's title, a row action
  * that features a catch, or stops featuring it, in one click, the title typed in Quick Edit, each
- * catch's fishing session, and bulk actions that group the catches ticked into a new session or
- * add them to one near their dates.
+ * catch's fishing session, bulk actions that group the catches ticked into a new session or add
+ * them to one near their dates, and bulk actions that set their combo, bait or terminal tackle.
  */
 final class Catch_List_Screen {
 
@@ -33,6 +33,28 @@ final class Catch_List_Screen {
 	 * the session's ID.
 	 */
 	public const ADD_TO = 'creel_add_to_session-';
+
+	/**
+	 * What the bulk actions that set a gear field on the catches ticked start with, before the
+	 * field and the item's ID, as in creel_set_combo-12.
+	 */
+	public const SET_GEAR = 'creel_set_';
+
+	/**
+	 * The gear fields set in bulk. A combo's parts come with it.
+	 */
+	private const BULK_GEAR_FIELDS = array( 'combo', 'bait', 'tackle' );
+
+	/**
+	 * The query arguments that bring the list back after setting gear: the item, its field, how
+	 * many catches, and whether nothing was set.
+	 */
+	private const GEAR_SET = array(
+		'gear'   => 'creel_gear_set',
+		'field'  => 'creel_gear_set_field',
+		'count'  => 'creel_gear_set_count',
+		'failed' => 'creel_gear_not_set',
+	);
 
 	/**
 	 * The query arguments that bring the list back after grouping: the session, how many catches,
@@ -206,12 +228,7 @@ final class Catch_List_Screen {
 			wp_die( esc_html__( 'You can\'t group catches into fishing sessions.', 'creel' ), 403 );
 		}
 
-		$catch_ids = array_values(
-			array_filter(
-				array_map( 'intval', $post_ids ),
-				static fn( int $post_id ): bool => Catches::POST_TYPE === get_post_type( $post_id ) && 'trash' !== get_post_status( $post_id ) && current_user_can( 'edit_post', $post_id )
-			)
-		);
+		$catch_ids = self::catches_ticked( $post_ids );
 		$back_to   = remove_query_arg( array_values( self::GROUPED ), $back_to );
 		$grouped   = $adding_to ? Sessions::add_catches( $adding_to, $catch_ids ) : Sessions::group( $catch_ids );
 		if ( is_wp_error( $grouped ) ) {
@@ -225,6 +242,140 @@ final class Catch_List_Screen {
 				self::GROUPED['new']     => $adding_to ? 0 : 1,
 			),
 			$back_to
+		);
+	}
+
+	/**
+	 * The catches ticked that the signed-in user may change: those outside the Trash they may edit.
+	 *
+	 * @param int[] $post_ids The posts ticked.
+	 * @return int[] The catches' IDs.
+	 */
+	private static function catches_ticked( array $post_ids ): array {
+		return array_values(
+			array_filter(
+				array_map( 'intval', $post_ids ),
+				static fn( int $post_id ): bool => Catches::POST_TYPE === get_post_type( $post_id ) && 'trash' !== get_post_status( $post_id ) && current_user_can( 'edit_post', $post_id )
+			)
+		);
+	}
+
+	/**
+	 * Adds the bulk actions that set gear on catches, for those who may edit catches: "Set combo",
+	 * "Set bait" and "Set terminal tackle", each a group of the catalog's items of that kind,
+	 * retired gear left out. Hooked to bulk_actions-edit-creel_catch.
+	 *
+	 * @param array<string, string|array<string, string>> $actions The bulk actions, by value; an
+	 *                                                             array is a group of them.
+	 * @return array<string, string|array<string, string>> The actions.
+	 */
+	public static function add_gear_bulk_actions( array $actions ): array {
+		if ( ! current_user_can( Permissions::EDIT_CATCHES ) ) {
+			return $actions;
+		}
+
+		$groups = array(
+			'combo'  => __( 'Set combo', 'creel' ),
+			'bait'   => __( 'Set bait', 'creel' ),
+			'tackle' => __( 'Set terminal tackle', 'creel' ),
+		);
+		foreach ( self::BULK_GEAR_FIELDS as $field ) {
+			$items = array();
+			foreach ( Gear::of_kind( Catches::GEAR_FIELDS[ $field ] ) as $item ) {
+				$items[ self::SET_GEAR . $field . '-' . $item->id ] = $item->name;
+			}
+			if ( $items ) {
+				$actions[ $groups[ $field ] ] = $items;
+			}
+		}
+
+		return $actions;
+	}
+
+	/**
+	 * Sets a combo, bait or terminal tackle item on the catches ticked, then goes back to the list
+	 * saying so. Only that field changes: a combo brings its parts, and tackle becomes the catches'
+	 * only tackle. wp-admin/edit.php has checked the form's nonce. Hooked to
+	 * handle_bulk_actions-edit-creel_catch.
+	 *
+	 * @param string $back_to  Where the list goes back to.
+	 * @param string $action   The bulk action.
+	 * @param int[]  $post_ids The posts ticked.
+	 * @return string Where the list goes back to.
+	 */
+	public static function set_gear( string $back_to, string $action, array $post_ids ): string {
+		$field = str_starts_with( $action, self::SET_GEAR ) ? strstr( substr( $action, strlen( self::SET_GEAR ) ), '-', true ) : false;
+		if ( ! in_array( $field, self::BULK_GEAR_FIELDS, true ) ) {
+			return $back_to;
+		}
+		if ( ! current_user_can( Permissions::EDIT_CATCHES ) ) {
+			wp_die( esc_html__( 'You can\'t change the gear of catches.', 'creel' ), 403 );
+		}
+
+		$gear_id = absint( substr( $action, strlen( self::SET_GEAR . $field . '-' ) ) );
+		$back_to = remove_query_arg( array_values( self::GEAR_SET ), $back_to );
+		if ( ! Gear::is_in_catalog( $gear_id, Catches::GEAR_FIELDS[ $field ] ) ) {
+			return add_query_arg( self::GEAR_SET['failed'], 1, $back_to );
+		}
+
+		$count = 0;
+		foreach ( self::catches_ticked( $post_ids ) as $catch_id ) {
+			if ( true === Catches::update( $catch_id, array( $field => 'tackle' === $field ? array( $gear_id ) : $gear_id ) ) ) {
+				++$count;
+			}
+		}
+
+		return add_query_arg(
+			array(
+				self::GEAR_SET['gear']  => $gear_id,
+				self::GEAR_SET['field'] => $field,
+				self::GEAR_SET['count'] => $count,
+			),
+			$back_to
+		);
+	}
+
+	/**
+	 * Says what setting gear did, at the top of the catch list. Hooked to admin_notices.
+	 */
+	public static function render_gear_set_notice(): void {
+		$screen = get_current_screen();
+		if ( ! $screen || 'edit-' . Catches::POST_TYPE !== $screen->id ) {
+			return;
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only says what happened.
+		if ( ! empty( $_GET[ self::GEAR_SET['failed'] ] ) ) {
+			wp_admin_notice( esc_html__( 'No gear was set: that item is no longer in your gear.', 'creel' ), array( 'type' => 'error' ) );
+			return;
+		}
+		$item  = isset( $_GET[ self::GEAR_SET['gear'] ] ) ? Gear::get( absint( $_GET[ self::GEAR_SET['gear'] ] ) ) : null;
+		$field = isset( $_GET[ self::GEAR_SET['field'] ] ) ? sanitize_key( $_GET[ self::GEAR_SET['field'] ] ) : '';
+		$count = isset( $_GET[ self::GEAR_SET['count'] ] ) ? absint( $_GET[ self::GEAR_SET['count'] ] ) : 0;
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( ! $item ) {
+			return;
+		}
+
+		$message = match ( $field ) {
+			/* translators: 1: the combo's name, such as Combo 4. 2: how many catches, such as 3. */
+			'combo'  => _n( '%1$s set as the combo of %2$d catch.', '%1$s set as the combo of %2$d catches.', $count, 'creel' ),
+			/* translators: 1: the bait's name, such as Glow Grub. 2: how many catches, such as 3. */
+			'bait'   => _n( '%1$s set as the bait of %2$d catch.', '%1$s set as the bait of %2$d catches.', $count, 'creel' ),
+			/* translators: 1: the tackle item's name, such as Split Shot. 2: how many catches, such as 3. */
+			'tackle' => _n( '%1$s set as the terminal tackle of %2$d catch.', '%1$s set as the terminal tackle of %2$d catches.', $count, 'creel' ),
+			default  => '',
+		};
+		if ( '' === $message ) {
+			return;
+		}
+
+		wp_admin_notice(
+			esc_html( sprintf( $message, $item->name, $count ) ),
+			array(
+				'type'        => 'success',
+				'dismissible' => true,
+			)
 		);
 	}
 

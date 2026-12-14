@@ -94,6 +94,34 @@ final class Catches {
 	private const MEDIA_KEY = '_creel_media';
 
 	/**
+	 * A catch's gear fields, and the kind of gear each is picked from (see Gear::KINDS). The combo's
+	 * parts are copied onto the catch when it's picked, so each catch keeps the parts it was caught
+	 * with however the combo changes later.
+	 */
+	public const GEAR_FIELDS = array(
+		'combo'     => 'combo',
+		'rod'       => 'rod',
+		'reel'      => 'reel',
+		'main_line' => 'line',
+		'leader'    => 'line',
+		'bait'      => 'bait',
+		'tackle'    => 'tackle',
+	);
+
+	/**
+	 * Where a catch keeps its gear: one gear item's ID per field, and one row per tackle item, in order.
+	 */
+	private const GEAR_KEYS = array(
+		'combo'     => '_creel_combo',
+		'rod'       => '_creel_rod',
+		'reel'      => '_creel_reel',
+		'main_line' => '_creel_main_line',
+		'leader'    => '_creel_leader',
+		'bait'      => '_creel_bait',
+		'tackle'    => '_creel_tackle',
+	);
+
+	/**
 	 * Changes declared for saves that WordPress is about to make, by catch ID (0 for a new catch).
 	 *
 	 * @var array<int, array<string, mixed>>
@@ -144,13 +172,14 @@ final class Catches {
 		// REST meta: only this class reads and writes it, and Catch_Rest's fields carry it, the
 		// private note and the position only for editing. WordPress refuses direct writes to these
 		// protected keys (XML-RPC's custom fields, for one), so every change goes through this class.
-		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY, self::MEDIA_KEY ) as $meta_key ) {
+		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY, self::MEDIA_KEY, ...array_values( self::GEAR_KEYS ) ) as $meta_key ) {
 			register_post_meta(
 				self::POST_TYPE,
 				$meta_key,
 				array(
 					'type'         => 'string',
-					'single'       => true,
+					// A catch has many tackle items, one row each.
+					'single'       => self::GEAR_KEYS['tackle'] !== $meta_key,
 					'show_in_rest' => false,
 				)
 			);
@@ -167,8 +196,10 @@ final class Catches {
 	 *                                     or '' to take it from the site's time zone), position (a
 	 *                                     Position, or null for none), privacy_level (one of
 	 *                                     OWN_PRIVACY_LEVELS, or '' for none), session (a fishing
-	 *                                     session's ID, or 0 for none) and the rest of what
-	 *                                     validate() checks.
+	 *                                     session's ID, or 0 for none), the gear (see GEAR_FIELDS:
+	 *                                     each a gear item's ID, a name, found or added as an item of
+	 *                                     that field's kind, or 0 for none; tackle a list of them)
+	 *                                     and the rest of what validate() checks.
 	 * @return int|\WP_Error The new catch's ID, or why it couldn't be added.
 	 */
 	public static function create( array $fields ): int|\WP_Error {
@@ -190,18 +221,113 @@ final class Catches {
 
 	/**
 	 * The fields a new catch starts with, wherever it's made: one made in a fishing session starts
-	 * on the session's date unless it's given its own.
+	 * on the session's date unless it's given its own, and, given no gear, with the gear of the
+	 * session's previous catch (see carried_over_gear()). A stand-alone catch starts with no gear.
 	 *
 	 * @param array<string, mixed> $fields The fields given, as create() takes them, already valid.
 	 * @return array<string, mixed> The fields to make it with.
 	 */
 	public static function starting_fields( array $fields ): array {
-		$session = empty( $fields['session'] ) ? null : Sessions::get( (int) $fields['session'] );
+		$session_id = empty( $fields['session'] ) ? 0 : (int) $fields['session'];
+		$session    = $session_id ? Sessions::get( $session_id ) : null;
 		if ( $session && '' === (string) ( $fields['local_date'] ?? '' ) ) {
 			$fields['local_date'] = $session->local_date;
 		}
+		if ( $session && ! array_intersect_key( $fields, self::GEAR_FIELDS ) ) {
+			$fields += self::carried_over_gear( $session_id )->fields();
+		}
 
 		return $fields;
+	}
+
+	/**
+	 * Whether any catch uses a gear item, in any of its gear fields: catches of every status count,
+	 * trashed ones included, since one may come back with its gear.
+	 *
+	 * @param int $gear_id The item's ID.
+	 */
+	public static function gear_in_use( int $gear_id ): bool {
+		$fields = array( 'relation' => 'OR' );
+		foreach ( self::GEAR_KEYS as $meta_key ) {
+			$fields[] = array(
+				'key'   => $meta_key,
+				'value' => (string) $gear_id,
+			);
+		}
+
+		return (bool) get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array_values( get_post_stati() ),
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'meta_query'     => $fields, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Asked only when gear is about to be deleted.
+			)
+		);
+	}
+
+	/**
+	 * The gear a new catch in a fishing session starts with: its previous catch's, with the parts as
+	 * they were on it, so a part swapped there carries on (see caught_before()).
+	 *
+	 * @param int $session_id The session's ID.
+	 * @param int $catch_id   The catch, or 0 for one not made yet.
+	 * @return Catch_Gear The gear, empty if no catch in the session comes before it.
+	 */
+	public static function carried_over_gear( int $session_id, int $catch_id = 0 ): Catch_Gear {
+		$before = self::caught_before( $session_id, $catch_id );
+
+		return $before ? self::stored_gear( end( $before ) ) : new Catch_Gear();
+	}
+
+	/**
+	 * The catches of a fishing session caught before a catch, in the order they were caught: all of
+	 * them for a catch not in the session yet, such as one being added, which comes last.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @param int $catch_id   The catch, or 0 for one not made yet.
+	 * @return int[] Their IDs.
+	 */
+	private static function caught_before( int $session_id, int $catch_id ): array {
+		$caught = self::in_session( $session_id );
+		$place  = array_search( $catch_id, $caught, true );
+
+		return false === $place ? $caught : array_slice( $caught, 0, $place );
+	}
+
+	/**
+	 * The gear a combo used earlier in a fishing session comes back with when a catch there switches
+	 * to it: that of the combo's latest catch before it in the session, its parts, bait and tackle as
+	 * they were on it, so two or three rigged combos each keep their own gear.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @param int $combo_id   The combo switched to.
+	 * @param int $catch_id   The catch switching, or 0 for one not made yet.
+	 * @return Catch_Gear|null The gear, or null if no catch before it in the session used the combo.
+	 */
+	public static function recalled_gear( int $session_id, int $combo_id, int $catch_id = 0 ): ?Catch_Gear {
+		return self::recalled_gear_by_combo( $session_id, $catch_id )[ $combo_id ] ?? null;
+	}
+
+	/**
+	 * The gear each combo used in a fishing session comes back with (see recalled_gear()).
+	 *
+	 * @param int $session_id The session's ID.
+	 * @param int $catch_id   The catch switching combos, or 0 for one not made yet.
+	 * @return array<int, Catch_Gear> The gear by combo, for each combo a catch before it used.
+	 */
+	public static function recalled_gear_by_combo( int $session_id, int $catch_id = 0 ): array {
+		$by_combo = array();
+		// In the order they were caught, so each combo's latest catch is the one kept.
+		foreach ( self::caught_before( $session_id, $catch_id ) as $other_id ) {
+			$gear = self::stored_gear( $other_id );
+			if ( $gear->combo ) {
+				$by_combo[ $gear->combo ] = $gear;
+			}
+		}
+
+		return $by_combo;
 	}
 
 	/**
@@ -313,6 +439,32 @@ final class Catches {
 			media: self::stored_media( $catch_id ),
 			location: self::stored_location( $catch_id ),
 			session: self::stored_session( $catch_id ),
+			gear: self::stored_gear( $catch_id ),
+		);
+	}
+
+	/**
+	 * A catch's gear as stored. An item counts while it's gear of its field's kind outside the
+	 * Trash, as a combo's parts do (see Gear::get()), so one changed to another kind leaves the catch.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 */
+	private static function stored_gear( int $catch_id ): Catch_Gear {
+		$one    = static function ( string $field ) use ( $catch_id ): int {
+			$gear_id = (int) get_post_meta( $catch_id, self::GEAR_KEYS[ $field ], true );
+
+			return $gear_id && Gear::is_in_catalog( $gear_id, self::GEAR_FIELDS[ $field ] ) ? $gear_id : 0;
+		};
+		$tackle = array_map( 'intval', (array) get_post_meta( $catch_id, self::GEAR_KEYS['tackle'], false ) );
+
+		return new Catch_Gear(
+			combo: $one( 'combo' ),
+			rod: $one( 'rod' ),
+			reel: $one( 'reel' ),
+			main_line: $one( 'main_line' ),
+			leader: $one( 'leader' ),
+			bait: $one( 'bait' ),
+			tackle: array_values( array_filter( $tackle, static fn( int $gear_id ): bool => Gear::is_in_catalog( $gear_id, self::GEAR_FIELDS['tackle'] ) ) ),
 		);
 	}
 
@@ -490,6 +642,8 @@ final class Catches {
 				'media'      => self::is_media_order( $value ) ? '' : __( 'A catch\'s media must be a list of its photos\' attachment IDs, in order.', 'creel' ),
 				'session'    => null === $value || 0 === $value || ( is_int( $value ) && self::is_session( $value ) ) ? '' : __( 'A catch\'s fishing session must be one of the sessions, by its ID, or 0 for none.', 'creel' ),
 				'privacy_level' => '' === $value || in_array( $value, self::OWN_PRIVACY_LEVELS, true ) ? '' : __( 'A catch\'s own privacy level can only make it more private: approximate, location_name or hidden, or empty to go by its location or the site\'s default.', 'creel' ),
+				'combo', 'rod', 'reel', 'main_line', 'leader', 'bait' => self::gear_problem( $field, $value ),
+				'tackle'     => self::is_gear_list( $value ) ? '' : __( 'A catch\'s terminal tackle must be a list of terminal tackle items in your gear, each by its ID or a name to find or add.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default      => sprintf( __( 'Catches have no field called %s.', 'creel' ), $field ),
 			};
@@ -677,6 +831,10 @@ final class Catches {
 			self::write_position( $catch_id, $changes['position'] );
 		}
 
+		if ( array_intersect_key( $changes, self::GEAR_FIELDS ) ) {
+			self::write_gear( $catch_id, $changes );
+		}
+
 		if ( array_key_exists( 'media', $changes ) ) {
 			self::write_media( $catch_id, $changes['media'] );
 		}
@@ -717,6 +875,71 @@ final class Catches {
 		if ( $species && get_current_user_id() ) {
 			Species::note_used( get_current_user_id(), $species );
 		}
+	}
+
+	/**
+	 * Saves the gear a catch is given. A name finds the item of the field's kind that goes by it, or
+	 * adds one (see gear_given()). A combo picked brings its parts, copied onto the catch, and a
+	 * combo taken away takes its parts with it; a part given with the combo wins.
+	 *
+	 * @param int                  $catch_id The catch's ID.
+	 * @param array<string, mixed> $changes  The fields that change, already validated.
+	 */
+	private static function write_gear( int $catch_id, array $changes ): void {
+		$stored = self::stored_gear( $catch_id );
+		$given  = array();
+		foreach ( array_intersect_key( $changes, self::GEAR_FIELDS ) as $field => $value ) {
+			$kind            = self::GEAR_FIELDS[ $field ];
+			$given[ $field ] = 'tackle' === $field
+				? array_values( array_unique( array_filter( array_map( static fn( int|string $item ): int => self::gear_given( $item, $kind ), $value ) ) ) )
+				: self::gear_given( $value, $kind );
+		}
+
+		if ( isset( $given['combo'] ) && $given['combo'] !== $stored->combo ) {
+			$given += $given['combo'] ? Gear::get( $given['combo'] )->parts() : array_fill_keys( array_keys( Gear::PARTS ), 0 );
+		}
+
+		foreach ( $given as $field => $value ) {
+			$meta_key = self::GEAR_KEYS[ $field ];
+			delete_post_meta( $catch_id, $meta_key );
+			foreach ( (array) $value as $gear_id ) {
+				if ( $gear_id ) {
+					add_post_meta( $catch_id, $meta_key, (string) $gear_id );
+				}
+			}
+		}
+	}
+
+	/**
+	 * The gear item a catch's gear field is given, by its ID. A name finds the item of the field's
+	 * kind going by it (see Gear::named()), or else adds one of that kind, whose photo and shop links
+	 * the angler adds later.
+	 *
+	 * @param int|string|null $value An item's ID, a name, or 0, null or '' for none, already validated.
+	 * @param string          $kind  The field's kind of gear.
+	 * @return int The item's ID, or 0 for none (or if it couldn't be added).
+	 */
+	private static function gear_given( int|string|null $value, string $kind ): int {
+		if ( ! is_string( $value ) ) {
+			return (int) $value;
+		}
+		$name = trim( $value );
+		if ( '' === $name ) {
+			return 0;
+		}
+
+		$gear_id = Gear::named( $name, $kind );
+		if ( ! $gear_id ) {
+			$added   = Gear::create(
+				array(
+					'name' => $name,
+					'kind' => $kind,
+				)
+			);
+			$gear_id = is_wp_error( $added ) ? 0 : $added;
+		}
+
+		return $gear_id;
 	}
 
 	/**
@@ -1213,6 +1436,25 @@ final class Catches {
 	}
 
 	/**
+	 * Why a value isn't one a gear field takes, but tackle (see is_gear()).
+	 *
+	 * @param string $field One of GEAR_FIELDS, but tackle.
+	 * @param mixed  $value The value.
+	 * @return string Why, or '' if the field takes it.
+	 */
+	private static function gear_problem( string $field, mixed $value ): string {
+		if ( self::is_gear( $value, self::GEAR_FIELDS[ $field ] ) ) {
+			return '';
+		}
+
+		return sprintf(
+			/* translators: %s: a kind of gear, such as Rod. */
+			__( 'A catch\'s gear must be an item of the field\'s kind (%s) in your gear, by its ID, or a name to find or add, or 0 for none.', 'creel' ),
+			Gear::kind_labels()[ self::GEAR_FIELDS[ $field ] ]
+		);
+	}
+
+	/**
 	 * Whether a value can be a length in centimetres or a weight in kilograms: a number above 0 and up
 	 * to 1000, or '' or null for none.
 	 *
@@ -1260,6 +1502,40 @@ final class Catches {
 		}
 
 		return null === $value || ( is_string( $value ) && '' !== trim( $value ) );
+	}
+
+	/**
+	 * Whether a value can be one of a catch's gear fields: an item of the field's kind in the
+	 * catalog (retired gear included), a name to find or add, or 0, null or '' for none.
+	 *
+	 * @param mixed  $value The value.
+	 * @param string $kind  The field's kind of gear.
+	 */
+	private static function is_gear( mixed $value, string $kind ): bool {
+		if ( is_int( $value ) ) {
+			return 0 === $value || Gear::is_in_catalog( $value, $kind );
+		}
+
+		return null === $value || is_string( $value );
+	}
+
+	/**
+	 * Whether a value can be a catch's terminal tackle: a list of tackle items, each an item in the
+	 * catalog or a name to find or add.
+	 *
+	 * @param mixed $value The value.
+	 */
+	private static function is_gear_list( mixed $value ): bool {
+		if ( ! is_array( $value ) || ! array_is_list( $value ) ) {
+			return false;
+		}
+		foreach ( $value as $item ) {
+			if ( ! ( is_int( $item ) && Gear::is_in_catalog( $item, self::GEAR_FIELDS['tackle'] ) ) && ! ( is_string( $item ) && '' !== trim( $item ) ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**

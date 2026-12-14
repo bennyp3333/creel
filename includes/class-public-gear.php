@@ -40,4 +40,37 @@ final class Public_Gear {
 		public readonly array $shop_links,
 		public readonly array $parts,
 	) {}
+
+	/**
+	 * Whether any of some items has a shop link, of its own rather than its parts'.
+	 *
+	 * @param Public_Gear[] $items The items.
+	 */
+	public static function any_has_shop_link( array $items ): bool {
+		foreach ( $items as $item ) {
+			if ( $item->shop_links ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether any of some items has an affiliate link, of its own rather than its parts', so a gear
+	 * block showing them needs its disclosure.
+	 *
+	 * @param Public_Gear[] $items The items.
+	 */
+	public static function any_has_affiliate_link( array $items ): bool {
+		foreach ( $items as $item ) {
+			foreach ( $item->shop_links as $link ) {
+				if ( $link->affiliate ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
 }

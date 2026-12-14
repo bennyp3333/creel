@@ -27,7 +27,8 @@ final class Gear_Html {
 	 *
 	 * @param Public_Gear $item       The item.
 	 * @param bool        $with_links Whether to print its shop links (see Blocks::may_show_shop_links()).
-	 * @param string      $part       The part it is of a combo, such as Rod, or ''.
+	 * @param string      $part       What it is before its name: the part it is of a combo, such as
+	 *                                Rod, or its place in a catch's gear, such as Bait; or ''.
 	 * @return string The item's HTML, a list item.
 	 */
 	public static function item( Public_Gear $item, bool $with_links, string $part = '' ): string {
@@ -38,7 +39,7 @@ final class Gear_Html {
 
 		$html .= '<p class="creel-gear-name">';
 		if ( '' !== $part ) {
-			/* translators: %s: a part of a combo, such as Rod. */
+			/* translators: %s: a part of a combo, such as Rod, or of a catch's gear, such as Bait. */
 			$html .= '<span class="creel-gear-part">' . esc_html( sprintf( __( '%s:', 'creel' ), $part ) ) . '</span> ';
 		}
 		$html .= esc_html( $item->name ) . '</p>';
