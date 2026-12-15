@@ -117,11 +117,11 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   location-picker.js     the Where box's location field and suggestions
   species-picker.js      the Details box's species picker (species-picker/search.js ranks the list; photo import reuses it)
   catch-photos.js        the Photos & videos box, on creel's uploader (uploader/, tested against a fake server; photo import reuses it);
-                         catch-photos/cover.js picks the cover tile; catch-photos/web-versions.js reads Heartbeat's word on web versions
+                         catch-photos/cover.js picks the cover; catch-photos/web-versions.js reads Heartbeat on web versions
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   photo-import.js        photo import (React); photo-import/: metadata (+ mp4-header), grouping, importer, summary, app,
-                         groups (fixes; catches follow), sessions, timeline, routes, groups-screen
+                         step-bar, groups (fixes; catches follow), sessions, timeline, routes, groups-screen, fill-in*, species-field
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP with fake EXIF and GPS at sea; iphone_heic(): a real iPhone HEIC
@@ -135,7 +135,7 @@ tests/
     Leak_Check_Test.php    the leak check
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, importSamples, groupsSamples, press()), layout.js
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, *Samples, press()), layout.js
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper

@@ -9,7 +9,7 @@
  */
 /* eslint-disable react-hooks/rules-of-hooks -- A Playwright fixture's use() isn't React's. */
 
-import { test, expect } from './fixtures';
+import { test, expect, catchesOn } from './fixtures';
 import { spillingSideways } from './layout';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
@@ -94,18 +94,10 @@ test.describe( 'Photo import: Groups', () => {
 			const next = app.getByRole( 'button', { name: 'Next: fill in 2 catches ›' } );
 			await expect( next ).toBeEnabled( { timeout: 120_000 } );
 			await press( next );
-			await expect( app.getByText( '2 catches are ready to fill in.', { exact: false } ) ).toBeVisible();
+			await expect( app.locator( '[aria-current="step"]' ) ).toHaveText( /Fill in: catch 1 of 2/ );
 
-			const [ morning, afternoon ] = await Promise.all(
-				[ 1, 2 ].map( async ( number ) => {
-					const href = await app.getByRole( 'link', { name: `Catch ${ number }`, exact: true } ).getAttribute( 'href' );
-
-					return requestUtils.rest( {
-						path: `/wp/v2/catches/${ new URL( href, 'https://creel.example' ).searchParams.get( 'post' ) }`,
-						params: { context: 'edit' },
-					} );
-				} ),
-			);
+			const [ morning, afternoon, ...more ] = await catchesOn( requestUtils, groupsSamples.day );
+			expect( more ).toEqual( [] );
 			expect( morning.media ).toHaveLength( 4 );
 			expect( morning.local_date ).toBe( groupsSamples.day );
 			expect( morning.local_time ).toMatch( /^06:00/ );

@@ -4,7 +4,7 @@
  * "✂ Split here" on a gap cuts a catch in two, "Join" on the gap between two catches merges them,
  * and ⋯ on a file moves it to the previous or next catch, splits it off or deletes it. Each day
  * has a session switch, and "Second session starts here" between two catches. Moving on to Fill
- * in makes or adds to the sessions shown.
+ * in, by Next or by a catch's name, makes or adds to the sessions shown.
  *
  * License: GPL-2.0-or-later
  */
@@ -25,15 +25,18 @@ const SHOWN_TYPES = [ 'image/jpeg', 'image/png', 'image/gif', 'image/webp' ];
 /**
  * The Groups step.
  *
- * @param {Object}     props
- * @param {Object}     props.upload   The import.
- * @param {Object}     props.server   Photo import's routes, for the sessions.
- * @param {Object}     props.sessions What Groups keeps of the sessions while the import lasts:
- *                                    existing (those creel has on the upload's days), asked (the
- *                                    days asked about), chosen (the angler's switches by day) and
- *                                    made (the sessions made by moving on, by the session shown).
- * @param {() => void} props.changed  Tells that the sessions changed.
- * @param {() => void} props.onMoveOn Opens Fill in, once the sessions are made.
+ * @param {Object}                      props
+ * @param {Object}                      props.upload     The import.
+ * @param {Object}                      props.server     Photo import's routes, for the sessions.
+ * @param {Object}                      props.sessions   What Groups keeps of the sessions while the import lasts:
+ *                                                       existing (those creel has on the upload's days), asked (the
+ *                                                       days asked about), chosen (the angler's switches by day) and
+ *                                                       made (the sessions made by moving on, by the session shown).
+ * @param {() => void}                  props.changed    Tells that the sessions changed.
+ * @param {string}                      [props.scrollTo] The key of a catch to scroll to, as Fill in
+ *                                                       goes back to it.
+ * @param {(catchKey?: string) => void} props.onMoveOn   Opens Fill in, at a catch or the first,
+ *                                                       once the sessions are made.
  * @return {Element} The step.
  */
 export function GroupsScreen( {
@@ -41,6 +44,7 @@ export function GroupsScreen( {
 	server,
 	sessions,
 	changed,
+	scrollTo,
 	onMoveOn,
 } ) {
 	const [ asking, setAsking ] = useState( 0 );
@@ -49,6 +53,15 @@ export function GroupsScreen( {
 	const catches = catchesOf( upload );
 	const days = daysOf( catches, sessions.existing, sessions.chosen );
 	const dates = days.map( ( day ) => day.date ).filter( Boolean );
+
+	// Back from Fill in, the timeline opens at the catch that was shown.
+	useEffect( () => {
+		if ( scrollTo ) {
+			document
+				.querySelector( `[data-catch-key="${ scrollTo }"]` )
+				?.scrollIntoView( { block: 'center' } );
+		}
+	}, [ scrollTo ] );
 
 	// The sessions creel has on each day, asked once per day.
 	useEffect( () => {
@@ -83,7 +96,7 @@ export function GroupsScreen( {
 		! asking &&
 		! movingOn;
 
-	const moveOn = async () => {
+	const moveOn = async ( catchKey ) => {
 		setMovingOn( true );
 		setFailure( '' );
 		try {
@@ -100,7 +113,7 @@ export function GroupsScreen( {
 			plan.sessions.forEach( ( entry, i ) => {
 				sessions.made[ entry.key ] = answer.sessions[ i ];
 			} );
-			onMoveOn();
+			onMoveOn( catchKey );
 		} catch ( error ) {
 			setFailure(
 				error?.message || __( 'The site didn’t answer.', 'creel' )
@@ -260,6 +273,11 @@ export function GroupsScreen( {
 										order[ order.length - 1 ] === each.key
 									}
 									upload={ upload }
+									onOpen={
+										ready
+											? () => moveOn( each.key )
+											: undefined
+									}
 								/>
 							</Fragment>
 						);
@@ -289,7 +307,7 @@ export function GroupsScreen( {
 					disabled={ ! ready }
 					accessibleWhenDisabled
 					isBusy={ movingOn }
-					onClick={ moveOn }
+					onClick={ () => moveOn( scrollTo ) }
 				>
 					{ sprintf(
 						/* translators: %d: how many catches there are to fill in, such as 12. */
@@ -367,23 +385,42 @@ function SessionSwitch( { legend, part, sessions, onChoose } ) {
 /**
  * A catch's box: a row for each of its files, with the gaps between them.
  *
- * @param {Object}  props
- * @param {number}  props.number Its number in the upload.
- * @param {Object}  props.each   The catch: its group and its files.
- * @param {boolean} props.first  Whether it's the upload's first catch.
- * @param {boolean} props.last   Whether it's the last.
- * @param {Object}  props.upload The import.
+ * @param {Object}        props
+ * @param {number}        props.number Its number in the upload.
+ * @param {Object}        props.each   The catch: its group and its files.
+ * @param {boolean}       props.first  Whether it's the upload's first catch.
+ * @param {boolean}       props.last   Whether it's the last.
+ * @param {Object}        props.upload The import.
+ * @param {?(() => void)} props.onOpen Opens the catch in Fill in, or undefined while it can't be.
  * @return {Element} The box.
  */
-function CatchBox( { number, each, first, last, upload } ) {
+function CatchBox( { number, each, first, last, upload, onOpen } ) {
 	const { files } = each;
 	/* translators: %d: the catch's number in this upload, such as 3. */
 	const title = sprintf( __( 'Catch %d', 'creel' ), number );
 
 	return (
-		<div className="creel-import-catch" role="group" aria-label={ title }>
+		<div
+			className="creel-import-catch"
+			role="group"
+			aria-label={ title }
+			data-catch-key={ each.key }
+		>
 			<h3>
-				{ title }{ ' ' }
+				<button
+					type="button"
+					className="creel-import-catch-open"
+					disabled={ ! onOpen }
+					onClick={ onOpen }
+					aria-label={ sprintf(
+						/* translators: %d: the catch's number in this upload, such as 3. */
+						__( 'Fill in catch %d', 'creel' ),
+						number
+					) }
+				>
+					{ title }
+					<span aria-hidden="true"> ›</span>
+				</button>{ ' ' }
 				<span className="creel-import-count">
 					{ sprintf(
 						/* translators: %d: how many files a catch has, such as 3. */
@@ -640,7 +677,7 @@ function gapLabel( ms ) {
  * @param {string} date The date, as YYYY-MM-DD, or '' for the catches with no date.
  * @return {string} The heading.
  */
-function dayName( date ) {
+export function dayName( date ) {
 	if ( ! date ) {
 		return __( 'No date', 'creel' );
 	}
@@ -662,7 +699,17 @@ function dayName( date ) {
  * @return {string} The time.
  */
 function clock( moment ) {
-	const [ hour, minute ] = moment.slice( 11, 16 ).split( ':' ).map( Number );
+	return timeOfDay( moment.slice( 11, 16 ) );
+}
+
+/**
+ * A time of day, in the page's language, such as "6:30 AM".
+ *
+ * @param {string} time The time, as HH:MM.
+ * @return {string} The time.
+ */
+export function timeOfDay( time ) {
+	const [ hour, minute ] = time.split( ':' ).map( Number );
 
 	return new Intl.DateTimeFormat( pageLanguage(), {
 		hour: 'numeric',

@@ -23,6 +23,12 @@ final class Photo_Import_Screen {
 	public const PAGE = 'creel-import';
 
 	/**
+	 * The kinds of gear Fill in offers for a catch: its combo, bait and terminal tackle. A combo
+	 * brings its rod, reel and lines with it.
+	 */
+	private const GEAR_KINDS = array( 'combo', 'bait', 'tackle' );
+
+	/**
 	 * Adds Import photos to the Catches menu, for creel's catch editors. Hooked to admin_menu.
 	 */
 	public static function add_page(): void {
@@ -70,23 +76,65 @@ final class Photo_Import_Screen {
 	 * @return array<string, mixed> uploadsUrl (creel's uploads route), types (the kinds of file it
 	 *                              takes), heic and videos (whether it converts HEIC photos and has
 	 *                              ffmpeg for videos), videoLimit (the biggest clip, in bytes),
-	 *                              timeZone (the site's), editUrl (wp-admin's post.php) and the
-	 *                              reasons it gives for files it refuses.
+	 *                              timeZone (the site's), editUrl (wp-admin's post.php), catchesUrl
+	 *                              (the catch list, which the last catch's Next opens) and the
+	 *                              reasons it gives for files it refuses; and what Fill in offers: the angler's gear and
+	 *                              locations, the unit system, the species list's address, the
+	 *                              privacy levels a catch can have, kept or released, and whether
+	 *                              the user sees exact positions.
 	 */
 	private static function settings(): array {
+		$labels = Settings::level_labels();
+
 		return array(
-			'uploadsUrl' => rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ),
-			'types'      => Uploads::types(),
-			'heic'       => Heic_Converter::available(),
-			'videos'     => Videos::available(),
-			'videoLimit' => Settings::video_size_limit() * 1000000,
-			'timeZone'   => wp_timezone_string(),
-			'editUrl'    => admin_url( 'post.php' ),
-			'refusals'   => array(
+			'uploadsUrl'     => rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ),
+			'types'          => Uploads::types(),
+			'heic'           => Heic_Converter::available(),
+			'videos'         => Videos::available(),
+			'videoLimit'     => Settings::video_size_limit() * 1000000,
+			'timeZone'       => wp_timezone_string(),
+			'editUrl'        => admin_url( 'post.php' ),
+			'catchesUrl'     => admin_url( self::parent() ),
+			'refusals'       => array(
 				'noVideos' => Videos::refusal(),
 				'noHeic'   => Media_Pipeline::heic_refusal(),
 				'refused'  => Uploads::types_taken(),
 			),
+			'gear'           => array_map(
+				static fn( string $kind ): array => array_map(
+					static fn( Gear_Fields $item ): array => array(
+						'id'   => $item->id,
+						'name' => $item->name,
+					),
+					Gear::of_kind( $kind )
+				),
+				array_combine( self::GEAR_KINDS, self::GEAR_KINDS )
+			),
+			'locations'      => array_map(
+				static fn( \WP_Term $location ): array => array(
+					'id'   => $location->term_id,
+					'name' => Locations::plain_name( $location ),
+				),
+				Locations::all()
+			),
+			'units'          => Settings::units(),
+			'speciesList'    => Species_List::url(),
+			'seesPositions'  => current_user_can( Permissions::SEE_EXACT_POSITIONS ),
+			'privacyLevels'  => array(
+				array(
+					'value' => '',
+					/* translators: %s: a privacy level, such as Approximate. */
+					'label' => sprintf( __( 'The site\'s default: %s', 'creel' ), $labels[ Settings::privacy()->default_level ] ),
+				),
+				...array_map(
+					static fn( string $level ): array => array(
+						'value' => $level,
+						'label' => $labels[ $level ],
+					),
+					Catches::OWN_PRIVACY_LEVELS
+				),
+			),
+			'keptOrReleased' => Catches::kept_or_released_choices(),
 		);
 	}
 

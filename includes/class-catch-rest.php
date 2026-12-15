@@ -69,6 +69,114 @@ final class Catch_Rest {
 				)
 			);
 		}
+
+		register_rest_field(
+			Catches::POST_TYPE,
+			'location_name',
+			array(
+				'get_callback' => static function ( array $item ): string {
+					$location = Catches::get( (int) $item['id'] )->location;
+
+					return $location ? Locations::plain_name( $location ) : '';
+				},
+				'schema'       => array(
+					'description' => __( 'The catch\'s location by its name, as typed: one of the locations, or a new name, which adds a location. Empty for none.', 'creel' ),
+					'type'        => 'string',
+					'context'     => array( 'view', 'edit' ),
+					'arg_options' => array(
+						// The type first, then the name, once the value is text.
+						'validate_callback' => static function ( mixed $value, \WP_REST_Request $request, string $param ): true|\WP_Error {
+							$valid = rest_validate_request_arg( $value, $request, $param );
+
+							return is_wp_error( $valid ) ? $valid : Catches::validate( array( 'location' => $value ) );
+						},
+					),
+				),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
+			'title_given',
+			array(
+				'get_callback' => static fn( array $item ): bool => Catches::get( (int) $item['id'] )->title_given,
+				'schema'       => array(
+					'description' => __( 'Whether the title is one the angler gave, rather than the one made from the species and size. Only in the edit context.', 'creel' ),
+					'type'        => 'boolean',
+					'context'     => array( 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
+			'files',
+			array(
+				'get_callback' => static fn( array $item ): array => array_map( array( self::class, 'file_shown' ), Catches::get( (int) $item['id'] )->media ),
+				'schema'       => self::files_schema(),
+			)
+		);
+	}
+
+	/**
+	 * One of a catch's photos or videos as an editor's screen shows it.
+	 *
+	 * @param int $attachment_id The photo's or video's attachment ID.
+	 * @return array{id: int, kind: string, url: string, poster: string, web_version: string}
+	 */
+	private static function file_shown( int $attachment_id ): array {
+		$is_video = wp_attachment_is( 'video', $attachment_id );
+		$url      = $is_video ? wp_get_attachment_url( $attachment_id ) : wp_get_attachment_image_url( $attachment_id, 'large' );
+
+		return array(
+			'id'          => $attachment_id,
+			'kind'        => $is_video ? 'video' : 'photo',
+			'url'         => (string) ( $url ? $url : wp_get_attachment_url( $attachment_id ) ),
+			'poster'      => $is_video ? Videos::poster_url( $attachment_id ) : '',
+			'web_version' => $is_video ? Web_Versions::status( $attachment_id ) : '',
+		);
+	}
+
+	/**
+	 * The schema of the catch's files as an editor's screen shows them.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function files_schema(): array {
+		return array(
+			'description' => __( 'The catch\'s photos and videos in the order of media, as an editor\'s screen shows them. Only in the edit context.', 'creel' ),
+			'type'        => 'array',
+			'context'     => array( 'edit' ),
+			'readonly'    => true,
+			'items'       => array(
+				'type'       => 'object',
+				'properties' => array(
+					'id'          => array(
+						'description' => __( 'The photo\'s or video\'s attachment ID.', 'creel' ),
+						'type'        => 'integer',
+					),
+					'kind'        => array(
+						'description' => __( 'Whether it\'s a photo or a video.', 'creel' ),
+						'type'        => 'string',
+						'enum'        => array( 'photo', 'video' ),
+					),
+					'url'         => array(
+						'description' => __( 'The address to show it from: a photo\'s large size, or the video\'s file.', 'creel' ),
+						'type'        => 'string',
+						'format'      => 'uri',
+					),
+					'poster'      => array(
+						'description' => __( 'The address of a video\'s poster, or empty.', 'creel' ),
+						'type'        => 'string',
+					),
+					'web_version' => array(
+						'description' => __( 'Where a video\'s web version stands: waiting, ready or failed, or empty for a photo or a video creel didn\'t make one of.', 'creel' ),
+						'type'        => 'string',
+					),
+				),
+			),
+		);
 	}
 
 	/**
@@ -260,6 +368,12 @@ final class Catch_Rest {
 			if ( isset( $request[ $param ] ) ) {
 				$changes[ $field ] = Catches::last_term_given( array_map( 'intval', (array) $request[ $param ] ) );
 			}
+		}
+
+		// A location by name, as the edit screen's field takes it: the one using it, or a new one.
+		if ( $request->has_param( 'location_name' ) ) {
+			$name                = trim( (string) $request['location_name'] );
+			$changes['location'] = '' === $name ? null : $name;
 		}
 
 		if ( ! $catch_id ) {

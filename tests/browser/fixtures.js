@@ -7,7 +7,10 @@
  *   they were taken, and the catches they make (their files, local time and position).
  * - groupsSamples: the same files, taken on a day of their own for the Groups test, with the
  *   fishing session creel has on that day.
+ * - fillInSamples: the same files, taken on a day of their own for this device's Fill in test.
  * - press(): presses a link or button as the device would: a tap on a touch screen, else a click.
+ *
+ * catchesOn() finds the catches made on a day, through the catches route.
  *
  * Every page's base map is blank, so the tests never load OpenStreetMap's.
  *
@@ -61,6 +64,10 @@ export const test = wordPressTest.extend( {
 		} );
 	},
 
+	fillInSamples: async ( { journal }, use, testInfo ) => {
+		await use( samplesIn( journal, `Fill in ${ testInfo.project.name }` ) );
+	},
+
 	press: async ( { hasTouch }, use ) => {
 		await use( ( target ) => ( hasTouch ? target.tap() : target.click() ) );
 	},
@@ -70,7 +77,7 @@ export const test = wordPressTest.extend( {
  * The files the sample journal made for photo import in one of its folders.
  *
  * @param {Object} journal The sample journal.
- * @param {string} folder  The folder: a device's name, or Groups.
+ * @param {string} folder  The folder: a device's name, Groups, or Fill in and a device's name.
  * @return {Object} Their paths, the day they were taken and the catches they make.
  */
 function samplesIn( journal, folder ) {
@@ -92,3 +99,25 @@ function samplesIn( journal, folder ) {
 }
 
 export { expect };
+
+/**
+ * The catches made on a day, in the order taken, as the catches route gives them to editors.
+ *
+ * @param {Object} requestUtils WordPress's request utilities.
+ * @param {string} day          The day, as YYYY-MM-DD.
+ * @return {Promise<Object[]>} The catches.
+ */
+export async function catchesOn( requestUtils, day ) {
+	const catches = await requestUtils.rest( {
+		path: '/wp/v2/catches',
+		params: {
+			context: 'edit',
+			status: 'publish,draft',
+			per_page: 100,
+		},
+	} );
+
+	return catches
+		.filter( ( made ) => made.local_date === day )
+		.sort( ( a, b ) => a.local_time.localeCompare( b.local_time ) );
+}

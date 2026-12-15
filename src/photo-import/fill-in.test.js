@@ -1,0 +1,298 @@
+/**
+ * Tests for Fill in's form: a catch as the catches route gives it, the changes to send back, what
+ * it lacks to be published, and moving a file in its order.
+ *
+ * License: GPL-2.0-or-later
+ */
+import { describe, expect, it } from 'vitest';
+import {
+	badSizes,
+	changesOf,
+	formOf,
+	missingToPublish,
+	moved,
+	outOfMore,
+	rebased,
+} from './fill-in';
+
+/**
+ * A made-up catch, as the catches route gives it in the edit context.
+ *
+ * @param {Object} [fields] Fields that differ from an empty draft's.
+ * @return {Object} The route's answer.
+ */
+const answer = ( fields = {} ) => ( {
+	id: 7,
+	status: 'draft',
+	title: { raw: 'Catch' },
+	title_given: false,
+	species: [],
+	local_date: '',
+	local_time: '',
+	length_cm: null,
+	weight_kg: null,
+	kept_or_released: '',
+	location_name: '',
+	combo: 0,
+	bait: 0,
+	tackle: [],
+	notes: '',
+	private_note: '',
+	privacy_level: '',
+	latitude: null,
+	longitude: null,
+	media: [ 11, 12 ],
+	session: 0,
+	...fields,
+} );
+
+describe( 'formOf', () => {
+	it( "shows sizes in the site's units, to two decimals at most", () => {
+		const form = formOf(
+			answer( { length_cm: 46.99, weight_kg: 1.4968548 } ),
+			{ units: 'imperial' }
+		);
+
+		expect( form.length ).toBe( '18.5' );
+		expect( form.weight ).toBe( '3.3' );
+		expect(
+			formOf( answer( { length_cm: 47 } ), { units: 'metric' } ).length
+		).toBe( '47' );
+	} );
+
+	it( 'leaves a size not measured empty', () => {
+		expect( formOf( answer(), { units: 'imperial' } ).length ).toBe( '' );
+	} );
+
+	it( "takes the species picked, the time to the minute, and only the angler's own title", () => {
+		const form = formOf(
+			answer( {
+				species: [ 31 ],
+				local_date: '2026-06-14',
+				local_time: '06:30:00',
+				title: { raw: 'Smallmouth Bass · 18.5 in' },
+			} ),
+			{ units: 'imperial' }
+		);
+
+		expect( form.species ).toBe( 31 );
+		expect( form.date ).toBe( '2026-06-14' );
+		expect( form.time ).toBe( '06:30' );
+		expect( form.title ).toBe( '' );
+		expect(
+			formOf(
+				answer( { title: { raw: 'By the pier' }, title_given: true } ),
+				{ units: 'imperial' }
+			).title
+		).toBe( 'By the pier' );
+	} );
+} );
+
+describe( 'changesOf', () => {
+	const units = { units: 'imperial' };
+	const loaded = formOf( answer(), units );
+
+	it( 'sends nothing for a form left as it was', () => {
+		expect( changesOf( loaded, { ...loaded }, units ) ).toEqual( {} );
+	} );
+
+	it( 'sends only the fields changed, as the route takes them', () => {
+		expect(
+			changesOf(
+				loaded,
+				{
+					...loaded,
+					species: 31,
+					keptOrReleased: 'released',
+					location: 'North Breakwater',
+					combo: 4,
+					tackle: [ 6, 7 ],
+					privateNote: 'Under the bridge',
+				},
+				units
+			)
+		).toEqual( {
+			species: [ 31 ],
+			kept_or_released: 'released',
+			location_name: 'North Breakwater',
+			combo: 4,
+			tackle: [ 6, 7 ],
+			private_note: 'Under the bridge',
+		} );
+	} );
+
+	it( 'sends sizes in metric, as creel stores them', () => {
+		const changes = changesOf(
+			loaded,
+			{ ...loaded, length: '18.5', weight: '3.3' },
+			units
+		);
+
+		expect( changes.length_cm ).toBeCloseTo( 46.99, 6 );
+		expect( changes.weight_kg ).toBeCloseTo( 1.49685482, 6 );
+		expect(
+			changesOf(
+				loaded,
+				{ ...loaded, length: '47' },
+				{ units: 'metric' }
+			)
+		).toEqual( { length_cm: 47 } );
+	} );
+
+	it( 'sends a size emptied as not measured, and leaves one that is no number as it was', () => {
+		const measured = formOf( answer( { length_cm: 46.99 } ), units );
+
+		expect(
+			changesOf( measured, { ...measured, length: '' }, units )
+		).toEqual( { length_cm: null } );
+		expect(
+			changesOf( measured, { ...measured, length: '18.50' }, units )
+		).toEqual( {} );
+		expect(
+			changesOf( measured, { ...measured, length: '-3' }, units )
+		).toEqual( {} );
+	} );
+
+	it( 'sends no species as none', () => {
+		const picked = formOf( answer( { species: [ 31 ] } ), units );
+
+		expect( changesOf( picked, { ...picked, species: 0 }, units ) ).toEqual(
+			{ species: [] }
+		);
+	} );
+
+	it( 'sends the date and time typed', () => {
+		expect(
+			changesOf(
+				loaded,
+				{ ...loaded, date: '2026-06-14', time: '06:30' },
+				units
+			)
+		).toEqual( {
+			local_date: '2026-06-14',
+			local_time: '06:30',
+		} );
+	} );
+
+	it( 'sends a position as its latitude and longitude together', () => {
+		expect(
+			changesOf(
+				loaded,
+				{ ...loaded, latitude: 12.3471789, longitude: -45.6801123 },
+				units
+			)
+		).toEqual( { latitude: 12.3471789, longitude: -45.6801123 } );
+	} );
+
+	it( 'sends the order of the files, and a title cleared as empty', () => {
+		const titled = formOf(
+			answer( { title: { raw: 'By the pier' }, title_given: true } ),
+			units
+		);
+
+		expect(
+			changesOf(
+				titled,
+				{ ...titled, media: [ 12, 11 ], title: '  ' },
+				units
+			)
+		).toEqual( { media: [ 12, 11 ], title: '' } );
+	} );
+} );
+
+describe( 'missingToPublish', () => {
+	const units = { units: 'imperial' };
+
+	it( 'needs a species and a date, as the publish rule does', () => {
+		const form = formOf( answer(), units );
+
+		expect( missingToPublish( form ) ).toEqual( [ 'species', 'date' ] );
+		expect( missingToPublish( { ...form, species: 31 } ) ).toEqual( [
+			'date',
+		] );
+		expect(
+			missingToPublish( { ...form, species: 31, date: '2026-06-14' } )
+		).toEqual( [] );
+	} );
+} );
+
+describe( 'outOfMore', () => {
+	const units = { units: 'imperial' };
+
+	it( 'brings a missing date out of More, and a missing position for those who see positions', () => {
+		const form = formOf( answer(), units );
+
+		expect( outOfMore( form, { seesPositions: true } ) ).toEqual( {
+			date: true,
+			position: true,
+		} );
+		expect( outOfMore( form, { seesPositions: false } ) ).toEqual( {
+			date: true,
+			position: false,
+		} );
+		expect(
+			outOfMore(
+				formOf(
+					answer( {
+						local_date: '2026-06-14',
+						latitude: 12.3,
+						longitude: -45.6,
+					} ),
+					units
+				),
+				{ seesPositions: true }
+			)
+		).toEqual( { date: false, position: false } );
+	} );
+} );
+
+describe( 'moved', () => {
+	it( 'moves an item to a new place, the others keeping their order', () => {
+		expect( moved( [ 1, 2, 3, 4 ], 0, 2 ) ).toEqual( [ 2, 3, 1, 4 ] );
+		expect( moved( [ 1, 2, 3, 4 ], 3, 0 ) ).toEqual( [ 4, 1, 2, 3 ] );
+	} );
+
+	it( 'leaves the list as it was for a place outside it', () => {
+		expect( moved( [ 1, 2, 3 ], 2, 3 ) ).toEqual( [ 1, 2, 3 ] );
+		expect( moved( [ 1, 2, 3 ], 0, -1 ) ).toEqual( [ 1, 2, 3 ] );
+	} );
+} );
+
+describe( 'badSizes', () => {
+	const form = formOf( answer(), { units: 'imperial' } );
+
+	it( 'names the sizes typed that are no number, or below nothing', () => {
+		expect( badSizes( { ...form, length: '18in', weight: '-3' } ) ).toEqual(
+			[ 'length', 'weight' ]
+		);
+	} );
+
+	it( 'takes empty sizes, and decimals with a point or a comma', () => {
+		expect( badSizes( { ...form, length: '', weight: '3,3' } ) ).toEqual(
+			[]
+		);
+		expect( badSizes( { ...form, length: ' 18.5 ' } ) ).toEqual( [] );
+	} );
+} );
+
+describe( 'rebased', () => {
+	const units = { units: 'imperial' };
+	const sent = { ...formOf( answer(), units ), length: '18.5', notes: 'A' };
+
+	it( 'takes the saved catch where the form is as it was sent', () => {
+		const saved = { ...sent, title: '' };
+
+		expect( rebased( sent, sent, saved ) ).toEqual( saved );
+	} );
+
+	it( 'keeps what was typed while the catch was saving', () => {
+		const now = { ...sent, notes: 'AB', tackle: [ 6 ] };
+		const saved = { ...sent, length: '18.5', notes: 'A' };
+
+		expect( rebased( sent, now, saved ) ).toEqual( {
+			...saved,
+			notes: 'AB',
+			tackle: [ 6 ],
+		} );
+	} );
+} );

@@ -61,7 +61,8 @@ final class Assets {
 	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
 
 	/**
-	 * Photo import (Catches › Import photos): a React app with WordPress's components.
+	 * Photo import (Catches › Import photos): a React app with WordPress's components. Fill in
+	 * hears of videos' web versions through Heartbeat.
 	 */
 	public const PHOTO_IMPORT = 'creel-photo-import';
 
@@ -86,6 +87,7 @@ final class Assets {
 	private const ALSO_NEEDS = array(
 		self::UPGRADE_NOTICE => array( 'heartbeat' ),
 		self::CATCH_PHOTOS   => array( 'heartbeat' ),
+		self::PHOTO_IMPORT   => array( 'heartbeat' ),
 	);
 
 	/**

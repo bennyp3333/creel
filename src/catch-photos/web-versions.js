@@ -14,6 +14,12 @@
 export const HEARTBEAT_KEY = 'creel_web_versions';
 
 /**
+ * How often the Heartbeat asks, in seconds, while a video's web version is being made, rather than
+ * its usual minute.
+ */
+export const ASKING_EVERY = 15;
+
+/**
  * The states the box asks about: those that change by themselves.
  */
 const ASKING = [ 'waiting', 'unknown' ];

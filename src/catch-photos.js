@@ -18,6 +18,7 @@ import { createRestServer } from './uploader/rest-server';
 import { fieldsToFill } from './catch-photos/fields-to-fill';
 import { coverIndex } from './catch-photos/cover';
 import {
+	ASKING_EVERY,
 	HEARTBEAT_KEY,
 	changes,
 	heartbeatAsk,
@@ -40,12 +41,6 @@ const FORM_FIELDS = {
  * arrow keys saves once.
  */
 const SAVE_AFTER = 600;
-
-/**
- * How often the Heartbeat asks, in seconds, while a video's web version is being made, rather than
- * its usual minute.
- */
-const ASKING_EVERY = 15;
 
 const box = document.querySelector( '.creel-photos' );
 if ( box ) {
