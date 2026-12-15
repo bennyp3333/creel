@@ -1,11 +1,30 @@
 /**
  * The Map page and overview maps, as a visitor sees them at a PC's size and a phone's: soft
  * shading of the squares catches fall in, never their exact spots, a legend, zooming that stops
- * at level 15, and a square's popup that opens its newest catches.
+ * at level 15, and a square's popup that opens its newest catches. The Map page's filters carry
+ * over to the Catches page and back, and a popup lists its square's catches there. Its tests
+ * filter the sample journal's map catches apart by their year, which no other test's catches
+ * share.
  *
  * License: GPL-2.0-or-later
  */
-import { test, expect } from './fixtures';
+import {
+	test,
+	expect,
+	catchesPageCards as cardsOf,
+	openFilters,
+	pickFilter,
+} from './fixtures';
+
+/**
+ * The squares on a page's map.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {import('@playwright/test').Locator} Its squares.
+ */
+function squaresOf( page ) {
+	return page.locator( '.creel-map path.leaflet-interactive' );
+}
 
 test.describe( 'The Map page', () => {
 	test( 'fills the screen with shading and a legend, and stops zooming in at level 15', async ( {
@@ -74,5 +93,157 @@ test.describe( 'The Map page', () => {
 
 		await press( popup.getByRole( 'link' ).first() );
 		await expect( page ).toHaveURL( newest[ 0 ].url );
+	} );
+
+	test( 'filters the map, and lists the catches it filters on the Catches page', async ( {
+		page,
+		journal,
+		isMobile,
+		press,
+	} ) => {
+		const { url, year, count } = journal.map;
+		await page.goto( url );
+		await page.evaluate( () => ( window.creelSamePage = true ) );
+		await openFilters( page, isMobile, press );
+
+		await pickFilter( page, press, 'Year', String( year ) );
+		await expect( page ).toHaveURL( `${ url }?year=${ year }` );
+		// The new map data was swapped in: the page wasn't loaded again.
+		expect( await page.evaluate( () => window.creelSamePage ) ).toBe( true );
+		await expect( page.locator( '.creel-catch-total-count' ) ).toHaveText(
+			`${ count } catches on the map`,
+		);
+		await expect( squaresOf( page ) ).toHaveCount( 1 );
+
+		await press( page.getByRole( 'link', { name: 'List them →' } ) );
+		await expect( page ).toHaveURL(
+			`${ journal.catchesPage.url }?year=${ year }`,
+		);
+		await expect( cardsOf( page ) ).toHaveCount( count );
+	} );
+
+	test( 'takes the Catches page’s filters', async ( {
+		page,
+		journal,
+		isMobile,
+		press,
+	} ) => {
+		const { year, species, count } = journal.map;
+		await page.goto(
+			`${ journal.catchesPage.url }?species=lake-trout&year=${ year }`,
+		);
+
+		await press( page.getByRole( 'link', { name: 'See these on the map →' } ) );
+		await expect( page ).toHaveURL(
+			`${ journal.map.url }?species=lake-trout&year=${ year }`,
+		);
+		await expect( squaresOf( page ) ).toHaveCount( 1 );
+		await expect( page.locator( '.creel-catch-total-count' ) ).toHaveText(
+			`${ count } catches on the map`,
+		);
+		await openFilters( page, isMobile, press );
+		await press(
+			page.locator( 'details.creel-catch-filter summary', {
+				hasText: 'Species',
+			} ),
+		);
+		await expect(
+			page.getByRole( 'checkbox', { name: new RegExp( `^${ species }` ) } ),
+		).toBeChecked();
+	} );
+
+	test( 'a popup lists its square’s catches on the Catches page, with a chip that takes the square away', async ( {
+		page,
+		journal,
+		press,
+	} ) => {
+		const { url, year, count } = journal.map;
+		await page.goto( `${ url }?year=${ year }` );
+
+		await press( squaresOf( page ) );
+		await press(
+			page
+				.locator( '.creel-map-popup' )
+				.getByRole( 'link', { name: `See all ${ count } in the list →` } ),
+		);
+		await expect( page ).toHaveURL(
+			new RegExp( `/catches/\\?year=${ year }&square=\\d+k?m-\\d+-\\d+(-\\d+)?$` ),
+		);
+		await expect( cardsOf( page ) ).toHaveCount( count );
+		const chip = page.getByRole( 'link', {
+			name: 'Remove filter: In one map square',
+		} );
+		await expect( chip ).toHaveText( /^In one map square/ );
+
+		await press( chip );
+		await expect( page ).toHaveURL(
+			`${ journal.catchesPage.url }?year=${ year }`,
+		);
+		await expect( chip ).toHaveCount( 0 );
+		await expect( cardsOf( page ) ).toHaveCount( count );
+	} );
+
+	test( 'a species’ map lists a square’s catches of that species', async ( {
+		page,
+		journal,
+		press,
+	} ) => {
+		const { speciesUrl, count } = journal.map;
+		await page.goto( speciesUrl );
+
+		await press( squaresOf( page ) );
+		await press(
+			page.getByRole( 'link', { name: `See all ${ count } in the list →` } ),
+		);
+		await expect( page ).toHaveURL(
+			/\/catches\/\?species=lake-trout&square=\d+k?m-\d+-\d+(-\d+)?$/,
+		);
+		await expect( cardsOf( page ) ).toHaveCount( count );
+	} );
+
+	test( 'on a phone, opens the filters as a full-screen sheet with “Show N catches”', {
+		tag: '@phone',
+	}, async ( { page, journal, press } ) => {
+		const { url, year, count } = journal.map;
+		await page.goto( url );
+
+		await press( page.getByRole( 'link', { name: /^Filters/ } ) );
+		const sheet = page.getByRole( 'dialog', { name: 'Filter the map' } );
+		await expect( sheet ).toBeVisible();
+		expect( await sheet.boundingBox() ).toEqual( {
+			x: 0,
+			y: 0,
+			width: page.viewportSize().width,
+			height: page.viewportSize().height,
+		} );
+
+		await pickFilter( page, press, 'Year', String( year ) );
+		// The new map leaves the sheet open, and still a dialog.
+		await expect( sheet ).toBeVisible();
+		const show = page.getByRole( 'button', { name: `Show ${ count } catches` } );
+		await press( show );
+		await expect( sheet ).toBeHidden();
+		await expect( squaresOf( page ) ).toHaveCount( 1 );
+	} );
+
+	test( 'on a PC, shows the filters over the map, which Hide puts behind a Filters button', {
+		tag: '@pc',
+	}, async ( { page, journal, press } ) => {
+		await page.goto( journal.map.url );
+		const filters = page.locator( '.wp-block-creel-map .creel-catch-filters-sheet' );
+		const button = page.getByRole( 'link', { name: /^Filters/ } );
+		await expect( filters ).toBeVisible();
+		await expect( button ).toBeHidden();
+		const box = await filters.boundingBox();
+		const mapBox = await page.locator( '.wp-block-creel-map .creel-map' ).boundingBox();
+		expect( box.x - mapBox.x ).toBeLessThan( 20 );
+		expect( box.y - mapBox.y ).toBeLessThan( 20 );
+		// Each change redraws the map at once, so there's no button to send the form.
+		await expect( page.getByRole( 'button', { name: /^Show/ } ) ).toBeHidden();
+
+		await press( filters.getByRole( 'link', { name: 'Hide' } ) );
+		await expect( filters ).toBeHidden();
+		await press( button );
+		await expect( filters ).toBeVisible();
 	} );
 } );

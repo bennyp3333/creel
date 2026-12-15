@@ -7,13 +7,14 @@
  */
 
 use Creel\Catch_Filters;
+use Creel\Cell;
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 
 /**
  * The Catches page keeps its filters in its address, as a plain form sends them: each species,
  * location and year picked as its own species=, location= or year=, then the sort and how many
- * pages of catches are shown. The same filters make the addresses of its chips, Clear all, Load
- * more and the map.
+ * pages of catches are shown. A map's popup adds the square it's for. The same filters make the
+ * addresses of its chips, Clear all, Load more and the map.
  */
 final class Catch_Filters_Test extends TestCase {
 
@@ -76,10 +77,24 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( '/catches/?sort=oldest&pages=4', Catch_Filters::from_query( 'sort=oldest&pages=3' )->next_page()->address( '/catches/' ) );
 	}
 
-	public function test_the_map_takes_the_filters_without_the_sort_or_pages(): void {
-		$filters = Catch_Filters::from_query( 'species=walleye&year=2025&sort=heaviest&pages=2' );
+	public function test_the_map_takes_the_species_locations_and_years_picked(): void {
+		$filters = Catch_Filters::from_query( 'species=walleye&location=breakwater-light&year=2025&square=1km-8321-11873&sort=heaviest&pages=2' );
 
-		$this->assertSame( '/map/?species=walleye&year=2025', $filters->without_sort_or_pages()->address( '/map/' ) );
+		$this->assertSame( '/map/?species=walleye&location=breakwater-light&year=2025', $filters->for_map()->address( '/map/' ) );
+	}
+
+	public function test_a_square_from_a_maps_popup_is_kept_in_the_address_until_its_chip_takes_it_away(): void {
+		$filters = Catch_Filters::from_query( 'species=walleye&square=1km-8320-11872-4&sort=oldest&pages=2' );
+
+		$this->assertSame( '1km-8320-11872-4', $filters->square->id() );
+		$this->assertTrue( Catch_Filters::from_query( 'square=1km-8321-11873' )->is_filtered() );
+		$this->assertSame( '/catches/?species=walleye&square=1km-8320-11872-4&sort=oldest&pages=2', $filters->address( '/catches/' ) );
+		$this->assertSame( '/catches/?species=walleye&sort=oldest', $filters->without( 'square', '1km-8320-11872-4' )->address( '/catches/' ) );
+		$this->assertSame( '/catches/?square=1km-8320-11872-4&sort=oldest', $filters->without( 'species', 'walleye' )->address( '/catches/' ), 'Another chip keeps it.' );
+		$this->assertSame( '/catches/?species=walleye&square=1km-8320-11872-4&sort=oldest&pages=3', $filters->next_page()->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sort=oldest', $filters->cleared()->address( '/catches/' ) );
+		$this->assertSame( '1km-8320-11872-4', $filters->among( array( 'walleye' ), array(), array() )->square->id(), 'Any square of the grid may hold catches.' );
+		$this->assertNull( Catch_Filters::from_query( 'square=1km-8320-11872-3' )->square, 'One that isn\'t a square is left out.' );
 	}
 
 	public function test_values_the_journal_lacks_are_left_out(): void {
@@ -107,6 +122,19 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( array( 2, 3 ), $this->ids( Catch_Filters::from_query( 'species=walleye&species=yellow-perch&year=2025' )->apply( $catches ) ) );
 		$this->assertSame( array( 1, 2, 5 ), $this->ids( Catch_Filters::from_query( 'location=breakwater-light&location=mill-pond&species=walleye&species=yellow-perch' )->apply( $catches ) ), 'A catch that shows no location is never at one.' );
 		$this->assertSame( array( 1, 2, 3, 4, 5 ), $this->ids( Catch_Filters::from_query( '' )->apply( $catches ) ) );
+	}
+
+	public function test_a_square_lists_the_catches_whose_cell_is_within_it(): void {
+		$catches = array(
+			$this->caught( 1, cell: new Cell( '1km', 8320, 11872 ) ),
+			$this->caught( 2, cell: new Cell( '1km', 8324, 11872 ) ),
+			$this->caught( 3, cell: null ),
+			$this->caught( 4, species: 'yellow-perch', cell: new Cell( '1km', 8323, 11875 ) ),
+			$this->caught( 5, cell: new Cell( '250m', 33290, 47500 ) ),
+		);
+
+		$this->assertSame( array( 1, 4, 5 ), $this->ids( Catch_Filters::from_query( 'square=1km-8320-11872-4' )->apply( $catches ) ), 'A catch that shows no cell is in no square.' );
+		$this->assertSame( array( 1, 5 ), $this->ids( Catch_Filters::from_query( 'species=walleye&square=1km-8320-11872-4' )->apply( $catches ) ) );
 	}
 
 	public function test_oldest_first_reverses_the_newest_first_order(): void {
@@ -153,10 +181,11 @@ final class Catch_Filters_Test extends TestCase {
 	 * @param int        $year      The year it was caught.
 	 * @param float|null $length_cm Its length, or null if it wasn't measured.
 	 * @param float|null $weight_kg Its weight, or null if it wasn't weighed.
-	 * @return array{id: int, species: string, location: string, year: int, length_cm: ?float, weight_kg: ?float}
+	 * @param Cell|null  $cell      The cell it shows, or null for none.
+	 * @return array{id: int, species: string, location: string, year: int, length_cm: ?float, weight_kg: ?float, cell: ?Cell}
 	 */
-	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null ): array {
-		return compact( 'id', 'species', 'location', 'year', 'length_cm', 'weight_kg' );
+	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null, ?Cell $cell = null ): array {
+		return compact( 'id', 'species', 'location', 'year', 'length_cm', 'weight_kg', 'cell' );
 	}
 
 	/**

@@ -40,7 +40,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
   - A new REST route needs no entry: every GET route is crawled.
 - **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
-- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests, Vitest beside a JS module); and browser tests (Playwright, with each UI ticket's tests and sample data).
+- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests, Vitest beside a JS module); and browser tests (Playwright).
 
 ## Structure
 ```text
@@ -81,7 +81,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- public reading and privacy
   class-public-view.php  the only public read path: each record, the catch lists, filtered_catches(), the gear lists
   class-public-{catch,session,species}.php   its read models
-  class-privacy-rules.php, class-privacy-settings.php, class-cell.php   levels and effective_level() (pure), the settings, the cell grid (pure, ADR 0003)
+  class-privacy-rules.php, class-privacy-settings.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, map squares (pure but the settings; ADR 0003)
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
   class-media-pipeline.php  every upload refused or stripped before it's moved; HEIC to JPEG, videos rewrapped; Site Health tests
@@ -107,8 +107,8 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catch-list-html.php  the Catch list's cards and rows
   class-map-data.php, class-map-html.php, class-map-picture.php   a Map's printed cells and newest four; its frame and legend;
                          its still picture in the editors
-  class-catch-filters.php  the Catches page's filters: address, matching, sorts (pure); -html.php its form, chips, Load more;
-                         class-catches-page.php its request, Map link, year= hook; class-catch-summary/filtered-catches.php
+  class-catch-filters.php  the Catches and Map pages' filters: address, matching, sorts (pure); -html.php their forms, chips, Load more;
+                         class-catches-page.php its request, the Map page, year= hook; class-catch-summary/filtered-catches.php
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
 blocks/                PHP-only blocks (block.json + render.php, some with style.css): catch-facts, photos-and-videos, notes,
@@ -128,7 +128,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js          the Catch list's sidebar (catch-list/: picks, record-picker, sources shared with the Map's)
-  catch-filters.js       the Catches page on the site: fetches each new address and swaps the list in (catch-filters/address.js)
+  catch-filters.js       the Catches and Map pages' filters: fetch each new address, swap in the list or map data (catch-filters/address.js)
   photo-import.js        photo import (React); photo-import/: metadata, grouping, importer, app, its screens, fill-in*, finish*
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module

@@ -1,7 +1,7 @@
 /**
  * The Map block on the site and in the editors: its size, an overview
- * map's legend over it, and the editors' still picture. The live map's
- * own look is in src/map/map.css.
+ * map's legend and a map of every catch's filters over it, and the editors'
+ * still picture. The live map's own look is in src/map/map.css.
  *
  * License: GPL-2.0-or-later
  */
@@ -81,4 +81,269 @@
 .creel-map-note {
 	font-size: 0.875em;
 	margin-top: 0.5em;
+}
+
+/*
+ * A map of every catch's filters: a panel over its top-left corner, which
+ * Hide puts behind a Filters button. On a phone, that button opens them as a
+ * full-screen sheet. With JavaScript (.is-scripted) each change redraws the
+ * map at once, so the button that sends the form only closes the phone's
+ * sheet, saying how many catches the map shows. Their markup is the Catches
+ * page's (Catch_Filters_Html).
+ */
+
+.wp-block-creel-map.is-scripted .creel-when-unscripted,
+.wp-block-creel-map:not(.is-scripted) .creel-when-scripted {
+	display: none;
+}
+
+/* Above Leaflet's panes and controls (z-index 400-1000), as the legend is. */
+.wp-block-creel-map .creel-catch-filters {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	z-index: 1001;
+	display: flex;
+	flex-direction: column;
+	max-width: calc(100% - 80px);
+	max-height: calc(100% - 90px);
+	color: #1e1e1e;
+	font-size: 14px;
+	line-height: 1.4;
+}
+
+.wp-block-creel-map .creel-catch-filters-sheet {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	width: 17em;
+	max-width: 100%;
+	min-height: 0;
+	border-radius: 8px;
+	background: #fff;
+	box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+}
+
+.wp-block-creel-map.is-filters-hidden .creel-catch-filters-sheet {
+	display: none;
+}
+
+.wp-block-creel-map .creel-catch-filters-open {
+	display: none;
+	align-items: center;
+	gap: 0.375em;
+	align-self: flex-start;
+	padding: 0.375em 0.875em;
+	border-radius: 1.25em;
+	background: #fff;
+	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+	color: inherit;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.wp-block-creel-map.is-filters-hidden .creel-catch-filters-open {
+	display: inline-flex;
+}
+
+.wp-block-creel-map .creel-catch-filters-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1em;
+	padding: 0.5em 0.875em;
+	border-bottom: 1px solid #e0e0e0;
+}
+
+.wp-block-creel-map .creel-catch-filters-title {
+	font-weight: 600;
+}
+
+.wp-block-creel-map .creel-catch-filters-close,
+.wp-block-creel-map .creel-map-list-link {
+	color: inherit;
+}
+
+.wp-block-creel-map .creel-catch-filters-row {
+	flex: 1 1 auto;
+	min-height: 0;
+	padding: 0 0.875em;
+	overflow-y: auto;
+}
+
+.wp-block-creel-map .creel-catch-filter {
+	border-bottom: 1px solid #e0e0e0;
+}
+
+.wp-block-creel-map .creel-catch-filter summary {
+	display: flex;
+	align-items: center;
+	gap: 0.375em;
+	min-height: 2.5em;
+	font-weight: 600;
+	list-style: none;
+	cursor: pointer;
+}
+
+.wp-block-creel-map .creel-catch-filter summary::-webkit-details-marker {
+	display: none;
+}
+
+.wp-block-creel-map .creel-catch-filter summary::after {
+	content: "";
+	width: 0.4em;
+	height: 0.4em;
+	margin: -0.2em 0.25em 0 auto;
+	border-right: 2px solid;
+	border-bottom: 2px solid;
+	transform: rotate(45deg);
+}
+
+.wp-block-creel-map .creel-catch-filter[open] summary::after {
+	margin-top: 0.2em;
+	transform: rotate(-135deg);
+}
+
+.wp-block-creel-map .creel-catch-filter-picked {
+	min-width: 1.5em;
+	padding: 0 0.375em;
+	border-radius: 0.75em;
+	background: #1e1e1e;
+	color: #fff;
+	font-size: 0.8125em;
+	font-weight: 400;
+	text-align: center;
+}
+
+.wp-block-creel-map .creel-catch-filter-choices {
+	max-height: 14em;
+	margin: 0;
+	padding: 0 0 0.5em;
+	overflow-y: auto;
+	border: 0;
+}
+
+.wp-block-creel-map .creel-catch-filter-choice {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	min-height: 2em;
+	cursor: pointer;
+}
+
+.wp-block-creel-map .creel-catch-filter-choice input {
+	flex: none;
+	width: 1.125em;
+	height: 1.125em;
+	margin: 0;
+}
+
+.wp-block-creel-map .creel-catch-filter-name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.wp-block-creel-map .creel-catch-filter-count {
+	color: #595959;
+	font-size: 0.875em;
+	font-variant-numeric: tabular-nums;
+}
+
+.wp-block-creel-map .creel-catch-total {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.25em 1em;
+	margin: 0;
+	padding: 0.5em 0.875em;
+	font-size: 0.9286em;
+}
+
+.wp-block-creel-map[aria-busy="true"] .creel-catch-total-count {
+	opacity: 0.6;
+	transition: opacity 0.2s 0.2s;
+}
+
+.wp-block-creel-map .creel-catch-filters-show {
+	flex: none;
+	margin: 0 0.875em 0.75em;
+	min-height: 2.5em;
+	padding: 0.375em 0.875em;
+	border: 0;
+	border-radius: 1.25em;
+	background: #1e1e1e;
+	color: #fff;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+/* With JavaScript, a PC redraws the map at each change. */
+.wp-block-creel-map.is-scripted .creel-catch-filters-show {
+	display: none;
+}
+
+/* On a phone: the Filters button, and the filters as a full-screen sheet. */
+@media (max-width: 599px) {
+
+	.wp-block-creel-map .creel-catch-filters-open {
+		display: inline-flex;
+	}
+
+	.wp-block-creel-map .creel-catch-filters-sheet {
+		display: none;
+	}
+
+	.wp-block-creel-map .creel-catch-filters-sheet:target,
+	.wp-block-creel-map.is-sheet-open .creel-catch-filters-sheet {
+		position: fixed;
+		z-index: 100000;
+		inset: 0;
+		display: flex;
+		width: auto;
+		max-width: none;
+		border-radius: 0;
+		font-size: 16px;
+	}
+
+	.wp-block-creel-map .creel-catch-filters-head {
+		padding: 0.75em 1em;
+	}
+
+	.wp-block-creel-map .creel-catch-filters-title {
+		font-size: 1.125em;
+	}
+
+	.wp-block-creel-map .creel-catch-filters-row {
+		padding: 0 1em;
+	}
+
+	.wp-block-creel-map .creel-catch-filter summary {
+		min-height: 3em;
+	}
+
+	.wp-block-creel-map .creel-catch-filter-choices {
+		max-height: none;
+		overflow: visible;
+	}
+
+	.wp-block-creel-map .creel-catch-filter-choice {
+		min-height: 2.75em;
+	}
+
+	.wp-block-creel-map .creel-catch-total {
+		padding: 0.75em 1em 0;
+	}
+
+	.wp-block-creel-map .creel-catch-filters-sheet .creel-catch-filters-show {
+		display: block;
+		margin: 0.75em 1em;
+		min-height: 3em;
+		border-radius: 1.5em;
+	}
+
+	.creel-has-sheet-open {
+		overflow: hidden;
+	}
 }

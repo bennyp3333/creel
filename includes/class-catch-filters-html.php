@@ -11,10 +11,11 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The HTML of a Catch list with its filters shown, as on the Catches page (see Catches_Page). Its
- * filters are a real form, its chips and Load more real links, all with the filters in the
- * address (see Catch_Filters), so it works without JavaScript; with it, src/catch-filters.js
- * fetches each new address and swaps the list in.
+ * The HTML of a Catch list with its filters shown, as on the Catches page (see Catches_Page), and
+ * of a map of every catch's filters, as on the Map page. Its filters are a real form, its chips and
+ * Load more real links, all with the filters in the address (see Catch_Filters), so it works
+ * without JavaScript; with it, src/catch-filters.js fetches each new address and swaps the list,
+ * or the map's data, in.
  */
 final class Catch_Filters_Html {
 
@@ -43,7 +44,7 @@ final class Catch_Filters_Html {
 			)
 		) . '</span>';
 		if ( '' !== $map ) {
-			$html .= ' <a class="creel-catch-map-link" href="' . esc_url( $filters->without_sort_or_pages()->address( $map ) ) . '">' . esc_html__( 'See these on the map →', 'creel' ) . '</a>';
+			$html .= ' <a class="creel-catch-map-link" href="' . esc_url( $filters->for_map()->address( $map ) ) . '">' . esc_html__( 'See these on the map →', 'creel' ) . '</a>';
 		}
 		$html .= '</p>';
 
@@ -60,6 +61,40 @@ final class Catch_Filters_Html {
 	}
 
 	/**
+	 * A map of every catch's filters, over the map's top-left corner: a dropdown for each filter,
+	 * how many of the catches they pick are on the map and how many aren't, and a link listing them
+	 * on the Catches page. Hide puts them behind a Filters button, which on a phone opens them as a
+	 * sheet.
+	 *
+	 * @param Filtered_Catches $found   The catches, through the filters.
+	 * @param int              $on_map  How many of them are on the map.
+	 * @param string           $base    The address the filters apply to: the map's page's.
+	 * @param string           $listing The Catches page's address listing them.
+	 */
+	public static function map_html( Filtered_Catches $found, int $on_map, string $base, string $listing ): string {
+		$not_on_map = $found->total - $on_map;
+		$count      = sprintf(
+			/* translators: %s: how many catches. */
+			_n( '%s catch on the map', '%s catches on the map', $on_map, 'creel' ),
+			number_format_i18n( $on_map )
+		);
+		if ( $not_on_map > 0 ) {
+			$count .= ' · ' . sprintf(
+				/* translators: %s: how many of the catches the map's filters pick aren't on the map, as they don't show where they were made. */
+				_n( '%s isn\'t', '%s aren\'t', $not_on_map, 'creel' ),
+				number_format_i18n( $not_on_map )
+			);
+		}
+
+		$html  = self::form_start( $found, $base, __( 'Filter the map', 'creel' ), __( 'Hide', 'creel' ) );
+		$html .= '<div class="creel-catch-filters-row">' . self::dropdowns( $found ) . '</div>';
+		$html .= '<p class="creel-catch-total"><span class="creel-catch-total-count">' . esc_html( $count ) . '</span>';
+		$html .= ' <a class="creel-map-list-link" href="' . esc_url( $listing ) . '">' . esc_html__( 'List them →', 'creel' ) . '</a></p>';
+
+		return $html . self::form_end( $on_map );
+	}
+
+	/**
 	 * The filters' form: a dropdown for each filter, the sort, and the button that shows the
 	 * catches. On a phone it's a sheet the Filters button opens.
 	 *
@@ -68,7 +103,38 @@ final class Catch_Filters_Html {
 	 */
 	private static function form( Filtered_Catches $found, string $base ): string {
 		$filters = $found->filters;
-		$picked  = count( $filters->species ) + count( $filters->locations ) + count( $filters->years );
+
+		$html  = self::form_start( $found, $base, __( 'Filters', 'creel' ), __( 'Close', 'creel' ) );
+		$html .= '<div class="creel-catch-filters-row">';
+		$html .= self::dropdowns( $found );
+		// A map square has no dropdown: its chip takes it away, and the form keeps it till then.
+		if ( $filters->square ) {
+			$html .= '<input type="hidden" name="square" value="' . esc_attr( $filters->square->id() ) . '">';
+		}
+		$html .= '<label class="creel-catch-sort"><span class="creel-catch-sort-label">' . esc_html__( 'Sort', 'creel' ) . '</span>';
+		$html .= '<select name="sort">';
+		foreach ( self::sort_labels() as $sort => $label ) {
+			$html .= '<option value="' . esc_attr( $sort ) . '"' . selected( $filters->sort, $sort, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		$html .= '</select></label>';
+		$html .= '</div>';
+
+		return $html . self::form_end( $found->total );
+	}
+
+	/**
+	 * The start of a filters' form, up to its filters: the form, with its address's own query in
+	 * hidden fields; the Filters button, which on a phone opens the filters as a sheet; and the
+	 * sheet's heading.
+	 *
+	 * @param Filtered_Catches $found The catches, through the filters.
+	 * @param string           $base  The address the filters apply to.
+	 * @param string           $title The sheet's heading.
+	 * @param string           $close The label of the link that closes it.
+	 */
+	private static function form_start( Filtered_Catches $found, string $base, string $title, string $close ): string {
+		$filters = $found->filters;
+		$picked  = count( $filters->species ) + count( $filters->locations ) + count( $filters->years ) + ( $filters->square ? 1 : 0 );
 		$sheet   = wp_unique_id( 'creel-catch-filters-' );
 
 		// A form sends its fields in place of its address's query, so a plain address's own query,
@@ -85,45 +151,53 @@ final class Catch_Filters_Html {
 		$html .= '<a class="creel-catch-filters-open" href="#' . esc_attr( $sheet ) . '" aria-controls="' . esc_attr( $sheet ) . '">' . esc_html__( 'Filters', 'creel' ) . self::picked_badge( $picked ) . '</a>';
 		$html .= '<div class="creel-catch-filters-sheet" id="' . esc_attr( $sheet ) . '">';
 		$html .= '<div class="creel-catch-filters-head">';
-		$html .= '<span class="creel-catch-filters-title">' . esc_html__( 'Filters', 'creel' ) . '</span>';
-		$html .= '<a class="creel-catch-filters-close" href="#">' . esc_html__( 'Close', 'creel' ) . '</a>';
-		$html .= '</div>';
+		$html .= '<span class="creel-catch-filters-title">' . esc_html( $title ) . '</span>';
+		$html .= '<a class="creel-catch-filters-close" href="#">' . esc_html( $close ) . '</a>';
 
-		$html .= '<div class="creel-catch-filters-row">';
-		$html .= self::dropdown( 'species', __( 'Species', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->species ), $filters->species );
-		$html .= self::dropdown( 'location', __( 'Location', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->locations ), $filters->locations );
-		$html .= self::dropdown(
-			'year',
-			__( 'Year', 'creel' ),
-			array_combine(
-				array_map( 'strval', array_keys( $found->years ) ),
-				array_map( static fn( int $year, int $count ): array => array( (string) $year, $count ), array_keys( $found->years ), $found->years )
-			),
-			$filters->years
-		);
-		$html .= '<label class="creel-catch-sort"><span class="creel-catch-sort-label">' . esc_html__( 'Sort', 'creel' ) . '</span>';
-		$html .= '<select name="sort">';
-		foreach ( self::sort_labels() as $sort => $label ) {
-			$html .= '<option value="' . esc_attr( $sort ) . '"' . selected( $filters->sort, $sort, false ) . '>' . esc_html( $label ) . '</option>';
-		}
-		$html .= '</select></label>';
-		$html .= '</div>';
+		return $html . '</div>';
+	}
 
-		// With JavaScript, each change shows its catches at once, and the button only closes the
-		// phone's sheet, so it can say how many it shows.
-		$html .= '<button type="submit" class="creel-catch-filters-show">';
+	/**
+	 * The end of a filters' form: the button that shows the catches. With JavaScript, each change
+	 * shows its catches at once, and the button only closes the phone's sheet, so it can say how
+	 * many it shows.
+	 *
+	 * @param int $shown How many catches the filters show.
+	 */
+	private static function form_end( int $shown ): string {
+		$html  = '<button type="submit" class="creel-catch-filters-show">';
 		$html .= '<span class="creel-when-scripted">' . esc_html(
 			sprintf(
 				/* translators: %s: how many catches. */
-				_n( 'Show %s catch', 'Show %s catches', $found->total, 'creel' ),
-				number_format_i18n( $found->total )
+				_n( 'Show %s catch', 'Show %s catches', $shown, 'creel' ),
+				number_format_i18n( $shown )
 			)
 		) . '</span>';
 		$html .= '<span class="creel-when-unscripted">' . esc_html__( 'Show catches', 'creel' ) . '</span>';
 		$html .= '</button>';
-		$html .= '</div>';
 
-		return $html . '</form>';
+		return $html . '</div></form>';
+	}
+
+	/**
+	 * The dropdowns of the species, locations and years the public sees, with their counts.
+	 *
+	 * @param Filtered_Catches $found The catches, through the filters.
+	 */
+	private static function dropdowns( Filtered_Catches $found ): string {
+		$filters = $found->filters;
+
+		return self::dropdown( 'species', __( 'Species', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->species ), $filters->species )
+			. self::dropdown( 'location', __( 'Location', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->locations ), $filters->locations )
+			. self::dropdown(
+				'year',
+				__( 'Year', 'creel' ),
+				array_combine(
+					array_map( 'strval', array_keys( $found->years ) ),
+					array_map( static fn( int $year, int $count ): array => array( (string) $year, $count ), array_keys( $found->years ), $found->years )
+				),
+				$filters->years
+			);
 	}
 
 	/**
@@ -194,12 +268,15 @@ final class Catch_Filters_Html {
 		foreach ( $filters->years as $year ) {
 			$chips[] = array( 'year', (string) $year, (string) $year );
 		}
+		if ( $filters->square ) {
+			$chips[] = array( 'square', $filters->square->id(), __( 'In one map square', 'creel' ) );
+		}
 
 		$html = '<p class="creel-catch-chips">';
 		foreach ( $chips as list( $filter, $value, $label ) ) {
 			$html .= '<a class="creel-catch-chip" href="' . esc_url( $filters->without( $filter, $value )->address( $base ) ) . '" aria-label="' . esc_attr(
 				sprintf(
-					/* translators: %s: a filter's value, such as Walleye or 2025. */
+					/* translators: %s: a filter's value, such as Walleye, 2025 or In one map square. */
 					__( 'Remove filter: %s', 'creel' ),
 					$label
 				)

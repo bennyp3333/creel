@@ -942,27 +942,35 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// Maps print the cells of the catches that show where they were made, with each cell's newest
 		// catches' covers, titles and locations, but never a position: the Map page, the page of
 		// Maps, and the session, species and location pages, wherever WordPress draws them.
-		$mapped                              = array_map( 'get_the_title', array( $this->published['Exact'], $this->published['Approximate'], $this->published['Faded'] ) );
-		$outputs['the Map page']             = array(
+		$mapped                  = array_map( 'get_the_title', array( $this->published['Exact'], $this->published['Approximate'], $this->published['Faded'] ) );
+		$outputs['the Map page'] = array(
 			'page'  => get_permalink( $this->map_page ),
-			'shows' => array( 'data-creel-map', ...$mapped, 'Breakwater Light', 'Each square is about 1 km.' ),
+			'shows' => array( 'data-creel-map', ...$mapped, 'Breakwater Light', 'Each square is about 1 km.', 'Filter the map' ),
 		);
-		$outputs['the page of Maps']         = array(
+		// Its filters, kept in its address, offer only the species, locations and years the public
+		// sees: a filter for one it doesn't picks nothing.
+		$outputs['the Map page, filtered']                     = array(
+			'page'  => get_permalink( $this->map_page ) . '?species=walleye&location=breakwater-light&year=' . wp_date( 'Y' ),
+			'shows' => array( 'data-creel-map', get_the_title( $this->published['Exact'] ) ),
+		);
+		$outputs['the Map page, filtered by unseen locations'] = array( 'page' => get_permalink( $this->map_page ) . '?location=hushwater-pond&location=gullwing-shoal&location=driftwood-cove&location=tidewrack-flats' );
+		$outputs['the Map page, filtered by unseen species']   = array( 'page' => get_permalink( $this->map_page ) . '?species=moonscale-sculpin&species=muskellunge&species=glimmerfin-darter' );
+		$outputs['the page of Maps']                           = array(
 			'page'  => get_permalink( $this->maps_page ),
 			'shows' => array( 'data-creel-map', ...$mapped, 'Breakwater Light' ),
 		);
-		$outputs['the search for Maps']      = array(
+		$outputs['the search for Maps']                        = array(
 			'page'  => home_url( '/?s=mapcheck' ),
 			'shows' => array( 'Mapcheck' ),
 		);
-		$outputs['the search feed for Maps'] = array(
+		$outputs['the search feed for Maps']                   = array(
 			'feed'  => home_url( '/?s=mapcheck&feed=rss2' ),
 			'shows' => array( 'Mapcheck', 'data-creel-map' ),
 		);
 		foreach ( array( 'the Published session\'s page', 'the Walleye species\' page', 'the Breakwater Light location\'s page' ) as $output ) {
 			$outputs[ $output ]['shows'][] = 'data-creel-map';
 		}
-		foreach ( array( 'the Map page', 'the page of Maps', 'the search for Maps', 'the search feed for Maps', "GET /wp/v2/pages/{$this->map_page}", "GET /wp/v2/pages/{$this->maps_page}" ) as $output ) {
+		foreach ( array( 'the Map page', 'the Map page, filtered', 'the Map page, filtered by unseen locations', 'the Map page, filtered by unseen species', 'the page of Maps', 'the search for Maps', 'the search feed for Maps', "GET /wp/v2/pages/{$this->map_page}", "GET /wp/v2/pages/{$this->maps_page}" ) as $output ) {
 			foreach ( array_keys( $this->published ) as $name ) {
 				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}
@@ -983,7 +991,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$outputs['the Catches page, sorted by length']             = array( 'page' => $catches_page . '?sort=longest' );
 		$outputs['the Catches page, filtered by unseen locations'] = array( 'page' => $catches_page . '?location=hushwater-pond&location=gullwing-shoal&location=driftwood-cove&location=tidewrack-flats' );
 		$outputs['the Catches page, filtered by unseen species']   = array( 'page' => $catches_page . '?species=moonscale-sculpin&species=muskellunge&species=glimmerfin-darter' );
-		foreach ( array( 'the catches, by address', 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species' ) as $output ) {
+		// A map's popup lists its square's catches there: those that show their cell in it, never
+		// one that hides where it was made, even in the square holding its position.
+		$outputs['the Catches page, in one map square'] = array(
+			'page'  => $catches_page . '?square=' . Catches::cell( $this->published['Exact'] )->id(),
+			'shows' => array( get_the_title( $this->published['Exact'] ), 'In one map square' ),
+		);
+		foreach ( array( 'Location name only', 'Hidden' ) as $name ) {
+			$outputs[ "the Catches page, in the {$name} catch's square" ] = array( 'page' => $catches_page . '?square=' . Catches::cell( $this->published[ $name ] )->id() );
+		}
+		foreach ( array( 'the catches, by address', 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species', 'the Catches page, in one map square', 'the Catches page, in the Location name only catch\'s square', 'the Catches page, in the Hidden catch\'s square' ) as $output ) {
 			foreach ( array_keys( $this->published ) as $name ) {
 				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}

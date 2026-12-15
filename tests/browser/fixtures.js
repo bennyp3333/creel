@@ -96,6 +96,52 @@ export const test = wordPressTest.extend( {
 } );
 
 /**
+ * Opens a page's filters, the Catches page's or the Map page's, on a phone: the sheet its Filters
+ * button opens. On a PC they're in view.
+ *
+ * @param {import('@playwright/test').Page}                               page     The page.
+ * @param {boolean}                                                       isMobile Whether it's a phone.
+ * @param {(target: import('@playwright/test').Locator) => Promise<void>} press    Clicks, or taps on a touch screen.
+ */
+export async function openFilters( page, isMobile, press ) {
+	if ( isMobile ) {
+		await press( page.getByRole( 'link', { name: /^Filters/ } ) );
+	}
+}
+
+/**
+ * The Catches page's cards.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {import('@playwright/test').Locator} Its cards.
+ */
+export function catchesPageCards( page ) {
+	return page.locator(
+		'.wp-block-creel-catch-list.has-filters .creel-catch-card',
+	);
+}
+
+/**
+ * Ticks a value in one of a page's filters, the Catches page's or a map's, opening its dropdown.
+ *
+ * @param {import('@playwright/test').Page}                               page   The page.
+ * @param {(target: import('@playwright/test').Locator) => Promise<void>} press  Clicks, or taps on a touch screen.
+ * @param {string}                                                        filter The filter: Species, Location or Year.
+ * @param {string}                                                        value  The value's label.
+ */
+export async function pickFilter( page, press, filter, value ) {
+	const dropdown = page
+		.locator( 'details.creel-catch-filter' )
+		.filter( { has: page.locator( 'summary', { hasText: filter } ) } );
+	if ( null === ( await dropdown.getAttribute( 'open' ) ) ) {
+		await press( dropdown.locator( 'summary' ) );
+	}
+	await press(
+		dropdown.getByRole( 'checkbox', { name: new RegExp( `^${ value }` ) } ),
+	);
+}
+
+/**
  * The files the sample journal made for photo import in one of its folders.
  *
  * @param {Object} journal The sample journal.

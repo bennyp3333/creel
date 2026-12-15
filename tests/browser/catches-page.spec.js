@@ -5,53 +5,14 @@
  *
  * License: GPL-2.0-or-later
  */
-import { test, expect } from './fixtures';
+import {
+	test,
+	expect,
+	catchesPageCards as cardsOf,
+	openFilters,
+	pickFilter as pick,
+} from './fixtures';
 import { loadWholePage, spillingSideways } from './layout';
-
-/**
- * The Catches page's cards.
- *
- * @param {import('@playwright/test').Page} page The page.
- * @return {import('@playwright/test').Locator} Its cards.
- */
-function cardsOf( page ) {
-	return page.locator(
-		'.wp-block-creel-catch-list.has-filters .creel-catch-card',
-	);
-}
-
-/**
- * Opens the filters: on a phone, the sheet the Filters button opens. On a PC they're in view.
- *
- * @param {import('@playwright/test').Page}                               page     The page.
- * @param {boolean}                                                       isMobile Whether it's a phone.
- * @param {(target: import('@playwright/test').Locator) => Promise<void>} press    Clicks, or taps on a touch screen.
- */
-async function openFilters( page, isMobile, press ) {
-	if ( isMobile ) {
-		await press( page.getByRole( 'link', { name: /^Filters/ } ) );
-	}
-}
-
-/**
- * Ticks a value in one of the filters, opening its dropdown.
- *
- * @param {import('@playwright/test').Page}                               page   The page.
- * @param {(target: import('@playwright/test').Locator) => Promise<void>} press  Clicks, or taps on a touch screen.
- * @param {string}                                                        filter The filter: Species, Location or Year.
- * @param {string}                                                        value  The value's label.
- */
-async function pick( page, press, filter, value ) {
-	const dropdown = page
-		.locator( 'details.creel-catch-filter' )
-		.filter( { has: page.locator( 'summary', { hasText: filter } ) } );
-	if ( null === ( await dropdown.getAttribute( 'open' ) ) ) {
-		await press( dropdown.locator( 'summary' ) );
-	}
-	await press(
-		dropdown.getByRole( 'checkbox', { name: new RegExp( `^${ value }` ) } ),
-	);
-}
 
 /**
  * Closes the filters once a change shows its catches: the phone's sheet, or the PC's dropdown.

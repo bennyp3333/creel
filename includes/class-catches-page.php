@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * The Catches page: a Catch list of every catch with its filters shown, as creel's layout for
  * /catches/ has it, drawn by Catch_Filters_Html. Here are where its filters come from (the page's
  * address, see Catch_Filters), the address they apply to, the Map page they carry over to, and
- * keeping them out of WordPress's own query.
+ * keeping them out of WordPress's own query. The Map page's map of every catch takes the same
+ * filters from its own address.
  */
 final class Catches_Page {
 
@@ -60,16 +61,42 @@ final class Catches_Page {
 	 * Catches page's.
 	 */
 	public static function base_address(): string {
-		return is_singular() ? (string) get_permalink( get_queried_object_id() ) : (string) get_post_type_archive_link( Catches::POST_TYPE );
+		return is_singular() ? (string) get_permalink( get_queried_object_id() ) : self::address();
 	}
 
 	/**
-	 * The Map page's address: the first published page holding a Map block of every catch, such
-	 * as the one creel makes.
+	 * The Catches page's own address, with no filters.
+	 */
+	public static function address(): string {
+		return (string) get_post_type_archive_link( Catches::POST_TYPE );
+	}
+
+	/**
+	 * The Map page's address (see map_page()).
 	 *
 	 * @return string The address, or '' if there's no such page.
 	 */
 	public static function map_address(): string {
+		$page_id = self::map_page();
+
+		return $page_id ? (string) get_permalink( $page_id ) : '';
+	}
+
+	/**
+	 * Whether the page being drawn is the Map page (see map_page()), whose map of every catch has
+	 * the Catches page's filters. Maps on other pages have none.
+	 */
+	public static function is_map_page(): bool {
+		return is_page() && get_queried_object_id() === self::map_page();
+	}
+
+	/**
+	 * The Map page: the first published page holding a Map block of every catch, such as the one
+	 * creel makes.
+	 *
+	 * @return int The page's ID, or 0 if there's no such page.
+	 */
+	private static function map_page(): int {
 		$pages = get_posts(
 			array(
 				'post_type'      => 'page',
@@ -84,11 +111,11 @@ final class Catches_Page {
 		);
 		foreach ( $pages as $page ) {
 			if ( self::holds_map_of_all( parse_blocks( $page->post_content ) ) ) {
-				return (string) get_permalink( $page );
+				return $page->ID;
 			}
 		}
 
-		return '';
+		return 0;
 	}
 
 	/**

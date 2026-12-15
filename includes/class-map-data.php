@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * What an overview map prints into its page, which its script draws the map from: the cells its
  * catches fall in, each with how many catches it holds and its newest few for its popup. As the
  * map zooms out, the script merges neighbouring cells into bigger squares, and works out each
- * square's newest from its cells' (src/map/squares.js).
+ * square's newest from its cells' (src/map/squares.js). A popup ends with "See all N in the
+ * list", on the Catches page's address the data holds plus the square, or else "and N more".
  *
  * Only catches the public sees as Exact or Approximate have a cell (see Public_View), so only they
  * are on a map. It reads no position, so it prints none, even for a map of one Exact catch, and
@@ -33,7 +34,7 @@ final class Map_Data {
 	 * @return array<string, mixed>|null As of() gives it.
 	 */
 	public static function every_catch(): ?array {
-		return self::of( Public_View::all_catches( true, 0 ), false );
+		return self::of( Public_View::all_catches( true, 0 ), '' );
 	}
 
 	/**
@@ -41,13 +42,16 @@ final class Map_Data {
 	 *
 	 * @param Public_Catch[] $catches The catches to map. Those without a cell, and unpublished ones,
 	 *                                are left off.
-	 * @param bool           $more    Whether a popup ends "and N more", as on a session's map, or a
-	 *                                map of featured or chosen catches.
-	 * @return array{size: string, more: bool, cells: array<int, array<string, mixed>>}|null The
-	 *         cells' size, whether popups say how many more, and the cells, the newest catch's first;
-	 *         or null if none of the catches is on the map.
+	 * @param string         $listing The Catches page's address listing the map's catches, which a
+	 *                                popup's "See all N in the list" adds its square to, as on a map
+	 *                                of every catch, a species' or a location's; or '' for popups that
+	 *                                end "and N more", as on a session's map, or a map of featured or
+	 *                                chosen catches.
+	 * @return array{size: string, list: string, cells: array<int, array<string, mixed>>}|null The
+	 *         cells' size, the list's address, and the cells, the newest catch's first; or null if
+	 *         none of the catches is on the map.
 	 */
-	public static function of( array $catches, bool $more ): ?array {
+	public static function of( array $catches, string $listing ): ?array {
 		$mapped = array_values( array_filter( $catches, static fn( Public_Catch $item ): bool => $item->published && null !== $item->cell ) );
 		if ( ! $mapped ) {
 			return null;
@@ -78,8 +82,23 @@ final class Map_Data {
 
 		return array(
 			'size'  => $size,
-			'more'  => $more,
+			'list'  => $listing,
 			'cells' => array_values( $cells ),
+		);
+	}
+
+	/**
+	 * What an overview map with no catch on it prints, as a map of every catch does when its filters
+	 * leave none, so they can be changed.
+	 *
+	 * @param string $listing The Catches page's address listing the map's catches (see of()).
+	 * @return array{size: string, list: string, cells: array<int, array<string, mixed>>}
+	 */
+	public static function none( string $listing ): array {
+		return array(
+			'size'  => Settings::privacy()->cell_size,
+			'list'  => $listing,
+			'cells' => array(),
 		);
 	}
 

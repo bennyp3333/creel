@@ -19,6 +19,7 @@ use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
+use Creel\Species;
 use Creel\Starting_Content;
 use Creel\Web_Versions;
 
@@ -465,12 +466,15 @@ file_put_contents(
 				'mapUrl'         => (string) get_permalink( $map_page_id ),
 			),
 			// The Map page, and a page mapping the six catches in one square, with their newest four,
-			// newest first.
+			// newest first; their year and species, and the species' page.
 			'map'         => array(
-				'url'       => (string) get_permalink( $map_page_id ),
-				'oneSquare' => (string) get_permalink( $one_square_id ),
-				'count'     => count( $map_catches ),
-				'newest'    => array_slice( array_reverse( array_values( $map_catches ) ), 0, 4 ),
+				'url'        => (string) get_permalink( $map_page_id ),
+				'oneSquare'  => (string) get_permalink( $one_square_id ),
+				'year'       => 2018,
+				'species'    => 'Lake Trout',
+				'speciesUrl' => (string) get_term_link( Species::named( 'Lake Trout' ) ),
+				'count'      => count( $map_catches ),
+				'newest'     => array_slice( array_reverse( array_values( $map_catches ) ), 0, 4 ),
 			),
 			// Each device's folder of files for photo import, and the Groups test's, taken on its
 			// day: the catches they make, each with its files, its local time and its position; and

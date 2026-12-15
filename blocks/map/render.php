@@ -10,7 +10,11 @@
  * Every other source makes an overview map (see Catch_Source): every catch (the default), featured
  * ones, a fishing session's, a species', a location's or chosen ones. It shades the cells its
  * catches fall in, never their positions, even for one Exact catch, and prints nothing when none
- * of them shows where it was made.
+ * of them shows where it was made. On the Map page (see Catches_Page::is_map_page()), a map of
+ * every catch has the Catches page's filters over it, kept in the page's address, and shows them
+ * even when they leave no catch on it; it prints nothing only when no catch is published. Popups
+ * on a map of every catch, a species' or a location's link to the square's catches on the
+ * Catches page (see Catch_Source::listing_filters()).
  *
  * The page holds the map's data (see Map_Data), and a script draws the map from it. Without
  * JavaScript, a catch's map still says where in words, and an overview map shows its legend.
@@ -29,9 +33,9 @@ defined( 'ABSPATH' ) || exit;
 
 if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	$creel_from = Creel\Catch_Source::of( $attributes, $block, 'all' );
-	$creel_data = Creel\Map_Data::of( $creel_from->catches( true, 0 ), in_array( $creel_from->source, array( 'session', 'featured', 'chosen' ), true ) );
 
 	if ( Creel\Blocks::is_editor_preview() ) {
+		$creel_data = Creel\Map_Data::of( $creel_from->catches( true, 0 ), '' );
 		$creel_note = '';
 		// In a layout, such as the Site Editor's species layout, there's no session, species or
 		// location yet: the picture shows every catch, and says what each page's map shows.
@@ -58,15 +62,30 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 		return;
 	}
 
+	$creel_found = 'all' === $creel_from->source && Creel\Catches_Page::is_map_page() ? Creel\Public_View::filtered_catches( Creel\Catches_Page::filters_of_request()->for_map(), 0 ) : null;
+	// A journal with no published catch has nothing to filter, and shows what an empty map does.
+	$creel_has_filters = $creel_found && $creel_found->years;
+	$creel_list        = $creel_from->listing_filters( $creel_found ? $creel_found->filters : new Creel\Catch_Filters() )?->address( Creel\Catches_Page::address() ) ?? '';
+	$creel_data        = Creel\Map_Data::of( $creel_found ? $creel_found->catches : $creel_from->catches( true, 0 ), $creel_list );
+	if ( $creel_has_filters && ! $creel_data ) {
+		$creel_data = Creel\Map_Data::none( $creel_list );
+	}
+
 	if ( ! $creel_data ) {
 		return;
 	}
 
 	wp_enqueue_script( Creel\Assets::CATCH_MAP );
 	wp_enqueue_style( Creel\Assets::CATCH_MAP );
+	if ( $creel_has_filters ) {
+		wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
+	}
 	?>
-	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'is-overview' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+	<div <?php echo get_block_wrapper_attributes( array( 'class' => $creel_has_filters ? 'is-overview has-filters' : 'is-overview' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<div class="creel-map-frame">
+			<?php if ( $creel_has_filters ) : ?>
+				<?php echo Creel\Catch_Filters_Html::map_html( $creel_found, array_sum( array_column( $creel_data['cells'], 'count' ) ), Creel\Catches_Page::base_address(), $creel_list ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
+			<?php endif; ?>
 			<div<?php echo Creel\Map_Html::size( $attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?> data-creel-map="<?php echo esc_attr( wp_json_encode( $creel_data ) ); ?>" role="region" aria-label="<?php esc_attr_e( 'Map of where catches were made', 'creel' ); ?>"></div>
 			<?php echo Creel\Map_Html::legend( $creel_data['size'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?>
 		</div>
@@ -81,7 +100,7 @@ if ( Creel\Blocks::is_editor_preview() ) {
 	// With no catch, as in the Site Editor's catch layout, the picture shows every catch, and says
 	// what each catch's page shows.
 	if ( $creel_catch ) {
-		$creel_data = Creel\Map_Data::of( array( $creel_catch ), false );
+		$creel_data = Creel\Map_Data::of( array( $creel_catch ), '' );
 		$creel_note = $creel_data ? '' : __( 'Visitors see no map here: this catch doesn\'t show where it was made.', 'creel' );
 	} else {
 		$creel_data = Creel\Map_Data::every_catch();

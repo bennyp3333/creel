@@ -4,7 +4,7 @@
  * License: GPL-2.0-or-later
  */
 import { describe, expect, test } from 'vitest';
-import { cellsAcross, mergeCells, squareEdges } from './squares';
+import { cellsAcross, mergeCells, squareEdges, squareId } from './squares';
 
 /**
  * A printed cell with no catches listed, for tests about counts.
@@ -125,6 +125,24 @@ describe( 'A square’s edges', () => {
 				north: 46.7213668625,
 				east: -91.0543401553,
 			} )
+		);
+	} );
+} );
+
+describe( 'A square’s ID, as the Catches page takes it', () => {
+	test( 'is its cell’s while it’s one cell', () => {
+		expect( squareId( '1km', { x: 8321, y: 11873, across: 1 } ) ).toBe(
+			'1km-8321-11873'
+		);
+	} );
+
+	test( 'is its north-west cell’s and how many cells go across it when it merges them', () => {
+		// The PHP Square reads 1km-8320-11872-4 as the same square.
+		expect( squareId( '1km', { x: 2080, y: 2968, across: 4 } ) ).toBe(
+			'1km-8320-11872-4'
+		);
+		expect( squareId( '250m', { x: 3, y: 5, across: 2 } ) ).toBe(
+			'250m-6-10-2'
 		);
 	} );
 } );

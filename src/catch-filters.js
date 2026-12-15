@@ -1,9 +1,11 @@
 /**
- * The Catches page's filters on the site: a Catch list of every catch with its filters shown.
- * Without this script they're a plain form and links, which load each new address. With it, a
- * change to a filter or the sort, a chip, Clear all and Load more fetch the new address and swap
- * the list in, and the address bar follows, so Back and a reload still find the same catches.
- * On a phone, the Filters button opens the filters as a full-screen sheet.
+ * The Catches page's filters on the site, a Catch list of every catch with its filters shown, and
+ * the Map page's, over a map of every catch. Without this script they're a plain form and links,
+ * which load each new address. With it, a change to a filter or the sort, a chip, Clear all and
+ * Load more fetch the new address and swap the list in, or the map's filters and data (which
+ * src/catch-map.js draws), and the address bar follows, so Back and a reload still find the same
+ * catches. On a phone, the Filters button opens the filters as a full-screen sheet. On a PC, a
+ * map's filters float over it, and Hide puts them behind that button.
  *
  * Plain JavaScript with no WordPress scripts, as the site's visitors load it: every word it shows
  * comes from the page.
@@ -13,9 +15,24 @@
 import { addressOf } from './catch-filters/address';
 
 /**
- * A Catch list with its filters shown.
+ * A Catch list or a map with its filters shown: a "list" below, either way.
  */
-const LIST = '.wp-block-creel-catch-list.has-filters';
+const LIST = ':is(.wp-block-creel-catch-list, .wp-block-creel-map).has-filters';
+
+/**
+ * A map with its filters shown.
+ */
+const MAP = '.wp-block-creel-map.has-filters';
+
+/**
+ * The filters' form.
+ */
+const FORM = '.creel-catch-filters';
+
+/**
+ * Whether the screen is a phone's, where filters are a full-screen sheet (as the blocks' styles).
+ */
+const PHONE = window.matchMedia( '(max-width: 599px)' );
 
 /**
  * The fetch under way, which a newer one stops.
@@ -34,7 +51,7 @@ const status = document.createElement( 'p' );
 
 /**
  * Fetches a new address of the page and swaps its list in for one of the page's lists. If the
- * fetch fails, the browser loads the address instead.
+ * fetch fails, or the page has no such list, the browser loads the address instead.
  *
  * @param {HTMLElement}                 list    The list.
  * @param {string}                      address The address.
@@ -87,12 +104,22 @@ async function show( list, address, history, after ) {
 
 /**
  * Puts a fetched list's contents in place of a list's, keeping the dropdowns that were open and
- * the control that had the focus, and says how many catches it shows.
+ * the control that had the focus, and says how many catches it shows. A map keeps its map: only
+ * its filters are swapped in, and its new data handed to it.
  *
  * @param {HTMLElement} list  The list on the page.
  * @param {Element}     fresh The same list, fetched.
  */
 function swap( list, fresh ) {
+	const isMap = list.matches( MAP );
+	const map = list.querySelector( '[data-creel-map]' );
+	const data = fresh.querySelector( '[data-creel-map]' )?.dataset.creelMap;
+	const [ shown, fetched ] = isMap
+		? [ list.querySelector( FORM ), fresh.querySelector( FORM ) ]
+		: [ list, fresh ];
+	if ( ! shown || ! fetched || ( isMap && ( ! map || ! data ) ) ) {
+		throw new Error( 'The page has no such list.' );
+	}
 	const open = [ ...list.querySelectorAll( 'details[open]' ) ].map(
 		( dropdown ) => dropdown.className
 	);
@@ -100,11 +127,15 @@ function swap( list, fresh ) {
 		? selectorOf( list.ownerDocument.activeElement )
 		: '';
 
-	list.replaceChildren(
-		...[ ...fresh.childNodes ].map( ( node ) =>
+	shown.replaceChildren(
+		...[ ...fetched.childNodes ].map( ( node ) =>
 			document.importNode( node, true )
 		)
 	);
+	if ( isMap ) {
+		map.dataset.creelMap = data;
+		map.dispatchEvent( new window.CustomEvent( 'creel-map-data' ) );
+	}
 
 	for ( const className of open ) {
 		list.querySelector(
@@ -175,6 +206,24 @@ function formAddress( form ) {
 }
 
 /**
+ * Shows a list's filters, or puts them away, as the Filters button and Close or Hide do: on a
+ * phone they're a full-screen sheet; on a PC, only a map's are ever put away, behind the button.
+ *
+ * @param {HTMLElement} list The list.
+ * @param {boolean}     open Whether to show them.
+ */
+function toggleFilters( list, open ) {
+	if ( PHONE.matches || list.classList.contains( 'is-sheet-open' ) ) {
+		toggleSheet( list, open );
+		return;
+	}
+	list.classList.toggle( 'is-filters-hidden', ! open );
+	list.querySelector(
+		open ? '.creel-catch-filters-close' : '.creel-catch-filters-open'
+	)?.focus();
+}
+
+/**
  * Opens or closes a list's filters as a full-screen sheet, on a phone.
  *
  * @param {HTMLElement} list The list.
@@ -239,14 +288,14 @@ if ( document.querySelector( LIST ) ) {
 }
 
 document.addEventListener( 'change', ( event ) => {
-	const form = event.target.closest( `${ LIST } .creel-catch-filters` );
+	const form = event.target.closest( `${ LIST } ${ FORM }` );
 	if ( form ) {
 		show( form.closest( LIST ), formAddress( form ), 'push' );
 	}
 } );
 
 document.addEventListener( 'submit', ( event ) => {
-	const form = event.target.closest( `${ LIST } .creel-catch-filters` );
+	const form = event.target.closest( `${ LIST } ${ FORM }` );
 	if ( ! form ) {
 		return;
 	}
@@ -295,10 +344,10 @@ document.addEventListener( 'click', ( event ) => {
 		);
 	} else if ( link.matches( '.creel-catch-filters-open' ) ) {
 		event.preventDefault();
-		toggleSheet( list, true );
+		toggleFilters( list, true );
 	} else if ( link.matches( '.creel-catch-filters-close' ) ) {
 		event.preventDefault();
-		toggleSheet( list, false );
+		toggleFilters( list, false );
 	}
 } );
 

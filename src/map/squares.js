@@ -140,3 +140,20 @@ export function mergeCells( cells, across ) {
 
 	return [ ...squares.values() ];
 }
+
+/**
+ * A square's ID, as the Catches page takes it to list the square's catches (the PHP Square): its
+ * north-west cell's ID, as a catch's cell is saved, then how many cells go across it when that's
+ * more than one, such as 1km-8321-11873 or 1km-8320-11872-4.
+ *
+ * @param {string} size   The cells' size: 250m, 1km or 5km.
+ * @param {Square} square The square.
+ * @return {string} Its ID.
+ */
+export function squareId( size, square ) {
+	const corner = `${ size }-${ square.x * square.across }-${
+		square.y * square.across
+	}`;
+
+	return square.across > 1 ? `${ corner }-${ square.across }` : corner;
+}

@@ -128,6 +128,24 @@ final class Cell {
 	}
 
 	/**
+	 * How many of the smallest cells go across a cell of a size: 1 for 250 m, 4 for 1 km, 20 for 5 km.
+	 *
+	 * @param string $size One of Privacy_Rules::CELL_SIZES.
+	 */
+	public static function smallest_across( string $size ): int {
+		return self::SMALLEST_ACROSS_CELL[ $size ];
+	}
+
+	/**
+	 * How many cells of a size go across the world.
+	 *
+	 * @param string $size One of Privacy_Rules::CELL_SIZES.
+	 */
+	public static function across_world( string $size ): int {
+		return intdiv( self::SMALLEST_ACROSS_WORLD, self::SMALLEST_ACROSS_CELL[ $size ] );
+	}
+
+	/**
 	 * The cell of a bigger size that holds this one, or this cell itself if it's already that size or bigger.
 	 *
 	 * @param string $size One of Privacy_Rules::CELL_SIZES.

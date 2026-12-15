@@ -75,6 +75,13 @@
 	color: #50575e;
 }
 
+/* "See all N in the list": the square's catches on the Catches page. */
+.creel-map-popup a.creel-map-popup-all {
+	display: inline;
+	font-weight: 600;
+	text-decoration: underline;
+}
+
 .creel-position-map {
 	margin: 0.5em 0;
 }

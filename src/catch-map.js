@@ -1,7 +1,8 @@
 /**
  * The Map block's maps, from the data the page holds: on a catch's own page its exact pin or the
  * cell it falls in, and elsewhere overview maps of cells (./map/overview.js). The page never holds
- * more than the catches' privacy levels allow.
+ * more than the catches' privacy levels allow. A map of every catch has filters over its top-left
+ * corner (src/catch-filters.js), which swap in new data and say so with a creel-map-data event.
  *
  * License: GPL-2.0-or-later
  */
@@ -13,7 +14,12 @@ for ( const element of document.querySelectorAll(
 ) ) {
 	const data = JSON.parse( element.dataset.creelMap );
 	if ( data.cells ) {
-		drawOverview( element, data );
+		const overview = drawOverview( element, data, {
+			zoomAt: element.closest( '.has-filters' ) ? 'topright' : 'topleft',
+		} );
+		element.addEventListener( 'creel-map-data', () =>
+			overview.show( JSON.parse( element.dataset.creelMap ) )
+		);
 		continue;
 	}
 	const map = createMap( element );

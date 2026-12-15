@@ -62,6 +62,27 @@ final class Catch_Source {
 	}
 
 	/**
+	 * The Catches page's filters that list the catches the block shows, as a map's popups' "See all
+	 * N in the list" open them: the filters of a map of every catch, or a species' or a location's,
+	 * as Public_View sees it.
+	 *
+	 * @param Catch_Filters $every The filters of a block of every catch.
+	 * @return Catch_Filters|null The filters, or null for a session's, featured or chosen catches,
+	 *                            which no filter lists, or a record the public can't see.
+	 */
+	public function listing_filters( Catch_Filters $every ): ?Catch_Filters {
+		$species  = 'species' === $this->source ? Public_View::species( $this->record_id ) : null;
+		$location = 'location' === $this->source ? Public_View::location( $this->record_id ) : null;
+
+		return match ( true ) {
+			'all' === $this->source => $every,
+			null !== $species       => new Catch_Filters( species: array( $species->slug ) ),
+			null !== $location      => new Catch_Filters( locations: array( $location->slug ) ),
+			default                 => null,
+		};
+	}
+
+	/**
 	 * The catches the block shows, as Public_View gives them. In an editor's preview, chosen
 	 * catches that aren't published are among them (see Public_View::unpublished_catch()).
 	 *

@@ -8,7 +8,9 @@
 
 use Creel\Catches;
 use Creel\Locations;
+use Creel\Position;
 use Creel\Privacy_Rules;
+use Creel\Square;
 
 /**
  * The Catches page, /catches/, lists every published catch as photo cards, which visitors filter
@@ -240,6 +242,59 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		$this->assertStringContainsString(
 			'<a class="creel-catch-map-link" href="' . esc_url( get_permalink( $map_id ) . '?species=walleye&year=2025' ) . '">See these on the map →</a>',
 			$this->catches_page( 'species=walleye&year=2025&sort=heaviest&pages=2' )
+		);
+	}
+
+	public function test_a_map_square_lists_the_catches_that_show_their_cell_in_it_with_a_chip_that_takes_it_away(): void {
+		$this->set_privacy( array( 'default_level' => Privacy_Rules::EXACT ) );
+		// Made-up positions out at sea: three in one cell, one in the next cell east, one far away.
+		$walleye = $this->catch_at( 12.3456789, -45.6789123, 'Walleye', '2026-06-03', array( 'privacy_level' => Privacy_Rules::APPROXIMATE ) );
+		$perch   = $this->catch_at( 12.3458789, -45.6787123, 'Yellow Perch', '2026-06-02' );
+		$private = $this->catch_at( 12.3457789, -45.6788123, 'Walleye', '2026-06-01', array( 'privacy_level' => Privacy_Rules::LOCATION_NAME ) );
+		$beside  = $this->catch_at( 12.3456789, -45.6600123, 'Walleye', '2026-05-30' );
+		$far     = $this->catch_at( 14.3456789, -47.6789123, 'Walleye', '2026-05-29' );
+		$cell    = Catches::cell( $walleye );
+		$square  = $cell->id();
+		$merged  = Square::from_id( sprintf( '1km-%d-%d-2', $cell->x - $cell->x % 2, $cell->y - $cell->y % 2 ) );
+		$catches = get_post_type_archive_link( Catches::POST_TYPE );
+		$this->assertEquals( $cell, Catches::cell( $private ), 'The Location name only catch was made in the same cell.' );
+
+		$page = $this->catches_page( 'square=' . $square );
+
+		$this->assertSame( array( $walleye, $perch ), $this->listed( $page ), 'A catch that shows no cell is in no square, wherever it was made.' );
+		$this->assertSame(
+			array(
+				'In one map square' => $catches,
+				'Clear all'         => $catches,
+			),
+			$this->chips( $page )
+		);
+		$this->assertStringContainsString( 'aria-label="Remove filter: In one map square"', $page );
+		$this->assertStringContainsString( '<input type="hidden" name="square" value="' . $square . '">', $page, 'The form keeps the square as other filters change.' );
+		$this->assertSame( array( $walleye ), $this->listed( $this->catches_page( 'species=walleye&square=' . $square ) ) );
+		$this->assertSame( $catches . '?square=' . $square, $this->chips( $this->catches_page( 'species=walleye&square=' . $square ) )['Walleye'] );
+		$this->assertContains( $beside, $this->listed( $this->catches_page( 'square=' . $merged->id() ) ), 'A square of merged cells holds each of them.' );
+		$this->assertNotContains( $far, $this->listed( $this->catches_page( 'square=' . $merged->id() ) ) );
+		$this->assertSame( array( $walleye, $perch, $private, $beside, $far ), $this->listed( $this->catches_page( 'square=1km-1-2-3' ) ), 'An address with no square of the grid lists every catch.' );
+	}
+
+	/**
+	 * Publishes a catch made at a made-up position.
+	 *
+	 * @param float                $latitude   Where it was caught.
+	 * @param float                $longitude  Where it was caught.
+	 * @param string               $species    Its species.
+	 * @param string               $local_date When.
+	 * @param array<string, mixed> $fields     Its other fields.
+	 * @return int The catch's ID.
+	 */
+	private function catch_at( float $latitude, float $longitude, string $species, string $local_date, array $fields = array() ): int {
+		return $this->publish_catch(
+			$fields + array(
+				'species'    => $species,
+				'local_date' => $local_date,
+				'position'   => new Position( $latitude, $longitude ),
+			)
 		);
 	}
 

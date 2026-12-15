@@ -645,6 +645,7 @@ final class Catches {
 				local_date: (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true ),
 				length_cm: self::stored_size( $catch_id, 'length_cm' ),
 				weight_kg: self::stored_size( $catch_id, 'weight_kg' ),
+				cell: Cell::from_id( (string) get_post_meta( $catch_id, self::CELL_KEY, true ) ),
 			);
 		}
 

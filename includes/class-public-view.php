@@ -97,8 +97,8 @@ final class Public_View {
 	 * Every catch the public sees through some filters, as the Catches page lists them. A catch
 	 * that hides where it was made, or is at a location the public can't see, is listed like any
 	 * other, but at no location: no location filter finds it, and the Location filter counts it
-	 * nowhere. The filters keep only the values the public sees, so a Hidden location's slug picks
-	 * nothing, as if it weren't there.
+	 * nowhere. Nor is it in any map square, as it shows no cell. The filters keep only the values
+	 * the public sees, so a Hidden location's slug picks nothing, as if it weren't there.
 	 *
 	 * @param Catch_Filters $filters  The filters, as the page's address holds them.
 	 * @param int           $per_page How many catches a page shows, or 0 for all on one.
@@ -109,7 +109,8 @@ final class Public_View {
 		$locations = array();
 		$years     = array();
 		foreach ( Catches::summaries( self::published_catch_ids( array(), true ) ) as $summary ) {
-			$location = self::shown_location( Catches::effective_level_of( $summary ), $summary->location );
+			$level    = Catches::effective_level_of( $summary );
+			$location = self::shown_location( $level, $summary->location );
 			$year     = (int) substr( $summary->local_date, 0, 4 );
 
 			if ( $summary->species ) {
@@ -131,6 +132,7 @@ final class Public_View {
 				'year'      => $year,
 				'length_cm' => $summary->length_cm,
 				'weight_kg' => $summary->weight_kg,
+				'cell'      => self::shown_cell( $level, $summary->cell ),
 			);
 		}
 		$by_name = static fn( array $one, array $other ): int => strnatcasecmp( $one['name'], $other['name'] );
@@ -245,13 +247,8 @@ final class Public_View {
 		}
 
 		$level    = Catches::effective_level( $catch_id );
-		$cell     = null;
+		$cell     = self::shown_cell( $level, Catches::cell( $catch_id ) );
 		$position = null;
-		if ( in_array( $level, array( Privacy_Rules::EXACT, Privacy_Rules::APPROXIMATE ), true ) ) {
-			// While cells are being made again at a new size, a cell saved at a smaller one is shown
-			// as the bigger cell holding it, so the new size applies at once.
-			$cell = Catches::cell( $catch_id )?->at_least( Settings::privacy()->cell_size );
-		}
 		if ( Privacy_Rules::EXACT === $level && $own_page ) {
 			$position = Catches::position( $catch_id );
 		}
@@ -299,6 +296,23 @@ final class Public_View {
 			session: Privacy_Rules::HIDDEN !== $level && $fields->session && 'publish' === get_post_status( $fields->session ) ? $fields->session : 0,
 			published: 'publish' === get_post_status( $catch_id ),
 		);
+	}
+
+	/**
+	 * The cell a catch shows, anywhere but its own page while it's Exact: the cell its position falls
+	 * in, while it's Exact or Approximate.
+	 *
+	 * @param string    $level The catch's effective level.
+	 * @param Cell|null $cell  The cell saved with it, or null for none.
+	 */
+	private static function shown_cell( string $level, ?Cell $cell ): ?Cell {
+		if ( ! in_array( $level, array( Privacy_Rules::EXACT, Privacy_Rules::APPROXIMATE ), true ) ) {
+			return null;
+		}
+
+		// While cells are being made again at a new size, a cell saved at a smaller one is shown as
+		// the bigger cell holding it, so the new size applies at once.
+		return $cell?->at_least( Settings::privacy()->cell_size );
 	}
 
 	/**
@@ -433,6 +447,7 @@ final class Public_View {
 			other_names: $fields->other_names,
 			description: $fields->description,
 			photo: $fields->photo && wp_attachment_is_image( $fields->photo ) ? $fields->photo : 0,
+			slug: (string) get_term_field( 'slug', $species_id, Species::TAXONOMY ),
 		);
 	}
 

@@ -194,7 +194,130 @@ final class Map_Block_Test extends Journal_Test_Case {
 			$data = $this->map_data( $this->page_holding( $block ) );
 
 			$this->assertEqualsCanonicalizing( array_map( fn( int $catch_id ): array => $this->cell_of( $catch_id ) + array( 'count' => 1 ), $catches ), $this->counts( $data ), $block );
-			$this->assertSame( $more, $data['more'], $block );
+			$this->assertSame( $more, '' === $data['list'], $block . ': popups that don\'t list the square\'s catches say how many more.' );
+		}
+	}
+
+	public function test_the_map_pages_map_has_filters_that_narrow_its_squares_and_say_how_many_arent_on_it(): void {
+		$this->activate_fresh_journal();
+		$this->set_privacy( array( 'default_level' => 'approximate' ) );
+		$walleye = $this->catch_at( 12.3456789, -45.6789123, array( 'location' => 'Breakwater Light' ) );
+		$older   = $this->catch_at( 13.5791357, -46.8021357, array( 'local_date' => '2025-07-01' ) );
+		$perch   = $this->catch_at( 12.3458789, -45.6787123, array( 'species' => 'Yellow Perch' ) );
+		$this->catch_at( 14.2461357, -47.1351357, array( 'privacy_level' => 'location_name' ) );
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$map_page = Starting_Content::map_page();
+		$catches  = get_post_type_archive_link( Catches::POST_TYPE );
+
+		$every = $this->map_page_at( get_permalink( $map_page ) );
+		$this->assertEqualsCanonicalizing( array( $this->cell_of( $walleye ) + array( 'count' => 2 ), $this->cell_of( $older ) + array( 'count' => 1 ) ), $this->counts( $this->map_data( $every ) ) );
+		$this->assertSame( '3 catches on the map · 2 aren\'t List them →', $this->map_total( $every ) );
+		$this->assertStringContainsString( '<a class="creel-map-list-link" href="' . esc_url( $catches ) . '">', $every );
+		$this->assertStringContainsString( '<form class="creel-catch-filters" method="get" action="' . esc_url( get_permalink( $map_page ) ) . '"', $every );
+		$this->assertMatchesRegularExpression( '#<input type="checkbox" name="species" value="walleye"><span class="creel-catch-filter-name">Walleye</span> <span class="creel-catch-filter-count">4</span>#', $every, 'Each filter offers what the Catches page does, with its published catches.' );
+		$this->assertStringContainsString( 'name="year" value="2025"', $every );
+		$this->assertStringNotContainsString( 'name="sort"', $every, 'A map has no sort.' );
+
+		$walleyes = $this->map_page_at( get_permalink( $map_page ) . '?species=walleye&square=' . Catches::cell( $older )->id() . '&sort=heaviest&pages=2' );
+		$this->assertEqualsCanonicalizing( array( $this->cell_of( $walleye ) + array( 'count' => 1 ), $this->cell_of( $older ) + array( 'count' => 1 ) ), $this->counts( $this->map_data( $walleyes ) ), 'A map square, the sort and the pages are the list\'s.' );
+		$this->assertSame( '2 catches on the map · 2 aren\'t List them →', $this->map_total( $walleyes ) );
+		$this->assertStringContainsString( '<a class="creel-map-list-link" href="' . esc_url( $catches . '?species=walleye' ) . '">', $walleyes );
+		$this->assertMatchesRegularExpression( '#<input type="checkbox" name="species" value="walleye" checked#', $walleyes );
+		$this->assertStringContainsString( 'Show 2 catches', $walleyes, 'On a phone, the sheet\'s button says how many the map shows.' );
+
+		$none = $this->map_page_at( get_permalink( $map_page ) . '?species=yellow-perch&year=2025' );
+		$this->assertSame( array(), $this->map_data( $none )['cells'], 'A map with no catch to show still offers its filters.' );
+		$this->assertSame( '0 catches on the map List them →', $this->map_total( $none ) );
+		$this->assertStringContainsString( '<p class="creel-map-legend">', $none );
+	}
+
+	public function test_maps_on_other_pages_have_no_filters(): void {
+		$this->activate_fresh_journal();
+		$this->set_privacy( array( 'default_level' => 'approximate' ) );
+		$session  = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$catch_id = $this->catch_at(
+			12.3456789,
+			-45.6789123,
+			array(
+				'session'  => $session,
+				'location' => 'Breakwater Light',
+				'featured' => true,
+			)
+		);
+
+		foreach ( array(
+			array( 'source' => 'all' ),
+			array(
+				'source'    => 'session',
+				'sessionId' => $session,
+			),
+			array(
+				'source'    => 'species',
+				'speciesId' => Species::named( 'Walleye' ),
+			),
+			array(
+				'source'     => 'location',
+				'locationId' => get_term_by( 'name', 'Breakwater Light', Locations::TAXONOMY )->term_id,
+			),
+			array( 'source' => 'featured' ),
+			array(
+				'source'   => 'chosen',
+				'catchIds' => array( $catch_id ),
+			),
+		) as $settings ) {
+			$html = $this->page_holding( '<!-- wp:creel/map ' . wp_json_encode( $settings ) . ' /-->' );
+
+			$this->assertNotNull( $this->map_data( $html ), $settings['source'] );
+			$this->assertStringNotContainsString( 'creel-catch-filters', $html, $settings['source'] );
+		}
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2025-06-14',
+			)
+		);
+		$this->assertSame( array(), $this->map_data( $this->map_page_at( get_permalink( Starting_Content::map_page() ) . '?year=2025' ) )['cells'], 'The Map page\'s filters are its own.' );
+		$this->assertCount( 1, $this->map_data( $this->page_holding( '<!-- wp:creel/map /-->' ) )['cells'] );
+		$this->assertCount( 1, $this->map_data( $this->map_page_at( get_permalink( $session ) . '?year=2025' ) )['cells'], 'Another page\'s map takes no filters from its address.' );
+	}
+
+	public function test_popups_on_maps_of_every_catch_a_species_or_a_location_link_to_their_catches_in_the_list(): void {
+		$this->activate_fresh_journal();
+		$this->set_privacy( array( 'default_level' => 'approximate' ) );
+		$session  = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$catch_id = $this->catch_at(
+			12.3456789,
+			-45.6789123,
+			array(
+				'session'  => $session,
+				'location' => 'Breakwater Light',
+				'featured' => true,
+			)
+		);
+		$location = get_term_by( 'name', 'Breakwater Light', Locations::TAXONOMY );
+		$catches  = get_post_type_archive_link( Catches::POST_TYPE );
+		$map_page = get_permalink( Starting_Content::map_page() );
+
+		// Where each map's popups list a square's catches: the Catches page, with the map's filters.
+		foreach ( array(
+			'the Map page'                   => array( $this->map_page_at( $map_page ), $catches ),
+			'the Map page, filtered'         => array( $this->map_page_at( $map_page . '?year=2026&species=walleye' ), $catches . '?species=walleye&year=2026' ),
+			'a map of every catch elsewhere' => array( $this->page_holding( '<!-- wp:creel/map /-->' ), $catches ),
+			'the species\' page'             => array( $this->map_page_at( get_term_link( Species::named( 'Walleye' ) ) ), $catches . '?species=walleye' ),
+			'the location\'s page'           => array( $this->map_page_at( get_term_link( $location ) ), $catches . '?location=breakwater-light' ),
+			'a map of a species chosen'      => array( $this->page_holding( '<!-- wp:creel/map {"source":"species","speciesId":' . Species::named( 'Walleye' ) . '} /-->' ), $catches . '?species=walleye' ),
+			'the session\'s page'            => array( $this->map_page_at( get_permalink( $session ) ), '' ),
+			'a map of featured catches'      => array( $this->page_holding( '<!-- wp:creel/map {"source":"featured"} /-->' ), '' ),
+			'a map of chosen catches'        => array( $this->page_holding( '<!-- wp:creel/map {"source":"chosen","catchIds":[' . $catch_id . ']} /-->' ), '' ),
+		) as $map => list( $html, $list ) ) {
+			$data = $this->map_data( $html );
+
+			$this->assertSame( $list, $data['list'], $map );
 		}
 	}
 
@@ -387,6 +510,34 @@ final class Map_Block_Test extends Journal_Test_Case {
 				'position'   => $position,
 			)
 		);
+	}
+
+	/**
+	 * A page of the site as a visitor gets it.
+	 *
+	 * @param string $address The page's address.
+	 * @return string The page's HTML.
+	 */
+	private function map_page_at( string $address ): string {
+		wp_set_current_user( 0 );
+		$page = $this->request_page( $address );
+		$this->assertSame( 200, $page['status'], "{$address} should be found." );
+
+		return $page['html'];
+	}
+
+	/**
+	 * What a map's filters say of how many catches it shows, as text.
+	 *
+	 * @param string $html The page.
+	 * @return string The words, or '' if it has no filters.
+	 */
+	private function map_total( string $html ): string {
+		if ( ! preg_match( '#<p class="creel-catch-total">(.*?)</p>#s', $html, $total ) ) {
+			return '';
+		}
+
+		return trim( (string) preg_replace( '/\s+/', ' ', html_entity_decode( wp_strip_all_tags( $total[1] ), ENT_QUOTES ) ) );
 	}
 
 	/**

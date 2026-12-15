@@ -12,7 +12,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The filters of a Catch list of every catch, such as the Catches page's, as its address holds them:
- * the species, locations and years picked, the sort, and how many pages of catches are shown.
+ * the species, locations and years picked, the map square a map's popup sent (see Square), the
+ * sort, and how many pages of catches are shown. A map of every catch takes the species, locations
+ * and years (see for_map()).
  *
  * A plain form sends each value picked as its own field, so the address repeats a name for each
  * one: /catches/?species=walleye&species=yellow-perch&year=2025. Pure: it knows nothing of the
@@ -34,16 +36,18 @@ final class Catch_Filters {
 	/**
 	 * The filters.
 	 *
-	 * @param string[] $species   The species picked, by slug.
-	 * @param string[] $locations The locations picked, by slug.
-	 * @param int[]    $years     The years picked.
-	 * @param string   $sort      One of SORTS.
-	 * @param int      $pages     How many pages of catches are shown, from 1.
+	 * @param string[]    $species   The species picked, by slug.
+	 * @param string[]    $locations The locations picked, by slug.
+	 * @param int[]       $years     The years picked.
+	 * @param Square|null $square    The map square picked, or null for none.
+	 * @param string      $sort      One of SORTS.
+	 * @param int         $pages     How many pages of catches are shown, from 1.
 	 */
 	public function __construct(
 		public readonly array $species = array(),
 		public readonly array $locations = array(),
 		public readonly array $years = array(),
+		public readonly ?Square $square = null,
 		public readonly string $sort = self::SORTS[0],
 		public readonly int $pages = 1,
 	) {}
@@ -59,6 +63,7 @@ final class Catch_Filters {
 			'species'  => array(),
 			'location' => array(),
 			'year'     => array(),
+			'square'   => array(),
 			'sort'     => array(),
 			'pages'    => array(),
 		);
@@ -70,23 +75,25 @@ final class Catch_Filters {
 			}
 		}
 
-		$sort  = end( $given['sort'] );
-		$pages = end( $given['pages'] );
+		$square = end( $given['square'] );
+		$sort   = end( $given['sort'] );
+		$pages  = end( $given['pages'] );
 
 		return new self(
 			species: self::slugs( $given['species'] ),
 			locations: self::slugs( $given['location'] ),
 			years: array_slice( array_values( array_unique( array_map( 'intval', preg_grep( '/^\d{4}$/', $given['year'] ) ) ) ), 0, self::MOST_VALUES ),
+			square: is_string( $square ) ? Square::from_id( $square ) : null,
 			sort: in_array( $sort, self::SORTS, true ) ? $sort : self::SORTS[0],
 			pages: is_string( $pages ) && preg_match( '/^\d{1,4}$/', $pages ) ? max( 1, (int) $pages ) : 1,
 		);
 	}
 
 	/**
-	 * Whether any species, location or year is picked.
+	 * Whether any species, location, year or square is picked.
 	 */
 	public function is_filtered(): bool {
-		return $this->species || $this->locations || $this->years;
+		return $this->species || $this->locations || $this->years || $this->square;
 	}
 
 	/**
@@ -95,8 +102,9 @@ final class Catch_Filters {
 	 * with that size first, biggest first, then the rest, newest first.
 	 *
 	 * Each catch is an array{id: int, species: string, location: string, year: int, length_cm: ?float,
-	 * weight_kg: ?float}: its ID, its species' slug, the slug of the location it shows ('' for none),
-	 * the year it was caught, and its size.
+	 * weight_kg: ?float, cell: ?Cell}: its ID, its species' slug, the slug of the location it shows
+	 * ('' for none), the year it was caught, its size, and the cell it shows (null for none), which
+	 * a square holds or not.
 	 *
 	 * @param array[] $catches The catches as the public sees them, newest first.
 	 * @return array[] The catches listed, in order.
@@ -108,6 +116,7 @@ final class Catch_Filters {
 				fn( array $caught ): bool => ( ! $this->species || in_array( $caught['species'], $this->species, true ) )
 					&& ( ! $this->locations || in_array( $caught['location'], $this->locations, true ) )
 					&& ( ! $this->years || in_array( $caught['year'], $this->years, true ) )
+					&& ( ! $this->square || ( isset( $caught['cell'] ) && $this->square->holds( $caught['cell'] ) ) )
 			)
 		);
 
@@ -133,7 +142,8 @@ final class Catch_Filters {
 
 	/**
 	 * The address of a page showing these filters, as its form would send them: each species,
-	 * location and year picked, then the sort and the pages, leaving out the first sort and page.
+	 * location and year picked, the square, then the sort and the pages, leaving out the first sort
+	 * and page.
 	 *
 	 * @param string $base The page's address, which may have a query of its own, as a plain one
 	 *                     such as /?page_id=12 does.
@@ -144,6 +154,7 @@ final class Catch_Filters {
 			'species'  => $this->species,
 			'location' => $this->locations,
 			'year'     => $this->years,
+			'square'   => $this->square ? array( $this->square->id() ) : array(),
 			'sort'     => self::SORTS[0] !== $this->sort ? array( $this->sort ) : array(),
 			'pages'    => $this->pages > 1 ? array( $this->pages ) : array(),
 		) as $name => $values ) {
@@ -161,8 +172,8 @@ final class Catch_Filters {
 	/**
 	 * These filters without one value picked, from the first page, as its chip links to.
 	 *
-	 * @param string $filter The filter: species, location or year.
-	 * @param string $value  The value picked: a slug, or a year.
+	 * @param string $filter The filter: species, location, year or square.
+	 * @param string $value  The value picked: a slug, a year or a square's ID.
 	 */
 	public function without( string $filter, string $value ): self {
 		$all_but = static fn( array $values ): array => array_values( array_filter( $values, static fn( string|int $picked ): bool => (string) $picked !== $value ) );
@@ -171,12 +182,13 @@ final class Catch_Filters {
 			species: 'species' === $filter ? $all_but( $this->species ) : $this->species,
 			locations: 'location' === $filter ? $all_but( $this->locations ) : $this->locations,
 			years: 'year' === $filter ? $all_but( $this->years ) : $this->years,
+			square: 'square' === $filter && $this->square?->id() === $value ? null : $this->square,
 			sort: $this->sort,
 		);
 	}
 
 	/**
-	 * No species, location or year picked, in the same sort, from the first page: Clear all.
+	 * No species, location, year or square picked, in the same sort, from the first page: Clear all.
 	 */
 	public function cleared(): self {
 		return new self( sort: $this->sort );
@@ -186,19 +198,21 @@ final class Catch_Filters {
 	 * These filters showing one more page: Load more.
 	 */
 	public function next_page(): self {
-		return new self( $this->species, $this->locations, $this->years, $this->sort, $this->pages + 1 );
+		return new self( $this->species, $this->locations, $this->years, $this->square, $this->sort, $this->pages + 1 );
 	}
 
 	/**
-	 * The species, locations and years picked, without the sort or the pages, as the map takes them.
+	 * The species, locations and years picked, as a map of every catch takes them: without the
+	 * square, the sort or the pages.
 	 */
-	public function without_sort_or_pages(): self {
+	public function for_map(): self {
 		return new self( $this->species, $this->locations, $this->years );
 	}
 
 	/**
 	 * These filters with only the values a journal has: a species, location or year that isn't
-	 * there, or the public can't see, is left out, as if it weren't picked.
+	 * there, or the public can't see, is left out, as if it weren't picked. Any square of the grid
+	 * is kept: one holding no catch lists none.
 	 *
 	 * @param string[] $species   The slugs of the species there are.
 	 * @param string[] $locations The slugs of the locations there are.
@@ -209,6 +223,7 @@ final class Catch_Filters {
 			species: array_values( array_intersect( $this->species, $species ) ),
 			locations: array_values( array_intersect( $this->locations, $locations ) ),
 			years: array_values( array_intersect( $this->years, $years ) ),
+			square: $this->square,
 			sort: $this->sort,
 			pages: $this->pages,
 		);
