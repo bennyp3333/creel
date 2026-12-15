@@ -147,8 +147,20 @@ What an overview map shades and opens a popup for: one cell, or neighbouring cel
 _Avoid_: Area, region, grid square
 
 **Base map**:
-The map drawn underneath creel's shading: streets, terrain or aerial photos from an outside provider. It's only a background, so changing it never changes a catch.
+The map drawn underneath creel's shading: streets, terrain or aerial photos from an outside provider (OpenStreetMap, OpenTopoMap, USGS Topo, USGS Imagery, or a tile address of the angler's own). It's only a background, so changing it never changes a catch. The visitors' switch, when on, lets visitors change to a second base map.
 _Avoid_: Tiles, map style, background map
+
+**Map look**:
+How a map looks, apart from its catches: its base map, colours (Full colour, Muted or Grey), water (As drawn, Bolder blue or Outlined), shading colour and strength, size, starting view and buttons. Settings › creel › Maps sets the site's; each Map block can change any of it, and otherwise follows the site default.
+_Avoid_: Theme, style, skin
+
+**Bolder blue**:
+Water repainted in a stronger blue so it stands out, found by the one colour a base map draws water in. So it's only offered on base maps with one known water colour: OpenStreetMap, OpenTopoMap and USGS Topo.
+_Avoid_: Water highlight
+
+**Starting view**:
+Where a map opens: fitted to all its catches (the default), or a view the angler chose with "Choose starting view". Visitors can pan and zoom from there.
+_Avoid_: Default view, initial bounds
 
 ### Gear
 
