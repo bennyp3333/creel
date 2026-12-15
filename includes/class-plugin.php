@@ -213,5 +213,10 @@ final class Plugin {
 		add_filter( 'heartbeat_received', array( Upgrade_Notices::class, 'heartbeat' ), 10, 2 );
 		add_action( 'admin_post_' . Upgrade_Notices::TRY_AGAIN, array( Upgrade_Notices::class, 'try_again' ) );
 		add_filter( 'site_status_tests', array( Upgrade_Notices::class, 'add_site_health_test' ) );
+
+		// Updates: creel's GitHub releases, offered as any plugin's updates are.
+		add_filter( 'update_plugins_github.com', array( Updater::class, 'offer' ), 10, 3 );
+		add_filter( 'plugins_api', array( Updater::class, 'describe' ), 10, 3 );
+		add_action( 'load-update-core.php', array( Updater::class, 'check_again' ), 9 );
 	}
 }

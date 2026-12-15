@@ -30,9 +30,13 @@ Videos need ffmpeg with libx264 on the server, found on the system path or named
 
 Install creel from its release zip, not from a copy of its git repository, which lacks the built files.
 
+New releases then show as updates on Plugins and Dashboard › Updates, like any plugin's. View details shows a release's notes: if they say Back up first, back up before updating. Automatic updates stay off unless you turn them on.
+
 == External services ==
 
 The maps on catch pages and on a catch's edit screen are drawn over OpenStreetMap's map tiles. When a page with a map opens, the reader's browser loads those tiles from tile.openstreetmap.org, which receives the browser's address and the part of the map shown, as with any image on the web. creel sends OpenStreetMap nothing else. See OpenStreetMap's tile usage policy (https://operations.osmfoundation.org/policies/tiles/) and the OpenStreetMap Foundation's privacy policy (https://osmfoundation.org/wiki/Privacy_Policy).
+
+creel checks GitHub for its own updates. Twice a day, and when you click Check again on Dashboard › Updates, the server asks GitHub's API (api.github.com) for the list of creel's releases; updating downloads creel.zip from GitHub. GitHub receives the server's address, as with any request, and nothing about the site or its journal. See GitHub's terms of service (https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) and privacy statement (https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
 == Credits ==
 

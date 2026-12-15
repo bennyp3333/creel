@@ -11,6 +11,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       creel
  * Domain Path:       /languages
+ * Update URI:        https://github.com/bennyp3333/creel
  *
  * @package Creel
  * @license GPL-2.0-or-later

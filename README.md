@@ -45,6 +45,12 @@ Check that your server gives creel what the install script would:
 - **A timer for scheduled jobs:** `define( 'DISABLE_WP_CRON', true );` in `wp-config.php`, and a cron job or systemd timer running `wp cron event run --due-now` every minute as the web server's user. creel makes videos' web versions in scheduled jobs, which never run inside a page load, and which a quiet site would otherwise run hours late.
 - **`wp-content/uploads/creel-originals/` never served.** It holds videos as they were uploaded, with where they were filmed (nginx: `location ^~ /wp-content/uploads/creel-originals/ { deny all; }`).
 
+### Updating
+
+creel updates like any plugin, from its GitHub releases. WordPress checks for a new release twice a day (Dashboard › Updates › Check again checks at once) and shows it on Plugins and Dashboard › Updates. Pre-releases are never offered. Before updating, open "View details" to read the release notes, which link to the release on GitHub: if they say **Back up first**, the release changes how your journal is stored, so back up your site before updating. After an update, creel upgrades its stored data by itself, with a notice showing its progress.
+
+Automatic updates are off unless you turn them on: "Enable auto-updates" on the Plugins screen, as for any plugin. A copy of creel that's a git clone is never offered updates: update it with git.
+
 ## Development
 
 You need PHP 8.2+, Composer and Node 24. Then:
@@ -59,6 +65,8 @@ composer lint && npm run lint
 creel's species list (`data/species-list.json`, the world's fish offered as suggestions when an angler picks a species) is built by a script, never on a site. The maintainer runs it about once a year with `npm run species-list` (add `-- --all` to list every change), reads the report of what changed and the diff, and commits the file. It downloads ITIS's database (about 215 MB) and asks Wikidata's query service, which can take half an hour.
 
 The integration tests use WordPress's own test suite and an empty database that they wipe on every run: set them up with `bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version]`, then run `composer test:integration`. GitHub Actions runs every check, the integration tests on three server set-ups and the release zip build on every push. It also runs the install script unattended on throwaway Debian 12 and 13 containers, amd64 and arm64, with `bin/check-install.sh <12|13> <creel.zip>`, which needs Docker.
+
+To release, run **Actions › Release** on `main` with the new version, such as `0.3.0`. It sets the version in `creel.php`, `readme.txt` and `package.json`, tags it `v0.3.0` and runs every check on the tag. Once they pass, it moves `main` to the tagged commit and makes a draft release with `creel.zip` and GitHub's generated notes. Edit the notes (with **Back up first** if the release adds an upgrade step), then publish the draft. A minor or major release (one ending in `.0`) also opens a "Release v0.3.0" checklist issue for the checks done by hand. If a check fails, `main` is left as it was: re-run the failed jobs, or delete the tag (`git push origin :refs/tags/v0.3.0`) and release again once it's fixed.
 
 ## Credits
 

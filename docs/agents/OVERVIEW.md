@@ -19,7 +19,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4: the install script supports Debian 12 until June 2028.
 - **Dev site:** Local (WP Engine) at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
-  - Its `wp-content\plugins\creel` is a junction to this working copy. Its `wp-config.php` sets `CREEL_FFMPEG` to `C:\Program Files\ffmpeg\bin\ffmpeg.exe`, as Local's PHP doesn't see the PATH.
+  - Its `wp-content\plugins\creel` is a junction to this working copy, so it sees `vendor/`, `node_modules/` and `tests/` (no check of what the zip ships), and the updater skips it (`.git`): updating would empty it. Its `wp-config.php` sets `CREEL_FFMPEG` to `C:\Program Files\ffmpeg\bin\ffmpeg.exe`, as Local's PHP doesn't see the PATH.
   - No home server yet; no Docker or WSL on the PC (Docker checks run in CI).
 - **Nextcloud** syncs the working copy. Its ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`, read on restart) holds `node_modules/`, `vendor/` and this repo's `build/`: update it if the copy moves.
 - **PC tools:** PHP 8.4 (winget, with a hand-made `php.ini`), Composer 2 and Node 24, all on the user PATH.
@@ -47,7 +47,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 ```text
 creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, activation hook, Plugin::boot()
 includes/              PHP classes in the Creel namespace, one per file (autoload.php: Creel\Foo_Bar is class-foo-bar.php)
-  class-plugin.php       Plugin::boot(): every add_action/add_filter; release(), the Version in creel.php's header
+  class-plugin.php       Plugin::boot(), every hook; release(), the Version in creel.php's header
   class-lifecycle.php, class-starting-content.php   activation: refuses network activation, grants Permissions, seeds Settings,
                          registers types, Upgrades::check(), then Starting_Content::make() (gear types, Gear page)
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
@@ -103,6 +103,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-upgrade-step.php, class-catch-upgrade-step.php, class-upgrade-status.php, class-upgrade-notices.php
                          a step's interface, a step through every catch, the status, the wp-admin notice and Site Health test
   class-lock.php         the options-table lock that upgrade batches and web versions take
+  class-updater.php      updates from GitHub releases
   -- output
   class-blocks.php, class-layouts.php   register blocks/ and templates/; is_editor_preview(), story_html(), may_show_shop_links()
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
@@ -137,11 +138,12 @@ tests/
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
   browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, *Samples, press(), open*()), layout.js
-bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), check-upgrade.sh, species-list/,
+bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
 .github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip and its required
                        files, Plugin Check, the upgrade from the last release, the install check, browser tests
+.github/workflows/release.yml  Actions › Release (see README), with .github/release-checklist.md
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/ (its BUNDLED list)
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, vitest.config.mjs, playwright.config.mjs,
                        eslint.config.mjs, .nvmrc   tools, scripts and settings
@@ -152,7 +154,7 @@ docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 
 ```
 Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot`, `creel.zip` and `test-results/`. The translation template and the zip are made only in CI.
 
-Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets (prototypes at `creel.local/wp-content/plugins/creel/prototype/<name>/`).
+Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets (prototypes at `creel.local/…/plugins/creel/prototype/<name>/`).
 
 ## Commands
 Run these from the repo root after `composer install` and `npm install`.
@@ -170,25 +172,23 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Runtime:**
   - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
   - Leaflet 1.9.4 and ExifReader 4.58.0, bundled with their licences.
-  - OpenStreetMap's tiles (readme.txt's "External services").
+  - OpenStreetMap's tiles, GitHub's releases (readme.txt's "External services").
 - **Planned:** in the spec (#36). An external service's data is saved with the record; a failed call never blocks creating or reading one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list. A site never contacts them.
-- **Tooling:** `gh`, the mattpocock-skills plugin, Node 24, `@wordpress/scripts` 37, Vitest 5; Playwright 1.66 with WordPress's `e2e-test-utils-playwright`; PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, WPCS 3.4 and PHPCompatibilityWP 2.1; in CI, WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
+- **Tooling:** `gh`, `@wordpress/scripts` 37; Playwright 1.66 with WordPress's `e2e-test-utils-playwright`; PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, WPCS 3.4 and PHPCompatibilityWP 2.1; in CI, WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
 
 ## Workflow
-- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets are done with `/implement`, one per session.
+- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets are done with `/mattpocock-skills:implement`, one per session.
 - **Next ticket:** the lowest-numbered open `ready-for-agent` one after #36 (`gh issue list --state open --label ready-for-agent --search "sort:created-asc"`); tickets are in dependency order.
-- **Commits:** name the ticket as "(#N)"; close it by hand once CI is green. Don't record progress here.
+- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N": they close it on push, before CI. Close it by hand once CI is green. Don't record progress here.
 
 ## Gotchas
-- **"Fix #N" (or Fixes, Closes, Resolves) in a commit closes issue N on push to `main`,** before CI runs. Write "(#N)".
 - **Two `gh` accounts are logged in:** "not found" usually means the wrong one (`gh auth status`, `gh auth switch --user bennyp3333`).
 - **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`): add a new or renamed built entry or block file. A newly bundled package also joins `webpack.config.js`'s `BUNDLED` list, as minifying drops its licence notice.
-- **Plugin Check:** page checks need a published catch: off in CI, not yet run by hand (wp-env, `wp plugin check`); it fails on each new WordPress major (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit` (CPU time; none on Windows).
+- **Plugin Check:** page checks need a published catch: off in CI, not yet run by hand (wp-env, `wp plugin check`); it fails on each new WordPress major (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit` (CPU time; none on Windows). CI skips `plugin_updater`.
 - **PHPCompatibility 9.3.5** checks to about PHP 7.4 and reads a multi-condition `match` arm then a ternary as a chained ternary (use a helper). Move to PHPCompatibilityWP 3 with PHPCompatibility 10.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** to Windows programs: avoid them or set `MSYS_NO_PATHCONV=1` (`bin/install-wp-tests.sh` uses `cygpath -w`).
-- **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.
 - **Local's PHP writes JSON floats with 17 digits** (`12.345678899999999`): tests match a shorter prefix.
 - **Git writes CRLF on the PC** (`core.autocrlf`), which PHPCS and Prettier refuse: strip it (`sed -i 's/\r$//'`) from what you touch.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg (with libx264); CI's Debian runs set `CREEL_TESTS_NEED_HEIC` and `CREEL_TESTS_NEED_FFMPEG` to fail instead.
@@ -224,6 +224,5 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Finish catches' browser tests run after the rest,** as Publish all ready publishes every test's ready drafts.
 - **Two sign-ins of one user at once can drop one,** so browser tests sign in only once.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
-- **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and answers 502 right after a heavy query (retried); ITIS's `hierarchy` has no index on TSN.
-- **Plugin skills carry a prefix:** `/mattpocock-skills:implement`.
-- **The repo is public.** Test images and clips are made up (`Sample_Image`, `Sample_Video`), with fake GPS at sea, bar one freely licensed iPhone HEIC with no position. Never commit the owner's photos, a real position or personal data (locations, gear, species).
+- **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and 502s after a heavy query (retried); ITIS's `hierarchy` lacks a TSN index.
+- **The repo is public.** Test images and clips are made up (`tests/support/`), bar one freely licensed iPhone HEIC with no position. Never commit the owner's photos, a real position or personal data (locations, gear, species).

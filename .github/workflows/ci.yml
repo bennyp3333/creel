@@ -2,6 +2,8 @@
 # the release zip with WordPress's Plugin Check, the install script on throwaway Debian machines,
 # and browser tests on a site it built. Runs on every push and pull request,
 # and every Monday so changes in WordPress, PHP or the databases show up between pushes.
+# The Release workflow (release.yml) runs it on the tag it made, and releases its creel.zip: every
+# checkout takes that tag, inputs.ref, which is empty on other runs, for the commit that started them.
 #
 # License: GPL-2.0-or-later
 
@@ -13,6 +15,12 @@ on:
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The tag to check out, such as v0.3.0.
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -27,6 +35,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -57,6 +67,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@v7
         with:
@@ -130,6 +142,8 @@ jobs:
           ffmpeg -hide_banner -version | head -n 1
 
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: What Imagick reads from the sample iPhone HEIC
         run: php tests/support/imagick-reads-heic.php
@@ -161,6 +175,8 @@ jobs:
       WP_TESTS_DIR: /tmp/wordpress-tests-lib
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: shivammathur/setup-php@v2
         with:
@@ -185,6 +201,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@v7
         with:
@@ -244,10 +262,12 @@ jobs:
       # has no species or date, so creel keeps it a draft and those checks stop with "Unable to
       # retrieve post URL for post type: creel_catch". They're left out until CI publishes a real
       # catch for them, which matters once creel ships front-end scripts and styles.
+      # plugin_updater is WordPress.org's rule against plugins updating from elsewhere: creel isn't
+      # on WordPress.org, and updates from its GitHub releases (includes/class-updater.php).
       - uses: WordPress/plugin-check-action@v1
         with:
           build-dir: dist/creel
-          exclude-checks: enqueued_scripts_size,enqueued_styles_size,enqueued_scripts_scope,enqueued_styles_scope,non_blocking_scripts
+          exclude-checks: enqueued_scripts_size,enqueued_styles_size,enqueued_scripts_scope,enqueued_styles_scope,non_blocking_scripts,plugin_updater
 
       - uses: actions/upload-artifact@v7
         with:
@@ -272,6 +292,8 @@ jobs:
             runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/download-artifact@v7
         with:
@@ -289,6 +311,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - uses: actions/setup-node@v7
         with:
@@ -335,6 +359,8 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=30
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Find the last release
         id: last

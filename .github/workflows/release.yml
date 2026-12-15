@@ -1,0 +1,125 @@
+# The Release button: Actions › Release › Run workflow, on main, with a version such as 0.3.0.
+#
+# It sets the version (bin/set-version.sh), commits it and tags it v0.3.0, then runs every check
+# (ci.yml) on the tag. Only once they all pass does main move to the tagged commit and a draft
+# release get the creel.zip the checks built, with GitHub's generated notes. A minor or major
+# release (X.Y.0) also opens a checklist issue (release-checklist.md) for the checks made by hand.
+#
+# If a check fails, main is left as it was: re-run the failed jobs, or delete the tag
+# (git push origin :refs/tags/v0.3.0) and run Release again once it's fixed.
+#
+# License: GPL-2.0-or-later
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The new version, such as 0.3.0
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+# One release at a time, never cancelled halfway.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Set the version and tag it
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Release from main only
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run Release on main."
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - name: Set the version, commit it and tag it
+        id: tag
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          bash bin/set-version.sh "$VERSION"
+          tag="v$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::$tag is already tagged."
+            exit 1
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --all --message "Release $tag"
+          git tag --annotate "$tag" --message "creel $VERSION"
+          # Only the tag for now: main gets the commit once every check has passed.
+          git push --quiet origin "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  checks:
+    name: Every check
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.tag.outputs.tag }}
+
+  release:
+    name: Draft the release
+    needs: [tag, checks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+      TAG: ${{ needs.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+
+      # The zip the checks built and tested, translation template included.
+      - uses: actions/download-artifact@v7
+        with:
+          name: creel.zip
+          path: dist
+
+      - name: Check creel.zip is this version
+        run: |
+          if ! unzip -p dist/creel.zip creel/creel.php | grep -qxE " \* Version: +${VERSION//./\\.}"; then
+            echo "::error::creel.zip isn't version $VERSION."
+            exit 1
+          fi
+
+      - name: Move main to the release
+        run: |
+          if ! gh api --method PATCH "repos/$GH_REPO/git/refs/heads/main" \
+            -f sha="$(git rev-parse HEAD)" -F force=false > /dev/null; then
+            echo "::error::main has moved on since Release started. Delete the tag (git push origin :refs/tags/$TAG) and run Release again."
+            exit 1
+          fi
+
+      - name: Draft the release
+        id: draft
+        run: |
+          url=$(gh release create "$TAG" dist/creel.zip --draft --verify-tag --generate-notes --title "creel $VERSION")
+          echo "Drafted $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Open the release checklist
+        if: endsWith(inputs.version, '.0')
+        env:
+          DRAFT: ${{ steps.draft.outputs.url }}
+        run: |
+          sed -e "s|{{version}}|$VERSION|g" -e "s|{{draft}}|$DRAFT|g" .github/release-checklist.md > checklist.md
+          gh issue create --title "Release $TAG" --body-file checklist.md --label ready-for-human
