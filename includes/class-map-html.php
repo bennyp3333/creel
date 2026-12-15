@@ -40,22 +40,83 @@ final class Map_Html {
 	}
 
 	/**
-	 * An overview map's legend: the shading from fewer catches to more, and what a square is.
-	 *
-	 * @param string $size The map's cell size: one of Privacy_Rules::CELL_SIZES.
-	 * @return string The legend's HTML.
+	 * Gives the Map block's sidebar what it offers (src/map-block.js): the base maps, with whether
+	 * creel knows each one's water colour and whether it covers only the United States, and the
+	 * site's own choices, which "Site default" names.
+	 * Loads the shared map code's style beside the editor too, for its "Choose starting view"
+	 * pop-up. Hooked to enqueue_block_editor_assets.
 	 */
-	public static function legend( string $size ): string {
-		return '<p class="creel-map-legend">'
-			. '<span class="creel-map-legend-scale">' . esc_html__( 'Fewer', 'creel' ) . ' <span class="creel-map-legend-ramp" aria-hidden="true"></span> ' . esc_html__( 'More', 'creel' ) . '</span>'
-			. ' <span aria-hidden="true">·</span> '
-			. esc_html(
-				sprintf(
-					/* translators: %s: a cell size, such as about 1 km. */
-					__( 'Each square is %s. Catches are never shown at their exact spot.', 'creel' ),
-					Settings::cell_size_label( $size )
-				)
+	public static function enqueue_editor_assets(): void {
+		$maps      = Settings::maps();
+		$base_maps = array_map(
+			static fn( Base_Map $map ): array => array(
+				'id'     => $map->id,
+				'name'   => $map->name,
+				'water'  => null !== $map->water,
+				'usOnly' => $map->us_only,
+			),
+			array_values( Base_Maps::presets() )
+		);
+		if ( $maps->custom ) {
+			$base_maps[] = array(
+				'id'     => Base_Maps::CUSTOM,
+				'name'   => __( 'Custom tile address', 'creel' ),
+				'water'  => false,
+				'usOnly' => false,
+			);
+		}
+		$site = array(
+			'baseMap' => $maps->base_map,
+			'colours' => $maps->colours,
+			'water'   => $maps->water,
+		);
+
+		$choices = wp_json_encode(
+			array(
+				'baseMaps' => $base_maps,
+				'site'     => $site,
 			)
+		);
+		wp_add_inline_script( Assets::MAP_BLOCK, 'window.creelMapBlock = ' . $choices . ';', 'before' );
+		wp_enqueue_style( Assets::MAP_BLOCK );
+	}
+
+	/**
+	 * An overview map's legend, as Settings › creel › Maps says: the shading from fewer catches to
+	 * more, and what a square is, in the angler's wording or creel's own; or nothing, turned off.
+	 *
+	 * @param string                                 $size    The map's cell size: one of
+	 *                                                        Privacy_Rules::CELL_SIZES.
+	 * @param array<int, array{0: float, 1: string}> $shading The map's shading, as Map_Look holds it.
+	 * @return string The legend's HTML, or '' for none.
+	 */
+	public static function legend( string $size, array $shading ): string {
+		$maps = Settings::maps();
+		if ( ! $maps->legend ) {
+			return '';
+		}
+
+		return '<p class="creel-map-legend">'
+			. '<span class="creel-map-legend-scale">' . esc_html__( 'Fewer', 'creel' ) . ' <span class="creel-map-legend-ramp" style="' . esc_attr( 'background: ' . self::ramp( $shading ) ) . '" aria-hidden="true"></span> ' . esc_html__( 'More', 'creel' ) . '</span>'
+			. ' <span aria-hidden="true">·</span> '
+			. esc_html( str_replace( '{size}', Settings::cell_size_label( $size ), '' !== $maps->legend_text ? $maps->legend_text : self::own_legend_sentence() ) )
 			. '</p>';
+	}
+
+	/**
+	 * creel's own wording of the legend's sentence, with {size} for the cell size.
+	 */
+	public static function own_legend_sentence(): string {
+		/* translators: Keep {size} as it is: it stands for a cell size, such as about 1 km. */
+		return __( 'Each square is {size}. Catches are never shown at their exact spot.', 'creel' );
+	}
+
+	/**
+	 * Shading as a CSS gradient, from left to right.
+	 *
+	 * @param array<int, array{0: float, 1: string}> $shading The shading's stops, as Map_Look holds them.
+	 */
+	public static function ramp( array $shading ): string {
+		return 'linear-gradient(90deg, ' . implode( ', ', array_map( static fn( array $stop ): string => $stop[1] . ' ' . round( $stop[0] * 100, 2 ) . '%', $shading ) ) . ')';
 	}
 }

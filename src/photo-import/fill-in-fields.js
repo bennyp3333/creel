@@ -237,13 +237,14 @@ export function DateAndTime( { form, set, broughtOut } ) {
 /**
  * The position: a map where a tap places the pin and a drag moves it, and Remove pin.
  *
- * @param {Object}                    props
- * @param {Object}                    props.form       The form.
- * @param {(changes: Object) => void} props.set        Changes it.
- * @param {boolean}                   props.broughtOut Whether the catch came without a position.
+ * @param {Object}                     props
+ * @param {Object}                     props.form       The form.
+ * @param {(changes: Object) => void}  props.set        Changes it.
+ * @param {boolean}                    props.broughtOut Whether the catch came without a position.
+ * @param {import('../map/look').Look} props.look       The map's look (Map_Look::pin_map()).
  * @return {Element} The field.
  */
-export function PositionField( { form, set, broughtOut } ) {
+export function PositionField( { form, set, broughtOut, look } ) {
 	const id = useId();
 	const element = useRef();
 	const map = useRef( null );
@@ -254,7 +255,7 @@ export function PositionField( { form, set, broughtOut } ) {
 
 	// The map, once.
 	useEffect( () => {
-		const made = createMap( element.current );
+		const made = createMap( element.current, look );
 		map.current = made;
 		if ( null !== latitude ) {
 			made.setView( L.latLng( latitude, longitude ), PIN_ZOOM );

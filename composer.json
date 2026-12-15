@@ -19,12 +19,14 @@
 	"scripts": {
 		"test": "phpunit",
 		"test:integration": "phpunit --configuration phpunit-integration.xml.dist",
+		"test:live": "phpunit --configuration phpunit-live.xml.dist",
 		"lint": "phpcs",
 		"lint:fix": "phpcbf"
 	},
 	"scripts-descriptions": {
 		"test": "Run the PHP unit tests (no WordPress or database needed).",
 		"test:integration": "Run the integration tests against WordPress's test suite and a real database (see bin/install-wp-tests.sh).",
+		"test:live": "Check the base maps' live tiles still draw water in the colours creel expects (needs the internet).",
 		"lint": "Check the PHP code against WordPress's coding standards and PHP 8.2 compatibility.",
 		"lint:fix": "Fix what the coding-standards check can fix by itself."
 	},

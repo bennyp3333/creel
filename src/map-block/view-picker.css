@@ -1,0 +1,16 @@
+/**
+ * The Map block's "Choose starting view" pop-up, beside the editor's frame:
+ * a live map as big as the pop-up allows.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.creel-map-view-picker {
+	height: 60vh;
+	min-height: 280px;
+	border: 1px solid #ddd;
+}
+
+.creel-map-view-picker-buttons {
+	margin-top: 16px;
+}

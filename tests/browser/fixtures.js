@@ -18,7 +18,7 @@
  * samples through Upload and Groups to Fill in, and openFinishCatches() opens Finish catches.
  * dayOf() says a day as creel's screens do, and numberIn() reads the number in a button's name.
  *
- * Every page's base map is blank, so the tests never load OpenStreetMap's.
+ * Every page's base map is blank, so the tests never load a real base map's tiles.
  *
  * License: GPL-2.0-or-later
  */
@@ -33,16 +33,25 @@ import {
 } from '@wordpress/e2e-test-utils-playwright';
 
 // A transparent PNG of one pixel, which Leaflet stretches over each tile.
-const BLANK_TILE = Buffer.from(
+export const BLANK_TILE = Buffer.from(
 	'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAAIAAAUAAXpeqz8AAAAASUVORK5CYII=',
 	'base64',
 );
 
+// Where creel's base maps come from: OpenStreetMap, OpenTopoMap and the USGS's National Map.
+export const TILE_SERVERS = [
+	'https://tile.openstreetmap.org/**',
+	'https://*.tile.opentopomap.org/**',
+	'https://basemap.nationalmap.gov/**',
+];
+
 export const test = wordPressTest.extend( {
 	page: async ( { page }, use ) => {
-		await page.route( 'https://tile.openstreetmap.org/**', ( route ) =>
-			route.fulfill( { contentType: 'image/png', body: BLANK_TILE } ),
-		);
+		for ( const tiles of TILE_SERVERS ) {
+			await page.route( tiles, ( route ) =>
+				route.fulfill( { contentType: 'image/png', body: BLANK_TILE } ),
+			);
+		}
 		await use( page );
 	},
 

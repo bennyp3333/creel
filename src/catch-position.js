@@ -18,7 +18,7 @@ const latitude = document.getElementById( 'creel-latitude' );
 const longitude = document.getElementById( 'creel-longitude' );
 
 if ( element && latitude && longitude ) {
-	const map = createMap( element );
+	const map = createMap( element, JSON.parse( element.dataset.creelLook ) );
 	let pin = null;
 
 	/**

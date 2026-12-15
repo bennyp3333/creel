@@ -16,7 +16,11 @@
  * on a map of every catch, a species' or a location's link to the square's catches on the
  * Catches page (see Catch_Source::listing_filters()).
  *
- * The page holds the map's data (see Map_Data), and a script draws the map from it. Without
+ * Its look (see Map_Look) is the site's (Settings › creel › Maps) with the block's own choices
+ * over it: base map, colours, water, shading, size, starting view, zoom and full-screen buttons,
+ * and whether a map of every catch shows its filters, puts them behind a Filters button or has none.
+ *
+ * The page holds the map's data (see Map_Data) and look, and a script draws the map from them. Without
  * JavaScript, a catch's map still says where in words, and an overview map shows its legend.
  * In the editors it's a still picture instead (see Map_Picture), as Leaflet misbehaves in their
  * frame, of cells only; where there's no record yet, as in the Site Editor's layouts, it pictures
@@ -30,6 +34,9 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+
+// How the map looks: the site's settings, with the block's own choices over them.
+$creel_look = Creel\Map_Look::of( Creel\Settings::maps(), $attributes );
 
 if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	$creel_from = Creel\Catch_Source::of( $attributes, $block, 'all' );
@@ -62,7 +69,7 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 		return;
 	}
 
-	$creel_found = 'all' === $creel_from->source && Creel\Catches_Page::is_map_page() ? Creel\Public_View::filtered_catches( Creel\Catches_Page::filters_of_request()->for_map(), 0 ) : null;
+	$creel_found = 'all' === $creel_from->source && Creel\Map_Look::NO_FILTERS !== $creel_look->filters && Creel\Catches_Page::is_map_page() ? Creel\Public_View::filtered_catches( Creel\Catches_Page::filters_of_request()->for_map(), 0 ) : null;
 	// A journal with no published catch has nothing to filter, and shows what an empty map does.
 	$creel_has_filters = $creel_found && $creel_found->years;
 	$creel_list        = $creel_from->listing_filters( $creel_found ? $creel_found->filters : new Creel\Catch_Filters() )?->address( Creel\Catches_Page::address() ) ?? '';
@@ -80,14 +87,18 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	if ( $creel_has_filters ) {
 		wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
 	}
+	$creel_classes = 'is-overview';
+	if ( $creel_has_filters ) {
+		$creel_classes .= Creel\Map_Look::FILTERS_BUTTON === $creel_look->filters ? ' has-filters is-filters-hidden' : ' has-filters';
+	}
 	?>
-	<div <?php echo get_block_wrapper_attributes( array( 'class' => $creel_has_filters ? 'is-overview has-filters' : 'is-overview' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+	<div <?php echo get_block_wrapper_attributes( array( 'class' => $creel_classes ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<div class="creel-map-frame">
 			<?php if ( $creel_has_filters ) : ?>
 				<?php echo Creel\Catch_Filters_Html::map_html( $creel_found, array_sum( array_column( $creel_data['cells'], 'count' ) ), Creel\Catches_Page::base_address(), $creel_list ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
 			<?php endif; ?>
-			<div<?php echo Creel\Map_Html::size( $attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?> data-creel-map="<?php echo esc_attr( wp_json_encode( $creel_data ) ); ?>" role="region" aria-label="<?php esc_attr_e( 'Map of where catches were made', 'creel' ); ?>"></div>
-			<?php echo Creel\Map_Html::legend( $creel_data['size'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?>
+			<div<?php echo Creel\Map_Html::size( $attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?> data-creel-map="<?php echo esc_attr( wp_json_encode( $creel_data ) ); ?>" data-creel-look="<?php echo esc_attr( wp_json_encode( $creel_look->to_script() ) ); ?>" role="region" aria-label="<?php esc_attr_e( 'Map of where catches were made', 'creel' ); ?>"></div>
+			<?php echo Creel\Map_Html::legend( $creel_data['size'], $creel_look->shading ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?>
 		</div>
 	</div>
 	<?php
@@ -149,6 +160,6 @@ wp_enqueue_script( Creel\Assets::CATCH_MAP );
 wp_enqueue_style( Creel\Assets::CATCH_MAP );
 ?>
 <div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-	<div<?php echo Creel\Map_Html::size( $attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?> data-creel-map="<?php echo esc_attr( wp_json_encode( $creel_map_data ) ); ?>" role="img" aria-label="<?php echo esc_attr( $creel_caption ); ?>"></div>
+	<div<?php echo Creel\Map_Html::size( $attributes ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?> data-creel-map="<?php echo esc_attr( wp_json_encode( $creel_map_data ) ); ?>" data-creel-look="<?php echo esc_attr( wp_json_encode( $creel_look->to_script() ) ); ?>" role="img" aria-label="<?php echo esc_attr( $creel_caption ); ?>"></div>
 	<p class="creel-map-caption"><?php echo esc_html( $creel_caption ); ?></p>
 </div>

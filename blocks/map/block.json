@@ -41,6 +41,69 @@
 		"fillScreen": {
 			"type": "boolean",
 			"default": false
+		},
+		"baseMap": {
+			"type": "string",
+			"default": ""
+		},
+		"colours": {
+			"type": "string",
+			"enum": [ "", "full", "muted", "grey" ],
+			"default": ""
+		},
+		"water": {
+			"type": "string",
+			"enum": [ "", "as-drawn", "bolder", "outlined" ],
+			"default": ""
+		},
+		"shading": {
+			"type": "string",
+			"enum": [ "classic", "custom" ],
+			"default": "classic"
+		},
+		"shadingColour": {
+			"type": "string",
+			"default": "#2a7de1"
+		},
+		"shadingStrength": {
+			"type": "integer",
+			"minimum": 40,
+			"maximum": 100,
+			"default": 85
+		},
+		"startingView": {
+			"type": "string",
+			"enum": [ "fit", "chosen" ],
+			"default": "fit"
+		},
+		"chosenView": {
+			"type": "object",
+			"properties": {
+				"latitude": {
+					"type": "number"
+				},
+				"longitude": {
+					"type": "number"
+				},
+				"zoom": {
+					"type": "integer"
+				}
+			}
+		},
+		"filters": {
+			"type": "string",
+			"enum": [ "open", "button", "none" ],
+			"default": "open"
+		},
+		"zoomButtons": {
+			"type": "boolean",
+			"default": true
+		},
+		"wheelZoom": {
+			"type": "boolean"
+		},
+		"fullScreenButton": {
+			"type": "boolean"
 		}
 	},
 	"supports": {

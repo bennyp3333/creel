@@ -548,7 +548,10 @@ final class Catch_Edit_Screen {
 		$shown = self::position_shown( $catch_id );
 		?>
 		<p class="description hide-if-no-js"><?php esc_html_e( 'Click the map where the fish was caught to place the pin, and drag it to move it. Leave it off if you don\'t know.', 'creel' ); ?></p>
-		<div id="creel-position-map" class="creel-position-map hide-if-no-js"></div>
+		<?php
+		$look = Map_Look::pin_map( Settings::maps() );
+		?>
+		<div id="creel-position-map" class="creel-position-map hide-if-no-js" data-creel-look="<?php echo esc_attr( (string) wp_json_encode( $look->to_script() ) ); ?>"></div>
 		<p class="hide-if-no-js"><button type="button" class="button" id="creel-position-clear"><?php esc_html_e( 'Remove pin', 'creel' ); ?></button></p>
 		<p>
 			<label for="creel-latitude"><?php esc_html_e( 'Latitude', 'creel' ); ?></label><br>

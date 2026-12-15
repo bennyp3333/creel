@@ -208,6 +208,18 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'species-list.json', $settings['speciesList'] );
 	}
 
+	public function test_the_screen_prints_the_sites_map_look_for_the_pin_map(): void {
+		$this->sign_in_as( 'administrator' );
+		update_option( 'creel_settings', array( 'base_map' => 'opentopomap' ) + (array) get_option( 'creel_settings', array() ) );
+
+		$look = $this->import_settings()['mapLook'];
+
+		$this->assertSame( 'opentopomap', $look['base']['id'] );
+		$this->assertTrue( $look['zoomButtons'] );
+		$this->assertFalse( $look['wheelZoom'] );
+		$this->assertFalse( $look['fullScreen'] );
+	}
+
 	/**
 	 * What the import screen prints for photo import.
 	 *

@@ -485,9 +485,25 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		);
 
 		// And Maps: every catch, the featured ones, each session's, species' and location's, and every
-		// catch chosen. A map holds no position, however few catches it shows.
+		// catch chosen, in each look. A map holds no position, however few catches it shows.
 		$maps = array(
 			array( 'source' => 'all' ),
+			array(
+				'source'  => 'all',
+				'baseMap' => 'usgs-topo',
+				'colours' => 'grey',
+				'water'   => 'bolder',
+				'filters' => 'button',
+			),
+			array(
+				'source'        => 'all',
+				'baseMap'       => 'usgs-imagery',
+				'water'         => 'outlined',
+				'shading'       => 'custom',
+				'shadingColour' => '#c62828',
+				'filters'       => 'none',
+				'fillScreen'    => true,
+			),
 			array( 'source' => 'featured' ),
 			array(
 				'source'   => 'chosen',

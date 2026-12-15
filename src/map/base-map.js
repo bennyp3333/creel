@@ -1,13 +1,13 @@
 /**
- * creel's shared map code: every creel map starts here, on Leaflet with creel's base map and pin.
- *
- * The base map is OpenStreetMap until Settings › creel › Maps lets the angler choose another.
+ * creel's shared map code: every creel map starts here, on Leaflet with creel's pin, in the look
+ * the page gives it (./look.js): Settings › creel › Maps, with its Map block's choices over them.
  *
  * License: GPL-2.0-or-later
  */
 import { __ } from '@wordpress/i18n';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { addBaseMaps } from './look';
 import './map.css';
 
 /**
@@ -26,30 +26,32 @@ const HINT_TIME = 1500;
 const SWIPE = 10;
 
 /**
- * The base map: OpenStreetMap's standard tiles, with the credit they require.
- */
-const BASE_MAP = {
-	url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-	attribution:
-		'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-	maxZoom: 19,
-};
-
-/**
- * Makes a map in an element, on the base map. It never catches the page's scrolling: the mouse
- * wheel zooms it only with Ctrl held, and fingers move it only two at a time.
+ * Makes a map in an element, in its look: its base maps, and its zoom buttons and full-screen
+ * button if it has them. Fingers move it only two at a time, and unless its look says the mouse
+ * wheel zooms it, the wheel scrolls the page and zooms it only with Ctrl held.
  *
- * @param {HTMLElement} element   The element the map fills.
- * @param {Object}      [options] Leaflet's map options, such as maxZoom.
+ * @param {HTMLElement}           element          The element the map fills.
+ * @param {import('./look').Look} look             The map's look.
+ * @param {Object}                [options]        Leaflet's map options, such as maxZoom.
+ * @param {string}                [options.zoomAt] The corner of its buttons, as Leaflet names
+ *                                                 it, such as topright, out of the way of
+ *                                                 filters at the top left.
  * @return {L.Map} The map. It still needs a view.
  */
-export function createMap( element, options = {} ) {
-	const map = L.map( element, options );
-	L.tileLayer( BASE_MAP.url, {
-		attribution: BASE_MAP.attribution,
-		maxZoom: BASE_MAP.maxZoom,
-	} ).addTo( map );
-	letPageScroll( element );
+export function createMap(
+	element,
+	look,
+	{ zoomAt = 'topleft', ...options } = {}
+) {
+	const map = L.map( element, { ...options, zoomControl: false } );
+	addBaseMaps( map, look );
+	if ( look.zoomButtons ) {
+		L.control.zoom( { position: zoomAt } ).addTo( map );
+	}
+	if ( look.fullScreen ) {
+		new FullScreenButton( { position: zoomAt } ).addTo( map );
+	}
+	letPageScroll( element, look.wheelZoom );
 
 	// Leaflet measures its element once. Boxes that open, close or change width need it to measure again.
 	new window.ResizeObserver( () => map.invalidateSize() ).observe( element );
@@ -58,18 +60,19 @@ export function createMap( element, options = {} ) {
 }
 
 /**
- * Keeps a map from catching the page's scrolling as a reader scrolls past it. The mouse wheel
- * zooms the map only while Ctrl (⌘ on a Mac) is held, as a trackpad pinch does, and fingers
- * move and pinch it only two at a time. A plain scroll or a one-finger swipe goes on scrolling
- * the page, and shows a hint over the map saying what to do instead. A tap still taps the map,
- * and a pin that can be moved still follows one finger.
+ * Keeps a map from catching the page's scrolling as a reader scrolls past it. Unless the map
+ * zooms with the mouse wheel, the wheel zooms it only while Ctrl (⌘ on a Mac) is held, as a
+ * trackpad pinch does. Fingers move and pinch it only two at a time. A plain scroll or a
+ * one-finger swipe goes on scrolling the page, and shows a hint over the map saying what to do
+ * instead. A tap still taps the map, and a pin that can be moved still follows one finger.
  *
  * Plain scrolls and one-finger touches are caught on their way down to the map's layers, so
  * Leaflet never sees them.
  *
- * @param {HTMLElement} element The map's element.
+ * @param {HTMLElement} element   The map's element.
+ * @param {boolean}     wheelZoom Whether the mouse wheel zooms the map.
  */
-function letPageScroll( element ) {
+function letPageScroll( element, wheelZoom ) {
 	const hint = L.DomUtil.create( 'div', 'creel-map-hint', element );
 	hint.setAttribute( 'aria-hidden', 'true' );
 	let hide;
@@ -91,7 +94,7 @@ function letPageScroll( element ) {
 	element.addEventListener(
 		'wheel',
 		( event ) => {
-			if ( event.ctrlKey || event.metaKey ) {
+			if ( wheelZoom || event.ctrlKey || event.metaKey ) {
 				clear();
 				return;
 			}
@@ -154,6 +157,74 @@ function zoomHint() {
 	/* translators: Ctrl is the Control key. Use the name printed on keyboards in your language. */
 	return __( 'Hold Ctrl and scroll to zoom the map', 'creel' );
 }
+
+/**
+ * A button that shows a map full screen, with its legend and filters, and back. Where a browser
+ * can't show part of a page full screen, as an iPhone's can't, the map fills the window instead.
+ */
+const FullScreenButton = L.Control.extend( {
+	onAdd( map ) {
+		const frame =
+			map.getContainer().closest( '.creel-map-frame' ) ??
+			map.getContainer();
+		const bar = L.DomUtil.create(
+			'div',
+			'leaflet-bar creel-map-full-screen'
+		);
+		const button = L.DomUtil.create( 'a', '', bar );
+		button.href = '#';
+		button.setAttribute( 'role', 'button' );
+		button.innerHTML =
+			'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+
+		const isFull = () =>
+			document.fullscreenElement === frame ||
+			frame.classList.contains( 'is-expanded' );
+		const label = () => {
+			const full = isFull();
+			button.title = full
+				? __( 'Exit full screen', 'creel' )
+				: __( 'Full screen', 'creel' );
+			button.setAttribute( 'aria-label', button.title );
+			button.setAttribute( 'aria-pressed', String( full ) );
+		};
+		const expand = ( on ) => {
+			frame.classList.toggle( 'is-expanded', on );
+			document.documentElement.classList.toggle(
+				'creel-has-map-expanded',
+				on
+			);
+			label();
+		};
+
+		L.DomEvent.disableClickPropagation( bar );
+		L.DomEvent.on( button, 'click', ( event ) => {
+			L.DomEvent.preventDefault( event );
+			if ( document.fullscreenElement === frame ) {
+				document.exitFullscreen();
+			} else if ( frame.classList.contains( 'is-expanded' ) ) {
+				expand( false );
+			} else if ( frame.requestFullscreen ) {
+				frame.requestFullscreen().catch( () => expand( true ) );
+			} else {
+				expand( true );
+			}
+		} );
+		document.addEventListener( 'fullscreenchange', label );
+		frame.addEventListener( 'keydown', ( event ) => {
+			if (
+				'Escape' === event.key &&
+				frame.classList.contains( 'is-expanded' )
+			) {
+				expand( false );
+				button.focus();
+			}
+		} );
+		label();
+
+		return bar;
+	},
+} );
 
 /**
  * creel's pin, drawn without image files.

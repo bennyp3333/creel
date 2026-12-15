@@ -89,6 +89,11 @@ final class Assets {
 	public const CATCH_FILTERS = 'creel-catch-filters';
 
 	/**
+	 * The live preview in Settings › creel › Maps.
+	 */
+	public const MAP_SETTINGS = 'creel-map-settings';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -105,6 +110,7 @@ final class Assets {
 		self::CATCH_LIST      => 'catch-list',
 		self::CATCH_FILTERS   => 'catch-filters',
 		self::MAP_BLOCK       => 'map-block',
+		self::MAP_SETTINGS    => 'map-settings',
 	);
 
 	/**

@@ -1,0 +1,13 @@
+Saved map tiles for creel's screenshot tests (tests/browser/map-look.spec.js).
+
+Each folder holds the four tiles at zoom 12, columns 770 and 771, rows 1536 and 1537, as
+<zoom>/<column>/<row>.png or .jpg: Gilbert Bay of the Great Salt Lake, Utah, beside Antelope
+Island, a public place nobody fishes. They were fetched once, in December 2026.
+
+- openstreetmap: tile.openstreetmap.org. Map data (c) OpenStreetMap contributors, under the Open
+  Database License; the tiles under CC BY-SA 2.0. https://www.openstreetmap.org/copyright
+- opentopomap: tile.opentopomap.org. Map data (c) OpenStreetMap contributors, SRTM; map style
+  (c) OpenTopoMap, under CC BY-SA 3.0. https://opentopomap.org/about
+- usgs-topo, usgs-imagery and usgs-hydro: The National Map's USGSTopo, USGSImageryOnly and
+  USGSHydroCached services, basemap.nationalmap.gov. U.S. Geological Survey, National Geospatial
+  Program; public domain. https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits

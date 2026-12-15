@@ -6,6 +6,9 @@
  * more". As the map zooms out, neighbouring cells merge into bigger squares (./squares.js), and it
  * stops zooming in at level 15. A map's filters give it new data to draw (see show()).
  *
+ * Its look (./look.js) gives its base map, its buttons, its shading's colours and strength, and
+ * the view it starts at, which otherwise fits all its catches.
+ *
  * License: GPL-2.0-or-later
  */
 import { _n, sprintf } from '@wordpress/i18n';
@@ -22,17 +25,6 @@ const MAX_ZOOM = 15;
  * The closest a map starts, fitting its catches: near enough to see where a square is.
  */
 const START_ZOOM = 13;
-
-/**
- * The Classic shading, from the fewest catches to the most (as Map_Picture's).
- */
-const CLASSIC = {
-	0: '#3b4cc0',
-	0.35: '#22b8cf',
-	0.55: '#7bd34f',
-	0.75: '#ffd23f',
-	1: '#e4261b',
-};
 
 /**
  * The colour a square is outlined in while it's pointed at.
@@ -53,16 +45,19 @@ const OUTLINE = '#0b2a38';
 /**
  * Draws an overview map in an element.
  *
- * @param {HTMLElement} element          The element the map fills.
- * @param {MapData}     data             The map's data.
- * @param {Object}      [options]        How it's drawn.
- * @param {string}      [options.zoomAt] The corner of its zoom buttons, as Leaflet names it, such
- *                                       as topright, out of the way of filters at the top left.
- * @return {{show: (data: MapData) => void}} The map, to show other data, fitting its catches.
+ * @param {HTMLElement}           element          The element the map fills.
+ * @param {MapData}               data             The map's data.
+ * @param {Object}                options          How it's drawn.
+ * @param {import('./look').Look} options.look     Its look.
+ * @param {string}                [options.zoomAt] The corner of its buttons, as Leaflet
+ *                                                 names it, such as topright, out of the
+ *                                                 way of filters at the top left.
+ * @return {{map: L.Map, show: (data: MapData) => void}} The map, and a way to show other data,
+ *         fitting its catches.
  */
-export function drawOverview( element, data, { zoomAt = 'topleft' } = {} ) {
-	const map = createMap( element, { maxZoom: MAX_ZOOM, zoomControl: false } );
-	L.control.zoom( { position: zoomAt } ).addTo( map );
+export function drawOverview( element, data, { look, zoomAt = 'topleft' } ) {
+	const map = createMap( element, look, { maxZoom: MAX_ZOOM, zoomAt } );
+	element.style.setProperty( '--creel-shading-strength', look.strength );
 	let shown = data;
 
 	// Fits the map to its catches. A map with none shows the world.
@@ -86,14 +81,21 @@ export function drawOverview( element, data, { zoomAt = 'topleft' } = {} ) {
 			map.fitWorld();
 		}
 	};
-	fit();
+	if ( look.view ) {
+		map.setView(
+			[ look.view.latitude, look.view.longitude ],
+			look.view.zoom
+		);
+	} else {
+		fit();
+	}
 
 	const heat = new HeatLayer( [], {
 		max: 1,
 		minOpacity: 0.2,
 		// Every zoom gets its own squares, so the shading is full strength at each.
 		maxZoom: 0,
-		gradient: CLASSIC,
+		gradient: Object.fromEntries( look.shading ),
 	} ).addTo( map );
 	const squares = L.featureGroup().addTo( map );
 
@@ -142,6 +144,7 @@ export function drawOverview( element, data, { zoomAt = 'topleft' } = {} ) {
 	map.on( 'zoomend', draw );
 
 	return {
+		map,
 		show( other ) {
 			shown = other;
 			map.closePopup();

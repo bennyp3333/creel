@@ -1,0 +1,70 @@
+# The Update screenshots button: Actions › Update screenshots › Run workflow, on the branch whose
+# map looks changed on purpose. It builds creel.zip from that branch, runs the map look screenshot
+# test (tests/browser/map-look.spec.js) on a site built from it, as CI's browser tests do, keeps
+# the screenshots it takes, and commits them to the branch. Look at the commit's images before
+# merging: they're what every later run must match.
+#
+# GitHub doesn't start workflows for a commit its own token pushed, so run CI on the branch
+# afterward (Actions › CI › Run workflow), or push again.
+#
+# License: GPL-2.0-or-later
+
+name: Update screenshots
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: update-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Take the map look screenshots and commit them
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: wp-cli
+          coverage: none
+
+      - run: npm ci
+
+      - name: Build creel.zip
+        run: |
+          npm run build
+          wp i18n make-pot . languages/creel.pot --exclude=bin,node_modules,src,tests,vendor \
+            --headers='{"Report-Msgid-Bugs-To":"https://github.com/bennyp3333/creel/issues"}'
+          bash bin/build-zip.sh
+          mkdir -p dist && mv creel.zip dist/
+
+      - name: Install Playwright's Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Take the screenshots
+        run: bash bin/check-browser.sh 13 dist/creel.zip --project=PC --update-snapshots=changed map-look.spec.js
+
+      - name: Commit them
+        run: |
+          git add tests/browser/map-look.spec.js-snapshots
+          if git diff --cached --quiet; then
+            echo "The screenshots haven't changed."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet --message 'Update the map look screenshots'
+          git push --quiet origin "HEAD:$GITHUB_REF"

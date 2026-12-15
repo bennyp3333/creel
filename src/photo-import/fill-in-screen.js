@@ -699,6 +699,7 @@ export function FillInScreen( {
 								form={ form }
 								set={ set }
 								broughtOut
+								look={ settings.mapLook }
 							/>
 						) }
 						<details
@@ -758,6 +759,7 @@ export function FillInScreen( {
 										form={ form }
 										set={ set }
 										broughtOut={ false }
+										look={ settings.mapLook }
 									/>
 								) }
 						</details>

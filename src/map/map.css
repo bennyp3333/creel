@@ -15,10 +15,43 @@
 	height: 320px;
 }
 
-/* Shading at 85% strength, letting the squares beneath it be pointed at. */
+/* Shading at its map's strength; the squares beneath it can be pointed at. */
 .creel-map .leaflet-heatmap-layer {
-	opacity: 0.85;
+	opacity: var(--creel-shading-strength, 0.85);
 	pointer-events: none;
+}
+
+/*
+ * A map shown full screen, with its legend and filters: by the browser, or,
+ * where it can't show part of a page so (.is-expanded), filling the window.
+ */
+.creel-map-full-screen a {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.creel-map-frame:fullscreen,
+.creel-map-frame.is-expanded {
+	background: #fff;
+}
+
+.creel-map-frame.is-expanded,
+.creel-map.is-expanded {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+}
+
+.creel-map-frame:fullscreen .creel-map,
+.creel-map-frame.is-expanded .creel-map,
+.creel-map.is-expanded {
+	height: 100% !important;
+}
+
+.creel-has-map-expanded,
+.creel-has-map-expanded body {
+	overflow: hidden;
 }
 
 .creel-map-popup {

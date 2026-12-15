@@ -4,8 +4,8 @@
  * what the tests need to know of it, such as its pages' addresses, as JSON to the file it's given.
  * A ticket whose browser tests need more of a journal adds it here, and to what's written.
  *
- * Everything is made up: positions are out at sea, and photos are drawn and the video made by
- * ffmpeg, both with fake GPS.
+ * Everything is made up: positions are out at sea, but for the map look's, in a salt lake nobody
+ * fishes, and photos are drawn and the video made by ffmpeg, both with fake GPS.
  *
  * Run it with WP-CLI on a new site with creel active:
  * wp eval-file tests/browser/sample-journal.php <journal.json>
@@ -417,6 +417,99 @@ $one_square_id = creel_sample_made(
 	'the page mapping one square'
 );
 
+// The map look's catches: ten Approximate rainbow trout of 2017, a year and species no other
+// test's are, made up in Gilbert Bay of the Great Salt Lake, a public place nobody fishes, as
+// no fish lives in its salt water. A page maps them once for each look the screenshot tests
+// check, each at the view whose tiles tests/browser/tiles/ holds: zoom 12, centred where four
+// of them meet.
+$look_catches = array();
+foreach ( array(
+	array( 40.92908, -112.29813 ),
+	array( 40.92389, -112.28783 ),
+	array( 40.92389, -112.28783 ),
+	array( 40.91092, -112.27753 ),
+	array( 40.91092, -112.27753 ),
+	array( 40.91092, -112.27753 ),
+	array( 40.89275, -112.26723 ),
+	array( 40.94464, -112.27066 ),
+	array( 40.87458, -112.30499 ),
+	array( 40.86160, -112.24663 ),
+) as $number => list( $latitude, $longitude ) ) {
+	$catch_id = creel_sample_made(
+		Catches::create(
+			array(
+				'species'       => 'Rainbow Trout',
+				'local_date'    => sprintf( '2017-05-%02d', $number + 1 ),
+				'title'         => 'Sample look trout ' . ( $number + 1 ),
+				'privacy_level' => 'approximate',
+				'position'      => new Position( $latitude, $longitude ),
+			)
+		),
+		'the map look\'s catch ' . ( $number + 1 )
+	);
+	creel_sample_made( Catches::publish( $catch_id ), 'the map look\'s catch ' . ( $number + 1 ) . ' public' );
+	$look_catches[] = $catch_id;
+}
+$looks      = array(
+	'openstreetmap-bolder'      => array(
+		'baseMap' => 'openstreetmap',
+		'water'   => 'bolder',
+	),
+	'opentopomap-bolder'        => array(
+		'baseMap' => 'opentopomap',
+		'water'   => 'bolder',
+	),
+	'usgs-topo-bolder'          => array(
+		'baseMap' => 'usgs-topo',
+		'water'   => 'bolder',
+	),
+	'usgs-imagery-outlined'     => array(
+		'baseMap' => 'usgs-imagery',
+		'water'   => 'outlined',
+	),
+	'openstreetmap-grey-bolder' => array(
+		'baseMap' => 'openstreetmap',
+		'colours' => 'grey',
+		'water'   => 'bolder',
+	),
+	'openstreetmap-own-shading' => array(
+		'baseMap'         => 'openstreetmap',
+		'shading'         => 'custom',
+		'shadingColour'   => '#c62828',
+		'shadingStrength' => 60,
+	),
+);
+$looks_page = '';
+foreach ( $looks as $look ) {
+	$looks_page .= '<!-- wp:creel/map ' . wp_json_encode(
+		$look + array(
+			'source'           => 'chosen',
+			'catchIds'         => $look_catches,
+			'height'           => 512,
+			'startingView'     => 'chosen',
+			'chosenView'       => array(
+				'latitude'  => 40.91351257612757,
+				'longitude' => -112.236328125,
+				'zoom'      => 12,
+			),
+			'zoomButtons'      => false,
+			'fullScreenButton' => false,
+		)
+	) . " /-->\n";
+}
+$looks_page_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Map Looks',
+			'post_content' => $looks_page,
+		),
+		true
+	),
+	'the page of map looks'
+);
+
 /**
  * A catch as the tests know it.
  *
@@ -475,6 +568,11 @@ file_put_contents(
 				'speciesUrl' => (string) get_term_link( Species::named( 'Lake Trout' ) ),
 				'count'      => count( $map_catches ),
 				'newest'     => array_slice( array_reverse( array_values( $map_catches ) ), 0, 4 ),
+			),
+			// The page mapping the map look's catches, once for each look, in order.
+			'looks'       => array(
+				'url'  => (string) get_permalink( $looks_page_id ),
+				'maps' => array_keys( $looks ),
 			),
 			// Each device's folder of files for photo import, and the Groups test's, taken on its
 			// day: the catches they make, each with its files, its local time and its position; and

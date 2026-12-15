@@ -153,6 +153,7 @@ final class Photo_Import_Screen {
 				),
 			),
 			'keptOrReleased' => Catches::kept_or_released_choices(),
+			'mapLook'        => Map_Look::pin_map( Settings::maps() )->to_script(),
 		);
 	}
 
