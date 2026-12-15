@@ -41,6 +41,35 @@ final class Species {
 	private const LIST_FISH_KEY = '_creel_list_fish';
 
 	/**
+	 * Where a species keeps its description, as term meta: plain text, as typed. WordPress's own
+	 * term description is HTML, which its outputs print as it is.
+	 */
+	private const DESCRIPTION_KEY = '_creel_description';
+
+	/**
+	 * Where a species keeps its photo, as term meta: an image's attachment ID.
+	 */
+	private const PHOTO_KEY = '_creel_photo';
+
+	/**
+	 * The post meta that marks a file as a species photo, kept once no species has it (see
+	 * mark_as_photo()).
+	 */
+	private const PHOTO_FILE_KEY = '_creel_species_photo';
+
+	/**
+	 * Where a species keeps the page addresses of the species merged into it, as term meta: one
+	 * row per slug. Each redirects to its page (see moved_to()).
+	 */
+	private const OLD_SLUG_KEY = '_creel_old_slug';
+
+	/**
+	 * The term query argument that asks for every species as it is, wherever the query runs.
+	 * Public outputs otherwise list only the species the public can see (Species_Visibility).
+	 */
+	public const EVERY_SPECIES = 'creel_every_species';
+
+	/**
 	 * Letters that don't come apart into a letter and an accent, as plain letters. The picker's
 	 * search folds the same ones (FOLDED in src/species-picker/search.js).
 	 */
@@ -81,11 +110,28 @@ final class Species {
 			Catches::POST_TYPE,
 			array(
 				'labels'            => array(
-					'name'          => __( 'Species', 'creel' ),
-					'singular_name' => __( 'Species', 'creel' ),
+					'name'                       => __( 'Species', 'creel' ),
+					'singular_name'              => __( 'Species', 'creel' ),
+					'menu_name'                  => __( 'Species', 'creel' ),
+					'all_items'                  => __( 'All Species', 'creel' ),
+					'edit_item'                  => __( 'Edit Species', 'creel' ),
+					'view_item'                  => __( 'View Species', 'creel' ),
+					'update_item'                => __( 'Update Species', 'creel' ),
+					'add_new_item'               => __( 'Add species', 'creel' ),
+					'new_item_name'              => __( 'New Species Name', 'creel' ),
+					'search_items'               => __( 'Search Species', 'creel' ),
+					'not_found'                  => __( 'No species found.', 'creel' ),
+					'no_terms'                   => __( 'No species', 'creel' ),
+					'back_to_items'              => __( '&larr; Go to Species', 'creel' ),
+					'item_link'                  => __( 'Species Link', 'creel' ),
+					'item_link_description'      => __( 'A link to a species.', 'creel' ),
+					// The Species screen needs no cloud of the most used.
+					'popular_items'              => null,
+					'separate_items_with_commas' => null,
 				),
-				// Species pages come later, so for now species are seen only in wp-admin.
-				'public'            => false,
+				'description'       => __( 'The kinds of fish the angler has caught.', 'creel' ),
+				// A species is seen publicly only once a catch of it is published (Species_Visibility).
+				'public'            => true,
 				'show_ui'           => true,
 				'show_admin_column' => true,
 				// The edit screen's Details box holds the species picker.
@@ -94,8 +140,10 @@ final class Species {
 				// Its REST route answers only creel's editors (Rest_Lockdown).
 				'rest_base'         => 'species',
 				'hierarchical'      => false,
-				'rewrite'           => false,
-				'query_var'         => false,
+				'rewrite'           => array(
+					'slug'       => 'species',
+					'with_front' => false,
+				),
 				'capabilities'      => array_fill_keys( array( 'manage_terms', 'edit_terms', 'delete_terms', 'assign_terms' ), Permissions::EDIT_CATCHES ),
 			)
 		);
@@ -105,6 +153,9 @@ final class Species {
 			self::SCIENTIFIC_NAME_KEY => true,
 			self::OTHER_NAME_KEY      => false,
 			self::LIST_FISH_KEY       => true,
+			self::DESCRIPTION_KEY     => true,
+			self::PHOTO_KEY           => true,
+			self::OLD_SLUG_KEY        => false,
 		) as $meta_key => $single ) {
 			register_term_meta(
 				self::TAXONOMY,
@@ -122,8 +173,9 @@ final class Species {
 	 * Adds a species. A name or scientific name another species uses is refused, and so is a list
 	 * fish another species came from (see already_used()).
 	 *
-	 * @param array<string, mixed> $fields Its fields: name (required), scientific_name, other_names
-	 *                                     and list_fish (the list ID of the fish it comes from).
+	 * @param array<string, mixed> $fields Its fields: name (required), scientific_name, other_names,
+	 *                                     description, photo (as update() takes them) and list_fish
+	 *                                     (the list ID of the fish it comes from).
 	 * @return int|\WP_Error The new species' term ID, or why it couldn't be added.
 	 */
 	public static function create( array $fields ): int|\WP_Error {
@@ -153,13 +205,15 @@ final class Species {
 	 *
 	 * @param int                  $species_id The species' term ID.
 	 * @param array<string, mixed> $changes    The fields that change: name, scientific_name ('' for
-	 *                                         none) and other_names (a list of names, in order). The
-	 *                                         list fish it came from never changes.
+	 *                                         none), other_names (a list of names, in order),
+	 *                                         description (plain text, '' for none) and photo (an
+	 *                                         image's attachment ID, 0 for none). The list fish it
+	 *                                         came from never changes.
 	 * @return true|\WP_Error True once they're saved, or why they couldn't be.
 	 */
 	public static function update( int $species_id, array $changes ): true|\WP_Error {
 		if ( ! self::get( $species_id ) ) {
-			return new \WP_Error( 'creel_no_such_species', __( 'There is no such species.', 'creel' ), array( 'status' => 404 ) );
+			return self::no_such_species();
 		}
 
 		$valid = self::validate( $changes );
@@ -184,6 +238,205 @@ final class Species {
 	}
 
 	/**
+	 * Merges a species into another, to tidy a duplicate away: its catches, in any status and
+	 * trashed ones included, move to the other species (see Catches::move_to_species()), its name
+	 * and other names become the other's other names, and it's deleted. Its scientific name, and
+	 * the list fish it came from, go with it. Its page's address redirects to the other's page
+	 * (see moved_to()).
+	 *
+	 * @param int $species_id The species merged, which is deleted.
+	 * @param int $into_id    The species it's merged into, which is kept.
+	 * @return true|\WP_Error True once it's merged, or why it couldn't be.
+	 */
+	public static function merge( int $species_id, int $into_id ): true|\WP_Error {
+		$species = self::get( $species_id );
+		$into    = self::get( $into_id );
+		if ( ! $species || ! $into ) {
+			return self::no_such_species();
+		}
+		if ( $species_id === $into_id ) {
+			return new \WP_Error( 'creel_merge_into_itself', __( 'A species can\'t be merged into itself.', 'creel' ), array( 'status' => 400 ) );
+		}
+
+		// Its page's address, if the public saw it, and the addresses merged into it before lead to
+		// the kept species' page from now on. One that never had a page stays "not found".
+		$old_slugs = array_map( 'strval', get_term_meta( $species_id, self::OLD_SLUG_KEY, false ) );
+		if ( Public_View::species( $species_id ) ) {
+			$old_slugs[] = get_term( $species_id, self::TAXONOMY )->slug;
+		}
+
+		foreach ( self::catch_ids( $species_id ) as $catch_id ) {
+			Catches::move_to_species( $catch_id, $into_id );
+		}
+
+		$deleted = wp_delete_term( $species_id, self::TAXONOMY );
+		if ( is_wp_error( $deleted ) ) {
+			return $deleted;
+		}
+
+		$kept_slugs = get_term_meta( $into_id, self::OLD_SLUG_KEY, false );
+		foreach ( array_diff( $old_slugs, $kept_slugs ) as $slug ) {
+			add_term_meta( $into_id, self::OLD_SLUG_KEY, $slug );
+		}
+
+		// Its names are free now, so they can be the kept species' own: each one it hasn't got.
+		$other_names = $into->other_names;
+		$keys        = self::own_name_keys( $into );
+		foreach ( array( $species->name, ...$species->other_names ) as $name ) {
+			if ( ! in_array( self::name_key( $name ), $keys, true ) ) {
+				$other_names[] = $name;
+				$keys[]        = self::name_key( $name );
+			}
+		}
+		self::write_meta( $into_id, array( 'other_names' => $other_names ) );
+
+		return true;
+	}
+
+	/**
+	 * The species a merged species' page address moved to: the one it was merged into, or the one
+	 * that was merged into later. Only addresses the public saw are kept (see merge()).
+	 *
+	 * @param string $slug The merged species' slug.
+	 * @return int|null The species' term ID, or null if no species was merged from that address.
+	 */
+	public static function moved_to( string $slug ): ?int {
+		$species_ids = get_terms(
+			array(
+				'taxonomy'          => self::TAXONOMY,
+				'hide_empty'        => false,
+				'fields'            => 'ids',
+				'number'            => 1,
+				'meta_key'          => self::OLD_SLUG_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only for an address no species has.
+				'meta_value'        => $slug, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+				self::EVERY_SPECIES => true,
+			)
+		);
+
+		return is_array( $species_ids ) && $species_ids ? (int) reset( $species_ids ) : null;
+	}
+
+	/**
+	 * Marks a file as a species photo: one a species has had, or one uploaded for a species, even if
+	 * the species was never saved with it. The mark stays once no species has the file (after a
+	 * merge, Remove photo or another photo), so Species_Visibility keeps it private.
+	 *
+	 * @param int $attachment_id The file's attachment ID.
+	 */
+	public static function mark_as_photo( int $attachment_id ): void {
+		update_post_meta( $attachment_id, self::PHOTO_FILE_KEY, '1' );
+	}
+
+	/**
+	 * Every species photo: each species' photo and each file marked as one (see mark_as_photo()).
+	 *
+	 * @return int[] Their attachment IDs.
+	 */
+	public static function photo_ids(): array {
+		$photo_ids = get_posts(
+			array(
+				'post_type'     => 'attachment',
+				'post_status'   => 'any',
+				'fields'        => 'ids',
+				'numberposts'   => -1,
+				'no_found_rows' => true,
+				'meta_key'      => self::PHOTO_FILE_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- A few files, asked for by REST media requests only.
+			)
+		);
+		foreach ( self::all() as $species ) {
+			if ( $species->photo ) {
+				$photo_ids[] = $species->photo;
+			}
+		}
+
+		return array_values( array_unique( array_map( 'intval', $photo_ids ) ) );
+	}
+
+	/**
+	 * The species whose photo a file is, if it's a species photo (see mark_as_photo()).
+	 *
+	 * @param int $attachment_id The file's attachment ID.
+	 * @return int[]|null Their term IDs, none for a file no species has now. Null for a file that
+	 *                    has never been a species photo.
+	 */
+	public static function with_photo( int $attachment_id ): ?array {
+		$species_ids = get_terms(
+			array(
+				'taxonomy'          => self::TAXONOMY,
+				'hide_empty'        => false,
+				'fields'            => 'ids',
+				'meta_key'          => self::PHOTO_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- WordPress caches the answer until a species changes.
+				'meta_value'        => (string) $attachment_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+				self::EVERY_SPECIES => true,
+			)
+		);
+
+		$species_ids = is_array( $species_ids ) ? array_map( 'intval', $species_ids ) : array();
+
+		return $species_ids || get_post_meta( $attachment_id, self::PHOTO_FILE_KEY, true ) ? $species_ids : null;
+	}
+
+	/**
+	 * Whether catches use a species, in any status and trashed ones included. A species in use is
+	 * never deleted (see refuse_deleting()), only merged into another or renamed, so a catch never
+	 * loses its species.
+	 *
+	 * @param int $species_id The species' term ID.
+	 */
+	public static function in_use( int $species_id ): bool {
+		return (bool) self::catch_ids( $species_id );
+	}
+
+	/**
+	 * Takes away the right to delete a species in use (see in_use()): its row on the Species screen
+	 * has no Delete link, and WordPress's routes refuse it. Hooked to map_meta_cap.
+	 *
+	 * @param string[] $caps    The capabilities the user needs.
+	 * @param string   $cap     The capability asked for.
+	 * @param int      $user_id The user's ID.
+	 * @param mixed[]  $args    The capability's arguments: for delete_term, the term's ID.
+	 * @return string[] The capabilities the user needs.
+	 */
+	public static function refuse_deleting_in_use( array $caps, string $cap, int $user_id, array $args ): array {
+		if ( 'delete_term' !== $cap || ! isset( $args[0] ) ) {
+			return $caps;
+		}
+
+		$term = get_term( (int) $args[0] );
+
+		return $term instanceof \WP_Term && self::TAXONOMY === $term->taxonomy && self::in_use( $term->term_id ) ? array( 'do_not_allow' ) : $caps;
+	}
+
+	/**
+	 * Stops a species in use (see in_use()) from being deleted where WordPress doesn't ask about each
+	 * species, as the Species screen's bulk Delete does. Hooked to pre_delete_term.
+	 *
+	 * @param int    $term_id  The term's ID.
+	 * @param string $taxonomy The term's taxonomy.
+	 */
+	public static function refuse_deleting( int $term_id, string $taxonomy ): void {
+		if ( self::TAXONOMY !== $taxonomy || ! self::in_use( $term_id ) ) {
+			return;
+		}
+
+		$species = get_term( $term_id, self::TAXONOMY );
+		wp_die(
+			esc_html(
+				sprintf(
+					/* translators: %s: a species' name. */
+					__( 'Catches use %s, so it can\'t be deleted. Merge it into another species instead, on its edit screen, or rename it.', 'creel' ),
+					$species instanceof \WP_Term ? self::plain_name( $species ) : ''
+				)
+			),
+			esc_html__( 'The species is in use', 'creel' ),
+			array(
+				'response'  => 409,
+				'back_link' => true,
+			)
+		);
+	}
+
+	/**
 	 * Checks fields before they're saved.
 	 *
 	 * @param array<string, mixed> $changes The fields, as create() and update() take them.
@@ -196,6 +449,8 @@ final class Species {
 				'scientific_name' => is_string( $value ) ? '' : __( 'A species\' scientific name must be text, or empty for none.', 'creel' ),
 				'other_names'     => self::is_list_of_names( $value ) ? '' : __( 'A species\' other names must be a list of names.', 'creel' ),
 				'list_fish'       => is_string( $value ) && '' !== $value ? '' : __( 'The fish a species came from must be a list ID, such as itis:550562.', 'creel' ),
+				'description'     => is_string( $value ) ? '' : __( 'A species\' description must be text, or empty for none.', 'creel' ),
+				'photo'           => 0 === $value || ( is_int( $value ) && wp_attachment_is_image( $value ) ) ? '' : __( 'A species\' photo must be an image in the Media Library, or 0 for none.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default           => sprintf( __( 'Species have no field called %s.', 'creel' ), $field ),
 			};
@@ -360,10 +615,11 @@ final class Species {
 	public static function all(): array {
 		$terms = get_terms(
 			array(
-				'taxonomy'   => self::TAXONOMY,
-				'hide_empty' => false,
-				'orderby'    => 'name',
-				'fields'     => 'ids',
+				'taxonomy'          => self::TAXONOMY,
+				'hide_empty'        => false,
+				'orderby'           => 'name',
+				'fields'            => 'ids',
+				self::EVERY_SPECIES => true,
 			)
 		);
 
@@ -447,6 +703,23 @@ final class Species {
 		if ( isset( $fields['list_fish'] ) ) {
 			update_term_meta( $species_id, self::LIST_FISH_KEY, wp_slash( $fields['list_fish'] ) );
 		}
+
+		if ( array_key_exists( 'description', $fields ) ) {
+			if ( '' === trim( $fields['description'] ) ) {
+				delete_term_meta( $species_id, self::DESCRIPTION_KEY );
+			} else {
+				update_term_meta( $species_id, self::DESCRIPTION_KEY, wp_slash( $fields['description'] ) );
+			}
+		}
+
+		if ( array_key_exists( 'photo', $fields ) ) {
+			if ( $fields['photo'] ) {
+				self::mark_as_photo( $fields['photo'] );
+				update_term_meta( $species_id, self::PHOTO_KEY, (string) $fields['photo'] );
+			} else {
+				delete_term_meta( $species_id, self::PHOTO_KEY );
+			}
+		}
 	}
 
 	/**
@@ -528,7 +801,28 @@ final class Species {
 			scientific_name: (string) get_term_meta( $species_id, self::SCIENTIFIC_NAME_KEY, true ),
 			other_names: array_map( 'strval', get_term_meta( $species_id, self::OTHER_NAME_KEY, false ) ),
 			list_fish: '' === $list_fish ? null : $list_fish,
+			description: (string) get_term_meta( $species_id, self::DESCRIPTION_KEY, true ),
+			photo: (int) get_term_meta( $species_id, self::PHOTO_KEY, true ),
 		);
+	}
+
+	/**
+	 * The catches of a species, in any status and trashed ones included.
+	 *
+	 * @param int $species_id The species' term ID.
+	 * @return int[] Their IDs.
+	 */
+	private static function catch_ids( int $species_id ): array {
+		$catch_ids = get_objects_in_term( $species_id, self::TAXONOMY );
+
+		return is_array( $catch_ids ) ? array_map( 'intval', $catch_ids ) : array();
+	}
+
+	/**
+	 * Why a species can't be read or changed when there's no such species.
+	 */
+	private static function no_such_species(): \WP_Error {
+		return new \WP_Error( 'creel_no_such_species', __( 'There is no such species.', 'creel' ), array( 'status' => 404 ) );
 	}
 
 	/**

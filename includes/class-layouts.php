@@ -49,6 +49,15 @@ final class Layouts {
 		);
 
 		register_block_template(
+			'creel//taxonomy-' . Species::TAXONOMY,
+			array(
+				'title'       => __( 'Species', 'creel' ),
+				'description' => __( 'The page of one species. A species has one once a catch of it is published.', 'creel' ),
+				'content'     => self::markup( 'taxonomy-' . Species::TAXONOMY ),
+			)
+		);
+
+		register_block_template(
 			'creel//taxonomy-' . Locations::TAXONOMY,
 			array(
 				'title'       => __( 'Location', 'creel' ),

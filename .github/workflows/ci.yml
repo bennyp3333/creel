@@ -239,6 +239,7 @@ jobs:
             creel/build/catch-map.asset.php creel/build/catch-position.asset.php creel/build/catch-photos.asset.php \
             creel/build/location-picker.asset.php creel/build/species-picker.asset.php creel/build/upgrade-notice.asset.php \
             creel/build/gear-edit.asset.php creel/build/gear-picker.asset.php creel/build/photo-import.asset.php \
+            creel/build/species-screen.asset.php \
             creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/map/render.php \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \
@@ -246,8 +247,9 @@ jobs:
             creel/blocks/fishing-session/block.json creel/blocks/fishing-session/render.php \
             creel/blocks/gear-list/block.json creel/blocks/gear-list/render.php creel/blocks/gear-list/style.css \
             creel/blocks/gear-used/block.json creel/blocks/gear-used/render.php creel/blocks/gear-used/style.css \
+            creel/blocks/species-details/block.json creel/blocks/species-details/render.php \
             creel/templates/single-creel_catch.html creel/templates/single-creel_session.html \
-            creel/templates/taxonomy-creel_location.html \
+            creel/templates/taxonomy-creel_location.html creel/templates/taxonomy-creel_species.html \
             creel/data/species-list.json; do
             grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
           done

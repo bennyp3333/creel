@@ -11,7 +11,7 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The only way public code reads catches, fishing sessions, locations and gear: every block, layout
+ * The only way public code reads catches, fishing sessions, species, locations and gear: every block, layout
  * and other public output goes through here, so the privacy rules are applied in one place.
  *
  * It gives a catch's position only to the catch's own page, and only while the catch is Exact, and
@@ -20,8 +20,9 @@ defined( 'ABSPATH' ) || exit;
  * only, Hidden). A Hidden catch doesn't even give its location, nor its session, and a session
  * leaves it out of its catches. A session at a Hidden location gives no location. What it gives never depends on
  * who's reading, so the logged-in owner gets exactly what visitors get, and a page cache can never
- * store more than visitors may see. WordPress's own outputs see locations through here too (see
- * Public_Locations).
+ * store more than visitors may see. A species is seen once a catch of it is published. WordPress's
+ * own outputs see locations and species through here too (see Public_Locations and
+ * Species_Visibility).
  */
 final class Public_View {
 
@@ -192,6 +193,90 @@ final class Public_View {
 					&& Privacy_Rules::HIDDEN !== Locations::level_in_effect( $location_id )
 			)
 		);
+	}
+
+	/**
+	 * What the public may see of a species: one that a published catch has, with a page of its own.
+	 *
+	 * @param int $species_id The species' term ID.
+	 * @return Public_Species|null The species, or null if there's no such species or no published
+	 *                             catch has it yet.
+	 */
+	public static function species( int $species_id ): ?Public_Species {
+		$fields = Species::get( $species_id );
+		if ( ! $fields || ! in_array( $species_id, self::shown_species_ids( array( $species_id ) ), true ) ) {
+			return null;
+		}
+
+		return new Public_Species(
+			id: $species_id,
+			name: $fields->name,
+			scientific_name: $fields->scientific_name,
+			other_names: $fields->other_names,
+			description: $fields->description,
+			photo: $fields->photo && wp_attachment_is_image( $fields->photo ) ? $fields->photo : 0,
+		);
+	}
+
+	/**
+	 * The species the public may see (see species()).
+	 *
+	 * @param int[]|null $among Only these species' term IDs, or null for every species.
+	 * @return int[] Their term IDs.
+	 */
+	public static function shown_species_ids( ?array $among = null ): array {
+		if ( array() === $among ) {
+			return array();
+		}
+
+		$catch_ids = get_posts(
+			array(
+				'post_type'      => Catches::POST_TYPE,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One query for every species shown.
+					null === $among
+						? array(
+							'taxonomy' => Species::TAXONOMY,
+							'operator' => 'EXISTS',
+						)
+						: array(
+							'taxonomy' => Species::TAXONOMY,
+							'terms'    => $among,
+						),
+				),
+			)
+		);
+		if ( ! $catch_ids ) {
+			return array();
+		}
+
+		$species_ids = wp_get_object_terms( $catch_ids, Species::TAXONOMY, array( 'fields' => 'ids' ) );
+		if ( ! is_array( $species_ids ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				array_unique( array_map( 'intval', $species_ids ) ),
+				static fn( int $species_id ): bool => null === $among || in_array( $species_id, $among, true )
+			)
+		);
+	}
+
+	/**
+	 * Whether what's being made is a public output, which shows locations and species only as this
+	 * class gives them: not wp-admin, WP-CLI, WP-Cron, XML-RPC or a REST route that answers only
+	 * creel's editors, which see every one as it is, so nothing that edits a journal loses one.
+	 */
+	public static function is_public_output(): bool {
+		return ! is_admin()
+			&& ! wp_doing_cron()
+			&& ! ( defined( 'WP_CLI' ) && WP_CLI )
+			&& ! ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST )
+			&& ! Rest_Lockdown::is_answering_editors();
 	}
 
 	/**

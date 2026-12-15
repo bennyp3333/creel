@@ -22,7 +22,7 @@ use Creel\Web_Versions;
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
  * output, logged out and then signed in as the owner, and checks that none holds an exact
  * position (except the one Exact catch's own page), a private note, anything unpublished or a
- * location the public doesn't see, and that a catch's photos show only where the catch does. Its
+ * location or species the public doesn't see, and that a catch's photos show only where the catch does. Its
  * videos, once their web versions are made, show only on its own page, and their kept originals
  * nowhere. Gear shows only on the Gear page, and only what's current: its shop links nowhere else.
  * No stored file may say where it was taken.
@@ -127,6 +127,21 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @var int
 	 */
 	private int $unused_species;
+
+	/**
+	 * The species seeded with all a species holds, by name: the published catches' species, and a
+	 * species only unpublished catches have.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $species = array();
+
+	/**
+	 * Those species' photos, and the photos they had before them, by what they are.
+	 *
+	 * @var array<string, int>
+	 */
+	private array $species_photos = array();
 
 	/**
 	 * The page listing catches that the owner built.
@@ -248,6 +263,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->secrets['an unused species\' scientific name'] = $this->pattern_for( 'etheostoma' );
 		$this->secrets['an unused species\' other name']      = $this->pattern_for( 'lanternback' );
 
+		// The published catches' species, with everything a species holds, which its page shows,
+		// and a species only the Draft catch has: none of it shows, its photo included, until a
+		// catch of it is published.
+		$this->seed_species( 'Walleye', 'Sander vitreus', 'Marble Eye', 'Feeds along the breakline at dusk.', new Position( 25.3141357, -34.5121357 ) );
+		$this->seed_species( 'Moonscale Sculpin', 'Cottus lunaris', 'Silverjaw', 'Found under the ledge past the north inlet.', new Position( 26.7181357, -33.2851357 ) );
+		$this->secrets['an unpublished-only species\' scientific name'] = $this->pattern_for( 'cottus lunaris' );
+		$this->secrets['an unpublished-only species\' other name']      = $this->pattern_for( 'silverjaw' );
+		$this->secrets['an unpublished-only species\' description']     = $this->pattern_for( 'north inlet' );
+		$this->secrets['an unpublished-only species\' photos']          = $this->pattern_for( 'moonscale-sculpin-species' );
+
 		// A catch at each privacy level. The site's default is Exact, so the others set their own.
 		$this->seed_catch(
 			'Exact',
@@ -299,7 +324,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->seed_catch(
 			'Draft',
 			array(
-				'species'  => 'Sturgeon',
+				'species'  => 'Moonscale Sculpin',
 				'title'    => 'Not ready to share',
 				'position' => new Position( 17.3691357, -43.1471357 ),
 				'location' => $this->locations['Driftwood Cove'],
@@ -363,7 +388,11 @@ final class Leak_Check_Test extends Journal_Test_Case {
 					. '<!-- wp:tag-cloud {"taxonomy":"creel_location"} /-->'
 					. '<!-- wp:categories {"taxonomy":"creel_location"} /-->'
 					. '<!-- wp:categories {"taxonomy":"creel_location","displayAsDropdown":true} /-->'
-					. '<!-- wp:terms-query {"termQuery":{"perPage":10,"taxonomy":"creel_location","order":"asc","orderBy":"name","include":[],"hideEmpty":false,"showNested":false,"inherit":false}} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- wp:term-description /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->',
+					. '<!-- wp:terms-query {"termQuery":{"perPage":10,"taxonomy":"creel_location","order":"asc","orderBy":"name","include":[],"hideEmpty":false,"showNested":false,"inherit":false}} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- wp:term-description /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->'
+					// And the species.
+					. '<!-- wp:tag-cloud {"taxonomy":"creel_species"} /-->'
+					. '<!-- wp:categories {"taxonomy":"creel_species"} /-->'
+					. '<!-- wp:terms-query {"termQuery":{"perPage":10,"taxonomy":"creel_species","order":"asc","orderBy":"name","include":[],"hideEmpty":false,"showNested":false,"inherit":false}} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->',
 			)
 		);
 
@@ -739,6 +768,40 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$outputs[ "the {$name} location's page, by its taxonomy" ] = array( 'page' => home_url( '/?taxonomy=' . Locations::TAXONOMY . '&term=' . $slug ) );
 		}
 
+		// The species the public sees has a page showing all it holds, and is listed; the others are
+		// not found at any address, nor are their photos.
+		$outputs['the page listing catches']['shows'][] = '/species/walleye/';
+		$outputs['the sitemaps']['shows'][]             = get_term_link( $this->species['Walleye'] );
+		$species                                        = array(
+			'Walleye'           => $this->species['Walleye'],
+			'Moonscale Sculpin' => $this->species['Moonscale Sculpin'],
+			'Muskellunge'       => Species::named( 'Muskellunge' ),
+			'Glimmerfin Darter' => $this->unused_species,
+		);
+		foreach ( $species as $name => $species_id ) {
+			$seen = 'Walleye' === $name;
+			$slug = get_term( $species_id )->slug;
+			$feed = $seen ? 'feed' : 'page';
+
+			$outputs[ "the {$name} species' page" ]                  = array(
+				'page'  => get_term_link( $species_id ),
+				'shows' => $seen ? array( $name, 'Sander vitreus', 'Also called: Marble Eye', 'Feeds along the breakline at dusk.', 'walleye-species-photo' ) : array(),
+			);
+			$outputs[ "the {$name} species' feed" ]                  = array(
+				$feed   => get_term_feed_link( $species_id, Species::TAXONOMY ),
+				'shows' => $seen ? array( get_the_title( $this->published['Exact'] ) ) : array(),
+			);
+			$outputs[ "the {$name} species' page, by address" ]      = array( 'page' => home_url( '/?' . Species::TAXONOMY . '=' . $slug ) );
+			$outputs[ "the {$name} species' feed, by address" ]      = array( $feed => home_url( '/?' . Species::TAXONOMY . '=' . $slug . '&feed=rss2' ) );
+			$outputs[ "the {$name} species' page, by its taxonomy" ] = array( 'page' => home_url( '/?taxonomy=' . Species::TAXONOMY . '&term=' . $slug ) );
+		}
+		foreach ( $this->species_photos as $photo => $photo_id ) {
+			$outputs[ "{$photo}'s page" ] = array(
+				'page'  => get_attachment_link( $photo_id ),
+				'shows' => "the Walleye species' photo" === $photo ? array( 'walleye-species-photo' ) : array(),
+			);
+		}
+
 		foreach ( $this->rest_routes_filled_in() as $route ) {
 			foreach ( array(
 				''              => array(),
@@ -915,6 +978,43 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	}
 
 	/**
+	 * Adds a species to the journal with all a species holds: a scientific name, another name, a
+	 * description, and a photo uploaded to the Media Library that says where it was taken.
+	 *
+	 * @param string   $name            Its name.
+	 * @param string   $scientific_name Its scientific name.
+	 * @param string   $other_name      Its other name.
+	 * @param string   $description     Its description.
+	 * @param Position $photo_at        Where its photo says it was taken.
+	 */
+	private function seed_species( string $name, string $scientific_name, string $other_name, string $description, Position $photo_at ): void {
+		// It has had another photo before this one.
+		foreach ( array( 'earlier photo', 'photo' ) as $photo ) {
+			$uploaded = $this->upload_to_media_library(
+				Sample_Image::jpeg( 400, 200 )->taken( '2025:06:16 08:02:40', '47', '-05:00' )->at( $photo_at->latitude, $photo_at->longitude )->bytes(),
+				sanitize_title( "{$name} species {$photo}" ) . '.jpg'
+			);
+			$this->assertSame( 201, $uploaded->get_status(), "The {$name} species' {$photo} should upload." );
+			$this->species_photos[ "the {$name} species' {$photo}" ] = $uploaded->get_data()['id'];
+		}
+		$species_id = Species::create(
+			array(
+				'name'            => $name,
+				'scientific_name' => $scientific_name,
+				'other_names'     => array( $other_name ),
+				'description'     => $description,
+				'photo'           => $this->species_photos[ "the {$name} species' earlier photo" ],
+			)
+		);
+		$this->assertIsInt( $species_id );
+		$this->assertTrue( Species::update( $species_id, array( 'photo' => $this->species_photos[ "the {$name} species' photo" ] ) ) );
+		$this->species[ $name ] = $species_id;
+
+		$this->secrets[ "the {$name} species' photo's latitude" ]  = $this->pattern_for( $this->degrees_as_written( $photo_at->latitude ) );
+		$this->secrets[ "the {$name} species' photo's longitude" ] = $this->pattern_for( $this->degrees_as_written( $photo_at->longitude ) );
+	}
+
+	/**
 	 * Adds a location to the journal.
 	 *
 	 * @param string $name        Its name.
@@ -1010,7 +1110,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), $this->list_page, $this->session_list_page, $this->gear_page, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->gear_page, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

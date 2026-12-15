@@ -121,8 +121,10 @@ final class Species_Adding_Test extends Journal_Test_Case {
 			1,
 			get_terms(
 				array(
-					'taxonomy'   => Species::TAXONOMY,
-					'hide_empty' => false,
+					'taxonomy'             => Species::TAXONOMY,
+					'hide_empty'           => false,
+					// Every species stored, not only those the public sees.
+					Species::EVERY_SPECIES => true,
 				)
 			)
 		);
@@ -250,8 +252,10 @@ final class Species_Adding_Test extends Journal_Test_Case {
 			array(),
 			get_terms(
 				array(
-					'taxonomy'   => Species::TAXONOMY,
-					'hide_empty' => false,
+					'taxonomy'             => Species::TAXONOMY,
+					'hide_empty'           => false,
+					// Every species stored, not only those the public sees.
+					Species::EVERY_SPECIES => true,
 				)
 			)
 		);

@@ -114,9 +114,9 @@ final class Rest_Lockdown {
 	}
 
 	/**
-	 * Leaves the files of creel's records, such as catches' photos and their videos' posters, out of
-	 * WordPress's media route, for everyone: they're seen on their records' pages, and edited on
-	 * their records' screens. Hooked to rest_attachment_query.
+	 * Leaves the files of creel's records, such as catches' photos and their videos' posters, and
+	 * species' photos out of WordPress's media route, for everyone: they're seen on their records'
+	 * pages, and edited on their records' screens. Hooked to rest_attachment_query.
 	 *
 	 * @param array<string, mixed> $query_args The media route's query.
 	 * @return array<string, mixed> The query.
@@ -146,13 +146,18 @@ final class Rest_Lockdown {
 			);
 			$query_args['post_parent__not_in'] = array( ...(array) ( $query_args['post_parent__not_in'] ?? array() ), ...$records, ...$videos );
 		}
+		$species_photos = Species::photo_ids();
+		if ( $species_photos ) {
+			$query_args['post__not_in'] = array( ...(array) ( $query_args['post__not_in'] ?? array() ), ...$species_photos );
+		}
 
 		return $query_args;
 	}
 
 	/**
 	 * Lets only the editors of a creel record read its files through WordPress's media route,
-	 * where WordPress would let anyone read the files of a published record. Hooked to
+	 * where WordPress would let anyone read the files of a published record, and so a species'
+	 * photo. Hooked to
 	 * rest_request_before_callbacks.
 	 *
 	 * @param mixed            $response The response so far, passed through.
@@ -167,8 +172,13 @@ final class Rest_Lockdown {
 		}
 
 		$parent = (int) wp_get_post_parent_id( (int) $request['id'] );
-		// A video's poster is the video's own file.
-		$record = get_post_type( 'attachment' === get_post_type( $parent ) ? (int) wp_get_post_parent_id( $parent ) : $parent );
+		// A video's poster is the video's own file. A file with no record (get_post_type( 0 ) would
+		// be the global post's) may be a species' photo.
+		$owner  = $parent && 'attachment' === get_post_type( $parent ) ? (int) wp_get_post_parent_id( $parent ) : $parent;
+		$record = $owner ? (string) get_post_type( $owner ) : '';
+		if ( ! $owner && in_array( (int) $request['id'], Species::photo_ids(), true ) ) {
+			$record = Species::TAXONOMY;
+		}
 		if ( ! $record || ! self::is_creel_type( $record ) || Permissions::is_editor_of( $record ) ) {
 			return $response;
 		}

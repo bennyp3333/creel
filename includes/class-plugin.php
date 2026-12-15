@@ -48,6 +48,12 @@ final class Plugin {
 		add_filter( 'get_the_terms', array( Public_Locations::class, 'show_records_locations' ), 10, 3 );
 		add_filter( 'terms_clauses', array( Public_Locations::class, 'leave_unseen_out_of_term_queries' ), 10, 3 );
 
+		// And species: one exists publicly once a catch of it is published.
+		add_filter( 'request', array( Species_Visibility::class, 'refuse_unseen_addresses' ) );
+		add_action( 'template_redirect', array( Species_Visibility::class, 'redirect_merged_addresses' ) );
+		add_filter( 'terms_clauses', array( Species_Visibility::class, 'leave_unseen_out_of_term_queries' ), 10, 3 );
+		add_filter( 'get_post_status', array( Species_Visibility::class, 'status_of_photo' ), 10, 2 );
+
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
 		add_action( 'init', array( Species::class, 'register' ) );
@@ -122,8 +128,23 @@ final class Plugin {
 		add_filter( 'enter_title_here', array( Session_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
 		add_action( 'edit_form_after_title', array( Session_Edit_Screen::class, 'render_title_help' ) );
 
-		// Species: two never share a name, wherever one is added.
+		// Species: two never share a name, wherever one is added, and one in use is never deleted.
 		add_filter( 'pre_insert_term', array( Species::class, 'refuse_names_in_use' ), 10, 2 );
+		add_filter( 'map_meta_cap', array( Species::class, 'refuse_deleting_in_use' ), 10, 4 );
+		add_action( 'pre_delete_term', array( Species::class, 'refuse_deleting' ), 10, 2 );
+
+		// The Species screen: adding with the species picker, editing, and merging.
+		add_action( Species::TAXONOMY . '_pre_add_form', array( Species_Screen::class, 'hold_back_add_form' ) );
+		add_action( Species::TAXONOMY . '_add_form', array( Species_Screen::class, 'render_add_form' ) );
+		add_action( Species::TAXONOMY . '_edit_form_fields', array( Species_Screen::class, 'render_edit_fields' ) );
+		add_action( 'load-edit-tags.php', array( Species_Screen::class, 'save_from_form' ) );
+		add_action( 'add_attachment', array( Species_Screen::class, 'mark_photo_upload' ) );
+		add_action( 'admin_notices', array( Species_Screen::class, 'render_notices' ) );
+		add_filter( 'manage_edit-' . Species::TAXONOMY . '_columns', array( Species_Screen::class, 'change_columns' ) );
+		add_filter( 'manage_' . Species::TAXONOMY . '_custom_column', array( Species_Screen::class, 'render_column' ), 10, 3 );
+		add_filter( Species::TAXONOMY . '_row_actions', array( Species_Screen::class, 'change_row_actions' ), 10, 2 );
+		add_action( 'after-' . Species::TAXONOMY . '-table', array( Species_Screen::class, 'render_list_help' ) );
+		add_action( 'admin_enqueue_scripts', array( Species_Screen::class, 'enqueue_scripts' ) );
 
 		// Locations: the Locations screen, and never deleting one in use.
 		add_filter( 'map_meta_cap', array( Locations::class, 'refuse_deleting_in_use' ), 10, 4 );

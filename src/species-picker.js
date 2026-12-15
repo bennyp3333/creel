@@ -5,6 +5,9 @@
  * form sends the species picked by its ID, with its name. Without this script the field still
  * offers the angler's species as they type, and takes a name.
  *
+ * Each pick is told to the page as a creel-species-picked event on the picker, so another screen
+ * can use the picker: Catches › Species adds species with it (species-screen.js).
+ *
  * License: GPL-2.0-or-later
  */
 import { __, sprintf } from '@wordpress/i18n';
@@ -217,17 +220,23 @@ function setUpPicker( mine ) {
 	};
 
 	/**
-	 * Makes a species the one picked.
+	 * Makes a species the one picked, and tells the page.
 	 *
-	 * @param {number} id   Its term ID.
-	 * @param {string} name Its name.
+	 * @param {number}  id    Its term ID.
+	 * @param {string}  name  Its name.
+	 * @param {boolean} added Whether it was just added.
 	 */
-	const choose = ( id, name ) => {
+	const choose = ( id, name, added ) => {
 		field.value = name;
 		pickedId.value = String( id );
 		say( '' );
 		close();
 		showChips();
+		picker.dispatchEvent(
+			new CustomEvent( 'creel-species-picked', {
+				detail: { id, name, added, say },
+			} )
+		);
 	};
 
 	/**
@@ -241,7 +250,7 @@ function setUpPicker( mine ) {
 			return;
 		}
 		if ( 'mine' === suggestion.kind ) {
-			choose( suggestion.species, suggestion.name );
+			choose( suggestion.species, suggestion.name, false );
 			return;
 		}
 
@@ -257,7 +266,7 @@ function setUpPicker( mine ) {
 			);
 			mine = [ ...mine, added ];
 			search = createSearch( { fish, mine } );
-			choose( added.id, added.name );
+			choose( added.id, added.name, true );
 		} catch ( error ) {
 			say(
 				error?.message ??

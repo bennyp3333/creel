@@ -63,7 +63,7 @@ final class Public_Locations {
 	 * @param \WP_Query $query The query, about to run.
 	 */
 	public static function leave_hidden_catches_out_of_lists( \WP_Query $query ): void {
-		if ( $query->get( 'suppress_filters' ) || ! self::is_public_output() || ! $query->tax_query instanceof \WP_Tax_Query || ! self::names_a_location( $query->tax_query->queries ) ) {
+		if ( $query->get( 'suppress_filters' ) || ! Public_View::is_public_output() || ! $query->tax_query instanceof \WP_Tax_Query || ! self::names_a_location( $query->tax_query->queries ) ) {
 			return;
 		}
 
@@ -97,7 +97,7 @@ final class Public_Locations {
 	 * @return \WP_Term[]|false|\WP_Error The terms to show.
 	 */
 	public static function show_records_locations( array|false|\WP_Error $terms, int $post_id, string $taxonomy ): array|false|\WP_Error {
-		if ( Locations::TAXONOMY !== $taxonomy || ! is_array( $terms ) || ! self::is_public_output() ) {
+		if ( Locations::TAXONOMY !== $taxonomy || ! is_array( $terms ) || ! Public_View::is_public_output() ) {
 			return $terms;
 		}
 
@@ -130,7 +130,7 @@ final class Public_Locations {
 			|| ! empty( $args['object_ids'] )
 			|| 'all' === ( $args['get'] ?? '' )
 			|| ! empty( $args[ Locations::EVERY_LOCATION ] )
-			|| ! self::is_public_output() ) {
+			|| ! Public_View::is_public_output() ) {
 			return $clauses;
 		}
 
@@ -140,18 +140,6 @@ final class Public_Locations {
 		}
 
 		return $clauses;
-	}
-
-	/**
-	 * Whether what's being made is a public output, which shows locations only as Public_View gives
-	 * them: not wp-admin, WP-CLI, WP-Cron, XML-RPC or a REST route that answers only creel's editors.
-	 */
-	private static function is_public_output(): bool {
-		return ! is_admin()
-			&& ! wp_doing_cron()
-			&& ! ( defined( 'WP_CLI' ) && WP_CLI )
-			&& ! ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST )
-			&& ! Rest_Lockdown::is_answering_editors();
 	}
 
 	/**

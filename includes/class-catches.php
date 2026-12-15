@@ -382,6 +382,23 @@ final class Catches {
 	}
 
 	/**
+	 * Moves a catch to another species, as merging species does, whatever its status, trashed
+	 * included. A catch that isn't trashed is saved again, so its made title and its address follow
+	 * the new species, and WordPress redirects a published one's old address; a trashed one follows
+	 * once it's restored. Unlike update(), it isn't the user giving the species to a catch, so the
+	 * user's recent species stay as they were.
+	 *
+	 * @param int $catch_id   The catch's ID.
+	 * @param int $species_id The species' term ID.
+	 */
+	public static function move_to_species( int $catch_id, int $species_id ): void {
+		wp_set_object_terms( $catch_id, array( $species_id ), self::SPECIES );
+		if ( 'trash' !== get_post_status( $catch_id ) ) {
+			wp_update_post( array( 'ID' => $catch_id ) );
+		}
+	}
+
+	/**
 	 * Publishes a catch.
 	 *
 	 * @param int $catch_id The catch's ID.

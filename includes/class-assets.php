@@ -44,6 +44,12 @@ final class Assets {
 	public const SPECIES_PICKER = 'creel-species-picker';
 
 	/**
+	 * Catches › Species: adding a species with the species picker, and a species' photo from the
+	 * Media Library.
+	 */
+	public const SPECIES_SCREEN = 'creel-species-screen';
+
+	/**
 	 * A gear item's edit screen: the fields of the kind picked, adding and removing shop links, and
 	 * the Affiliate link tick set as an address is typed.
 	 */
@@ -75,6 +81,7 @@ final class Assets {
 		self::CATCH_PHOTOS    => 'catch-photos',
 		self::LOCATION_PICKER => 'location-picker',
 		self::SPECIES_PICKER  => 'species-picker',
+		self::SPECIES_SCREEN  => 'species-screen',
 		self::GEAR_EDIT       => 'gear-edit',
 		self::GEAR_PICKER     => 'gear-picker',
 		self::UPGRADE_NOTICE  => 'upgrade-notice',

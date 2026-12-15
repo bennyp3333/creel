@@ -17,6 +17,7 @@
 use Creel\Catches;
 use Creel\Gear;
 use Creel\Locations;
+use Creel\Public_View;
 use Creel\Sessions;
 use Creel\Settings;
 use Creel\Shop_Link;
@@ -58,7 +59,8 @@ $expect( 'Where the data stands', Upgrade_Status::CURRENT, Upgrades::status()->s
 
 $private = array();
 
-// Species with their names and list fish, which loaders of releases before them didn't make.
+// Species with their names, list fish, descriptions and photos, which loaders of releases before
+// them didn't make, and the address of one merged into another.
 foreach ( $journal['species'] ?? array() as $name => $made ) {
 	$species = Species::get( (int) $made['id'] );
 	if ( ! $species ) {
@@ -66,8 +68,25 @@ foreach ( $journal['species'] ?? array() as $name => $made ) {
 		continue;
 	}
 
-	foreach ( array( 'name', 'scientific_name', 'other_names', 'list_fish' ) as $field ) {
-		$expect( "The {$name} species' {$field}", $made[ $field ], $species->{$field}, $problems );
+	foreach ( array( 'name', 'scientific_name', 'other_names', 'list_fish', 'description', 'photo' ) as $field ) {
+		if ( array_key_exists( $field, $made ) ) {
+			$expect( "The {$name} species' {$field}", $made[ $field ], $species->{$field}, $problems );
+		}
+	}
+	if ( $species->photo && ! wp_attachment_is_image( $species->photo ) ) {
+		$problems[] = "The {$name} species' photo ({$species->photo}) isn't an image in the Media Library.";
+	}
+
+	if ( isset( $made['merged_from'] ) ) {
+		$response = wp_remote_get(
+			$made['merged_from'],
+			array(
+				'timeout'     => 30,
+				'redirection' => 0,
+			)
+		);
+		$expect( "{$made['merged_from']}'s answer", 301, wp_remote_retrieve_response_code( $response ), $problems );
+		$expect( "Where {$made['merged_from']} leads", get_term_link( $species->id, Species::TAXONOMY ), wp_remote_retrieve_header( $response, 'location' ), $problems );
 	}
 }
 
@@ -262,7 +281,8 @@ foreach ( $journal['gear'] ?? array() as $name => $made ) {
 }
 
 // The pages: the home page, each published catch's page with its species and the gear it was made
-// on, each session's page with its title, and the Gear page with the current gear.
+// on, each session's page with its title, each species page with its name and description, and the
+// Gear page with the current gear.
 $page_shows = array( home_url( '/' ) => array() );
 foreach ( $journal['catches'] as $made ) {
 	if ( ! $made['published'] ) {
@@ -286,6 +306,11 @@ foreach ( $journal['catches'] as $made ) {
 }
 foreach ( $journal['sessions'] ?? array() as $made ) {
 	$page_shows[ get_permalink( (int) $made['id'] ) ] = array( $made['title'] );
+}
+foreach ( $journal['species'] ?? array() as $made ) {
+	if ( isset( $made['description'] ) && Public_View::species( (int) $made['id'] ) ) {
+		$page_shows[ get_term_link( (int) $made['id'], Species::TAXONOMY ) ] = array_filter( array( $made['name'], strtok( $made['description'], "\n" ) ) );
+	}
 }
 if ( isset( $journal['gear_page'] ) ) {
 	$page_shows[ get_permalink( (int) $journal['gear_page'] ) ] = $current_gear;

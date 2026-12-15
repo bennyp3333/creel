@@ -108,6 +108,10 @@ _Avoid_: Fish type, kind
 The list of the world's fish species that comes with creel. A fish on it is only a suggestion until the angler picks it, and then it becomes one of their species.
 _Avoid_: Species catalog, fish database, starting list
 
+**Merging**:
+Tidying a duplicate species or location away: everything it holds moves to another, which is kept, and it's deleted. A merged species' names become the kept species' other names ("Also called"), and its page's address leads to the kept species' page. A species or location in use is merged, never deleted.
+_Avoid_: Combining, joining
+
 ### Location privacy
 
 **Privacy level**:

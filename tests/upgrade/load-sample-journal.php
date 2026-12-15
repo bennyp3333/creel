@@ -8,8 +8,8 @@
  * JSON and checks the journal through its own data layer once creel has upgraded it. Whatever a
  * release adds to the journal goes here too, and into what's written.
  *
- * Everything is made up: the positions are out at sea, and the photo is drawn and the video made
- * by ffmpeg, which the loader needs, both with fake GPS. As in
+ * Everything is made up: the positions are out at sea, and the photos are drawn and the video made
+ * by ffmpeg, which the loader needs, the catch's with fake GPS. As in
  * the leak check, each position has a 1 as its fourth decimal, so check-journal.php finds it in a page
  * that rounds it to three decimals as well as one that cuts it there.
  *
@@ -83,31 +83,54 @@ foreach ( $locations as $name => $sample ) {
 	$made_locations[ $name ] = array( 'id' => $location_id ) + $sample;
 }
 
-// Species: one from the species list, with other names the angler added, and one typed. The
-// published catch's Smallmouth Bass is the one from the list.
-$made_species = array();
-foreach ( array(
-	'from_list' => array(
-		'list_fish'   => 'itis:550562',
-		'other_names' => array( 'Smallie', 'Bronzeback' ),
-	),
-	'typed'     => array( 'name' => 'Sample Tiger Muskie' ),
-) as $name => $sample ) {
-	$species_id = isset( $sample['list_fish'] ) ? Species::create_from_list( $sample['list_fish'] ) : Species::create( array( 'name' => $sample['name'] ) );
-	if ( ! is_wp_error( $species_id ) && isset( $sample['other_names'] ) ) {
-		$species_id = true === Species::update( $species_id, array( 'other_names' => $sample['other_names'] ) ) ? $species_id : new WP_Error( 'other_names', 'Its other names weren\'t saved.' );
-	}
-	if ( is_wp_error( $species_id ) ) {
-		WP_CLI::error( "Couldn't make the {$name} species: " . $species_id->get_error_message() );
-	}
-	$species               = Species::get( $species_id );
-	$made_species[ $name ] = array(
+// Species: one from the species list, with other names, a description and a photo the angler
+// added, and one typed. The published catch's Smallmouth Bass is the one from the list.
+$species_made = static function ( int $species_id ): array {
+	$species = Species::get( $species_id );
+
+	return array(
 		'id'              => $species->id,
 		'name'            => $species->name,
 		'scientific_name' => $species->scientific_name,
 		'other_names'     => $species->other_names,
 		'list_fish'       => $species->list_fish,
+		'description'     => $species->description,
+		'photo'           => $species->photo,
 	);
+};
+$made_species = array();
+foreach ( array(
+	'from_list' => array(
+		'list_fish'   => 'itis:550562',
+		'other_names' => array( 'Smallie', 'Bronzeback' ),
+		'description' => "Sample description: a made-up note on the species.\n\nA second paragraph.",
+		'photo'       => 'creel-sample-species-photo.jpg',
+	),
+	'typed'     => array( 'name' => 'Sample Tiger Muskie' ),
+) as $name => $sample ) {
+	$species_id = isset( $sample['list_fish'] ) ? Species::create_from_list( $sample['list_fish'] ) : Species::create( array( 'name' => $sample['name'] ) );
+	$changes    = array_intersect_key( $sample, array_flip( array( 'other_names', 'description' ) ) );
+	if ( ! is_wp_error( $species_id ) && isset( $sample['photo'] ) ) {
+		$file = wp_tempnam( 'creel-sample.jpg' );
+		file_put_contents( $file, Sample_Image::jpeg( 300, 200 )->bytes() );
+		$changes['photo'] = media_handle_sideload(
+			array(
+				'name'     => $sample['photo'],
+				'tmp_name' => $file,
+			)
+		);
+		if ( is_wp_error( $changes['photo'] ) ) {
+			WP_CLI::error( "Couldn't add the {$name} species' photo: " . $changes['photo']->get_error_message() );
+		}
+	}
+	if ( ! is_wp_error( $species_id ) && $changes ) {
+		$updated    = Species::update( $species_id, $changes );
+		$species_id = is_wp_error( $updated ) ? $updated : $species_id;
+	}
+	if ( is_wp_error( $species_id ) ) {
+		WP_CLI::error( "Couldn't make the {$name} species: " . $species_id->get_error_message() );
+	}
+	$made_species[ $name ] = $species_made( $species_id );
 }
 
 $catches = array(
@@ -244,6 +267,21 @@ foreach ( $videos as $attachment_id => $name ) {
 	}
 	$made[ $name ]['kept_originals'] = ( $made[ $name ]['kept_originals'] ?? 0 ) + 1;
 }
+
+// A species merged into another once the public saw it: the given-title catch moves to a typed
+// species, which then has a page, and that species is merged into the catch's Walleye. Walleye
+// gets its name as another name, and its page's address leads to Walleye's page.
+$walleye_id = Catches::get( $made['given_title']['id'] )->species->term_id;
+$merged_id  = Species::create( array( 'name' => 'Sample Yellow Pike' ) );
+$merged     = is_wp_error( $merged_id ) ? $merged_id : Catches::update( $made['given_title']['id'], array( 'species' => $merged_id ) );
+if ( ! is_wp_error( $merged ) ) {
+	$merged_from = get_term_link( $merged_id, Species::TAXONOMY );
+	$merged      = Species::merge( $merged_id, $walleye_id );
+}
+if ( is_wp_error( $merged ) ) {
+	WP_CLI::error( "Couldn't merge a species into Walleye: " . $merged->get_error_message() );
+}
+$made_species['merged_into'] = array( 'merged_from' => $merged_from ) + $species_made( $walleye_id );
 
 // Fishing sessions: one at the location the public sees, holding the published catch, and one at
 // the Hidden location, whose title and page never name it.

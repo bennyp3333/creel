@@ -54,7 +54,12 @@ $creel_units     = Creel\Settings::units();
 	<dl>
 		<?php if ( $creel_catch->species ) : ?>
 			<dt><?php esc_html_e( 'Species', 'creel' ); ?></dt>
-			<dd><?php echo esc_html( $creel_catch->species->name ); ?></dd>
+			<?php if ( Creel\Public_View::species( $creel_catch->species->term_id ) ) : ?>
+				<dd><a href="<?php echo esc_url( get_term_link( $creel_catch->species ) ); ?>"><?php echo esc_html( $creel_catch->species->name ); ?></a></dd>
+			<?php else : ?>
+				<?php // A draft's preview names a species that has no page yet. ?>
+				<dd><?php echo esc_html( $creel_catch->species->name ); ?></dd>
+			<?php endif; ?>
 		<?php endif; ?>
 
 		<?php if ( null !== $creel_catch->length_cm ) : ?>

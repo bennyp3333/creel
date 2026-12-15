@@ -1,0 +1,26 @@
+/**
+ * Catches › Species: "Add species" on the list, and a species' edit screen.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+/* WordPress's own Slug and Description fields: a species keeps
+   the address it was added with, and its description is creel's,
+   below. */
+.taxonomy-creel_species .term-slug-wrap,
+.taxonomy-creel_species .term-description-wrap {
+	display: none;
+}
+
+/* The recent species are those given to catches, and each is
+   already on the list. */
+.creel-add-species .creel-species-chips {
+	display: none;
+}
+
+.creel-species-photo-preview img {
+	display: block;
+	max-width: 300px;
+	height: auto;
+	margin-bottom: 8px;
+}

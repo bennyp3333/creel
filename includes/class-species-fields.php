@@ -25,6 +25,8 @@ final class Species_Fields {
 	 *                                     "Also called".
 	 * @param string|null $list_fish       The list ID of the species list's fish it came from, such as
 	 *                                     itis:550562, or null if it was typed. It's kept out of sight.
+	 * @param string      $description     Its description, as plain text, or '' if it has none.
+	 * @param int         $photo           Its photo's attachment ID, or 0 if it has none.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -32,6 +34,8 @@ final class Species_Fields {
 		public readonly string $scientific_name,
 		public readonly array $other_names,
 		public readonly ?string $list_fish,
+		public readonly string $description,
+		public readonly int $photo,
 	) {}
 
 	/**
