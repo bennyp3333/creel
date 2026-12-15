@@ -25,8 +25,12 @@ A catch the angler has picked to show off, such as at the top of their site's ho
 _Avoid_: Highlight, pinned, sticky, cover (that's a record's lead photo)
 
 **Catch list**:
-Catches shown together on a page of the angler's site, as photo cards or as rows: their featured catches, a fishing session's, a species', a location's, or ones the angler picks. Visitors only ever see published catches in it.
+Catches shown together on a page of the angler's site, as photo cards or as rows: their featured catches, a fishing session's, a species', a location's, ones the angler picks, or every one. Visitors only ever see published catches in it.
 _Avoid_: Gallery, feed, grid, list of catches (that's wp-admin's list, where the angler manages every catch)
+
+**Catches page**:
+The page of the angler's site that lists every published catch, which visitors filter by species, location and year, sort by date or size, and page through with Load more. What they pick is kept in the page's address, so a filtered list can be shared, and carried to the map. A catch that hides where it was made is listed like any other, but at no location.
+_Avoid_: Archive, gallery, catch database
 
 **Cover**:
 The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. A catch's cover is its first photo, or its video's poster when it has no photo. A fishing session's cover is the one the angler picks, or else the first photo in its story, or else its first catch's cover. A cover never plays.
