@@ -6,20 +6,12 @@
  *
  * License: GPL-2.0-or-later
  */
-/* eslint-disable react-hooks/rules-of-hooks -- A Playwright fixture's use() isn't React's. */
 
 import { test, expect } from './fixtures';
 import { spillingSideways } from './layout';
 
-// The browser is signed in as the site's admin, with the cookies WordPress's test utilities sign in
-// with. They're handed over here, not read from the file the utilities save them in, which each
-// device's worker writes as it signs in.
-test.use( {
-	storageState: async ( { requestUtils }, use ) => {
-		const { cookies } = await requestUtils.setupRest();
-		await use( { cookies, origins: [] } );
-	},
-} );
+// Signed in as the site's admin, with the sign-in tests/browser/global-setup.js saved.
+test.use( { storageState: process.env.STORAGE_STATE_PATH } );
 
 /**
  * The catch a file's row links to, by its ID.

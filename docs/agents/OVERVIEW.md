@@ -25,7 +25,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **PC tools:** PHP 8.4 (winget, with a hand-made `php.ini`), Composer 2 and Node 24, all on the user PATH.
 
 ## How it fits together
-- **Storage** is WordPress-native, with no database tables ([ADR 0001](../adr/0001-wordpress-native-storage.md)): catches (`creel_catch`) and fishing sessions (`creel_session`) are public post types, gear (`creel_gear`) a private one, species (`creel_species`) and locations (`creel_location`) taxonomies, and photos and videos attachments. Meta keys are `_creel_*`.
+- **Storage** is WordPress-native, with no database tables (ADR 0001): catches (`creel_catch`) and fishing sessions (`creel_session`) are public post types, gear (`creel_gear`) a private one, species (`creel_species`) and locations (`creel_location`) taxonomies, and photos and videos attachments. Meta keys are `_creel_*`.
 - **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species` and `Locations`. Every read and write goes through it, and nothing else touches its meta.
   - A post type saves in three steps: screens and routes call `declare_changes()`, `wp_insert_post_data` derives the post fields (date, address, title, status), and `save_post_<type>` writes the meta.
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
@@ -41,7 +41,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
   - A new REST route needs no entry: every GET route is crawled.
 - **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
-- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests in `tests/unit/`, Vitest beside a JavaScript module); and browser tests (Playwright, `tests/browser/`, where a UI ticket adds its tests and sample data).
+- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests in `tests/unit/`, Vitest beside a JS module); and browser tests (Playwright, `tests/browser/`, with each UI ticket's tests and sample data).
 
 ## Structure
 ```text
@@ -136,7 +136,7 @@ tests/
     Leak_Check_Test.php    the leak check
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, *Samples, press(), open*()), layout.js
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, *Samples, press(), open*()), layout.js
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
@@ -158,7 +158,7 @@ Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branc
 Run these from the repo root after `composer install` and `npm install`.
 - **Tests:** `composer test` runs the PHP unit tests, `npm test` the JavaScript ones (**Vitest 5**, not Jest).
 - **Lint:** `composer lint` (PHPCS; `vendor/bin/phpcbf` fixes) and `npm run lint` (`npx wp-scripts lint-js --fix` fixes).
-- **Licences:** `npm run check-licenses`. **Build:** `npm run build`, or `npm start` to rebuild while editing.
+- **Licences:** `npm run check-licenses`. **Build:** `npm run build`, or `npm start` (watch).
 - **Integration tests:** `composer test:integration` (`-- --filter <Test>` for one), on the `creel_tests` database on Local's MariaDB (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty their database.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
@@ -173,7 +173,7 @@ Run these from the repo root after `composer install` and `npm install`.
   - OpenStreetMap's tiles (readme.txt's "External services").
 - **Planned:** in the spec (#36). An external service's data is saved with the record; a failed call never blocks creating or reading one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list. A site never contacts them.
-- **Tooling:** `gh`, the mattpocock-skills plugin, Node 24 with `@wordpress/scripts` 37 and Vitest 5; Playwright 1.66 and WordPress's `e2e-test-utils-playwright`; PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, WPCS 3.4 and PHPCompatibilityWP 2.1; in CI, WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
+- **Tooling:** `gh`, the mattpocock-skills plugin, Node 24, `@wordpress/scripts` 37, Vitest 5; Playwright 1.66 with WordPress's `e2e-test-utils-playwright`; PHPUnit 9.6 with Yoast's PHPUnit Polyfills 4, WPCS 3.4 and PHPCompatibilityWP 2.1; in CI, WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
 
 ## Workflow
 - **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets are done with `/implement`, one per session.
@@ -184,7 +184,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **"Fix #N" (or Fixes, Closes, Resolves) in a commit closes issue N on push to `main`,** before CI runs. Write "(#N)".
 - **Two `gh` accounts are logged in:** "not found" usually means the wrong one (`gh auth status`, `gh auth switch --user bennyp3333`).
 - **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`): add a new or renamed built entry or block file. A newly bundled package also joins `webpack.config.js`'s `BUNDLED` list, as minifying drops its licence notice.
-- **Plugin Check:** page checks are off in CI (its demo catch can't be published), not yet run by hand (wp-env, a published catch, `wp plugin check`); it fails on each new WordPress major (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit` (CPU time; none on Windows).
+- **Plugin Check:** page checks need a published catch: off in CI, not yet run by hand (wp-env, `wp plugin check`); it fails on each new WordPress major (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit` (CPU time; none on Windows).
 - **PHPCompatibility 9.3.5** checks to about PHP 7.4 and reads a multi-condition `match` arm then a ternary as a chained ternary (use a helper). Move to PHPCompatibilityWP 3 with PHPCompatibility 10.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** to Windows programs: avoid them or set `MSYS_NO_PATHCONV=1` (`bin/install-wp-tests.sh` uses `cygpath -w`).
@@ -222,6 +222,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **A datalist offers only options matching the field's text.**
 - **A password-protected or Private catch isn't kept private yet** (#78). Sessions share the gap except for the story.
 - **Finish catches' browser tests run after the rest,** as Publish all ready publishes every test's ready drafts.
+- **Two sign-ins of one user at once can drop one,** so browser tests sign in only once.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
 - **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and answers 502 right after a heavy query (retried); ITIS's `hierarchy` has no index on TSN.
 - **Plugin skills carry a prefix:** `/mattpocock-skills:implement`.

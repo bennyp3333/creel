@@ -6,17 +6,11 @@
  *
  * License: GPL-2.0-or-later
  */
-/* eslint-disable react-hooks/rules-of-hooks -- A Playwright fixture's use() isn't React's. */
 
 import { test, expect, catchesOn, numberIn, openFinishCatches } from './fixtures';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
-test.use( {
-	storageState: async ( { requestUtils }, use ) => {
-		const { cookies } = await requestUtils.setupRest();
-		await use( { cookies, origins: [] } );
-	},
-} );
+test.use( { storageState: process.env.STORAGE_STATE_PATH } );
 
 test( 'publishes every ready catch at once, asking once', async ( {
 	page,

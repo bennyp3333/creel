@@ -33,6 +33,7 @@ process.env.STORAGE_STATE_PATH ??= path.resolve(
 
 export default defineConfig( {
 	testDir: 'tests/browser',
+	globalSetup: './tests/browser/global-setup.js',
 	forbidOnly: !! process.env.CI,
 	reporter: process.env.CI ? [ [ 'list' ], [ 'github' ] ] : 'list',
 	use: {
