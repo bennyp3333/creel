@@ -32,6 +32,10 @@ _Avoid_: Gallery, feed, grid, list of catches (that's wp-admin's list, where the
 The page of the angler's site that lists every published catch, which visitors filter by species, location and year, sort by date or size, and page through with Load more. What they pick is kept in the page's address, so a filtered list can be shared, and carried to the map. A catch that hides where it was made is listed like any other, but at no location.
 _Avoid_: Archive, gallery, catch database
 
+**Map page**:
+The page of the angler's site that fills the screen with an overview map of every published catch that shows where it was made. creel makes it once, when the plugin is first activated, at /map/; after that it's an ordinary page the angler can edit, move or delete.
+_Avoid_: Heatmap, catch map
+
 **Cover**:
 The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. A catch's cover is its first photo, or its video's poster when it has no photo. A fishing session's cover is the one the angler picks, or else the first photo in its story, or else its first catch's cover. A cover never plays.
 _Avoid_: Featured image (clashes with featured catch), thumbnail
@@ -135,7 +139,7 @@ How long after it was caught a catch may show its exact position publicly. After
 _Avoid_: Delay, freshness window
 
 **Overview map**:
-Any map except the one on a catch's own page, such as the public map, a location's page or a map in a post, even one showing a single catch. It shows cells only, never a position; only a catch's own page can show its position.
+Any map except the one on a catch's own page, such as the Map page, a location's page or a map in a post, even one showing a single catch. It shows cells only, never a position; only a catch's own page can show its position. Zoomed out, neighbouring cells merge into bigger squares, so the shading stays readable.
 _Avoid_: Heatmap (that's how it looks, not what it is)
 
 **Base map**:
