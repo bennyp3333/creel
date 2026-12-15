@@ -33,7 +33,7 @@ final class Photo_Import_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'administrator' );
 		update_option( 'timezone_string', 'America/Chicago' );
 
-		$screen = new WP_HTML_Tag_Processor( $this->import_screen() );
+		$screen = new WP_HTML_Tag_Processor( $this->catches_screen( Photo_Import_Screen::PAGE ) );
 
 		$this->assertTrue( $screen->next_tag( array( 'class_name' => 'creel-photo-import' ) ), 'The screen should hold photo import.' );
 		$settings = json_decode( (string) $screen->get_attribute( 'data-settings' ), true );
@@ -176,40 +176,5 @@ final class Photo_Import_Test extends Journal_Test_Case {
 		do_action( 'admin_menu' );
 
 		return array_column( $submenu[ 'edit.php?post_type=' . Catches::POST_TYPE ] ?? array(), 0 );
-	}
-
-	/**
-	 * Opens Catches › Import photos as the signed-in user.
-	 *
-	 * @return string The screen's HTML.
-	 */
-	private function import_screen(): string {
-		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		$parent = 'edit.php?post_type=' . Catches::POST_TYPE;
-		$before = array(
-			'pagenow'     => $GLOBALS['pagenow'] ?? null,
-			'plugin_page' => $GLOBALS['plugin_page'] ?? null,
-			'typenow'     => $GLOBALS['typenow'] ?? null,
-		);
-		// What wp-admin/admin.php sets for a plugin's screen under a post type's menu.
-		$GLOBALS['pagenow']     = 'edit.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
-		$GLOBALS['plugin_page'] = Photo_Import_Screen::PAGE; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
-		$GLOBALS['typenow']     = Catches::POST_TYPE; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
-
-		try {
-			do_action( 'admin_menu' );
-			$page_hook = get_plugin_page_hook( Photo_Import_Screen::PAGE, $parent );
-			$this->assertNotNull( $page_hook, 'Catches › Import photos should exist.' );
-			set_current_screen( $page_hook );
-			do_action( 'admin_enqueue_scripts', $page_hook );
-			ob_start();
-			do_action( $page_hook );
-
-			return (string) ob_get_clean();
-		} finally {
-			foreach ( $before as $name => $value ) {
-				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Putting back what was there.
-			}
-		}
 	}
 }

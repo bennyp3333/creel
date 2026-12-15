@@ -111,12 +111,69 @@ final class Catch_Rest {
 
 		register_rest_field(
 			Catches::POST_TYPE,
+			'missing',
+			array(
+				'get_callback' => static fn( array $item ): array => Catches::missing_to_publish( (int) $item['id'] ),
+				'schema'       => array(
+					'description' => __( 'What the catch lacks before it can be published: its species, its date, both or neither. Only in the edit context.', 'creel' ),
+					'type'        => 'array',
+					'context'     => array( 'edit' ),
+					'readonly'    => true,
+					'items'       => array(
+						'type' => 'string',
+						'enum' => array( 'species', 'local_date' ),
+					),
+				),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
+			'cover',
+			array(
+				'get_callback' => static function ( array $item ): string {
+					$cover = Catches::cover( (int) $item['id'] );
+					$url   = $cover ? wp_get_attachment_image_url( $cover, 'thumbnail' ) : false;
+
+					return (string) $url;
+				},
+				'schema'       => array(
+					'description' => __( 'The address of the catch\'s cover at a small size, as lists show it, or empty if it has none. Only in the edit context.', 'creel' ),
+					'type'        => 'string',
+					'context'     => array( 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
 			'files',
 			array(
 				'get_callback' => static fn( array $item ): array => array_map( array( self::class, 'file_shown' ), Catches::get( (int) $item['id'] )->media ),
 				'schema'       => self::files_schema(),
 			)
 		);
+	}
+
+	/**
+	 * Breaks ties in a list of catches by date, by ID. Catches on the same minute would otherwise
+	 * come in any order, so a list read in pages could give one twice and skip another. Hooked to
+	 * rest_creel_catch_query.
+	 *
+	 * @param array<string, mixed> $args The list's query, as WP_Query takes it.
+	 * @return array<string, mixed> The query.
+	 */
+	public static function order_ties_by_id( array $args ): array {
+		if ( 'date' === ( $args['orderby'] ?? '' ) ) {
+			$order           = $args['order'] ?? 'DESC';
+			$args['orderby'] = array(
+				'date' => $order,
+				'ID'   => $order,
+			);
+		}
+
+		return $args;
 	}
 
 	/**

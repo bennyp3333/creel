@@ -5,6 +5,8 @@
  * their way, and the rest folded into one line. Groups, open while files still upload, is where
  * the angler fixes the catches and settles each day's sessions (see groups-screen.js), and Fill
  * in gives each catch its species, size and gear, one catch per screen (see fill-in-screen.js).
+ * The last catch's Next opens Finish catches, the app's other screen (see finish-screen.js),
+ * which lists every unpublished catch.
  *
  * License: GPL-2.0-or-later
  */
@@ -22,7 +24,8 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { createRestServer } from '../uploader/rest-server';
 import { DEFAULT_GAP } from './grouping';
 import { FillInScreen } from './fill-in-screen';
-import { GroupsScreen } from './groups-screen';
+import { FinishScreen } from './finish-screen';
+import { catchesOf, GroupsScreen } from './groups-screen';
 import { createImport } from './importer';
 import { createImportRoutes } from './routes';
 import { StepBar } from './step-bar';
@@ -35,13 +38,29 @@ const LONGEST_GAP = 60;
 const SHORTEST_GAP = 1;
 
 /**
- * Photo import.
+ * Photo import, or Finish catches.
  *
  * @param {Object} props
  * @param {Object} props.settings What the site takes, as Photo_Import_Screen prints it.
+ * @param {string} [props.screen] Which to show: import, or finish for Finish catches.
  * @return {Element} The screens.
  */
-export function PhotoImport( { settings } ) {
+export function PhotoImport( { settings, screen = 'import' } ) {
+	return 'finish' === screen ? (
+		<FinishScreen settings={ settings } />
+	) : (
+		<Import settings={ settings } />
+	);
+}
+
+/**
+ * Photo import's steps.
+ *
+ * @param {Object} props
+ * @param {Object} props.settings What the site takes, as Photo_Import_Screen prints it.
+ * @return {Element} The steps.
+ */
+function Import( { settings } ) {
 	const [ , changed ] = useReducer( ( count ) => count + 1, 0 );
 	const server = useMemo(
 		() => ( {
@@ -91,6 +110,10 @@ export function PhotoImport( { settings } ) {
 		upload.start( Array.from( files ), { gap } );
 	};
 	const go = ( to, { catchKey } = {} ) => {
+		if ( 'finish' === to ) {
+			window.location.assign( settings.finishUrl );
+			return;
+		}
 		setAt( catchKey );
 		setStep( to );
 		window.scrollTo( 0, 0 );
@@ -139,6 +162,9 @@ export function PhotoImport( { settings } ) {
 			) }
 			{ started && 'fill' === step && (
 				<FillInScreen
+					catches={ catchesOf( upload ).filter(
+						( each ) => each.catch
+					) }
 					upload={ upload }
 					server={ server }
 					settings={ settings }
@@ -146,6 +172,26 @@ export function PhotoImport( { settings } ) {
 					visited={ visited }
 					at={ at }
 					go={ go }
+					topBar={ ( { place, count, leave } ) => (
+						<StepBar
+							step="fill"
+							started
+							go={ leave }
+							current={
+								count
+									? sprintf(
+											/* translators: 1: the catch's number in this upload, such as 3. 2: how many catches it made, such as 12. */
+											__(
+												'Fill in: catch %1$d of %2$d',
+												'creel'
+											),
+											place,
+											count
+										)
+									: undefined
+							}
+						/>
+					) }
 				/>
 			) }
 		</div>

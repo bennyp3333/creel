@@ -11,10 +11,20 @@
  * Groups test only on the phone: it changes its day's fishing sessions, which a second run would find.
  * Its keyboard test runs only on the PC.
  *
+ * Finish catches lists every unpublished catch and publishes all those ready, so its tests run
+ * once the others are done, and never two at once: on the PC, then on the phone, then Publish all
+ * ready, on the phone, last.
+ *
  * License: GPL-2.0-or-later
  */
 import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Finish catches' tests: the list's, and Publish all ready's.
+ */
+const FINISH_CATCHES = 'finish-catches.spec.js';
+const PUBLISH_ALL_READY = 'finish-catches-publish.spec.js';
 
 // Where WordPress's test utilities keep the admin's sign-in, among the test results.
 process.env.STORAGE_STATE_PATH ??= path.resolve(
@@ -34,14 +44,40 @@ export default defineConfig( {
 		{
 			name: 'PC',
 			use: { ...devices[ 'Desktop Chrome' ] },
-			testIgnore: 'photo-import-groups.spec.js',
+			testIgnore: [
+				'photo-import-groups.spec.js',
+				FINISH_CATCHES,
+				PUBLISH_ALL_READY,
+			],
 		},
 		{
 			// The Galaxy S23, which Playwright doesn't list, has the S24's 360 by 780 CSS pixels,
 			// at three device pixels each, and its touch screen.
 			name: 'Galaxy S23',
 			use: { ...devices[ 'Galaxy S24' ] },
-			testIgnore: 'photo-import-keyboard.spec.js',
+			testIgnore: [
+				'photo-import-keyboard.spec.js',
+				FINISH_CATCHES,
+				PUBLISH_ALL_READY,
+			],
+		},
+		{
+			name: 'Finish catches PC',
+			use: { ...devices[ 'Desktop Chrome' ] },
+			testMatch: FINISH_CATCHES,
+			dependencies: [ 'PC', 'Galaxy S23' ],
+		},
+		{
+			name: 'Finish catches Galaxy S23',
+			use: { ...devices[ 'Galaxy S24' ] },
+			testMatch: FINISH_CATCHES,
+			dependencies: [ 'Finish catches PC' ],
+		},
+		{
+			name: 'Publish all ready',
+			use: { ...devices[ 'Galaxy S24' ] },
+			testMatch: PUBLISH_ALL_READY,
+			dependencies: [ 'Finish catches Galaxy S23' ],
 		},
 	],
 } );

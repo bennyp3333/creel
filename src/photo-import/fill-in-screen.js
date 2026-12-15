@@ -12,6 +12,10 @@
  * of the catch before. On a PC, Enter in the species box picks the top match and moves to Length,
  * and Enter in another field means Next.
  *
+ * Whoever opens it gives the catches and the top row: photo import an upload's, under the step
+ * bar, and Finish catches its list, under "‹ Finish catches · 3 of 14". Next goes down the
+ * catches, and the last catch's Next goes on to Finish catches.
+ *
  * License: GPL-2.0-or-later
  */
 import { Button, Notice, Spinner } from '@wordpress/components';
@@ -44,9 +48,8 @@ import {
 	PositionField,
 } from './fill-in-fields';
 import { Photos, useWebVersions } from './fill-in-photos';
-import { catchesOf, dayName, timeOfDay } from './groups-screen';
+import { dayName, timeOfDay } from './groups-screen';
 import { SpeciesField } from './species-field';
-import { StepBar } from './step-bar';
 
 /**
  * Where the browser keeps whether "More" was left open.
@@ -82,19 +85,32 @@ function sizeHelp( field ) {
 }
 
 /**
+ * What the top row is given.
+ *
+ * @typedef {Object} TopRow
+ * @property {number}                                                place Where the catch shown is in the catches, from 1, or 0 for none.
+ * @property {number}                                                count How many catches there are.
+ * @property {(step: string, options?: {catchKey?: string}) => void} leave Saves the catch, then opens another step.
+ * @property {boolean}                                               busy  Whether the catch is being saved.
+ */
+
+/**
  * The Fill in step.
  *
  * @param {Object}                                                props
- * @param {Object}                                                props.upload   The import.
+ * @param {Array<{key: string, catch: number}>}                   props.catches  The catches to fill in, in order, each by its key and ID.
+ * @param {Object|null}                                           props.upload   The import, or null on Finish catches.
  * @param {Object}                                                props.server   Photo import's routes (see routes.js).
  * @param {Object}                                                props.settings What the site takes and offers, as Photo_Import_Screen prints it.
  * @param {Object}                                                props.sessions What Groups keeps of the sessions (see groups-screen.js).
  * @param {Set<number>}                                           props.visited  The catches Fill in has shown with gear, which no longer take carried-over gear.
  * @param {string}                                                [props.at]     The key of the catch to open at, or the first.
- * @param {(step: string, options?: {catchKey?: string}) => void} props.go       Opens another step, at a catch.
+ * @param {(step: string, options?: {catchKey?: string}) => void} props.go       Opens another step, at a catch: upload, groups, or finish for Finish catches.
+ * @param {(row: TopRow) => Element}                              props.topBar   The top row's way back and the catch's place, beside Publish.
  * @return {Element} The step.
  */
 export function FillInScreen( {
+	catches,
 	upload,
 	server,
 	settings,
@@ -102,8 +118,8 @@ export function FillInScreen( {
 	visited,
 	at,
 	go,
+	topBar,
 } ) {
-	const catches = catchesOf( upload ).filter( ( each ) => each.catch );
 	const [ key, setKey ] = useState( at ?? catches[ 0 ]?.key );
 	const index = Math.max(
 		0,
@@ -345,8 +361,9 @@ export function FillInScreen( {
 		if ( index + 1 < catches.length ) {
 			await open( index + 1, fromKeyboard );
 		} else if ( await save() ) {
+			// There's no end screen: Finish catches shows what's still waiting.
 			leaving.current = true;
-			window.location.assign( settings.catchesUrl );
+			go( 'finish', { catchKey: current?.key } );
 		}
 	};
 	const leaveFor = async ( step ) => {
@@ -421,7 +438,7 @@ export function FillInScreen( {
 		}
 		setFailure( '' );
 		try {
-			const imported = upload.files.find(
+			const imported = upload?.files.find(
 				( each ) => each.attachment === file.id
 			);
 			if ( imported ) {
@@ -477,7 +494,7 @@ export function FillInScreen( {
 	if ( ! current ) {
 		return (
 			<div className="creel-import-fill-in">
-				<StepBar step="fill" started go={ go } />
+				{ topBar( { place: 0, count: 0, leave: leaveFor, busy } ) }
 				<p>{ __( 'There are no catches to fill in.', 'creel' ) }</p>
 			</div>
 		);
@@ -504,17 +521,12 @@ export function FillInScreen( {
 	return (
 		<div className="creel-import-fill-in">
 			<div className="creel-import-top">
-				<StepBar
-					step="fill"
-					started
-					go={ leaveFor }
-					current={ sprintf(
-						/* translators: 1: the catch's number in this upload, such as 3. 2: how many catches it made, such as 12. */
-						__( 'Fill in: catch %1$d of %2$d', 'creel' ),
-						index + 1,
-						catches.length
-					) }
-				/>
+				{ topBar( {
+					place: index + 1,
+					count: catches.length,
+					leave: leaveFor,
+					busy,
+				} ) }
 				{ answer && published && (
 					<span className="creel-import-published">
 						{ __( '✓ Published', 'creel' ) }

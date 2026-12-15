@@ -209,19 +209,6 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * A catch as Fill in reads it: the catches route in the edit context.
-	 *
-	 * @param int $catch_id The catch.
-	 * @return array<string, mixed> The route's answer.
-	 */
-	private function read_catch( int $catch_id ): array {
-		$response = $this->rest( 'GET', '/wp/v2/catches/' . $catch_id, array( 'context' => 'edit' ) );
-		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
-
-		return $response->get_data();
-	}
-
-	/**
 	 * What the import screen prints for photo import.
 	 *
 	 * @return array<string, mixed> The settings.

@@ -2,7 +2,8 @@
  * Photo import's routes, through WordPress's REST API, signed in with the page's REST nonce: its
  * own (/creel/v1/import/...), as its groups take them, and those Fill in reads and saves a catch
  * through: WordPress's catches route with creel's fields, what to fill in on it, the poster route,
- * and the gear, session and media routes. A failure is the route's answer: its code and message.
+ * and the gear, session and media routes. Finish catches reads its list from the catches route
+ * too. A failure is the route's answer: its code and message.
  *
  * License: GPL-2.0-or-later
  */
@@ -14,10 +15,28 @@ import apiFetch from '@wordpress/api-fetch';
 const ROUTE = '/creel/v1/import';
 
 /**
+ * The most catches the catches route gives a page.
+ */
+const PER_PAGE = 100;
+
+/**
+ * What Finish catches reads of each catch.
+ */
+const LISTED = [
+	'id',
+	'species',
+	'local_date',
+	'local_time',
+	'missing',
+	'cover',
+];
+
+/**
  * Makes the routes.
  *
- * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; and readCatch,
- *                  saveCatch, prefill, makePoster, deleteFile, gearName and sessionTitle.
+ * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; readCatch,
+ *                  saveCatch, prefill, makePoster, deleteFile, gearName and sessionTitle; and
+ *                  publishCatch and unpublishedPage.
  */
 export function createImportRoutes() {
 	const post = ( path, data ) =>
@@ -73,5 +92,44 @@ export function createImportRoutes() {
 			apiFetch( {
 				path: `/wp/v2/sessions/${ sessionId }?context=edit&_fields=title`,
 			} ).then( ( session ) => session.title.raw ),
+		publishCatch: ( catchId ) =>
+			apiFetch( {
+				path: `/wp/v2/catches/${ catchId }?_fields=id,status`,
+				method: 'POST',
+				data: { status: 'publish' },
+			} ),
+		/**
+		 * A page of the unpublished catches, oldest first, with what each is missing and its cover.
+		 *
+		 * @param {number}   page     The page, counted from 1.
+		 * @param {string[]} statuses The statuses of an unpublished catch.
+		 * @return {Promise<import('./finish').Page>} The page.
+		 */
+		unpublishedPage: ( page, statuses ) =>
+			apiFetch( {
+				path: `/wp/v2/catches?${ new URLSearchParams( {
+					context: 'edit',
+					status: statuses.join( ',' ),
+					orderby: 'date',
+					order: 'asc',
+					per_page: PER_PAGE,
+					page,
+					_fields: LISTED.join( ',' ),
+				} ) }`,
+				parse: false,
+			} ).then(
+				async ( response ) => ( {
+					items: await response.json(),
+					totalPages:
+						Number( response.headers.get( 'X-WP-TotalPages' ) ) ||
+						1,
+				} ),
+				// Unparsed, a refusal is the response, whose body says why.
+				async ( refusal ) => {
+					throw typeof refusal?.json === 'function'
+						? await refusal.json().catch( () => refusal )
+						: refusal;
+				}
+			),
 	};
 }

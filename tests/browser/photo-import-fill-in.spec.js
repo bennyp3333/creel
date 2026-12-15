@@ -1,15 +1,16 @@
 /**
  * Photo import's Fill in step, signed in as the site's admin, at a PC's size and a phone's: the
  * angler gives a catch its species, size, kept or released, location, gear and notes, publishes it,
- * and moves between catches, back to Groups and into Fill in again from a catch there. The files
- * are made up, with fake GPS, by tests/browser/sample-journal.php: each device's Fill in test has
- * its own, taken on a day of their own.
+ * and moves between catches, back to Groups and into Fill in again from a catch there; the last
+ * catch's Next opens Finish catches. The files are made up, with fake GPS, by
+ * tests/browser/sample-journal.php: each device's Fill in test has its own, taken on a day of
+ * their own.
  *
  * License: GPL-2.0-or-later
  */
 /* eslint-disable react-hooks/rules-of-hooks -- A Playwright fixture's use() isn't React's. */
 
-import { test, expect, catchesOn } from './fixtures';
+import { test, expect, catchesOn, dayOf } from './fixtures';
 import { spillingSideways } from './layout';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
@@ -112,14 +113,7 @@ test.describe( 'Photo import: Fill in', () => {
 			await expect( strip.getByRole( 'button' ) ).toHaveCount( 3 );
 			await expect( strip.getByRole( 'button' ).first() ).toContainText( 'Cover' );
 			const when = app.locator( '.creel-import-when' );
-			await expect( when ).toContainText(
-				new Date( `${ fillInSamples.day }T00:00:00Z` ).toLocaleDateString( 'en-US', {
-					month: 'long',
-					day: 'numeric',
-					year: 'numeric',
-					timeZone: 'UTC',
-				} ),
-			);
+			await expect( when ).toContainText( dayOf( fillInSamples.day ) );
 			await expect( when ).toContainText( '6:00 AM' );
 			await expect( when ).not.toContainText( 'No fishing session' );
 			await expect( publish ).toBeDisabled();
@@ -230,6 +224,14 @@ test.describe( 'Photo import: Fill in', () => {
 		await test.step( 'One column on a phone; on a PC two, the photos kept in view', async () => {
 			expect( await columnsOf( page, app ) ).toEqual( isMobile ? 'one' : 'two, photos in view' );
 			expect( await spillingSideways( page, '.creel-photo-import' ) ).toEqual( [] );
+		} );
+
+		await test.step( 'The last catch\'s Next opens Finish catches', async () => {
+			await press( next );
+			await expect( current ).toHaveText( /Fill in: catch 3 of 3/ );
+			await press( next );
+			await expect( page ).toHaveURL( /[?&]page=creel-finish/ );
+			await expect( page.getByRole( 'heading', { level: 1, name: 'Finish catches' } ) ).toBeVisible();
 		} );
 	} );
 } );

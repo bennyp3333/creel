@@ -56,6 +56,7 @@ final class Plugin {
 		add_action( 'save_post_' . Catches::POST_TYPE, array( Catches::class, 'write_declared_changes' ) );
 		add_action( 'rest_api_init', array( Catch_Rest::class, 'register_fields' ) );
 		add_filter( 'rest_pre_insert_' . Catches::POST_TYPE, array( Catch_Rest::class, 'check_and_declare_save' ), 10, 2 );
+		add_filter( 'rest_' . Catches::POST_TYPE . '_query', array( Catch_Rest::class, 'order_ties_by_id' ) );
 		add_action( 'set_object_terms', array( Catches::class, 'keep_one_term' ), 10, 4 );
 
 		// Fishing sessions: the data layer.
@@ -180,9 +181,11 @@ final class Plugin {
 		add_action( 'rest_api_init', array( Species_Routes::class, 'register' ) );
 		add_action( Uploads::CLEAN_UP, array( Uploads::class, 'clean_up' ) );
 
-		// Photo import: Catches › Import photos.
+		// Photo import: Catches › Import photos, then Catches › Finish catches.
 		add_action( 'admin_menu', array( Photo_Import_Screen::class, 'add_page' ) );
 		add_action( 'admin_enqueue_scripts', array( Photo_Import_Screen::class, 'enqueue_scripts' ) );
+		add_action( 'admin_menu', array( Finish_Catches_Screen::class, 'add_page' ) );
+		add_action( 'admin_enqueue_scripts', array( Finish_Catches_Screen::class, 'enqueue_scripts' ) );
 
 		// Scripts and styles, built from src/.
 		add_action( 'init', array( Assets::class, 'register' ) );

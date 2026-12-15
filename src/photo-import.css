@@ -882,6 +882,118 @@
 	text-overflow: ellipsis;
 }
 
+/* A catch opened from Finish catches: the way back and its place. */
+.creel-import-finish-bar {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	color: #50575e;
+	font-weight: 600;
+}
+
+.creel-import-finish-bar .components-button.creel-import-finish-back {
+	padding-left: 0;
+	font-weight: 600;
+}
+
+.creel-import-finish-place {
+	color: #1d2327;
+}
+
+/* Finish catches: a row per unpublished catch, oldest first. */
+.creel-import-finish-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin: 0 0 16px;
+}
+
+.creel-import-finish-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.creel-import-finish-list li {
+	margin: 0;
+}
+
+.creel-import-finish-row {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 72px;
+	margin: 0 0 -1px;
+	padding: 8px 12px 8px 8px;
+	border: 1px solid #dcdcde;
+	background: #fff;
+	color: #1d2327;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.creel-import-finish-row:hover {
+	background: #f6f7f7;
+}
+
+.creel-import-finish-row:focus-visible {
+	position: relative;
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: -2px;
+}
+
+.creel-import-finish-row:disabled {
+	cursor: default;
+}
+
+.creel-import-finish-cover {
+	flex: none;
+	width: 56px;
+	height: 56px;
+	overflow: hidden;
+	border-radius: 4px;
+	background: #dcdcde;
+}
+
+.creel-import-finish-cover img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.creel-import-finish-what {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.creel-import-finish-species {
+	font-weight: 600;
+}
+
+.creel-import-finish-when {
+	color: #50575e;
+}
+
+.creel-import-finish-status {
+	flex: none;
+	max-width: 40%;
+	color: #8a2424;
+	text-align: right;
+}
+
+.creel-import-finish-status.is-ready {
+	color: #007017;
+	font-weight: 600;
+}
+
 /* On a PC, two columns: the photos kept in view, the form beside them. */
 @media (min-width: 1000px) {
 

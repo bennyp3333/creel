@@ -68,6 +68,12 @@ final class Catches {
 	public const OWN_PRIVACY_LEVELS = array( Privacy_Rules::APPROXIMATE, Privacy_Rules::LOCATION_NAME, Privacy_Rules::HIDDEN );
 
 	/**
+	 * The statuses of an unpublished catch, which Finish catches lists: a draft, or a catch pending
+	 * review. A Private catch isn't waiting to be published.
+	 */
+	public const UNPUBLISHED = array( 'draft', 'pending' );
+
+	/**
 	 * The background job that makes catches' cells again at the site's cell size.
 	 */
 	public const REMAKE_CELLS = 'creel_remake_cells';
@@ -396,6 +402,18 @@ final class Catches {
 		);
 
 		return is_wp_error( $result ) ? $result : true;
+	}
+
+	/**
+	 * How many catches are unpublished: drafts and catches pending review, which Finish catches
+	 * lists. A new catch that Add New hasn't saved yet isn't one.
+	 *
+	 * @return int The number.
+	 */
+	public static function count_unpublished(): int {
+		$counts = wp_count_posts( self::POST_TYPE );
+
+		return array_sum( array_map( static fn( string $status ): int => (int) ( $counts->{$status} ?? 0 ), self::UNPUBLISHED ) );
 	}
 
 	/**

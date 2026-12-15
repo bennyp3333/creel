@@ -10,10 +10,13 @@
  * - fillInSamples: the same files, taken on a day of their own for this device's Fill in test.
  * - shortcutsSamples and keyboardSamples: the same, for this device's Fill in shortcuts test and
  *   for the keyboard test, on days of their own and far from any other test's.
+ * - finishSamples: the drafts the sample journal made for this device's Finish catches test, by
+ *   the day they were caught on, with the species of the one that has no date.
  * - press(): presses a link or button as the device would: a tap on a touch screen, else a click.
  *
- * catchesOn() finds the catches made on a day, through the catches route, and openFillIn() takes
- * samples through Upload and Groups to Fill in.
+ * catchesOn() finds the catches made on a day, through the catches route, openFillIn() takes
+ * samples through Upload and Groups to Fill in, and openFinishCatches() opens Finish catches.
+ * dayOf() says a day as creel's screens do, and numberIn() reads the number in a button's name.
  *
  * Every page's base map is blank, so the tests never load OpenStreetMap's.
  *
@@ -77,6 +80,14 @@ export const test = wordPressTest.extend( {
 
 	keyboardSamples: async ( { journal }, use ) => {
 		await use( samplesIn( journal, 'Keyboard' ) );
+	},
+
+	finishSamples: async ( { journal }, use, testInfo ) => {
+		const device = testInfo.project.name.replace( /^Finish catches /, '' );
+		await use( {
+			day: journal.finish.days[ device ],
+			noDateSpecies: journal.finish.species[ device ],
+		} );
 	},
 
 	press: async ( { hasTouch }, use ) => {
@@ -156,4 +167,62 @@ export async function openFillIn( page, admin, press, samples ) {
 	await expect( app.locator( '[aria-current="step"]' ) ).toHaveText( /Fill in: catch 1 of 3/ );
 
 	return app;
+}
+
+/**
+ * Opens Finish catches and waits for its list.
+ *
+ * @param {import('@playwright/test').Page} page  The page.
+ * @param {Object}                          admin WordPress's admin utilities.
+ * @return {Promise<Object>} The app; its list and the list's rows; Go through all and Publish all
+ *                           ready; and the menu's count bubbles, the Catches menu's and Finish
+ *                           catches'.
+ */
+export async function openFinishCatches( page, admin ) {
+	const app = page.locator( '.creel-photo-import' );
+	const list = app.getByRole( 'list', { name: 'Unpublished catches' } );
+	const finish = {
+		app,
+		list,
+		rows: list.getByRole( 'button' ),
+		goThrough: app.getByRole( 'button', { name: /^Go through all \d+$/ } ),
+		publishReady: app.getByRole( 'button', { name: /^Publish all ready \(\d+\)$/ } ),
+		// WordPress also copies the menu's name, bubble and all, over its folded flyout.
+		bubbles: page.locator(
+			[
+				'#menu-posts-creel_catch .wp-menu-name .creel-waiting .pending-count',
+				'#menu-posts-creel_catch .wp-submenu a[href$="page=creel-finish"] .creel-waiting .pending-count',
+			].join( ', ' ),
+		),
+	};
+	await admin.visitAdminPage( 'edit.php', 'post_type=creel_catch&page=creel-finish' );
+	await expect( finish.goThrough ).toBeVisible();
+
+	return finish;
+}
+
+/**
+ * The number a button's name holds, such as 14 in "Go through all 14".
+ *
+ * @param {import('@playwright/test').Locator} button The button.
+ * @return {Promise<number>} The number.
+ */
+export async function numberIn( button ) {
+	return Number( ( await button.textContent() ).match( /\d+/ )[ 0 ] );
+}
+
+/**
+ * A day as photo import's screens and Finish catches say it, such as "Tuesday, May 1, 2001".
+ *
+ * @param {string} day The day, as YYYY-MM-DD.
+ * @return {string} The day.
+ */
+export function dayOf( day ) {
+	return new Date( `${ day }T00:00:00Z` ).toLocaleDateString( 'en-US', {
+		weekday: 'long',
+		month: 'long',
+		day: 'numeric',
+		year: 'numeric',
+		timeZone: 'UTC',
+	} );
 }

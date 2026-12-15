@@ -162,6 +162,56 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A catch as the catches route gives it in the edit context, to the signed-in user.
+	 *
+	 * @param int $catch_id The catch.
+	 * @return array<string, mixed> The route's answer.
+	 */
+	protected function read_catch( int $catch_id ): array {
+		$response = $this->rest( 'GET', '/wp/v2/catches/' . $catch_id, array( 'context' => 'edit' ) );
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data();
+	}
+
+	/**
+	 * Opens one of creel's screens under the Catches menu as the signed-in user, as wp-admin
+	 * does: the menu is built, then the screen's scripts are loaded and it's printed.
+	 *
+	 * @param string $page The screen's page, such as creel-import.
+	 * @return string The screen's HTML.
+	 */
+	protected function catches_screen( string $page ): string {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		$parent = 'edit.php?post_type=' . Catches::POST_TYPE;
+		$before = array(
+			'pagenow'     => $GLOBALS['pagenow'] ?? null,
+			'plugin_page' => $GLOBALS['plugin_page'] ?? null,
+			'typenow'     => $GLOBALS['typenow'] ?? null,
+		);
+		// What wp-admin/admin.php sets for a plugin's screen under a post type's menu.
+		$GLOBALS['pagenow']     = 'edit.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
+		$GLOBALS['plugin_page'] = $page; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
+		$GLOBALS['typenow']     = Catches::POST_TYPE; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin sets it.
+
+		try {
+			do_action( 'admin_menu' );
+			$page_hook = get_plugin_page_hook( $page, $parent );
+			$this->assertNotNull( $page_hook, "Catches › {$page} should exist." );
+			set_current_screen( $page_hook );
+			do_action( 'admin_enqueue_scripts', $page_hook );
+			ob_start();
+			do_action( $page_hook );
+
+			return (string) ob_get_clean();
+		} finally {
+			foreach ( $before as $name => $value ) {
+				$GLOBALS[ $name ] = $value; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Putting back what was there.
+			}
+		}
+	}
+
+	/**
 	 * Uploads a file through creel's uploads routes as the signed-in user, as creel's uploader
 	 * does: it starts the upload, then sends the file in pieces.
 	 *

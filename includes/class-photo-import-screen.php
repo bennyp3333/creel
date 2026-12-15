@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Catches › Import photos: photo import, which makes catches from the photos and videos the angler
- * picks. Its screen is a React app (src/photo-import.js); this prints where it goes and what the
- * site takes, which the app reads.
+ * picks. Its screen is a React app (src/photo-import.js), which Finish catches shares (see
+ * Finish_Catches_Screen); this prints where it goes and what the site takes, which the app reads.
  */
 final class Photo_Import_Screen {
 
@@ -48,10 +48,15 @@ final class Photo_Import_Screen {
 	 * @param string $hook_suffix The screen's hook.
 	 */
 	public static function enqueue_scripts( string $hook_suffix ): void {
-		if ( get_plugin_page_hookname( self::PAGE, self::parent() ) !== $hook_suffix ) {
-			return;
+		if ( get_plugin_page_hookname( self::PAGE, self::parent() ) === $hook_suffix ) {
+			self::enqueue_app();
 		}
+	}
 
+	/**
+	 * Loads the app's script and style, for its screens.
+	 */
+	public static function enqueue_app(): void {
 		wp_enqueue_script( Assets::PHOTO_IMPORT );
 		wp_enqueue_style( Assets::PHOTO_IMPORT );
 	}
@@ -63,9 +68,20 @@ final class Photo_Import_Screen {
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Import photos', 'creel' ); ?></h1>
-			<div class="creel-photo-import" data-settings="<?php echo esc_attr( (string) wp_json_encode( self::settings() ) ); ?>">
-				<p class="hide-if-js"><?php esc_html_e( 'Photo import needs JavaScript.', 'creel' ); ?></p>
-			</div>
+			<?php self::print_app( 'import' ); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Prints where the app goes, with which of its screens to show and what the site takes.
+	 *
+	 * @param string $screen import for photo import, or finish for Finish catches.
+	 */
+	public static function print_app( string $screen ): void {
+		?>
+		<div class="creel-photo-import" data-screen="<?php echo esc_attr( $screen ); ?>" data-settings="<?php echo esc_attr( (string) wp_json_encode( self::settings() ) ); ?>">
+			<p class="hide-if-js"><?php esc_html_e( 'Photo import needs JavaScript.', 'creel' ); ?></p>
 		</div>
 		<?php
 	}
@@ -76,9 +92,10 @@ final class Photo_Import_Screen {
 	 * @return array<string, mixed> uploadsUrl (creel's uploads route), types (the kinds of file it
 	 *                              takes), heic and videos (whether it converts HEIC photos and has
 	 *                              ffmpeg for videos), videoLimit (the biggest clip, in bytes),
-	 *                              timeZone (the site's), editUrl (wp-admin's post.php), catchesUrl
-	 *                              (the catch list, which the last catch's Next opens) and the
-	 *                              reasons it gives for files it refuses; and what Fill in offers: the angler's gear and
+	 *                              timeZone (the site's), editUrl (wp-admin's post.php), finishUrl
+	 *                              (Finish catches, which the last catch's Next opens), unpublished
+	 *                              (the statuses Finish catches lists) and the reasons it gives for
+	 *                              files it refuses; and what Fill in offers: the angler's gear and
 	 *                              locations, the unit system, the species list's address, the
 	 *                              privacy levels a catch can have, kept or released, and whether
 	 *                              the user sees exact positions.
@@ -94,7 +111,8 @@ final class Photo_Import_Screen {
 			'videoLimit'     => Settings::video_size_limit() * 1000000,
 			'timeZone'       => wp_timezone_string(),
 			'editUrl'        => admin_url( 'post.php' ),
-			'catchesUrl'     => admin_url( self::parent() ),
+			'finishUrl'      => Finish_Catches_Screen::url(),
+			'unpublished'    => Catches::UNPUBLISHED,
 			'refusals'       => array(
 				'noVideos' => Videos::refusal(),
 				'noHeic'   => Media_Pipeline::heic_refusal(),
