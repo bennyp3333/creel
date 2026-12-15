@@ -767,6 +767,41 @@
 	margin: 0 0 8px;
 }
 
+/* Recent species, one tap each, over the search. */
+.creel-import-species-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0 0 8px;
+}
+
+.creel-import-species-chip {
+	min-height: 36px;
+	padding: 0 14px;
+	border: 1px solid #8c8f94;
+	border-radius: 18px;
+	background: #fff;
+	color: #1d2327;
+	font: inherit;
+	cursor: pointer;
+}
+
+.creel-import-species-chip:hover {
+	border-color: var(--wp-admin-theme-color, #2271b1);
+	color: var(--wp-admin-theme-color, #2271b1);
+}
+
+.creel-import-species-chip:focus-visible {
+	outline: 2px solid transparent;
+	box-shadow: 0 0 0 2px var(--wp-admin-theme-color, #2271b1);
+}
+
+.creel-import-species-chip[aria-pressed="true"] {
+	border-color: var(--wp-admin-theme-color, #2271b1);
+	background: var(--wp-admin-theme-color, #2271b1);
+	color: #fff;
+}
+
 .creel-import-species-search {
 	position: relative;
 }
@@ -833,10 +868,18 @@
 	font-weight: 400;
 }
 
-.creel-import-fill-bar .components-button.is-secondary {
+.creel-import-fill-bar .components-button.is-secondary:first-child {
 	justify-content: center;
 	min-width: 44px;
 	font-size: 20px;
+}
+
+/* The bar's buttons on one line on a phone, "Saving…" between them. */
+.creel-import-fill-bar .creel-import-bar-note {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 /* On a PC, two columns: the photos kept in view, the form beside them. */

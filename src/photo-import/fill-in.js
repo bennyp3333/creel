@@ -24,6 +24,11 @@ const PER_UNIT = {
 const SIZES = { length: 'length_cm', weight: 'weight_kg' };
 
 /**
+ * A combo's parts, as the route names them, which the catch holds its own copy of.
+ */
+const PARTS = [ 'rod', 'reel', 'main_line', 'leader' ];
+
+/**
  * The form's fields that the route takes as they are, by the route's name.
  */
 const AS_THEY_ARE = {
@@ -48,6 +53,8 @@ const AS_THEY_ARE = {
  * @property {string}      keptOrReleased released, kept, or ''.
  * @property {string}      location       The location's name, or ''.
  * @property {number}      combo          The combo's gear ID, or 0.
+ * @property {Parts|null}  parts          The combo's parts as the catch is to hold them, or null
+ *                                        for the combo's own, which the site copies onto it.
  * @property {number}      bait           The bait's gear ID, or 0.
  * @property {number[]}    tackle         The terminal tackle's gear IDs, in order.
  * @property {string}      notes          The public notes.
@@ -59,6 +66,12 @@ const AS_THEY_ARE = {
  * @property {number|null} latitude       The position's latitude, or null for none.
  * @property {number|null} longitude      Its longitude.
  * @property {number[]}    media          The photos and videos, by attachment ID, in order.
+ */
+
+/**
+ * A combo's parts on a catch: each a gear ID, or 0, by the route's name.
+ *
+ * @typedef {{rod: number, reel: number, main_line: number, leader: number}} Parts
  */
 
 /**
@@ -79,6 +92,7 @@ export function formOf( answer, { units } ) {
 		keptOrReleased: answer.kept_or_released ?? '',
 		location: answer.location_name ?? '',
 		combo: answer.combo ?? 0,
+		parts: partsOf( answer ),
 		bait: answer.bait ?? 0,
 		tackle: [ ...( answer.tackle ?? [] ) ],
 		notes: answer.notes ?? '',
@@ -121,6 +135,12 @@ export function changesOf( loaded, form, { units } ) {
 			changes[ route ] = null === typed ? null : typed * per[ field ];
 		}
 	}
+	if (
+		null !== form.parts &&
+		PARTS.some( ( part ) => form.parts[ part ] !== loaded.parts?.[ part ] )
+	) {
+		Object.assign( changes, form.parts );
+	}
 	if ( ! sameList( form.tackle, loaded.tackle ) ) {
 		changes.tackle = form.tackle;
 	}
@@ -139,6 +159,103 @@ export function changesOf( loaded, form, { units } ) {
 	}
 
 	return changes;
+}
+
+/**
+ * What Fill in fills in on a catch as it opens, as the prefill route gives it (see
+ * Import_Routes::prefill()).
+ *
+ * @typedef {Object} Prefill
+ * @property {Gear|null}                                         gear     The gear carried over from the fishing session's previous catch, or null for none.
+ * @property {Gear[]}                                            recalled The gear of each combo's latest catch earlier in the session.
+ * @property {import('../location-picker/listing').Located|null} location The suggested location, with how far its nearest catch is in metres (null for the session's), or null for none.
+ */
+
+/**
+ * A catch's gear as the prefill route gives it (see Import_Routes::prefill()): a combo, its parts,
+ * a bait and terminal tackle, by the route's names.
+ *
+ * @typedef {Object} Gear
+ * @property {number}   combo     The combo's gear ID, or 0.
+ * @property {number}   rod       The rod's, or 0.
+ * @property {number}   reel      The reel's, or 0.
+ * @property {number}   main_line The main line's, or 0.
+ * @property {number}   leader    The leader's, or 0.
+ * @property {number}   bait      The bait's, or 0.
+ * @property {number[]} tackle    The terminal tackle's, in order.
+ */
+
+/**
+ * The form of a catch as it opens, with what Fill in fills in without a tap: the gear carried over
+ * from its fishing session's previous catch (carry-over), onto a catch opened for the first time
+ * that holds none, and the suggested location, onto one with no location. Nothing else is filled in.
+ *
+ * @param {Form}         form              The form as the catch was loaded.
+ * @param {Prefill|null} prefill           What the route gives to fill in, or null for nothing.
+ * @param {Object}       options
+ * @param {boolean}      options.carryOver Whether the catch is opened for the first time, so its gear may be carried over.
+ * @return {Form} The form to show.
+ */
+export function prefilled( form, prefill, { carryOver } ) {
+	return {
+		...form,
+		...( carryOver && ! holdsGear( form ) && prefill?.gear
+			? gearFields( prefill.gear )
+			: {} ),
+		...( ! form.location && prefill?.location
+			? { location: prefill.location.name }
+			: {} ),
+	};
+}
+
+/**
+ * What picking a combo changes on the form (combo recall): a combo used earlier in the catch's
+ * fishing session brings back the parts, bait and tackle of its latest catch there; another comes
+ * with its own parts, which the site copies, and leaves the bait and tackle as they are.
+ *
+ * @param {number} combo    The combo picked, or 0 for none.
+ * @param {Gear[]} recalled The gear of each combo's latest catch earlier in the session.
+ * @return {Partial<Form>} The changes.
+ */
+export function comboChanges( combo, recalled ) {
+	const latest = combo
+		? recalled.find( ( gear ) => gear.combo === combo )
+		: undefined;
+
+	return latest ? gearFields( latest ) : { combo, parts: null };
+}
+
+/**
+ * Whether a catch's form holds any gear: a combo, a part, a bait or tackle.
+ *
+ * @param {Form} form The form.
+ * @return {boolean} Whether it does.
+ */
+export function holdsGear( form ) {
+	return Boolean(
+		form.combo ||
+		form.bait ||
+		form.tackle.length ||
+		PARTS.some( ( part ) => form.parts?.[ part ] )
+	);
+}
+
+/**
+ * What "Same as previous" changes on the form: the species, the gear (with the combo's parts as
+ * they were on it) and kept or released of the catch before.
+ *
+ * @param {Form} previous The form of the catch before.
+ * @return {Partial<Form>} The changes.
+ */
+export function sameAsPrevious( previous ) {
+	return {
+		species: previous.species,
+		keptOrReleased: previous.keptOrReleased,
+		combo: previous.combo,
+		parts: { ...previous.parts },
+		bait: previous.bait,
+		tackle: [ ...previous.tackle ],
+	};
 }
 
 /**
@@ -220,6 +337,33 @@ export function moved( list, from, to ) {
 	rest.splice( to, 0, list[ from ] );
 
 	return rest;
+}
+
+/**
+ * Gear as the form holds it.
+ *
+ * @param {Gear} gear The gear.
+ * @return {Pick<Form, 'combo'|'parts'|'bait'|'tackle'>} The form's gear fields.
+ */
+function gearFields( gear ) {
+	return {
+		combo: gear.combo,
+		parts: partsOf( gear ),
+		bait: gear.bait,
+		tackle: [ ...gear.tackle ],
+	};
+}
+
+/**
+ * A combo's parts as the form holds them.
+ *
+ * @param {Object} from The route's answer, or gear, with the parts by the route's names.
+ * @return {Parts} The parts, 0 for each it lacks.
+ */
+function partsOf( from ) {
+	return Object.fromEntries(
+		PARTS.map( ( part ) => [ part, from[ part ] ?? 0 ] )
+	);
 }
 
 /**

@@ -14,13 +14,9 @@ import {
 	fetchMine,
 	loadSpeciesList,
 	recentSpecies,
+	CHIPS,
 } from './species-picker/sources';
 import './species-picker.css';
-
-/**
- * How many recent species are shown as chips.
- */
-const CHIPS = 6;
 
 /**
  * How many suggestions are shown at a time.

@@ -59,16 +59,18 @@ export function KeptOrReleased( { value, choices, onChange } ) {
  * The gear: the combo, which brings its rod, reel and lines with it on the server, the bait, and
  * the terminal tackle in order. Each offers the angler's current gear of its kind; an item the
  * catch holds that isn't offered (retired gear) shows by its name all the same. The tackle ends
- * with an empty choice that adds an item, and choosing "—" for an item takes it off.
+ * with an empty choice that adds an item, and choosing "—" for an item takes it off. What picking
+ * a combo changes is the screen's to say (combo recall).
  *
  * @param {Object}                                            props
- * @param {Object}                                            props.form  The form.
- * @param {(changes: Object) => void}                         props.set   Changes it.
- * @param {Object<string, Array<{id: number, name: string}>>} props.gear  The angler's gear by kind.
- * @param {Object<number, string>}                            props.names Names of gear the catch holds that isn't offered.
+ * @param {Object}                                            props.form    The form.
+ * @param {(changes: Object) => void}                         props.set     Changes it.
+ * @param {(combo: number) => void}                           props.onCombo Takes the combo picked, or 0.
+ * @param {Object<string, Array<{id: number, name: string}>>} props.gear    The angler's gear by kind.
+ * @param {Object<number, string>}                            props.names   Names of gear the form holds that isn't offered.
  * @return {Element} The gear.
  */
-export function GearFields( { form, set, gear, names } ) {
+export function GearFields( { form, set, onCombo, gear, names } ) {
 	const tackle = [ ...form.tackle, 0 ];
 
 	return (
@@ -81,7 +83,7 @@ export function GearFields( { form, set, gear, names } ) {
 				value={ form.combo }
 				items={ gear.combo }
 				names={ names }
-				onChange={ ( combo ) => set( { combo } ) }
+				onChange={ onCombo }
 			/>
 			<GearChoice
 				label={ __( 'Bait', 'creel' ) }

@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * Photo import's routes (/wp-json/creel/v1/import/...), which its Groups step fixes catches
  * through: merge, split, move and delete, each one step that keeps photo order, covers, times
  * and positions right (see Catches::move_files()), and the fishing sessions it makes or adds the
- * catches to as the angler moves on to Fill in.
+ * catches to as the angler moves on to Fill in; and what Fill in fills in on a catch as it opens.
  *
  * They answer only creel's editors, signed in with WordPress's REST nonce.
  */
@@ -149,6 +149,19 @@ final class Import_Routes {
 							'default'     => array(),
 						) + $catches,
 					),
+				),
+			)
+		);
+
+		register_rest_route(
+			Upload_Routes::REST_NAMESPACE,
+			'/import/prefill',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( self::class, 'prefill' ),
+				'permission_callback' => array( self::class, 'may_fix' ),
+				'args'                => array(
+					'catch' => $catch( __( 'The catch Fill in opens.', 'creel' ) ),
 				),
 			)
 		);
@@ -318,6 +331,40 @@ final class Import_Routes {
 		$deleted = Catches::remove_files( $request['files'] );
 
 		return is_wp_error( $deleted ) ? $deleted : array( 'deleted' => $deleted );
+	}
+
+	/**
+	 * What Fill in fills in on a catch as it opens, without a tap: the gear carried over from its
+	 * fishing session's previous catch, if it holds none (see Catches::carried_over_gear()); the
+	 * gear each combo used earlier in the session comes back with when the angler picks it (see
+	 * Catches::recalled_gear_by_combo()); and, if it has no location, the suggested location (see
+	 * Locations::suggestion()), found from its position for those who may see exact positions, as on
+	 * the catch's edit screen. Fill in saves the catch before it opens the next, so a location named
+	 * on one catch is suggested for the nearby catches after it.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 * @return array{gear: array<string, int|int[]>|null, recalled: array<int, array<string, int|int[]>>, location: array{id: int, name: string, distance: float|null}|null}|\WP_Error
+	 *         The gear by field, each combo's gear, and the location with its distance in metres
+	 *         (null for the session's), or why there's none.
+	 */
+	public static function prefill( \WP_REST_Request $request ): array|\WP_Error {
+		$catch_id = (int) $request['catch'];
+		$fields   = Catches::get( $catch_id );
+		if ( ! $fields ) {
+			return Catches::no_such_catch();
+		}
+
+		$session_id = $fields->session;
+		$carried    = $session_id && $fields->gear->is_empty() ? Catches::carried_over_gear( $session_id, $catch_id ) : null;
+		$recalled   = $session_id ? Catches::recalled_gear_by_combo( $session_id, $catch_id ) : array();
+		$position   = current_user_can( Permissions::SEE_EXACT_POSITIONS ) ? Catches::position( $catch_id ) : null;
+		$suggested  = null === $fields->location ? Locations::suggestion( $position, $session_id ) : null;
+
+		return array(
+			'gear'     => $carried && ! $carried->is_empty() ? $carried->fields() : null,
+			'recalled' => array_values( array_map( static fn( Catch_Gear $gear ): array => $gear->fields(), $recalled ) ),
+			'location' => $suggested ? Locations::described( $suggested ) : null,
+		);
 	}
 
 	/**

@@ -8,11 +8,15 @@ import { describe, expect, it } from 'vitest';
 import {
 	badSizes,
 	changesOf,
+	comboChanges,
 	formOf,
+	holdsGear,
 	missingToPublish,
 	moved,
 	outOfMore,
+	prefilled,
 	rebased,
+	sameAsPrevious,
 } from './fill-in';
 
 /**
@@ -34,6 +38,10 @@ const answer = ( fields = {} ) => ( {
 	kept_or_released: '',
 	location_name: '',
 	combo: 0,
+	rod: 0,
+	reel: 0,
+	main_line: 0,
+	leader: 0,
 	bait: 0,
 	tackle: [],
 	notes: '',
@@ -184,6 +192,34 @@ describe( 'changesOf', () => {
 		).toEqual( { latitude: 12.3471789, longitude: -45.6801123 } );
 	} );
 
+	it( "sends a combo's parts only when they're given: else the site copies the combo's own", () => {
+		const rigged = formOf(
+			answer( { combo: 4, rod: 1, reel: 2, main_line: 3, leader: 0 } ),
+			units
+		);
+
+		expect( rigged.parts ).toEqual( {
+			rod: 1,
+			reel: 2,
+			main_line: 3,
+			leader: 0,
+		} );
+		expect(
+			changesOf( rigged, { ...rigged, combo: 9, parts: null }, units )
+		).toEqual( { combo: 9 } );
+		expect(
+			changesOf(
+				loaded,
+				{
+					...loaded,
+					combo: 4,
+					parts: { rod: 1, reel: 8, main_line: 3, leader: 0 },
+				},
+				units
+			)
+		).toEqual( { combo: 4, rod: 1, reel: 8, main_line: 3, leader: 0 } );
+	} );
+
 	it( 'sends the order of the files, and a title cleared as empty', () => {
 		const titled = formOf(
 			answer( { title: { raw: 'By the pier' }, title_given: true } ),
@@ -294,5 +330,152 @@ describe( 'rebased', () => {
 			notes: 'AB',
 			tackle: [ 6 ],
 		} );
+	} );
+} );
+
+describe( 'comboChanges', () => {
+	// The gear each combo had on its latest catch earlier in the fishing session, as the prefill
+	// route gives it.
+	const recalled = [
+		{
+			combo: 4,
+			rod: 1,
+			reel: 8,
+			main_line: 3,
+			leader: 0,
+			bait: 5,
+			tackle: [ 6 ],
+		},
+	];
+
+	it( 'brings back the parts, bait and tackle of a combo used earlier in the session', () => {
+		expect( comboChanges( 4, recalled ) ).toEqual( {
+			combo: 4,
+			parts: { rod: 1, reel: 8, main_line: 3, leader: 0 },
+			bait: 5,
+			tackle: [ 6 ],
+		} );
+	} );
+
+	it( 'takes another combo with its own parts, and leaves the bait and tackle as they are', () => {
+		expect( comboChanges( 9, recalled ) ).toEqual( {
+			combo: 9,
+			parts: null,
+		} );
+		expect( comboChanges( 0, recalled ) ).toEqual( {
+			combo: 0,
+			parts: null,
+		} );
+	} );
+} );
+
+describe( 'prefilled', () => {
+	const units = { units: 'imperial' };
+	// What the prefill route gives for a catch in a fishing session, with no gear or location yet.
+	const prefill = {
+		gear: {
+			combo: 4,
+			rod: 1,
+			reel: 8,
+			main_line: 3,
+			leader: 0,
+			bait: 5,
+			tackle: [ 6 ],
+		},
+		recalled: [],
+		location: { id: 2, name: 'Sample Jetty', distance: 155 },
+	};
+
+	it( "starts a catch opened for the first time with its session's carried-over gear and the suggested location", () => {
+		const form = formOf( answer( { session: 3 } ), units );
+
+		expect( prefilled( form, prefill, { carryOver: true } ) ).toEqual( {
+			...form,
+			combo: 4,
+			parts: { rod: 1, reel: 8, main_line: 3, leader: 0 },
+			bait: 5,
+			tackle: [ 6 ],
+			location: 'Sample Jetty',
+		} );
+	} );
+
+	it( 'carries no gear over onto a catch opened before, whose gear the angler may have taken off', () => {
+		const form = formOf( answer( { session: 3 } ), units );
+
+		expect( prefilled( form, prefill, { carryOver: false } ) ).toEqual( {
+			...form,
+			location: 'Sample Jetty',
+		} );
+	} );
+
+	it( 'keeps the gear and location a catch holds', () => {
+		const form = formOf(
+			answer( { session: 3, bait: 9, location_name: 'Pier' } ),
+			units
+		);
+
+		expect( prefilled( form, prefill, { carryOver: true } ) ).toEqual(
+			form
+		);
+	} );
+
+	it( 'fills in nothing without a prefill', () => {
+		const form = formOf( answer(), units );
+
+		expect( prefilled( form, null, { carryOver: true } ) ).toEqual( form );
+		expect(
+			prefilled(
+				form,
+				{ gear: null, recalled: [], location: null },
+				{ carryOver: true }
+			)
+		).toEqual( form );
+	} );
+} );
+
+describe( 'sameAsPrevious', () => {
+	const units = { units: 'imperial' };
+
+	it( "copies the species, the gear with the combo's parts as they were, and kept or released", () => {
+		const before = formOf(
+			answer( {
+				id: 6,
+				species: [ 31 ],
+				length_cm: 46.99,
+				kept_or_released: 'released',
+				location_name: 'Sample Jetty',
+				combo: 4,
+				rod: 1,
+				reel: 8,
+				main_line: 3,
+				bait: 5,
+				tackle: [ 6, 7 ],
+				notes: 'A good one',
+			} ),
+			units
+		);
+
+		expect( sameAsPrevious( before ) ).toEqual( {
+			species: 31,
+			keptOrReleased: 'released',
+			combo: 4,
+			parts: { rod: 1, reel: 8, main_line: 3, leader: 0 },
+			bait: 5,
+			tackle: [ 6, 7 ],
+		} );
+	} );
+} );
+
+describe( 'holdsGear', () => {
+	const units = { units: 'imperial' };
+
+	it( 'says whether a catch holds any gear, a part on its own included', () => {
+		expect( holdsGear( formOf( answer(), units ) ) ).toBe( false );
+		expect( holdsGear( formOf( answer( { reel: 2 } ), units ) ) ).toBe(
+			true
+		);
+		expect(
+			holdsGear( formOf( answer( { tackle: [ 6 ] } ), units ) )
+		).toBe( true );
 	} );
 } );

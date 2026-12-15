@@ -8,9 +8,12 @@
  * - groupsSamples: the same files, taken on a day of their own for the Groups test, with the
  *   fishing session creel has on that day.
  * - fillInSamples: the same files, taken on a day of their own for this device's Fill in test.
+ * - shortcutsSamples and keyboardSamples: the same, for this device's Fill in shortcuts test and
+ *   for the keyboard test, on days of their own and far from any other test's.
  * - press(): presses a link or button as the device would: a tap on a touch screen, else a click.
  *
- * catchesOn() finds the catches made on a day, through the catches route.
+ * catchesOn() finds the catches made on a day, through the catches route, and openFillIn() takes
+ * samples through Upload and Groups to Fill in.
  *
  * Every page's base map is blank, so the tests never load OpenStreetMap's.
  *
@@ -68,6 +71,14 @@ export const test = wordPressTest.extend( {
 		await use( samplesIn( journal, `Fill in ${ testInfo.project.name }` ) );
 	},
 
+	shortcutsSamples: async ( { journal }, use, testInfo ) => {
+		await use( samplesIn( journal, `Shortcuts ${ testInfo.project.name }` ) );
+	},
+
+	keyboardSamples: async ( { journal }, use ) => {
+		await use( samplesIn( journal, 'Keyboard' ) );
+	},
+
 	press: async ( { hasTouch }, use ) => {
 		await use( ( target ) => ( hasTouch ? target.tap() : target.click() ) );
 	},
@@ -77,7 +88,8 @@ export const test = wordPressTest.extend( {
  * The files the sample journal made for photo import in one of its folders.
  *
  * @param {Object} journal The sample journal.
- * @param {string} folder  The folder: a device's name, Groups, or Fill in and a device's name.
+ * @param {string} folder  The folder: a device's name, Groups, Keyboard, or Fill in or Shortcuts
+ *                         and a device's name.
  * @return {Object} Their paths, the day they were taken and the catches they make.
  */
 function samplesIn( journal, folder ) {
@@ -120,4 +132,28 @@ export async function catchesOn( requestUtils, day ) {
 	return catches
 		.filter( ( made ) => made.local_date === day )
 		.sort( ( a, b ) => a.local_time.localeCompare( b.local_time ) );
+}
+
+/**
+ * Uploads the samples and moves on through Groups, which puts the day's catches in one fishing
+ * session, to Fill in's first catch.
+ *
+ * @param {import('@playwright/test').Page}                               page    The page.
+ * @param {Object}                                                        admin   WordPress's admin utilities.
+ * @param {(target: import('@playwright/test').Locator) => Promise<void>} press   Presses as the
+ *                                                                                device would.
+ * @param {Object}                                                        samples The samples.
+ * @return {Promise<import('@playwright/test').Locator>} Photo import.
+ */
+export async function openFillIn( page, admin, press, samples ) {
+	const app = page.locator( '.creel-photo-import' );
+	await admin.visitAdminPage( 'edit.php', 'post_type=creel_catch&page=creel-import' );
+	await app.getByLabel( 'Add photos and videos' ).setInputFiles( samples.paths );
+	await press( app.getByRole( 'button', { name: 'Next: groups ›' } ) );
+	const fillIn = app.getByRole( 'button', { name: 'Next: fill in 3 catches ›' } );
+	await expect( fillIn ).toBeEnabled( { timeout: 120_000 } );
+	await press( fillIn );
+	await expect( app.locator( '[aria-current="step"]' ) ).toHaveText( /Fill in: catch 1 of 3/ );
+
+	return app;
 }

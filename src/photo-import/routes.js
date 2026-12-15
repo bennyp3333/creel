@@ -1,8 +1,8 @@
 /**
  * Photo import's routes, through WordPress's REST API, signed in with the page's REST nonce: its
  * own (/creel/v1/import/...), as its groups take them, and those Fill in reads and saves a catch
- * through: WordPress's catches route with creel's fields, the poster route, and the gear, session
- * and media routes. A failure is the route's answer: its code and message.
+ * through: WordPress's catches route with creel's fields, what to fill in on it, the poster route,
+ * and the gear, session and media routes. A failure is the route's answer: its code and message.
  *
  * License: GPL-2.0-or-later
  */
@@ -17,7 +17,7 @@ const ROUTE = '/creel/v1/import';
  * Makes the routes.
  *
  * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; and readCatch,
- *                  saveCatch, makePoster, deleteFile, gearName and sessionTitle.
+ *                  saveCatch, prefill, makePoster, deleteFile, gearName and sessionTitle.
  */
 export function createImportRoutes() {
 	const post = ( path, data ) =>
@@ -52,6 +52,8 @@ export function createImportRoutes() {
 				method: 'POST',
 				data: changes,
 			} ),
+		prefill: ( catchId ) =>
+			apiFetch( { path: `${ ROUTE }/prefill?catch=${ catchId }` } ),
 		makePoster: ( videoId, time ) =>
 			apiFetch( {
 				path: `/creel/v1/videos/${ videoId }/poster`,

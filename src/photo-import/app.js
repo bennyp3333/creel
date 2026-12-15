@@ -60,6 +60,8 @@ export function PhotoImport( { settings } ) {
 		chosen: {},
 		made: {},
 	} ).current;
+	// The catches Fill in has opened, which no longer take carried-over gear.
+	const visited = useRef( new Set() ).current;
 	const [ started, setStarted ] = useState( false );
 	const [ step, setStep ] = useState( 'upload' );
 	// The catch Fill in opens at, and the one Groups scrolls to, by its group's key.
@@ -141,6 +143,7 @@ export function PhotoImport( { settings } ) {
 					server={ server }
 					settings={ settings }
 					sessions={ sessions }
+					visited={ visited }
 					at={ at }
 					go={ go }
 				/>

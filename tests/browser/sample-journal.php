@@ -235,17 +235,28 @@ while ( ! Web_Versions::is_ready( $video_id ) ) {
 }
 
 // Files for photo import to upload, in a folder for each of the tests' devices, one for the Groups
-// test and one for each device's Fill in test, which bin/check-browser.sh copies out to Playwright.
+// test, one for each device's Fill in test and Fill in shortcuts test, and one for the keyboard
+// test, which bin/check-browser.sh copies out to Playwright.
 // Each folder's are taken on a day of their own, so no test finds another's already in creel. Photos 1 to 3 are a few minutes apart and make one
 // catch, whose position is photo 2's, as photo 1 has none. Photo 4, hours later, makes another. The
 // clip makes a third, and the still from it joins it although taken half an hour later.
-$import_dir     = dirname( $args[0] ) . '/import-samples';
-$import_days    = array(
-	'PC'                 => '2026-06-20',
-	'Galaxy S23'         => '2026-06-21',
-	'Groups'             => '2026-06-22',
-	'Fill in PC'         => '2026-06-23',
-	'Fill in Galaxy S23' => '2026-06-24',
+$import_dir  = dirname( $args[0] ) . '/import-samples';
+$import_days = array(
+	'PC'                   => '2026-06-20',
+	'Galaxy S23'           => '2026-06-21',
+	'Groups'               => '2026-06-22',
+	'Fill in PC'           => '2026-06-23',
+	'Fill in Galaxy S23'   => '2026-06-24',
+	'Shortcuts PC'         => '2026-06-25',
+	'Shortcuts Galaxy S23' => '2026-06-26',
+	'Keyboard'             => '2026-06-27',
+);
+// The shortcuts and keyboard tests' files are taken farther north, each 11 km from the others, as
+// Fill in suggests a location from the catches within 2 km.
+$import_north   = array(
+	'Shortcuts PC'         => 0.1,
+	'Shortcuts Galaxy S23' => 0.2,
+	'Keyboard'             => 0.3,
 );
 $import_photos  = array(
 	'creel-import-1.jpg'       => array( '06:00:00', null ),
@@ -276,10 +287,11 @@ foreach ( $import_days as $device => $day ) {
 	if ( ! wp_mkdir_p( $folder ) ) {
 		WP_CLI::error( "Couldn't make {$folder}." );
 	}
+	$north = $import_north[ $device ] ?? 0;
 	foreach ( $import_photos as $name => list( $time, $position ) ) {
 		$photo = Sample_Image::jpeg( 400, 300 )->taken( str_replace( '-', ':', $day ) . " {$time}", '', '-05:00' );
 		if ( $position ) {
-			$photo->at( ...$position );
+			$photo->at( $position[0] + $north, $position[1] );
 		}
 		$photo->save_in( $folder, $name );
 	}
@@ -287,7 +299,7 @@ foreach ( $import_days as $device => $day ) {
 	Sample_Video::clip()
 		->recorded_until( "{$day}T16:00:02Z" )
 		->as_samsung( '-0500' )
-		->at( sprintf( '%+.7f%+012.7f/', ...$import_catches[2]['position'] ) )
+		->at( sprintf( '%+.7f%+012.7f/', $import_catches[2]['position'][0] + $north, $import_catches[2]['position'][1] ) )
 		->save_in( $folder, 'creel-import-clip.mp4' );
 }
 

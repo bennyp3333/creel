@@ -95,7 +95,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-image-file.php, class-video-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads
   class-photo-import-screen.php  Catches › Import photos, the page photo-import.js fills
-  class-import-routes.php  creel/v1/import/: merge, split, move, delete and a day's sessions
+  class-import-routes.php  creel/v1/import/: merge, split, move, delete, a day's sessions, Fill in's prefill
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
   class-upgrades.php     the data version, steps(), background batches (WP-Cron), failure and try_again(), status()
@@ -131,11 +131,11 @@ tests/
   integration/           WordPress's test suite on a real database (composer test:integration), <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
     Journal_Test_Case.php  the base class and its helpers: forms, pages, feeds, sitemaps, REST, uploads, the catch list, notices
-                           (read its method list before writing a new helper)
+                           (check its methods first)
     Leak_Check_Test.php    the leak check
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, *Samples, press()), layout.js
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, *Samples, press(), openFillIn()), layout.js
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
@@ -151,7 +151,7 @@ docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 
 ```
 Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot`, `creel.zip` and `test-results/`. The translation template and the zip are made only in CI.
 
-Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets (checked out: `http://creel.local/wp-content/plugins/creel/prototype/<name>/`).
+Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets (served at `http://creel.local/wp-content/plugins/creel/prototype/<name>/`).
 
 ## Commands
 Run these from the repo root after `composer install` and `npm install`.

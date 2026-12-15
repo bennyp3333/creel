@@ -83,6 +83,11 @@ export function addSpecies( from ) {
 }
 
 /**
+ * How many recent species a species picker shows as chips.
+ */
+export const CHIPS = 6;
+
+/**
  * The angler's species they last gave to a catch, most recent first: the picker's chips.
  *
  * @param {import('./search').Species[]} mine  The angler's species.
@@ -96,4 +101,21 @@ export function recentSpecies( mine, count ) {
 			( a, b ) => Date.parse( b.last_used ) - Date.parse( a.last_used )
 		)
 		.slice( 0, count );
+}
+
+/**
+ * The angler's species with one marked as just given to a catch, as the site notes it when the
+ * catch is saved, so a page that stays open shows it first among the recent species.
+ *
+ * @param {import('./search').Species[]} mine    The angler's species.
+ * @param {number}                       species The species given, by term ID, or 0 for none.
+ * @param {Date}                         when    When it was given.
+ * @return {import('./search').Species[]} A new list of the species, that one marked.
+ */
+export function markedUsed( mine, species, when ) {
+	return mine.map( ( each ) =>
+		species && each.id === species
+			? { ...each, last_used: when.toISOString() }
+			: each
+	);
 }

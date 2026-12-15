@@ -9,6 +9,7 @@
  *
  * Each test runs on a PC and on a Galaxy S23-size phone with a touch screen, but photo import's
  * Groups test only on the phone: it changes its day's fishing sessions, which a second run would find.
+ * Its keyboard test runs only on the PC.
  *
  * License: GPL-2.0-or-later
  */
@@ -40,6 +41,7 @@ export default defineConfig( {
 			// at three device pixels each, and its touch screen.
 			name: 'Galaxy S23',
 			use: { ...devices[ 'Galaxy S24' ] },
+			testIgnore: 'photo-import-keyboard.spec.js',
 		},
 	],
 } );

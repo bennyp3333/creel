@@ -1,9 +1,13 @@
 /**
  * Fill in's species field: the species picker of the catch edit screen (species-picker.js), as a
- * React control. Typing searches the angler's species and the species list in the browser
- * (species-picker/search.js); picking a list fish, or "Add "…" as a new species", adds the species
- * through creel's route first. The catch gets a species only by a pick: a name typed over it
- * leaves the catch with none until one is picked. The screen draws a new field for each catch.
+ * React control, with the angler's recent species as chips over the search. Typing searches the
+ * angler's species and the species list in the browser (species-picker/search.js); picking a list
+ * fish, or "Add "…" as a new species", adds the species through creel's route first. The catch gets
+ * a species only by a pick: a name typed over it leaves the catch with none until one is picked.
+ * The screen draws a new field for each catch.
+ *
+ * On a PC, Tab skips the chips, and Enter picks the top match (or the one chosen with the arrow
+ * keys) and moves on to the next field.
  *
  * License: GPL-2.0-or-later
  */
@@ -16,7 +20,12 @@ import {
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { createSearch } from '../species-picker/search';
-import { addSpecies, loadSpeciesList } from '../species-picker/sources';
+import {
+	addSpecies,
+	loadSpeciesList,
+	recentSpecies,
+	CHIPS,
+} from '../species-picker/sources';
 
 /**
  * How many suggestions are shown at a time.
@@ -32,9 +41,19 @@ const SUGGESTIONS = 8;
  * @param {Object[]|null}            props.mine     The angler's species, or null until they're in.
  * @param {(mine: Object[]) => void} props.setMine  Keeps a species added among them.
  * @param {string}                   props.listUrl  The species list's address.
+ * @param {Object}                   props.inputRef Takes the search box, for the screen to focus.
+ * @param {() => void}               props.onDone   Moves on to the next field, as Enter does.
  * @return {Element} The field.
  */
-export function SpeciesField( { value, onChange, mine, setMine, listUrl } ) {
+export function SpeciesField( {
+	value,
+	onChange,
+	mine,
+	setMine,
+	listUrl,
+	inputRef,
+	onDone,
+} ) {
 	const id = useId();
 	const nameOf = ( speciesId ) =>
 		( mine ?? [] ).find( ( species ) => species.id === speciesId )?.name ??
@@ -76,6 +95,10 @@ export function SpeciesField( { value, onChange, mine, setMine, listUrl } ) {
 		return suggestions;
 	}, [ search, text, listLoading ] );
 	const expanded = open && shown.length > 0;
+	const recent = useMemo(
+		() => recentSpecies( mine ?? [], CHIPS ),
+		[ mine ]
+	);
 
 	const loadList = () =>
 		loadSpeciesList( listUrl ).then(
@@ -139,10 +162,19 @@ export function SpeciesField( { value, onChange, mine, setMine, listUrl } ) {
 					setActive( active <= 0 ? last : active - 1 );
 				}
 			}
-		} else if ( 'Enter' === event.key && expanded ) {
-			// The top match, or the one chosen with the arrow keys.
+		} else if ( 'Enter' === event.key && ! event.nativeEvent.isComposing ) {
+			// A name typed takes the top match, or the one chosen with the arrow keys, and Enter
+			// goes on to the next field. The screen leaves an Enter already handled alone.
 			event.preventDefault();
-			pick( shown[ Math.max( active, 0 ) ] );
+			const typed = ! value && '' !== text.trim();
+			if ( typed && ! shown.length ) {
+				// Nothing to pick yet, so the name stays to be picked rather than left behind.
+				return;
+			}
+			if ( typed ) {
+				pick( shown[ expanded ? Math.max( active, 0 ) : 0 ] );
+			}
+			onDone();
 		} else if ( 'Escape' === event.key && expanded ) {
 			event.preventDefault();
 			setOpen( false );
@@ -152,8 +184,36 @@ export function SpeciesField( { value, onChange, mine, setMine, listUrl } ) {
 	return (
 		<div className="creel-import-field creel-import-species">
 			<label htmlFor={ id }>{ __( 'Species', 'creel' ) }</label>
+			{ recent.length > 0 && (
+				<div
+					className="creel-import-species-chips"
+					role="group"
+					aria-label={ __( 'Recent species', 'creel' ) }
+				>
+					{ recent.map( ( species ) => (
+						<button
+							key={ species.id }
+							type="button"
+							className="creel-import-species-chip"
+							aria-pressed={ species.id === value }
+							// The search box is the keyboard's way in, so Tab goes straight to it.
+							tabIndex={ -1 }
+							onClick={ () =>
+								pick( {
+									kind: 'mine',
+									species: species.id,
+									name: species.name,
+								} )
+							}
+						>
+							{ species.name }
+						</button>
+					) ) }
+				</div>
+			) }
 			<div className="creel-import-species-search">
 				<input
+					ref={ inputRef }
 					id={ id }
 					type="text"
 					value={ text }

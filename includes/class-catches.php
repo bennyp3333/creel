@@ -1556,7 +1556,7 @@ final class Catches {
 	/**
 	 * Why a catch can't be read or changed when there's no such catch.
 	 */
-	private static function no_such_catch(): \WP_Error {
+	public static function no_such_catch(): \WP_Error {
 		return new \WP_Error( 'creel_no_such_catch', __( 'There is no such catch.', 'creel' ), array( 'status' => 404 ) );
 	}
 
