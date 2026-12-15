@@ -13,15 +13,16 @@ defined( 'ABSPATH' ) || exit;
 /**
  * creel's blocks. Each is a folder in blocks/ with a block.json and a render.php.
  *
- * They're WordPress 7.0 PHP-only blocks: autoRegister in block.json puts them in the editors
- * with a preview drawn by the server, so they need no JavaScript of their own.
+ * They're drawn by the server. Most are WordPress 7.0 PHP-only blocks: autoRegister in block.json
+ * puts them in the editors with a preview drawn by the server, so they need no JavaScript of their
+ * own. The Catch list has a sidebar of its own instead, in src/catch-list.js, its editorScript.
  */
 final class Blocks {
 
 	/**
 	 * The folders of creel's blocks, in blocks/.
 	 */
-	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'species-details' );
+	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'species-details', 'catch-list' );
 
 	/**
 	 * Whether the request being answered is an editor's preview of one of creel's blocks.

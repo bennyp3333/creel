@@ -35,13 +35,141 @@ final class Public_View {
 	 *                           WordPress shows only to those who may preview it.
 	 */
 	public static function catch( int $catch_id ): ?Public_Catch {
-		$fields = Catches::get( $catch_id );
-		if ( ! $fields ) {
+		$own_page = self::is_own_page( $catch_id, Catches::POST_TYPE );
+		if ( 'publish' !== get_post_status( $catch_id ) && ! $own_page ) {
 			return null;
 		}
 
-		$own_page = self::is_own_page( $catch_id, Catches::POST_TYPE );
-		if ( 'publish' !== get_post_status( $catch_id ) && ! $own_page ) {
+		return self::public_catch( $catch_id, $own_page );
+	}
+
+	/**
+	 * What the public may see of a catch in a list: a published catch, as it shows anywhere but its
+	 * own page, even on its own page.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return Public_Catch|null The catch, or null if there's no such catch or it isn't published.
+	 */
+	public static function listed_catch( int $catch_id ): ?Public_Catch {
+		return 'publish' === get_post_status( $catch_id ) ? self::public_catch( $catch_id, false ) : null;
+	}
+
+	/**
+	 * What the public would see of a catch that isn't published, in a list, for an editor's preview
+	 * of a block that names it (Blocks::is_editor_preview()), so they see which catch it is. Visitors
+	 * never get it, and nor do users who may not edit catches.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return Public_Catch|null The catch, or null if there's no such catch, it's published, or it
+	 *                           isn't asked for in such a preview by one of creel's editors.
+	 */
+	public static function unpublished_catch( int $catch_id ): ?Public_Catch {
+		if ( ! Blocks::is_editor_preview() || ! Permissions::is_editor_of( Catches::POST_TYPE ) || 'publish' === get_post_status( $catch_id ) ) {
+			return null;
+		}
+
+		return self::public_catch( $catch_id, false );
+	}
+
+	/**
+	 * The featured catches the public sees: published ones.
+	 *
+	 * @param bool $newest_first Whether the newest come first, or the oldest.
+	 * @param int  $count        How many at most, or 0 for all.
+	 * @return Public_Catch[] The catches, in order.
+	 */
+	public static function featured_catches( bool $newest_first, int $count ): array {
+		return self::listed( self::published_catch_ids( array( 'meta_query' => Catches::featured_only() ), $newest_first ), $count ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The few featured catches.
+	}
+
+	/**
+	 * The catches the public sees in a fishing session: those it lists (see session()).
+	 *
+	 * @param int  $session_id   The session's ID.
+	 * @param bool $newest_first Whether the newest come first, or the oldest.
+	 * @param int  $count        How many at most, or 0 for all.
+	 * @return Public_Catch[] The catches, in order, or none if the public can't see the session.
+	 */
+	public static function catches_of_session( int $session_id, bool $newest_first, int $count ): array {
+		$session = self::session( $session_id );
+		if ( ! $session ) {
+			return array();
+		}
+
+		return self::listed( $newest_first ? array_reverse( $session->catches ) : $session->catches, $count );
+	}
+
+	/**
+	 * The catches the public sees of a species: its published ones, Hidden ones included, which
+	 * show their species but never where they were made.
+	 *
+	 * @param int  $species_id   The species' term ID.
+	 * @param bool $newest_first Whether the newest come first, or the oldest.
+	 * @param int  $count        How many at most, or 0 for all.
+	 * @return Public_Catch[] The catches, in order, or none if the public can't see the species.
+	 */
+	public static function catches_of_species( int $species_id, bool $newest_first, int $count ): array {
+		if ( ! self::species( $species_id ) ) {
+			return array();
+		}
+
+		return self::listed(
+			self::published_catch_ids(
+				array(
+					'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One species' catches.
+						array(
+							'taxonomy' => Species::TAXONOMY,
+							'terms'    => $species_id,
+						),
+					),
+				),
+				$newest_first
+			),
+			$count
+		);
+	}
+
+	/**
+	 * The catches the public sees at a location: its published ones that show they were made there,
+	 * so never a Hidden one.
+	 *
+	 * @param int  $location_id  The location's term ID.
+	 * @param bool $newest_first Whether the newest come first, or the oldest.
+	 * @param int  $count        How many at most, or 0 for all.
+	 * @return Public_Catch[] The catches, in order, or none if the public can't see the location.
+	 */
+	public static function catches_at_location( int $location_id, bool $newest_first, int $count ): array {
+		if ( ! self::location( $location_id ) ) {
+			return array();
+		}
+
+		return self::listed(
+			self::published_catch_ids(
+				array(
+					'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One location's catches.
+						array(
+							'taxonomy' => Locations::TAXONOMY,
+							'terms'    => $location_id,
+						),
+					),
+				),
+				$newest_first
+			),
+			$count,
+			static fn( Public_Catch $shown ): bool => $shown->location && $shown->location->term_id === $location_id
+		);
+	}
+
+	/**
+	 * What the public may see of a catch, which it may see (see catch()).
+	 *
+	 * @param int  $catch_id The catch's ID.
+	 * @param bool $own_page Whether the page being drawn is the catch's own page.
+	 * @return Public_Catch|null The catch, or null if there's no such catch.
+	 */
+	private static function public_catch( int $catch_id, bool $own_page ): ?Public_Catch {
+		$fields = Catches::get( $catch_id );
+		if ( ! $fields ) {
 			return null;
 		}
 
@@ -72,6 +200,13 @@ final class Public_View {
 			}
 		}
 
+		// The cover is a photo the public sees, or a poster of a video it would see on the catch's page.
+		$cover = Catches::cover( $catch_id );
+		if ( $cover && ! in_array( $cover, $media, true ) ) {
+			$video = (int) wp_get_post_parent_id( $cover );
+			$cover = in_array( $video, $fields->media, true ) && Videos::poster_of( $video ) === $cover && Web_Versions::is_ready( $video ) ? $cover : 0;
+		}
+
 		return new Public_Catch(
 			id: $catch_id,
 			species: $fields->species,
@@ -88,8 +223,10 @@ final class Public_View {
 			position: $position,
 			media: $media,
 			posters: $posters,
+			cover: $cover,
 			location: Privacy_Rules::HIDDEN !== $level ? $fields->location : null,
 			session: Privacy_Rules::HIDDEN !== $level && $fields->session && 'publish' === get_post_status( $fields->session ) ? $fields->session : 0,
+			published: 'publish' === get_post_status( $catch_id ),
 		);
 	}
 
@@ -404,6 +541,58 @@ final class Public_View {
 		);
 
 		return $groups;
+	}
+
+	/**
+	 * The published catches a query finds, in the order they were caught.
+	 *
+	 * @param array<string, mixed> $query        What to find, as WP_Query takes it.
+	 * @param bool                 $newest_first Whether the newest come first, or the oldest.
+	 * @return int[] Their IDs.
+	 */
+	private static function published_catch_ids( array $query, bool $newest_first ): array {
+		$order = $newest_first ? 'DESC' : 'ASC';
+
+		return array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => Catches::POST_TYPE,
+					'post_status'    => 'publish',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'orderby'        => array(
+						'date' => $order,
+						'ID'   => $order,
+					),
+				) + $query
+			)
+		);
+	}
+
+	/**
+	 * What the public may see of catches in a list (see listed_catch()).
+	 *
+	 * @param int[]                               $catch_ids The catches' IDs, in order.
+	 * @param int                                 $count     How many at most, or 0 for all.
+	 * @param (callable(Public_Catch): bool)|null $shown     Whether the list shows a catch the public
+	 *                                                       sees, or null for each one.
+	 * @return Public_Catch[] The catches, in order.
+	 */
+	private static function listed( array $catch_ids, int $count, ?callable $shown = null ): array {
+		$listed = array();
+		foreach ( $catch_ids as $catch_id ) {
+			$catch = self::listed_catch( $catch_id );
+			if ( $catch && ( ! $shown || $shown( $catch ) ) ) {
+				$listed[] = $catch;
+				if ( count( $listed ) === $count ) {
+					break;
+				}
+			}
+		}
+
+		return $listed;
 	}
 
 	/**

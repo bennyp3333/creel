@@ -4,8 +4,9 @@
  * the session's other catches.
  *
  * Only a published session is linked, and only catches the public may see that don't hide where
- * they were made are listed, so a Hidden catch and its session are kept apart. A session's own
- * page lists its catches with the Catch list block instead.
+ * they were made are listed, so a Hidden catch and its session are kept apart. The other catches
+ * are a Catch list of Photo cards, in the order they were caught, as a session's own page lists
+ * its catches.
  * In an editor's preview with no catch, such as the Site Editor's, it shows what goes there
  * instead. Anywhere else with no session to show it prints nothing.
  *
@@ -35,23 +36,27 @@ if ( ! $creel_session ) {
 	return;
 }
 
-$creel_others = array();
-foreach ( $creel_session->catches as $creel_other_id ) {
-	$creel_other = $creel_other_id !== $creel_catch_id ? Creel\Public_View::catch( $creel_other_id ) : null;
-	if ( $creel_other ) {
-		$creel_others[] = $creel_other;
-	}
-}
+$creel_others = array_values( array_diff( $creel_session->catches, array( $creel_catch_id ) ) );
 ?>
 <div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 	<h2><?php esc_html_e( 'Fishing session', 'creel' ); ?></h2>
 	<p><a href="<?php echo esc_url( (string) get_permalink( $creel_session->id ) ); ?>"><?php echo esc_html( $creel_session->title ); ?></a></p>
-	<?php if ( $creel_others ) : ?>
+	<?php
+	$creel_list = $creel_others ? render_block(
+		array(
+			'blockName'    => 'creel/catch-list',
+			'attrs'        => array(
+				'source'   => 'chosen',
+				'catchIds' => $creel_others,
+			),
+			'innerBlocks'  => array(),
+			'innerHTML'    => '',
+			'innerContent' => array(),
+		)
+	) : '';
+	?>
+	<?php if ( '' !== trim( $creel_list ) ) : ?>
 		<h3><?php esc_html_e( 'Other catches in this session', 'creel' ); ?></h3>
-		<ul>
-			<?php foreach ( $creel_others as $creel_other ) : ?>
-				<li><a href="<?php echo esc_url( (string) get_permalink( $creel_other->id ) ); ?>"><?php echo esc_html( $creel_other->title ); ?></a></li>
-			<?php endforeach; ?>
-		</ul>
+		<?php echo $creel_list; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The Catch list block escapes it. ?>
 	<?php endif; ?>
 </div>

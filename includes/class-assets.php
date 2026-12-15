@@ -73,6 +73,11 @@ final class Assets {
 	public const PHOTO_IMPORT = 'creel-photo-import';
 
 	/**
+	 * The Catch list block's sidebar in the block editor and the Site Editor (blocks/catch-list).
+	 */
+	public const CATCH_LIST = 'creel-catch-list';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -86,6 +91,7 @@ final class Assets {
 		self::GEAR_PICKER     => 'gear-picker',
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
 		self::PHOTO_IMPORT    => 'photo-import',
+		self::CATCH_LIST      => 'catch-list',
 	);
 
 	/**
@@ -95,7 +101,14 @@ final class Assets {
 		self::UPGRADE_NOTICE => array( 'heartbeat' ),
 		self::CATCH_PHOTOS   => array( 'heartbeat' ),
 		self::PHOTO_IMPORT   => array( 'heartbeat' ),
+		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 	);
+
+	/**
+	 * The editors' block scripts, which register their blocks before an editor reads the blocks
+	 * in what it opens, so they aren't deferred.
+	 */
+	private const BLOCK_EDITOR = array( self::CATCH_LIST );
 
 	/**
 	 * WordPress styles a built style goes over, by handle.
@@ -124,10 +137,12 @@ final class Assets {
 				plugins_url( 'build/' . $file . '.js', __DIR__ ),
 				array( ...$asset['dependencies'], ...( self::ALSO_NEEDS[ $handle ] ?? array() ) ),
 				$asset['version'],
-				array(
-					'in_footer' => true,
-					'strategy'  => 'defer',
-				)
+				in_array( $handle, self::BLOCK_EDITOR, true )
+					? array( 'in_footer' => true )
+					: array(
+						'in_footer' => true,
+						'strategy'  => 'defer',
+					)
 			);
 			wp_set_script_translations( $handle, 'creel' );
 			wp_register_style( $handle, plugins_url( 'build/' . $file . '.css', __DIR__ ), self::STYLE_NEEDS[ $handle ] ?? array(), $asset['version'] );

@@ -158,7 +158,7 @@ final class Session_Page_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'wp-block-creel-fishing-session', $page['html'] );
 	}
 
-	public function test_a_catch_page_links_to_its_session_and_the_sessions_other_catches(): void {
+	public function test_a_catch_page_links_to_its_session_and_shows_the_sessions_other_catches_as_photo_cards(): void {
 		$session_id = $this->publish_session(
 			array(
 				'local_date' => '2026-12-11',
@@ -166,8 +166,8 @@ final class Session_Page_Test extends Journal_Test_Case {
 			)
 		);
 		$walleye    = $this->catch_in( $session_id, array( 'title' => 'Dawn walleye' ) );
-		$this->catch_in( $session_id, array( 'title' => 'Second walleye' ) );
-		$this->catch_in(
+		$second     = $this->catch_in( $session_id, array( 'title' => 'Second walleye' ) );
+		$hidden     = $this->catch_in(
 			$session_id,
 			array(
 				'title'         => 'Secret pike',
@@ -179,9 +179,10 @@ final class Session_Page_Test extends Journal_Test_Case {
 
 		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $session_id ) ) . '"', $section );
 		$this->assertStringContainsString( 'Milwaukee River · 11 Dec 2026', $section );
-		$this->assertStringContainsString( 'Second walleye', $section );
-		$this->assertStringNotContainsString( 'Dawn walleye', $section, 'Only the other catches are listed.' );
-		$this->assertStringNotContainsString( 'Secret pike', $section );
+		$this->assertMatchesRegularExpression( '#wp-block-creel-catch-list.*<ul class="creel-catch-cards[^"]*">#s', $section, 'The Catch list shows them as Photo cards.' );
+		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $second ) ) . '"', $section );
+		$this->assertStringNotContainsString( 'href="' . esc_url( get_permalink( $walleye ) ) . '"', $section, 'Only the other catches are listed.' );
+		$this->assertStringNotContainsString( 'href="' . esc_url( get_permalink( $hidden ) ) . '"', $section );
 	}
 
 	public function test_a_hidden_catch_page_has_no_fishing_session_section(): void {

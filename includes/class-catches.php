@@ -602,6 +602,20 @@ final class Catches {
 	}
 
 	/**
+	 * A meta query for the catches the angler features.
+	 *
+	 * @return array<int|string, mixed> The meta query, as WP_Query takes it.
+	 */
+	public static function featured_only(): array {
+		return array(
+			array(
+				'key'   => self::META_KEYS['featured'],
+				'value' => '1',
+			),
+		);
+	}
+
+	/**
 	 * Takes every catch out of a fishing session, in any status and trashed ones included, so each
 	 * stands on its own, as the session is deleted.
 	 *

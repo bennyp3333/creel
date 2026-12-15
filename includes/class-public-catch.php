@@ -39,9 +39,14 @@ final class Public_Catch {
 	 * @param int[]         $media            Its photos, and on its own page its videos with web
 	 *                                        versions, as attachment IDs, in the angler's order.
 	 * @param int[]         $posters          Its videos' posters, as attachment IDs by video.
+	 * @param int           $cover            Its cover, as an attachment ID: its first photo, or its
+	 *                                        first video's poster once the video's web version is
+	 *                                        ready; or 0 for none.
 	 * @param \WP_Term|null $location         Its location, unless it's Hidden; otherwise null.
 	 * @param int           $session          Its published fishing session's ID, unless it's Hidden;
 	 *                                        otherwise 0.
+	 * @param bool          $published        Whether it's published. One that isn't is seen only on
+	 *                                        its own page, or in the editor's preview of a Catch list.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -59,7 +64,9 @@ final class Public_Catch {
 		public readonly ?Position $position,
 		public readonly array $media,
 		public readonly array $posters,
+		public readonly int $cover,
 		public readonly ?\WP_Term $location,
 		public readonly int $session,
+		public readonly bool $published,
 	) {}
 }

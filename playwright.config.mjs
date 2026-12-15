@@ -56,8 +56,10 @@ export default defineConfig( {
 			// at three device pixels each, and its touch screen.
 			name: 'Galaxy S23',
 			use: { ...devices[ 'Galaxy S24' ] },
+			// Photo import's keyboard and the block editor are for a PC.
 			testIgnore: [
 				'photo-import-keyboard.spec.js',
+				'catch-list-editor.spec.js',
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
 			],

@@ -1,0 +1,168 @@
+/**
+ * The Catch list: the theme's look. Photo cards sit in a grid, two to a row
+ * on a phone, each cover cropped from the centre to the card's shape. One
+ * catch is one large card. List rows put a small photo beside the facts.
+ *
+ * The rules sit inside :where() so a theme, or the Site Editor's colour and
+ * link settings, win over them.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+:where(.wp-block-creel-catch-list) .creel-catch-cards,
+:where(.wp-block-creel-catch-list) .creel-catch-rows {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+/* Photo cards */
+
+:where(.wp-block-creel-catch-list) .creel-catch-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+	gap: 1.25em 1em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-cards.is-single {
+	grid-template-columns: minmax(0, 28rem);
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card {
+	position: relative;
+	min-width: 0;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-link {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125em;
+	color: inherit;
+	text-decoration: none;
+}
+
+/* The catch's title, for screen readers only: the card shows its species. */
+.wp-block-creel-catch-list .creel-catch-card-title {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-cover {
+	position: relative;
+	display: block;
+	margin-bottom: 0.375em;
+	overflow: hidden;
+	border-radius: 4px;
+	aspect-ratio: 3 / 4;
+	background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+:where(.wp-block-creel-catch-list) .is-shape-1-1 .creel-catch-card-cover {
+	aspect-ratio: 1;
+}
+
+:where(.wp-block-creel-catch-list) .is-shape-9-16 .creel-catch-card-cover {
+	aspect-ratio: 9 / 16;
+}
+
+:where(.wp-block-creel-catch-list) .is-shape-4-3 .creel-catch-card-cover {
+	aspect-ratio: 4 / 3;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-cover img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-badge {
+	position: absolute;
+	top: 0.5em;
+	left: 0.5em;
+	padding: 0.125em 0.625em;
+	border-radius: 1em;
+	background: rgba(0, 0, 0, 0.7);
+	color: #fff;
+	font-size: 0.75em;
+	line-height: 1.5;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-text {
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-species {
+	font-weight: 600;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-link:hover .creel-catch-card-species,
+:where(.wp-block-creel-catch-list) .creel-catch-card-link:focus-visible .creel-catch-card-species {
+	text-decoration: underline;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-size,
+:where(.wp-block-creel-catch-list) .creel-catch-card-date,
+:where(.wp-block-creel-catch-list) .creel-catch-card-location {
+	font-size: 0.875em;
+}
+
+/* List rows */
+
+:where(.wp-block-creel-catch-list) .creel-catch-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 1em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.75em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row-photo {
+	flex: 0 0 4em;
+	width: 4em;
+	overflow: hidden;
+	border-radius: 4px;
+	aspect-ratio: 1;
+	background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row-photo img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row-text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row-title {
+	font-weight: 600;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row-facts {
+	font-size: 0.875em;
+}
+
+/* In an editor's preview only: a catch visitors won't see. */
+:where(.wp-block-creel-catch-list) .creel-catch-unpublished {
+	display: block;
+	font-size: 0.8125em;
+	font-style: italic;
+}

@@ -1,0 +1,91 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "creel/catch-list",
+	"title": "Catch list",
+	"category": "widgets",
+	"description": "Catches as photo cards or list rows: featured catches, a fishing session's, a species', a location's, or catches you choose.",
+	"keywords": [ "fishing", "catches", "featured", "cards", "gallery" ],
+	"textdomain": "creel",
+	"usesContext": [ "postId", "postType" ],
+	"attributes": {
+		"source": {
+			"type": "string",
+			"enum": [ "featured", "session", "species", "location", "chosen" ],
+			"default": "featured"
+		},
+		"sessionId": {
+			"type": "integer",
+			"default": 0
+		},
+		"speciesId": {
+			"type": "integer",
+			"default": 0
+		},
+		"locationId": {
+			"type": "integer",
+			"default": 0
+		},
+		"catchIds": {
+			"type": "array",
+			"items": {
+				"type": "integer"
+			},
+			"default": []
+		},
+		"count": {
+			"type": "integer",
+			"minimum": 0,
+			"default": 0
+		},
+		"order": {
+			"type": "string",
+			"enum": [ "newest", "oldest" ],
+			"default": "newest"
+		},
+		"display": {
+			"type": "string",
+			"enum": [ "cards", "list" ],
+			"default": "cards"
+		},
+		"cardShape": {
+			"type": "string",
+			"enum": [ "3:4", "1:1", "9:16", "4:3" ],
+			"default": "3:4"
+		}
+	},
+	"variations": [
+		{
+			"name": "catch",
+			"title": "Catch",
+			"description": "One catch you choose, as a large photo card or a list row.",
+			"keywords": [ "fishing", "catch", "card", "photo" ],
+			"scope": [ "inserter", "transform" ],
+			"attributes": {
+				"source": "chosen",
+				"count": 1
+			},
+			"isActive": [ "source", "count" ]
+		}
+	],
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"color": {
+			"background": true,
+			"text": true,
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true
+		}
+	},
+	"editorScript": "creel-catch-list",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}
