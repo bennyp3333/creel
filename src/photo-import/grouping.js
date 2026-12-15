@@ -104,7 +104,7 @@ export function groupFiles( files, { gap = DEFAULT_GAP } = {} ) {
  * @param {Object} file The file.
  * @return {?number} Milliseconds since 1970 by the clock that took it, or null with no time.
  */
-function startOf( file ) {
+export function startOf( file ) {
 	const parts = ( file.capture_moment ?? '' ).match(
 		/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\.(\d{2})$/
 	);
@@ -132,7 +132,7 @@ function startOf( file ) {
  * @param {string} name The name.
  * @return {string} The name without its extension.
  */
-function baseName( name ) {
+export function baseName( name ) {
 	return name.replace( /\.[^.]*$/, '' ).toLowerCase();
 }
 
@@ -142,7 +142,7 @@ function baseName( name ) {
  * @param {Object} file The file.
  * @return {?string} The video's name without its extension, in lower case, or null.
  */
-function stillVideoName( file ) {
+export function stillVideoName( file ) {
 	const parts = 'photo' === file.kind ? file.name.match( STILL_NAME ) : null;
 
 	return parts ? parts[ 1 ].toLowerCase() : null;

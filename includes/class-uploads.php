@@ -330,6 +330,13 @@ final class Uploads {
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 
+		// Photo import's Groups may have merged away the catch an imported file was on its way to:
+		// the file goes into a new draft catch, and Groups moves it where it belongs.
+		$gone = ! in_array( get_post_type( $state['record'] ), array( Catches::POST_TYPE, Sessions::POST_TYPE ), true ) || 'trash' === get_post_status( $state['record'] );
+		if ( ! empty( $state['import'] ) && $state['record'] && $gone ) {
+			$state['record'] = 0;
+		}
+
 		$attachment_id = media_handle_sideload(
 			array(
 				'name'     => $state['name'],
@@ -355,7 +362,7 @@ final class Uploads {
 			if ( is_wp_error( $record ) ) {
 				return $record;
 			}
-			$filled = Sessions::POST_TYPE === get_post_type( $record ) ? Sessions::add_file( $record, $attachment_id ) : Catches::add_file( $record, $attachment_id );
+			$filled = Sessions::POST_TYPE === get_post_type( $record ) ? Sessions::add_file( $record, $attachment_id ) : Catches::add_file( $record, $attachment_id, ! empty( $state['import'] ) );
 		}
 		if ( is_wp_error( $filled ) ) {
 			return $filled;

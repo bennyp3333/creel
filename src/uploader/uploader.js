@@ -246,6 +246,13 @@ export function createUploader( {
 				throw error;
 			}
 			if ( 'cancelled' === item.state ) {
+				// A file whose last piece was on its way arrived all the same: it's told, so its copy
+				// can be let go of.
+				if ( answered.added ) {
+					item.added = answered.added;
+					changed( item );
+				}
+
 				return;
 			}
 

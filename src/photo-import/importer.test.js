@@ -337,7 +337,7 @@ describe( 'createImport', () => {
 		expect( upload.groups ).toHaveLength( 1 );
 	} );
 
-	it( "never joins two groups' catches when the server's reading moves a file to a later group", async () => {
+	it( "moves a file the server's reading puts in a later group into that group's catch, never joining two groups' catches", async () => {
 		const fake = fakeServer( {
 			// The server finds b.jpg was taken 17 minutes later than the browser read.
 			readFile: ( name ) =>
@@ -362,10 +362,11 @@ describe( 'createImport', () => {
 			madeUpFile( 'c.jpg', 3 ),
 		] );
 
-		// b.jpg had arrived on a.jpg's catch; c.jpg, taken 20 minutes after a.jpg, doesn't follow it.
+		// b.jpg had arrived on a.jpg's catch, and is split off into a catch of its own, which c.jpg
+		// joins.
 		expect( catchesOf( fake ) ).toEqual( {
 			'a.jpg': 500,
-			'b.jpg': 500,
+			'b.jpg': 501,
 			'c.jpg': 501,
 		} );
 		expect(

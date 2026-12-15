@@ -174,6 +174,7 @@ final class Plugin {
 
 		// creel's uploader: files sent in pieces onto their catch.
 		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );
+		add_action( 'rest_api_init', array( Import_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Video_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Location_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Species_Routes::class, 'register' ) );

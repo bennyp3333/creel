@@ -7,7 +7,8 @@
  * - CREEL_SAMPLE_JOURNAL: what tests/browser/sample-journal.php loaded into it.
  * - CREEL_IMPORT_SAMPLES: the folder of files it made for photo import, a folder for each device.
  *
- * Each test runs on a PC and on a Galaxy S23-size phone with a touch screen.
+ * Each test runs on a PC and on a Galaxy S23-size phone with a touch screen, but photo import's
+ * Groups test only on the phone: it changes its day's fishing sessions, which a second run would find.
  *
  * License: GPL-2.0-or-later
  */
@@ -32,6 +33,7 @@ export default defineConfig( {
 		{
 			name: 'PC',
 			use: { ...devices[ 'Desktop Chrome' ] },
+			testIgnore: 'photo-import-groups.spec.js',
 		},
 		{
 			// The Galaxy S23, which Playwright doesn't list, has the S24's 360 by 780 CSS pixels,

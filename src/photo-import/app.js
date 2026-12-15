@@ -2,7 +2,8 @@
  * Photo import's screens, under a step bar reading Upload · Groups · Fill in. Upload takes the
  * files the angler picks (creel has no file picker of its own: the browser's opens, or files are
  * dropped), then shows how the upload stands: files that need a look first, then those still on
- * their way, and the rest folded into one line.
+ * their way, and the rest folded into one line. Groups, open while files still upload, is where
+ * the angler fixes the catches and settles each day's sessions (see groups-screen.js).
  *
  * License: GPL-2.0-or-later
  */
@@ -13,12 +14,15 @@ import {
 	useId,
 	useMemo,
 	useReducer,
+	useRef,
 	useState,
 } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { createRestServer } from '../uploader/rest-server';
 import { DEFAULT_GAP } from './grouping';
+import { catchesOf, GroupsScreen } from './groups-screen';
 import { createImport } from './importer';
+import { createImportRoutes } from './routes';
 import { summarise } from './summary';
 
 /**
@@ -36,16 +40,25 @@ const SHORTEST_GAP = 1;
  */
 export function PhotoImport( { settings } ) {
 	const [ , changed ] = useReducer( ( count ) => count + 1, 0 );
-	const upload = useMemo(
-		() =>
-			createImport( {
-				server: createRestServer( { uploadsUrl: settings.uploadsUrl } ),
-				site: settings,
-				onChange: changed,
-			} ),
+	const server = useMemo(
+		() => ( {
+			...createRestServer( { uploadsUrl: settings.uploadsUrl } ),
+			...createImportRoutes(),
+		} ),
 		[ settings ]
 	);
+	const upload = useMemo(
+		() => createImport( { server, site: settings, onChange: changed } ),
+		[ server, settings ]
+	);
+	const sessions = useRef( {
+		existing: [],
+		asked: new Set(),
+		chosen: {},
+		made: {},
+	} ).current;
 	const [ started, setStarted ] = useState( false );
+	const [ step, setStep ] = useState( 'upload' );
 	const [ gap, setGap ] = useState( DEFAULT_GAP );
 	const underway = summarise( upload.files ).underway.length > 0;
 
@@ -70,30 +83,74 @@ export function PhotoImport( { settings } ) {
 		setStarted( true );
 		upload.start( Array.from( files ), { gap } );
 	};
+	const go = ( to ) => {
+		setStep( to );
+		window.scrollTo( 0, 0 );
+	};
 
 	return (
 		<div className="creel-import">
-			<StepBar />
-			{ started ? (
-				<UploadProgress upload={ upload } settings={ settings } />
-			) : (
+			<StepBar step={ step } started={ started } go={ go } />
+			{ ! started && (
 				<Picker gap={ gap } setGap={ setGap } take={ take } />
+			) }
+			{ started && 'upload' === step && (
+				<>
+					<UploadProgress upload={ upload } settings={ settings } />
+					<div className="creel-import-bar">
+						<span className="creel-import-bar-note">
+							{ __(
+								'You can check the groups while files are still uploading.',
+								'creel'
+							) }
+						</span>
+						<Button
+							variant="primary"
+							onClick={ () => go( 'groups' ) }
+						>
+							{ __( 'Next: groups ›', 'creel' ) }
+						</Button>
+					</div>
+				</>
+			) }
+			{ started && 'groups' === step && (
+				<GroupsScreen
+					upload={ upload }
+					server={ server }
+					sessions={ sessions }
+					changed={ changed }
+					onMoveOn={ () => go( 'fill' ) }
+				/>
+			) }
+			{ started && 'fill' === step && (
+				<FillIn upload={ upload } settings={ settings } />
 			) }
 		</div>
 	);
 }
 
 /**
- * The step bar: Upload · Groups · Fill in. Groups and Fill in come with later releases.
+ * The steps, in order.
+ */
+const STEPS = [ 'upload', 'groups', 'fill' ];
+
+/**
+ * The step bar: Upload · Groups · Fill in. Once files are picked, Upload and Groups open with a
+ * press; Fill in opens only through Groups' Next, which makes the sessions shown first.
  *
+ * @param {Object}                 props
+ * @param {string}                 props.step    The step shown.
+ * @param {boolean}                props.started Whether files are picked.
+ * @param {(step: string) => void} props.go      Opens a step.
  * @return {Element} The bar.
  */
-function StepBar() {
-	const steps = [
-		__( 'Upload', 'creel' ),
-		__( 'Groups', 'creel' ),
-		__( 'Fill in', 'creel' ),
-	];
+function StepBar( { step, started, go } ) {
+	const labels = {
+		upload: __( 'Upload', 'creel' ),
+		groups: __( 'Groups', 'creel' ),
+		fill: __( 'Fill in', 'creel' ),
+	};
+	const furthest = started ? STEPS.indexOf( 'groups' ) : -1;
 
 	return (
 		<nav
@@ -101,23 +158,86 @@ function StepBar() {
 			aria-label={ __( 'Photo import steps', 'creel' ) }
 		>
 			<ol>
-				{ steps.map( ( step, i ) => (
-					<li
-						key={ step }
-						className={ 0 === i ? 'is-current' : '' }
-						aria-current={ 0 === i ? 'step' : undefined }
-					>
-						<span
-							className="creel-import-step-number"
-							aria-hidden="true"
+				{ STEPS.map( ( each, i ) => {
+					const current = each === step;
+					const label = (
+						<>
+							<span
+								className="creel-import-step-number"
+								aria-hidden="true"
+							>
+								{ i + 1 }
+							</span>
+							{ labels[ each ] }
+						</>
+					);
+
+					return (
+						<li
+							key={ each }
+							className={ current ? 'is-current' : '' }
+							aria-current={ current ? 'step' : undefined }
 						>
-							{ i + 1 }
-						</span>
-						{ step }
-					</li>
-				) ) }
+							{ ! current && i <= furthest ? (
+								<button
+									type="button"
+									className="creel-import-step-button"
+									onClick={ () => go( each ) }
+								>
+									{ label }
+								</button>
+							) : (
+								label
+							) }
+						</li>
+					);
+				} ) }
 			</ol>
 		</nav>
+	);
+}
+
+/**
+ * Fill in, until it's built (#58): the upload's catches, each opening its edit screen.
+ *
+ * @param {Object} props
+ * @param {Object} props.upload   The import.
+ * @param {Object} props.settings What the site takes.
+ * @return {Element} The step.
+ */
+function FillIn( { upload, settings } ) {
+	const catches = catchesOf( upload ).filter( ( each ) => each.catch );
+
+	return (
+		<div className="creel-import-fill">
+			<p>
+				{ sprintf(
+					/* translators: %d: how many catches the upload made, such as 12. */
+					_n(
+						'%d catch is ready to fill in. Open it to give it its species, size and gear.',
+						'%d catches are ready to fill in. Open each to give it its species, size and gear.',
+						catches.length,
+						'creel'
+					),
+					catches.length
+				) }
+			</p>
+			<ul className="creel-import-files">
+				{ catches.map( ( each, i ) => (
+					<li key={ each.key } className="creel-import-file">
+						<a
+							href={ `${ settings.editUrl }?post=${ each.catch }&action=edit` }
+						>
+							{ sprintf(
+								/* translators: %d: the catch's number in this upload, such as 3. */
+								__( 'Catch %d', 'creel' ),
+								i + 1
+							) }
+						</a>
+					</li>
+				) ) }
+			</ul>
+		</div>
 	);
 }
 

@@ -234,15 +234,16 @@ while ( ! Web_Versions::is_ready( $video_id ) ) {
 	wp_cache_flush();
 }
 
-// Files for photo import to upload, in a folder for each of the tests' devices, which
-// bin/check-browser.sh copies out to Playwright. Each device's are taken on a day of their own, so
-// neither finds the other's already in creel. Photos 1 to 3 are a few minutes apart and make one
+// Files for photo import to upload, in a folder for each of the tests' devices, and one for the
+// Groups test, which bin/check-browser.sh copies out to Playwright. Each folder's are taken on a day
+// of their own, so no test finds another's already in creel. Photos 1 to 3 are a few minutes apart and make one
 // catch, whose position is photo 2's, as photo 1 has none. Photo 4, hours later, makes another. The
 // clip makes a third, and the still from it joins it although taken half an hour later.
 $import_dir     = dirname( $args[0] ) . '/import-samples';
 $import_days    = array(
 	'PC'         => '2026-06-20',
 	'Galaxy S23' => '2026-06-21',
+	'Groups'     => '2026-06-22',
 );
 $import_photos  = array(
 	'creel-import-1.jpg'       => array( '06:00:00', null ),
@@ -288,6 +289,14 @@ foreach ( $import_days as $device => $day ) {
 		->save_in( $folder, 'creel-import-clip.mp4' );
 }
 
+// The Groups test's day already holds a fishing session, which its session switch offers.
+$groups_session       = array(
+	'title'      => 'Made-up morning session',
+	'local_date' => $import_days['Groups'],
+	'start_time' => '05:30',
+);
+$groups_session['id'] = creel_sample_made( Sessions::create( $groups_session ), 'the Groups day\'s fishing session' );
+
 /**
  * A catch as the tests know it.
  *
@@ -318,11 +327,13 @@ file_put_contents(
 				'other' => creel_sample_page( $other_id ),
 			),
 			'session' => creel_sample_page( $session_id ),
-			// Each device's folder of files for photo import, taken on its day: the catches they
-			// make, each with its files, its local time and its position.
+			// Each device's folder of files for photo import, and the Groups test's, taken on its
+			// day: the catches they make, each with its files, its local time and its position; and
+			// the fishing session on the Groups test's day.
 			'import'  => array(
 				'days'    => $import_days,
 				'catches' => $import_catches,
+				'session' => $groups_session,
 			),
 		),
 		JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES

@@ -671,6 +671,25 @@ describe( 'createUploader', () => {
 			).toEqual( [ 'a.jpg', 'c.jpg' ] );
 		} );
 
+		it( 'tells of a file that arrived all the same, as its last piece was on its way', async () => {
+			const fake = fakeServer( { pieceSize: 4 } );
+			const uploader = uploaderFor( fake );
+			const letGo = fake.hold();
+
+			const [ item ] = uploader.add( [ madeUpFile( 'pike.jpg', 3 ) ] );
+			await vi.waitFor( () =>
+				expect( fake.callsTo( 'send' ) ).toHaveLength( 1 )
+			);
+			uploader.cancel( item );
+			letGo();
+			await uploader.idle();
+
+			expect( item.state ).toBe( 'cancelled' );
+			expect( item.added ).toMatchObject( {
+				attachment: fake.stored[ 0 ].attachment,
+			} );
+		} );
+
 		it( 'stops a file pausing before its next try', async () => {
 			const fake = fakeServer();
 			let item = null;

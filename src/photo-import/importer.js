@@ -20,7 +20,8 @@
  * License: GPL-2.0-or-later
  */
 import { createUploader } from '../uploader/uploader';
-import { DEFAULT_GAP, groupFiles } from './grouping';
+import { DEFAULT_GAP } from './grouping';
+import { createGroups } from './groups';
 import { kindOf, readMetadata as readFileMetadata, typeOf } from './metadata';
 
 /**
@@ -42,7 +43,8 @@ const SERVER_FACTS = [
  * Makes an import.
  *
  * @param {Object}                          options
- * @param {Object}                          options.server         The uploads routes, as the uploader takes them.
+ * @param {Object}                          options.server         The uploads routes, as the uploader takes them, and
+ *                                                                 photo import's routes (see groups.js).
  * @param {Object}                          options.site           What the site takes: types (such as image/jpeg), heic and
  *                                                                 videos (whether it converts HEIC and has ffmpeg), and
  *                                                                 videoLimit (the biggest clip, in bytes); and timeZone.
@@ -50,7 +52,9 @@ const SERVER_FACTS = [
  *                                                                 metadata.js).
  * @param {Object}                          [options.uploader]     More of the uploader's options, such as retries.
  * @param {(upload: Object) => void}        [options.onChange]     Called whenever a file or the groups change.
- * @return {Object} The import: start( files, { gap } ), retry( file ), and its files and groups.
+ * @return {Object} The import: start( files, { gap } ), retry( file ), the group fixes (split,
+ *                  join, move, splitOff, remove; see groups.js), settled(), and its files and
+ *                  groups.
  */
 export function createImport( {
 	server,
@@ -64,27 +68,61 @@ export function createImport( {
 		/**
 		 * The files picked, in the order picked: each with its name, size, kind, metadata, status
 		 * (see statusOf()), message (why it was refused or failed), catch (the catch it's in, or
-		 * would fill, or 0), joinable (whether its group's other files may join that catch: it
-		 * arrived there, or the catch is a draft), title (that catch's title, if known) and
-		 * received (bytes sent).
+		 * would fill, or 0), attachment (its copy in that catch, once there is one), joinable
+		 * (whether its group's other files may join that catch: it arrived there, or the catch is
+		 * a draft), title (that catch's title, if known) and received (bytes sent).
 		 */
 		files: [],
 
 		/**
-		 * The groups, in the order taken: each with its files, time, position and catch (see
-		 * catchOf(), or 0 until one arrives).
+		 * The groups the angler sees, in order: each with its key, its files and its catch (or 0
+		 * until one arrives). See groups.js.
+		 *
+		 * @return {Object[]} The groups.
 		 */
-		groups: [],
+		get groups() {
+			return groups.shown;
+		},
 
 		start,
 		retry,
+		split: ( file ) => groups.split( file ),
+		join: ( group ) => groups.join( group ),
+		move: ( file, step ) => groups.move( file, step ),
+		splitOff: ( file ) => groups.splitOff( file ),
+		remove: ( file ) => groups.remove( file ),
+		settled: () => groups.settled(),
+		tryAgain: () => groups.tryAgain(),
+
+		/**
+		 * Why a group fix isn't on the server yet: the server's answer, or '' if none failed.
+		 *
+		 * @return {string} Why.
+		 */
+		get problem() {
+			return groups.problem;
+		},
+
+		/**
+		 * Whether the server's catches are still being brought in step with the groups.
+		 *
+		 * @return {boolean} Whether they are.
+		 */
+		get syncing() {
+			return groups.busy;
+		},
 	};
 	let gap = DEFAULT_GAP;
 	const byFile = new Map();
+	const groups = createGroups( {
+		server,
+		cancel: ( file ) => file.item && uploader.cancel( file.item ),
+		onChange: () => changed(),
+	} );
 
 	const uploader = createUploader( {
 		server,
-		target: ( item ) => targetOf( byFile.get( item.file ) ),
+		target: ( item ) => groups.targetOf( byFile.get( item.file ) ),
 		readFacts: async ( file ) => byFile.get( file )?.metadata ?? {},
 		...uploaderOptions,
 		onChange: ( item ) => {
@@ -107,20 +145,33 @@ export function createImport( {
 	 * @param {Object} item The uploader's item for it.
 	 */
 	function follow( file, item ) {
+		if ( 'deleted' === file.status ) {
+			if ( item.added ) {
+				file.attachment = item.added.attachment;
+				file.duplicate = item.added.duplicate;
+				groups.arrivedDeleted( file );
+			}
+
+			return;
+		}
 		file.received = item.received;
 		file.message = item.message;
 		if ( 'done' === item.state ) {
 			file.catch = item.added.record;
+			file.attachment = item.added.attachment;
 			file.joinable =
 				! item.added.duplicate || Boolean( item.added.draft );
 			file.title = item.added.title ?? file.title;
 			file.status = item.added.duplicate ? 'in-creel' : 'added';
 			heedTheServer( file, item.added.facts );
+			groups.arrived( file );
 		} else if ( 'skipped' === item.state ) {
 			file.catch = item.existing.record;
+			file.attachment = item.existing.attachment;
 			file.joinable = Boolean( item.existing.draft );
 			file.title = item.existing.title ?? '';
 			file.status = 'in-creel';
+			groups.arrived( file );
 		} else if ( 'refused' === item.state ) {
 			file.status = refusalOf( file, item.code );
 		} else {
@@ -176,69 +227,10 @@ export function createImport( {
 	 * Groups the files that are grouped (those creel takes) again.
 	 */
 	function regroup() {
-		const grouped = upload.files.filter( ( file ) => file.grouped );
-		upload.groups = groupFiles(
-			grouped.map( ( file ) => ( {
-				...file.metadata,
-				name: file.name,
-				file,
-			} ) ),
-			{ gap }
-		).map( ( group ) => {
-			const files = group.files.map( ( each ) => each.file );
-
-			return {
-				files,
-				time: group.time,
-				position: group.position,
-				get catch() {
-					return catchOf( this );
-				},
-			};
-		} );
-	}
-
-	/**
-	 * A group's catch: that of its first file whose catch its other files may join, unless an
-	 * earlier group has that catch already, as when the server's reading moved a file that had
-	 * arrived into a later group. So groups never share a catch.
-	 *
-	 * @param {Object} group The group.
-	 * @return {number} The catch, or 0 for none yet.
-	 */
-	function catchOf( group ) {
-		const taken = new Set();
-		for ( const each of upload.groups ) {
-			const own =
-				each.files.find(
-					( file ) =>
-						file.joinable && file.catch && ! taken.has( file.catch )
-				)?.catch ?? 0;
-			if ( each === group ) {
-				return own;
-			}
-			taken.add( own );
-		}
-
-		return 0;
-	}
-
-	/**
-	 * What a file joins as its turn comes: the catch it would fill, or its group's catch, or else a
-	 * new draft catch.
-	 *
-	 * @param {Object} file The import's file.
-	 * @return {Object} Its target, as the uploader takes it.
-	 */
-	function targetOf( file ) {
-		const record =
-			file.catch ||
-			upload.groups.find( ( group ) => group.files.includes( file ) )
-				?.catch;
-
-		return record
-			? { record, import: true }
-			: { new_catch: true, import: true };
+		groups.regroup(
+			upload.files.filter( ( file ) => file.grouped ),
+			gap
+		);
 	}
 
 	/**
@@ -327,6 +319,7 @@ export function createImport( {
 					return;
 				}
 				file.catch = existing.record;
+				file.attachment = existing.attachment;
 				file.joinable = Boolean( existing.draft );
 				file.title = existing.title ?? '';
 				if ( ! answer.files[ i ].fills_position ) {
@@ -342,7 +335,8 @@ export function createImport( {
 	 * @param {Iterable<File>} picked        The files picked.
 	 * @param {Object}         [options]
 	 * @param {number}         [options.gap] The grouping gap, in minutes.
-	 * @return {Promise<void>} Resolves once no file is on its way.
+	 * @return {Promise<void>} Resolves once no file is on its way, and the server's catches are in
+	 *                         step with the groups.
 	 */
 	async function start( picked, { gap: given = DEFAULT_GAP } = {} ) {
 		gap = given;
@@ -356,6 +350,7 @@ export function createImport( {
 			status: 'reading',
 			message: '',
 			catch: 0,
+			attachment: 0,
 			joinable: false,
 			title: '',
 			received: 0,
@@ -387,7 +382,6 @@ export function createImport( {
 			}
 			file.grouped = true;
 		}
-		regroup();
 		const grouped = upload.files.filter( ( file ) => file.grouped );
 		await checkWithServer( grouped );
 		for ( const file of grouped ) {
@@ -395,9 +389,12 @@ export function createImport( {
 				file.status = 'waiting';
 			}
 		}
+		// Grouped once creel has said which files it has, as those on a draft catch give their
+		// group its catch.
+		regroup();
 		changed();
 
-		const toSend = upload.groups
+		const toSend = groups.shown
 			.flatMap( ( group ) => group.files )
 			.filter( ( file ) => 'waiting' === file.status );
 		for ( const file of toSend ) {
@@ -409,6 +406,7 @@ export function createImport( {
 				toSend[ i ].item = item;
 			} );
 		await uploader.idle();
+		await groups.settled();
 	}
 
 	/**

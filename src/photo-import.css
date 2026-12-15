@@ -183,3 +183,218 @@
 .creel-import-added p {
 	margin: 12px 0;
 }
+
+/* Steps already reached open with a press. */
+.creel-import-step-button {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	min-height: 40px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--wp-admin-theme-color, #2271b1);
+	font: inherit;
+	cursor: pointer;
+}
+
+.creel-import-step-button .creel-import-step-number {
+	border-color: var(--wp-admin-theme-color, #2271b1);
+}
+
+/* The bar at the foot of a step, kept in view. */
+.creel-import-bar {
+	position: sticky;
+	bottom: 0;
+	z-index: 5;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin: 16px 0 0;
+	padding: 8px 0 calc(8px + env(safe-area-inset-bottom));
+	border-top: 1px solid #c3c4c7;
+	background: #f0f0f1;
+}
+
+.creel-import-bar-note {
+	flex: 1;
+	min-width: 12em;
+	color: #50575e;
+}
+
+/* Groups: a timeline per day. */
+.creel-import-day {
+	margin: 0 0 24px;
+}
+
+.creel-import-day h2 {
+	margin: 16px 0 8px;
+	font-size: 1.3em;
+}
+
+.creel-import-hint {
+	color: #50575e;
+}
+
+.creel-import-session {
+	margin: 0 0 12px;
+	padding: 0;
+	border: 0;
+}
+
+.creel-import-session legend {
+	margin: 0 0 6px;
+	padding: 0;
+	font-weight: 600;
+}
+
+.creel-import-segments {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.creel-import-segment input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.creel-import-segment label {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	min-height: 40px;
+	padding: 4px 14px;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	background: #fff;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.creel-import-segment input:checked + label {
+	border-color: var(--wp-admin-theme-color, #2271b1);
+	background: var(--wp-admin-theme-color, #2271b1);
+	color: #fff;
+}
+
+.creel-import-segment input:focus-visible + label {
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: 2px;
+}
+
+.creel-import-catch {
+	border: 1px solid #c3c4c7;
+	border-radius: 6px;
+	background: #fff;
+	overflow: hidden;
+}
+
+.creel-import-catch h3 {
+	margin: 0;
+	padding: 8px 10px;
+	border-bottom: 1px solid #f0f0f1;
+	background: #f6f7f7;
+	font-size: 1em;
+}
+
+.creel-import-count {
+	color: #646970;
+	font-weight: 400;
+}
+
+.creel-import-row {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 6px 4px 6px 10px;
+}
+
+.creel-import-preview {
+	display: inline-flex;
+	flex: none;
+	justify-content: center;
+	align-items: center;
+	width: 56px;
+	height: 56px;
+	border-radius: 4px;
+	background: #dcdcde;
+	color: #50575e;
+	font-size: 20px;
+	overflow: hidden;
+}
+
+.creel-import-preview img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.creel-import-row-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.creel-import-row-text span {
+	color: #50575e;
+}
+
+.creel-import-row.is-failed .creel-import-row-state {
+	color: #b32d2e;
+}
+
+.creel-import-row .components-dropdown-menu .components-button {
+	width: 44px;
+	height: 44px;
+	justify-content: center;
+}
+
+/* The gaps: between two files of a catch, and between two catches. */
+.creel-import-within {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	align-items: center;
+	min-height: 36px;
+	margin-left: 37px;
+	padding-left: 32px;
+	border-left: 2px dotted #c3c4c7;
+}
+
+.creel-import-between {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	align-items: center;
+	padding: 8px 4px;
+}
+
+.creel-import-gap-text {
+	color: #646970;
+	font-size: 12px;
+}
+
+.creel-import-within .components-button.is-link,
+.creel-import-between .components-button.is-link {
+	min-height: 36px;
+}
+
+.creel-import-second {
+	margin: 4px 0 10px;
+	padding: 10px;
+	border: 1px dashed var(--wp-admin-theme-color, #2271b1);
+	border-radius: 4px;
+	background: #f0f6fc;
+}
+
+.creel-import-second .creel-import-session {
+	margin-bottom: 4px;
+}
+
+.creel-import-fill a {
+	font-weight: 600;
+}

@@ -5,6 +5,8 @@
  * - journal: the sample journal that tests/browser/sample-journal.php loaded, as it wrote it.
  * - importSamples: the files it made for photo import on this test's device: their paths, the day
  *   they were taken, and the catches they make (their files, local time and position).
+ * - groupsSamples: the same files, taken on a day of their own for the Groups test, with the
+ *   fishing session creel has on that day.
  * - press(): presses a link or button as the device would: a tap on a touch screen, else a click.
  *
  * Every page's base map is blank, so the tests never load OpenStreetMap's.
@@ -49,20 +51,13 @@ export const test = wordPressTest.extend( {
 	],
 
 	importSamples: async ( { journal }, use, testInfo ) => {
-		const folder = process.env.CREEL_IMPORT_SAMPLES;
-		if ( ! folder ) {
-			throw new Error(
-				'CREEL_IMPORT_SAMPLES is unset: run the browser tests with bin/check-browser.sh.',
-			);
-		}
-		const device = testInfo.project.name;
-		const { days, catches } = journal.import;
+		await use( samplesIn( journal, testInfo.project.name ) );
+	},
+
+	groupsSamples: async ( { journal }, use ) => {
 		await use( {
-			day: days[ device ],
-			catches,
-			paths: catches
-				.flatMap( ( { files } ) => files )
-				.map( ( name ) => path.join( folder, device, name ) ),
+			...samplesIn( journal, 'Groups' ),
+			session: journal.import.session,
 		} );
 	},
 
@@ -70,5 +65,30 @@ export const test = wordPressTest.extend( {
 		await use( ( target ) => ( hasTouch ? target.tap() : target.click() ) );
 	},
 } );
+
+/**
+ * The files the sample journal made for photo import in one of its folders.
+ *
+ * @param {Object} journal The sample journal.
+ * @param {string} folder  The folder: a device's name, or Groups.
+ * @return {Object} Their paths, the day they were taken and the catches they make.
+ */
+function samplesIn( journal, folder ) {
+	const samples = process.env.CREEL_IMPORT_SAMPLES;
+	if ( ! samples ) {
+		throw new Error(
+			'CREEL_IMPORT_SAMPLES is unset: run the browser tests with bin/check-browser.sh.',
+		);
+	}
+	const { days, catches } = journal.import;
+
+	return {
+		day: days[ folder ],
+		catches,
+		paths: catches
+			.flatMap( ( { files } ) => files )
+			.map( ( name ) => path.join( samples, folder, name ) ),
+	};
+}
 
 export { expect };

@@ -976,12 +976,17 @@ final class Catches {
 	 * catch lacks from what creel read from the file (see fill_from()). The file must be an
 	 * attachment whose parent is the catch, or has no parent yet, when the catch becomes it.
 	 *
-	 * @param int $catch_id      The catch's ID.
-	 * @param int $attachment_id The file's attachment ID.
+	 * A file photo import sends takes its place among the others in the order taken instead, as
+	 * a group fix may have sent it to a catch that holds later files, and the catch keeps its
+	 * date, time and position its files' (see retake_from_files()).
+	 *
+	 * @param int  $catch_id      The catch's ID.
+	 * @param int  $attachment_id The file's attachment ID.
+	 * @param bool $as_taken      Whether photo import sends it.
 	 * @return array<string, mixed>|\WP_Error The fields the file filled in, as create() takes them,
 	 *                                        or why it couldn't be added.
 	 */
-	public static function add_file( int $catch_id, int $attachment_id ): array|\WP_Error {
+	public static function add_file( int $catch_id, int $attachment_id, bool $as_taken = false ): array|\WP_Error {
 		$fields = self::get( $catch_id );
 		if ( ! $fields ) {
 			return self::no_such_catch();
@@ -1011,8 +1016,13 @@ final class Catches {
 			);
 		}
 
+		$before = $as_taken ? self::taken_from_files( $fields->media ) : array();
+		$media  = $as_taken ? self::in_order_taken( $fields->media, array( $attachment_id ) ) : array( ...$fields->media, $attachment_id );
 		$filled = self::fill_from( $catch_id, $fields, Media_Pipeline::facts( $attachment_id ) );
-		$saved  = self::update( $catch_id, $filled + array( 'media' => array( ...$fields->media, $attachment_id ) ) );
+		$saved  = self::update( $catch_id, $filled + array( 'media' => $media ) );
+		if ( $as_taken && ! is_wp_error( $saved ) ) {
+			$saved = self::retake_from_files( $catch_id, $before );
+		}
 
 		return is_wp_error( $saved ) ? $saved : $filled;
 	}
@@ -1073,9 +1083,306 @@ final class Catches {
 			$fill['position'] = $facts->position;
 		}
 
-		// A value a catch can't take, such as an offset beyond +14:00, is left out.
+		return self::only_valid( $fill );
+	}
+
+	/**
+	 * Moves files from their catches into another, as photo import's Groups fixes a group. Each
+	 * goes among the catch's files in the order taken (see in_order_taken()), a video's poster with
+	 * it. Every catch involved keeps its date, time and position its files' (see
+	 * retake_from_files()), and one left with no files is deleted: a draft for good, any other to
+	 * the Trash.
+	 *
+	 * @param int[] $attachment_ids The files, each a file of a catch outside the Trash.
+	 * @param int   $catch_id       The catch they join, outside the Trash.
+	 * @return int[]|\WP_Error The catches deleted, or why the files couldn't be moved.
+	 */
+	public static function move_files( array $attachment_ids, int $catch_id ): array|\WP_Error {
+		$refused = self::refuse_unless_movable( $attachment_ids, $catch_id );
+		if ( $refused ) {
+			return $refused;
+		}
+
+		$moving  = array_values( array_unique( $attachment_ids ) );
+		$catches = array_values( array_unique( array( $catch_id, ...array_map( array( self::class, 'catch_of_file' ), $moving ) ) ) );
+		$before  = self::taken_from_files_of( $catches );
+		$joining = array_diff( $moving, self::stored_media( $catch_id ) );
+		foreach ( $joining as $attachment_id ) {
+			wp_update_post(
+				array(
+					'ID'          => $attachment_id,
+					'post_parent' => $catch_id,
+				)
+			);
+		}
+		self::save_media( $catch_id, self::in_order_taken( array_diff( self::stored_media( $catch_id ), $joining ), $joining ) );
+
+		return self::after_files_changed( $before, $catch_id );
+	}
+
+	/**
+	 * Deletes files for good from their catches, as deleting one on photo import's Groups does.
+	 * Their catches keep their date, time and position their files' (see retake_from_files()), and
+	 * one left with no files is deleted: a draft for good, any other to the Trash.
+	 *
+	 * @param int[] $attachment_ids The files, each a file of a catch outside the Trash.
+	 * @return int[]|\WP_Error The catches deleted, or why the files couldn't be.
+	 */
+	public static function remove_files( array $attachment_ids ): array|\WP_Error {
+		$refused = self::refuse_unless_movable( $attachment_ids, 0 );
+		if ( $refused ) {
+			return $refused;
+		}
+
+		$before = self::taken_from_files_of( array_values( array_unique( array_map( array( self::class, 'catch_of_file' ), $attachment_ids ) ) ) );
+		foreach ( array_unique( $attachment_ids ) as $attachment_id ) {
+			wp_delete_attachment( $attachment_id, true );
+		}
+
+		return self::after_files_changed( $before );
+	}
+
+	/**
+	 * Settles catches whose files changed: one left with no files is deleted, a draft for good and
+	 * any other to the Trash; the rest keep their media order, cover, date, time and position
+	 * (see retake_from_files()).
+	 *
+	 * @param array<int, array<string, mixed>> $before What each catch's files gave it before they
+	 *                                                 changed (see taken_from_files()), by its ID.
+	 * @param int                              $kept   A catch kept even with no files, or 0.
+	 * @return int[]|\WP_Error The catches deleted, or why one couldn't be saved.
+	 */
+	private static function after_files_changed( array $before, int $kept = 0 ): array|\WP_Error {
+		$deleted = array();
+		foreach ( $before as $catch_id => $taken_before ) {
+			$media = self::stored_media( $catch_id );
+			if ( ! $media && $catch_id !== $kept ) {
+				self::delete_emptied( $catch_id );
+				$deleted[] = $catch_id;
+				continue;
+			}
+			self::save_media( $catch_id, $media );
+			$retaken = self::retake_from_files( $catch_id, $taken_before );
+			if ( is_wp_error( $retaken ) ) {
+				return $retaken;
+			}
+		}
+
+		return $deleted;
+	}
+
+	/**
+	 * Moves files from their catches into a new draft catch (see move_files()), as splitting a
+	 * group does.
+	 *
+	 * @param int[] $attachment_ids The files, each a file of a catch outside the Trash.
+	 * @return array{catch: int, deleted: int[]}|\WP_Error The new catch and the catches deleted, or
+	 *                                                     why the files couldn't be split off.
+	 */
+	public static function split_off( array $attachment_ids ): array|\WP_Error {
+		$refused = self::refuse_unless_movable( $attachment_ids, 0 );
+		if ( $refused ) {
+			return $refused;
+		}
+
+		$catch_id = self::create( array() );
+		if ( is_wp_error( $catch_id ) ) {
+			return $catch_id;
+		}
+		$deleted = self::move_files( $attachment_ids, $catch_id );
+
+		return is_wp_error( $deleted ) ? $deleted : array(
+			'catch'   => $catch_id,
+			'deleted' => $deleted,
+		);
+	}
+
+	/**
+	 * Merges a catch into another, as joining two groups does: its files move into the other (see
+	 * move_files()), and it's deleted, a draft for good and any other to the Trash.
+	 *
+	 * @param int $catch_id The catch that stays, outside the Trash.
+	 * @param int $other_id The catch merged into it, outside the Trash.
+	 * @return int[]|\WP_Error The catches deleted, or why they couldn't be merged.
+	 */
+	public static function merge( int $catch_id, int $other_id ): array|\WP_Error {
+		$refused = self::refuse_unless_movable( array(), $catch_id ) ?? self::refuse_unless_movable( array(), $other_id );
+		if ( $refused ) {
+			return $refused;
+		}
+		if ( $catch_id === $other_id ) {
+			return new \WP_Error( 'creel_merge_itself', __( 'A catch can\'t be merged into itself.', 'creel' ), array( 'status' => 400 ) );
+		}
+
+		$media   = self::stored_media( $other_id );
+		$deleted = $media ? self::move_files( $media, $catch_id ) : array();
+		if ( is_wp_error( $deleted ) || in_array( $other_id, $deleted, true ) ) {
+			return $deleted;
+		}
+		self::delete_emptied( $other_id );
+
+		return array( ...$deleted, $other_id );
+	}
+
+	/**
+	 * Why files can't be moved into a catch: one isn't a file of a catch outside the Trash, or
+	 * the catch isn't one.
+	 *
+	 * @param int[] $attachment_ids The files.
+	 * @param int   $catch_id       The catch, or 0 for a new one.
+	 * @return \WP_Error|null Why, or null if they can be.
+	 */
+	private static function refuse_unless_movable( array $attachment_ids, int $catch_id ): ?\WP_Error {
+		if ( $catch_id && ( self::POST_TYPE !== get_post_type( $catch_id ) || 'trash' === get_post_status( $catch_id ) ) ) {
+			return self::no_such_catch();
+		}
+		foreach ( $attachment_ids as $attachment_id ) {
+			$file_catch = is_int( $attachment_id ) ? self::catch_of_file( $attachment_id ) : 0;
+			if ( ! $file_catch || 'trash' === get_post_status( $file_catch ) ) {
+				return new \WP_Error( 'creel_not_catch_files', __( 'Only the files of catches outside the Trash can be moved.', 'creel' ), array( 'status' => 400 ) );
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Deletes a catch that group fixes left with no files: a draft for good, as no one has seen it,
+	 * and any other to the Trash.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 */
+	private static function delete_emptied( int $catch_id ): void {
+		if ( in_array( get_post_status( $catch_id ), array( 'draft', 'auto-draft' ), true ) ) {
+			wp_delete_post( $catch_id, true );
+		} else {
+			wp_trash_post( $catch_id );
+		}
+	}
+
+	/**
+	 * A catch's files with others added among them in the order taken: each goes before the first
+	 * of them taken after it, or last when none was or it has no capture moment.
+	 *
+	 * @param int[] $media The catch's files, in order.
+	 * @param int[] $added The files added, in order.
+	 * @return int[] The files, in order.
+	 */
+	private static function in_order_taken( array $media, array $added ): array {
+		$order = array_values( $media );
+		foreach ( $added as $attachment_id ) {
+			$moment = Media_Pipeline::facts( $attachment_id )->capture_moment ?? '';
+			$at     = count( $order );
+			foreach ( $order as $i => $other_id ) {
+				$other = Media_Pipeline::facts( $other_id )->capture_moment ?? '';
+				if ( '' !== $moment && '' !== $other && $other > $moment ) {
+					$at = $i;
+					break;
+				}
+			}
+			array_splice( $order, $at, 0, array( $attachment_id ) );
+		}
+
+		return $order;
+	}
+
+	/**
+	 * Keeps a catch's date, time, offset and position its files' as files join or leave it: what
+	 * its files gave it before becomes what they give it now. A date, time or position typed or
+	 * pinned by hand stays, and a published catch keeps its date when no file gives one.
+	 *
+	 * @param int                  $catch_id The catch's ID.
+	 * @param array<string, mixed> $before   What its files gave it before they changed (see
+	 *                                       taken_from_files()).
+	 * @return true|\WP_Error True once it's saved, or why it couldn't be.
+	 */
+	private static function retake_from_files( int $catch_id, array $before ): true|\WP_Error {
+		$fields = self::get( $catch_id );
+		$after  = self::taken_from_files( $fields->media );
+		$when   = array(
+			'local_date' => $fields->local_date,
+			'local_time' => $fields->local_time,
+			'utc_offset' => $fields->utc_offset_given ? $fields->utc_offset : '',
+		);
+
+		$changes = array();
+		$from    = array_intersect_key( $before, $when );
+		$to      = array_intersect_key( $after, $when );
+		if ( $when === $from && $to !== $when && ( '' !== $to['local_date'] || 'publish' !== get_post_status( $catch_id ) ) ) {
+			$changes = $to;
+		}
+		$position = self::position( $catch_id );
+		if ( self::same_position( $position, $before['position'] ) && ! self::same_position( $position, $after['position'] ) ) {
+			$changes['position'] = $after['position'];
+		}
+		$changes = self::only_valid( $changes );
+
+		return $changes ? self::update( $catch_id, $changes ) : true;
+	}
+
+	/**
+	 * What each of some catches takes from its files now (see taken_from_files()).
+	 *
+	 * @param int[] $catch_ids The catches' IDs.
+	 * @return array<int, array<string, mixed>> What each takes, by its ID.
+	 */
+	private static function taken_from_files_of( array $catch_ids ): array {
+		return array_combine( $catch_ids, array_map( static fn( int $catch_id ): array => self::taken_from_files( self::stored_media( $catch_id ) ), $catch_ids ) );
+	}
+
+	/**
+	 * What a catch takes from its files: the date, time and offset of the earliest one with a
+	 * capture moment, and the position of the first one with a position, in the order taken.
+	 *
+	 * @param int[] $media The files.
+	 * @return array{local_date: string, local_time: string, utc_offset: string, position: Position|null}
+	 */
+	private static function taken_from_files( array $media ): array {
+		$facts = array_values( array_filter( array_map( array( Media_Pipeline::class, 'facts' ), $media ) ) );
+		usort(
+			$facts,
+			static function ( File_Facts $a, File_Facts $b ): int {
+				$untimed = ( '' === $a->capture_moment ) <=> ( '' === $b->capture_moment );
+
+				return 0 !== $untimed ? $untimed : strcmp( $a->capture_moment, $b->capture_moment );
+			}
+		);
+		$taken  = current( array_filter( $facts, static fn( File_Facts $each ): bool => '' !== $each->capture_moment ) );
+		$placed = current( array_filter( $facts, static fn( File_Facts $each ): bool => null !== $each->position ) );
+
+		return array(
+			'local_date' => $taken ? substr( $taken->capture_moment, 0, 10 ) : '',
+			'local_time' => $taken ? substr( $taken->capture_moment, 11, 5 ) : '',
+			'utc_offset' => $taken ? $taken->utc_offset : '',
+			'position'   => $placed ? $placed->position : null,
+		);
+	}
+
+	/**
+	 * Whether two positions are the same as a catch stores them.
+	 *
+	 * @param Position|null $a One position, or null for none.
+	 * @param Position|null $b The other, or null for none.
+	 */
+	private static function same_position( ?Position $a, ?Position $b ): bool {
+		if ( ! $a || ! $b ) {
+			return $a === $b;
+		}
+
+		return Position::degrees( $a->latitude ) === Position::degrees( $b->latitude )
+			&& Position::degrees( $a->longitude ) === Position::degrees( $b->longitude );
+	}
+
+	/**
+	 * The fields a catch can take, leaving out a value it can't, such as a file's offset beyond
+	 * +14:00.
+	 *
+	 * @param array<string, mixed> $fields The fields, as create() takes them.
+	 * @return array<string, mixed> Those it can take.
+	 */
+	private static function only_valid( array $fields ): array {
 		return array_filter(
-			$fill,
+			$fields,
 			static fn( mixed $value, string $field ): bool => true === self::validate( array( $field => $value ) ),
 			ARRAY_FILTER_USE_BOTH
 		);

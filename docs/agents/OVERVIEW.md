@@ -8,7 +8,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 
 ## Where the truth lives
 - **What to build:** the first-release spec, issue #36, which supersedes [`project-plan.md`](../../project-plan.md), split into self-contained build tickets (#37 to #77).
-- **Words:** [`GLOSSARY.md`](../../GLOSSARY.md). Use its terms, and not the words it says to avoid.
+- **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not the words it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour:** the code and its tests.
 - **History:** git, the closed issues and [`CHANGELOG.md`](CHANGELOG.md).
@@ -41,7 +41,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
   - A new REST route needs no entry: every GET route is crawled.
 - **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
-- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests in `tests/unit/`, Vitest beside a JavaScript module); and browser tests (Playwright on the install script's site, `tests/browser/`, where a UI ticket adds its tests and what they need of a journal).
+- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests in `tests/unit/`, Vitest beside a JavaScript module); and browser tests (Playwright, `tests/browser/`, where a UI ticket adds its tests and sample data).
 
 ## Structure
 ```text
@@ -49,7 +49,7 @@ creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, activati
 includes/              PHP classes in the Creel namespace, one per file (autoload.php: Creel\Foo_Bar is class-foo-bar.php)
   class-plugin.php       Plugin::boot(): every add_action/add_filter; release(), the Version in creel.php's header
   class-lifecycle.php, class-starting-content.php   activation: refuses network activation, grants Permissions, seeds Settings,
-                         registers types, Upgrades::check(), then Starting_Content::make() (the gear types and the Gear page, made once)
+                         registers types, Upgrades::check(), then Starting_Content::make() (gear types, Gear page)
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
   class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type; is_answering_rest()
   class-settings.php     Settings › creel (one creel_settings option): units, privacy, the paid link label and disclosure, videos, the data version
@@ -85,7 +85,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
                          (pure, ADR 0003)
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
-  class-media-pipeline.php  every image and video upload on the site: refused or stripped before it's moved, its facts kept as
+  class-media-pipeline.php  every upload: refused or stripped before it's moved, its facts kept as
                          attachment meta; HEIC converted to JPEG, videos rewrapped (Videos); the HEIC and Videos Site Health tests
   class-heic-converter.php  HEIC to JPEG through Imagick, with the EXIF block it held
   class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters (a poster is the video's child); ffmpeg on PATH or CREEL_FFMPEG
@@ -95,6 +95,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-image-file.php, class-video-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads
   class-photo-import-screen.php  Catches › Import photos, the page photo-import.js fills
+  class-import-routes.php  creel/v1/import/: merge, split, move, delete and a day's sessions
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
   class-upgrades.php     the data version, steps(), background batches (WP-Cron), failure and try_again(), status()
@@ -119,7 +120,8 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          catch-photos/cover.js picks the cover tile; catch-photos/web-versions.js reads Heartbeat's word on web versions
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
-  photo-import.js        photo import (React); photo-import/: metadata (+ mp4-header), grouping, importer, summary, app
+  photo-import.js        photo import (React); photo-import/: metadata (+ mp4-header), grouping, importer, summary, app,
+                         groups (fixes; catches follow), sessions, timeline, routes, groups-screen
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up JPEG, PNG, GIF and WebP with fake EXIF and GPS at sea; iphone_heic(): a real iPhone HEIC
@@ -133,12 +135,12 @@ tests/
     Leak_Check_Test.php    the leak check
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php (run at the last release's tag), check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, importSamples, press()), layout.js
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), fixtures.js (test(), journal, importSamples, groupsSamples, press()), layout.js
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
 .github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip and its required
-                       files, Plugin Check, the upgrade from the last release (skipped while there's none), the install check, browser tests
+                       files, Plugin Check, the upgrade from the last release, the install check, browser tests
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/ (its BUNDLED list)
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, vitest.config.mjs, playwright.config.mjs,
                        eslint.config.mjs, .nvmrc   tools, scripts and settings
@@ -187,11 +189,12 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Two `gh` accounts are logged in.** Run `gh auth status`, then `gh auth switch --user bennyp3333` if needed. A "not found" error usually means the wrong account.
 - **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`). A new or renamed built entry or block file goes there. A newly bundled package also goes in `webpack.config.js`'s `BUNDLED` list, because minifying drops its licence notice.
 - **Plugin Check:** its page checks are off in CI (its demo catch can't be published) and not yet run by hand (wp-env, a published catch, `wp plugin check`); it fails when WordPress ships a new major version (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit` (CPU time; none on Windows).
-- **PHPCompatibility 9.3.5** checks up to about PHP 7.4 (CI's PHP 8.2 runs catch the rest). It reads a multi-condition `match` arm then a ternary as a chained ternary: use a helper. Move to PHPCompatibilityWP 3 with PHPCompatibility 10.
+- **PHPCompatibility 9.3.5** checks up to about PHP 7.4. It reads a multi-condition `match` arm then a ternary as a chained ternary: use a helper. Move to PHPCompatibilityWP 3 with PHPCompatibility 10.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** to Windows programs: avoid them, or set `MSYS_NO_PATHCONV=1`. `bin/install-wp-tests.sh` writes Windows paths with `cygpath -w`.
 - **The Local site sees `vendor/`, `node_modules/` and `tests/` through its junction.** It's no check of what the zip ships.
 - **Local's PHP writes JSON floats with 17 digits** (`12.345678899999999`): tests match a shorter prefix.
+- **Git writes CRLF on the PC** (`core.autocrlf`), which PHPCS and Prettier refuse: strip it (`sed -i 's/\r$//'`) from what you touch.
 - **Imagick isn't installed on the PC,** so HEIC cases skip there, as video cases do without ffmpeg (with libx264). CI's Debian runs set `CREEL_TESTS_NEED_HEIC` and `CREEL_TESTS_NEED_FFMPEG`, so they fail instead.
 - **Debian 12's ImageMagick 6 reads no HEIC colour profile or XMP** (EXIF only), so a converted iPhone photo loses Display P3.
 - **PHP-FPM often runs with an empty PATH,** so `Ffmpeg::path()` then searches `/usr/local/bin`, `/usr/bin` and `/bin`.
@@ -200,7 +203,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **CI's integration jobs have no `build/`,** so wp-admin there shows creel's missing-build notice. A notice test looks for its own notice's ID, never for no notices.
 - **WordPress newer than the PC's 7.0 escapes differently:** Settings section headings get an `id`, a notice link's `&` is `&#38;`. Match with patterns that allow attributes; decode entities first.
 - **WordPress's test case** unregisters meta keys after each test (nothing may depend on them), gives each test a `$wp` without creel's query vars (`set_up()` adds them), drops sitemaps (`request_sitemap()` loads them) and keeps options across classes (`activate_fresh_journal()`).
-- **Requests in tests:** page tests need `wp_using_themes` (`request_page()`), feed tests load the feed template (`request_feed()`), catch-list tests set and restore `REQUEST_URI` and `PHP_SELF` (`catch_list()`), and admin screen tests remove `admin_init`'s header actions and set `pagenow`.
+- **Requests in tests** need what WordPress sets for real ones: use `request_page()`, `request_feed()` and `catch_list()`. Admin screen tests remove `admin_init`'s header actions and set `pagenow`.
 - **`go_to()` lets private query vars through** (`?post_type=creel_gear&p=ID`), where a visitor's request drops them. `Gear::refuse_front_end_addresses()` exists for that.
 - **`wp_send_json()` ends PHP outside admin-ajax.** An admin-ajax test filters `wp_doing_ajax` and `wp_die_ajax_handler`.
 - **`register_setting()`'s default hides a missing option in wp-admin.** `Settings::seed()` passes `false` to tell a fresh install apart.
@@ -210,7 +213,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **The Site Editor's Reset** loads the layout with `?source=plugin` and saves it over the customised copy.
 - **A trashed post's attachments keep the post's old status,** so `Catches::status_of_file()` trashes a catch's photos with it.
 - **A video is hidden until its web version is ready; a catch's video has no page of its own** (`status_of_file()`). Tests run the job by `run_background_jobs()`. nginx must deny `uploads/creel-originals/`.
-- **A video's poster is the video's attachment, not the catch's.** Whatever finds a record's files by `post_parent` (file status, the media route lockdown) looks a level up for posters.
+- **A video's poster is the video's attachment, not the catch's.** Whatever finds a record's files by `post_parent` looks a level up for posters.
 - **The catch made on Add New is an `auto-draft`,** which isn't derived and is deleted after a week. `add_file()` makes it a draft.
 - **`Catches::update()` doesn't change a trashed catch,** but returns true anyway. Merging uses `move_to_location()`.
 - **WordPress applies `tax_input` before `save_post`.** `Species::refuse_names_in_use()` on `pre_insert_term` guards Quick Edit's species box.
@@ -220,7 +223,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **The Terms Query block skips the `get_terms` filter,** so `Public_Locations` filters `terms_clauses`. It leaves `get => 'all'` lookups and `object_ids` reads alone.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
-- **A datalist offers only options that match the field's text,** so empty the field to see them all.
+- **A datalist offers only options matching the field's text.**
 - **A password-protected or Private catch isn't kept private yet** (#78). Sessions share the gap except for the story.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
 - **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and answers 502 right after a heavy query (retried); ITIS's `hierarchy` has no index on TSN.
