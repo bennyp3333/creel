@@ -2,9 +2,8 @@
 /**
  * Renders the Catch list block: catches as Photo cards or List rows, each linking to its page.
  *
- * Its source says which catches: featured ones, a fishing session's, a species', a location's,
- * chosen ones, in the order picked, or all. A session, species or location left unset is the one
- * whose page the block is on, as in creel's layouts. It also sets how many and in which order: one
+ * Its source says which catches (see Catch_Source): featured ones, a fishing session's, a
+ * species', a location's, chosen ones, in the order picked, or all. It also sets how many and in which order: one
  * catch in Photo cards is one large card, as the block menu's Catch shows it.
  *
  * Every catch with its filters shown is the Catches page (see Catches_Page and Catch_Filters_Html): visitors filter and
@@ -25,27 +24,11 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$creel_source = (string) ( $attributes['source'] ?? 'featured' );
+$creel_from   = Creel\Catch_Source::of( $attributes, $block, 'featured' );
+$creel_source = $creel_from->source;
+$creel_named  = $creel_from->named;
 $creel_count  = max( 0, (int) ( $attributes['count'] ?? 0 ) );
 $creel_newest = 'oldest' !== ( $attributes['order'] ?? 'newest' );
-
-// The session, species or location whose catches are shown: the one the block names, or else the
-// one whose page it's on. The post the block is drawn for is a session only on a session's page.
-$creel_named = (int) match ( $creel_source ) {
-	'session'  => $attributes['sessionId'] ?? 0,
-	'species'  => $attributes['speciesId'] ?? 0,
-	'location' => $attributes['locationId'] ?? 0,
-	default    => 0,
-};
-$creel_record_id = $creel_named;
-if ( ! $creel_record_id ) {
-	$creel_record_id = match ( $creel_source ) {
-		'session'  => (int) ( $block->context['postId'] ?? 0 ),
-		'species'  => is_tax( Creel\Species::TAXONOMY ) ? get_queried_object_id() : 0,
-		'location' => is_tax( Creel\Locations::TAXONOMY ) ? get_queried_object_id() : 0,
-		default    => 0,
-	};
-}
 
 $creel_filtered = 'all' === $creel_source && ! empty( $attributes['showFilters'] );
 $creel_found    = $creel_filtered ? Creel\Public_View::filtered_catches( Creel\Catches_Page::filters_of_request(), $creel_count ) : null;
@@ -60,26 +43,7 @@ if ( $creel_found && $creel_found->years ) {
 	return;
 }
 
-$creel_catches = match ( $creel_source ) {
-	'featured' => Creel\Public_View::featured_catches( $creel_newest, $creel_count ),
-	'session'  => Creel\Public_View::catches_of_session( $creel_record_id, $creel_newest, $creel_count ),
-	'species'  => Creel\Public_View::catches_of_species( $creel_record_id, $creel_newest, $creel_count ),
-	'location' => Creel\Public_View::catches_at_location( $creel_record_id, $creel_newest, $creel_count ),
-	'all'      => Creel\Public_View::all_catches( $creel_newest, $creel_count ),
-	'chosen'   => array_slice(
-		array_values(
-			array_filter(
-				array_map(
-					static fn( mixed $catch_id ): ?Creel\Public_Catch => Creel\Public_View::listed_catch( (int) $catch_id ) ?? Creel\Public_View::unpublished_catch( (int) $catch_id ),
-					(array) ( $attributes['catchIds'] ?? array() )
-				)
-			)
-		),
-		0,
-		$creel_count > 0 ? $creel_count : null
-	),
-	default    => array(),
-};
+$creel_catches = $creel_from->catches( $creel_newest, $creel_count );
 
 if ( ! $creel_catches ) {
 	if ( Creel\Blocks::is_editor_preview() ) {

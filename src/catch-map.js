@@ -1,15 +1,21 @@
 /**
- * The map on a catch's own page (the Map block): its exact pin, or the cell it falls in, from the
- * data the page holds. The page never holds more than the catch's privacy level allows.
+ * The Map block's maps, from the data the page holds: on a catch's own page its exact pin or the
+ * cell it falls in, and elsewhere overview maps of cells (./map/overview.js). The page never holds
+ * more than the catches' privacy levels allow.
  *
  * License: GPL-2.0-or-later
  */
 import { createMap, pinIcon, PIN_ZOOM, L } from './map/base-map';
+import { drawOverview } from './map/overview';
 
 for ( const element of document.querySelectorAll(
 	'.creel-map[data-creel-map]'
 ) ) {
 	const data = JSON.parse( element.dataset.creelMap );
+	if ( data.cells ) {
+		drawOverview( element, data );
+		continue;
+	}
 	const map = createMap( element );
 
 	if ( data.pin ) {

@@ -264,6 +264,17 @@ final class Privacy_Rules_Test extends TestCase {
 		$this->assertNull( Cell::from_id( '1km-99999999-2' ), 'A cell off the grid' );
 	}
 
+	public function test_a_cell_spans_a_fixed_share_of_the_maps_world(): void {
+		// 5,668 cells of about 5 km go across the world, 28,340 of 1 km and 113,360 of 250 m.
+		$this->assertEqualsWithDelta( 1 / 5668, Cell::world_share( '5km' ), 1e-15 );
+		$this->assertEqualsWithDelta( 1 / 28340, Cell::world_share( '1km' ), 1e-15 );
+		$this->assertEqualsWithDelta( 1 / 113360, Cell::world_share( '250m' ), 1e-15 );
+
+		// So a cell's column times its share is how far east of 180° west its west edge is.
+		$cell = Privacy_Rules::cell( new Position( 12.3456, -45.6789 ), '1km' );
+		$this->assertEqualsWithDelta( $cell->bounds()['west'], $cell->x * Cell::world_share( $cell->size ) * 360 - 180, 1e-9 );
+	}
+
 	/**
 	 * Asserts that some bounds lie within others, edges included.
 	 *

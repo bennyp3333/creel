@@ -13,184 +13,23 @@
  */
 import { __ } from '@wordpress/i18n';
 import {
-	Button,
 	Disabled,
-	Flex,
-	FlexBlock,
-	FlexItem,
 	PanelBody,
 	RangeControl,
 	SelectControl,
 	ToggleControl,
 } from '@wordpress/components';
-import RecordPicker, { useRecords } from './catch-list/record-picker';
+import { isOneCatch } from './catch-list/picks';
 import {
-	isOneCatch,
-	move,
-	pick,
-	recordLabel,
-	unpick,
-} from './catch-list/picks';
+	ChosenCatches,
+	EVERY_CATCH,
+	RecordSourcePicker,
+	SOURCE_OPTIONS,
+} from './catch-list/sources';
 
 const { registerBlockType } = window.wp.blocks;
 const { InspectorControls, useBlockProps } = window.wp.blockEditor;
 const ServerSideRender = window.wp.serverSideRender;
-
-/**
- * The catches route, for creel's editors.
- */
-const CATCHES = '/wp/v2/catches';
-
-/**
- * The sources set to one record, by source: its route, the setting that holds it, and its
- * search box's words.
- */
-const RECORD_SOURCES = {
-	session: {
-		route: '/wp/v2/sessions',
-		posts: true,
-		attribute: 'sessionId',
-		label: __( 'Fishing session', 'creel' ),
-		help: __(
-			'Leave it empty on a fishing session’s page to show that session’s catches.',
-			'creel'
-		),
-	},
-	species: {
-		route: '/wp/v2/species',
-		posts: false,
-		attribute: 'speciesId',
-		label: __( 'Species', 'creel' ),
-		help: __(
-			'Leave it empty on a species’ page to show that species’ catches.',
-			'creel'
-		),
-	},
-	location: {
-		route: '/wp/v2/locations',
-		posts: false,
-		attribute: 'locationId',
-		label: __( 'Location', 'creel' ),
-		help: __(
-			'Leave it empty on a location’s page to show its catches. Catches that hide where they were made aren’t listed.',
-			'creel'
-		),
-	},
-};
-
-/**
- * The catches chosen, in order, each with buttons to move it and take it out.
- *
- * @param {Object}                       props          Its settings.
- * @param {number[]}                     props.catchIds The catches chosen, in order.
- * @param {boolean}                      props.one      Whether it's the Catch block, which shows one.
- * @param {(catchIds: number[]) => void} props.onChange Called with the catches in their new order.
- * @return {Element} The list and the search box that adds to it.
- */
-function ChosenCatches( { catchIds, one, onChange } ) {
-	const picked = useRecords( CATCHES, true, catchIds );
-
-	return (
-		<>
-			<RecordPicker
-				route={ CATCHES }
-				posts
-				label={
-					one ? __( 'Catch', 'creel' ) : __( 'Add a catch', 'creel' )
-				}
-				help={ __(
-					'Search your catches. A draft can be chosen: visitors see it once it’s published.',
-					'creel'
-				) }
-				value={ null }
-				onChange={ ( catchId ) =>
-					catchId && onChange( pick( catchIds, catchId, one ) )
-				}
-			/>
-			{ catchIds.length > 0 && (
-				<ol className="creel-catch-list-chosen">
-					{ catchIds.map( ( catchId, index ) => {
-						const record = picked.find(
-							( { id } ) => id === catchId
-						);
-						const label = record
-							? recordLabel( record )
-							: __( 'A deleted catch', 'creel' );
-
-						return (
-							<li key={ catchId }>
-								<Flex align="center">
-									<FlexBlock>{ label }</FlexBlock>
-									{ ! one && (
-										<>
-											<FlexItem>
-												<Button
-													size="small"
-													icon="arrow-up-alt2"
-													label={ __(
-														'Move up',
-														'creel'
-													) }
-													disabled={ 0 === index }
-													accessibleWhenDisabled
-													onClick={ () =>
-														onChange(
-															move(
-																catchIds,
-																index,
-																-1
-															)
-														)
-													}
-												/>
-											</FlexItem>
-											<FlexItem>
-												<Button
-													size="small"
-													icon="arrow-down-alt2"
-													label={ __(
-														'Move down',
-														'creel'
-													) }
-													disabled={
-														index ===
-														catchIds.length - 1
-													}
-													accessibleWhenDisabled
-													onClick={ () =>
-														onChange(
-															move(
-																catchIds,
-																index,
-																1
-															)
-														)
-													}
-												/>
-											</FlexItem>
-										</>
-									) }
-									<FlexItem>
-										<Button
-											size="small"
-											icon="no-alt"
-											label={ __( 'Remove', 'creel' ) }
-											onClick={ () =>
-												onChange(
-													unpick( catchIds, catchId )
-												)
-											}
-										/>
-									</FlexItem>
-								</Flex>
-							</li>
-						);
-					} ) }
-				</ol>
-			) }
-		</>
-	);
-}
 
 /**
  * The block's settings in the sidebar.
@@ -204,7 +43,6 @@ function Settings( { attributes, setAttributes } ) {
 	const { source, catchIds, count, order, display, cardShape, showFilters } =
 		attributes;
 	const one = isOneCatch( attributes );
-	const recordSource = RECORD_SOURCES[ source ];
 	const filtered = 'all' === source && showFilters;
 
 	return (
@@ -215,48 +53,16 @@ function Settings( { attributes, setAttributes } ) {
 					__nextHasNoMarginBottom
 					label={ __( 'Show', 'creel' ) }
 					value={ source }
-					options={ [
-						{
-							value: 'featured',
-							label: __( 'Featured catches', 'creel' ),
-						},
-						{
-							value: 'session',
-							label: __( 'A fishing session’s catches', 'creel' ),
-						},
-						{
-							value: 'species',
-							label: __( 'A species’ catches', 'creel' ),
-						},
-						{
-							value: 'location',
-							label: __( 'A location’s catches', 'creel' ),
-						},
-						{
-							value: 'chosen',
-							label: __( 'Catches you choose', 'creel' ),
-						},
-						{
-							value: 'all',
-							label: __( 'Every catch', 'creel' ),
-						},
-					] }
+					options={ [ ...SOURCE_OPTIONS, EVERY_CATCH ] }
 					onChange={ ( picked ) =>
 						setAttributes( { source: picked } )
 					}
 				/>
-				{ recordSource && (
-					<RecordPicker
-						route={ recordSource.route }
-						posts={ recordSource.posts }
-						label={ recordSource.label }
-						help={ recordSource.help }
-						value={ attributes[ recordSource.attribute ] || null }
-						onChange={ ( id ) =>
-							setAttributes( { [ recordSource.attribute ]: id } )
-						}
-					/>
-				) }
+				<RecordSourcePicker
+					source={ source }
+					attributes={ attributes }
+					setAttributes={ setAttributes }
+				/>
 				{ 'all' === source && (
 					<ToggleControl
 						__nextHasNoMarginBottom

@@ -1,0 +1,84 @@
+/**
+ * The Map block on the site and in the editors: its size, an overview
+ * map's legend over it, and the editors' still picture. The live map's
+ * own look is in src/map/map.css.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.creel-map-frame {
+	position: relative;
+}
+
+.creel-map.is-full-screen,
+.creel-map-picture.is-full-screen {
+	height: 100vh;
+	height: 100svh;
+}
+
+/* Bottom left, above the credit line and Leaflet's panes (z-index 400-1000). */
+.creel-map-frame .creel-map-legend {
+	position: absolute;
+	left: 10px;
+	bottom: 24px;
+	z-index: 1000;
+	max-width: min(22em, calc(100% - 20px));
+	margin: 0;
+	padding: 5px 10px;
+	border-radius: 6px;
+	background: rgba(255, 255, 255, 0.92);
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+	color: #1e1e1e;
+	font-size: 12px;
+	line-height: 1.35;
+}
+
+.creel-map-legend-scale {
+	white-space: nowrap;
+}
+
+.creel-map-legend-ramp {
+	display: inline-block;
+	width: 4em;
+	height: 0.6em;
+	border-radius: 3px;
+	vertical-align: middle;
+	background: linear-gradient(90deg, #3b4cc0, #22b8cf 35%, #7bd34f 55%, #ffd23f 75%, #e4261b);
+}
+
+.creel-map-picture {
+	position: relative;
+	overflow: hidden;
+	background: #e8e6e1;
+}
+
+.creel-map-picture img,
+.creel-map-picture svg {
+	position: absolute;
+	max-width: none;
+}
+
+.creel-map-picture img {
+	width: 256px;
+	height: 256px;
+}
+
+.creel-map-picture-shading {
+	opacity: 0.85;
+}
+
+.creel-map-picture-credit {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	padding: 0 5px;
+	background: rgba(255, 255, 255, 0.8);
+	color: #333;
+	font-size: 11px;
+	line-height: 1.6;
+}
+
+.creel-map-note {
+	font-size: 0.875em;
+	margin-top: 0.5em;
+}

@@ -39,11 +39,12 @@ const BASE_MAP = {
  * Makes a map in an element, on the base map. It never catches the page's scrolling: the mouse
  * wheel zooms it only with Ctrl held, and fingers move it only two at a time.
  *
- * @param {HTMLElement} element The element the map fills.
+ * @param {HTMLElement} element   The element the map fills.
+ * @param {Object}      [options] Leaflet's map options, such as maxZoom.
  * @return {L.Map} The map. It still needs a view.
  */
-export function createMap( element ) {
-	const map = L.map( element );
+export function createMap( element, options = {} ) {
+	const map = L.map( element, options );
 	L.tileLayer( BASE_MAP.url, {
 		attribution: BASE_MAP.attribution,
 		maxZoom: BASE_MAP.maxZoom,

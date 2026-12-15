@@ -4,25 +4,54 @@
 	"name": "creel/map",
 	"title": "Map",
 	"category": "widgets",
-	"description": "A map of where catches were made, as far as their privacy levels allow. Set to the catch on the page, it shows that catch's exact pin or the cell it falls in.",
-	"keywords": [ "fishing", "catch", "map", "position" ],
+	"description": "Where catches were made, as soft shading of the cells they fall in, never their positions: every catch, featured catches, a fishing session's, a species', a location's or catches you choose. Set to the catch on the page, it shows that catch's exact pin or the cell it falls in.",
+	"keywords": [ "fishing", "catches", "map", "heat", "position" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId", "postType" ],
 	"attributes": {
 		"source": {
-			"label": "Catches shown",
 			"type": "string",
-			"enum": [ "all", "catch" ],
+			"enum": [ "all", "catch", "featured", "session", "species", "location", "chosen" ],
 			"default": "all"
+		},
+		"sessionId": {
+			"type": "integer",
+			"default": 0
+		},
+		"speciesId": {
+			"type": "integer",
+			"default": 0
+		},
+		"locationId": {
+			"type": "integer",
+			"default": 0
+		},
+		"catchIds": {
+			"type": "array",
+			"items": {
+				"type": "integer"
+			},
+			"default": []
+		},
+		"height": {
+			"type": "integer",
+			"minimum": 120,
+			"default": 360
+		},
+		"fillScreen": {
+			"type": "boolean",
+			"default": false
 		}
 	},
 	"supports": {
-		"autoRegister": true,
 		"html": false,
+		"align": [ "wide", "full" ],
 		"spacing": {
 			"margin": true,
 			"padding": true
 		}
 	},
+	"editorScript": "creel-map-block",
+	"style": "file:./style.css",
 	"render": "file:./render.php"
 }

@@ -604,6 +604,18 @@ final class Catches {
 	}
 
 	/**
+	 * Reads many catches' posts, terms and meta at once, each in one query but for those already
+	 * read, so reading each of them after takes no more.
+	 *
+	 * @param int[] $catch_ids The catches' IDs.
+	 */
+	public static function read_ahead( array $catch_ids ): void {
+		_prime_post_caches( $catch_ids, false, false );
+		update_meta_cache( 'post', $catch_ids );
+		update_object_term_cache( $catch_ids, self::POST_TYPE );
+	}
+
+	/**
 	 * What lists filter and sort catches by, for many catches at once: it reads them all in a few
 	 * queries, where get() would take several for each.
 	 *
@@ -611,10 +623,7 @@ final class Catches {
 	 * @return Catch_Summary[] Their summaries, in the same order, leaving out what isn't a catch.
 	 */
 	public static function summaries( array $catch_ids ): array {
-		// The posts, their terms and their meta, each in one query, but for those already read.
-		_prime_post_caches( $catch_ids, false, false );
-		update_meta_cache( 'post', $catch_ids );
-		update_object_term_cache( $catch_ids, self::POST_TYPE );
+		self::read_ahead( $catch_ids );
 
 		$first     = static fn( mixed $terms ): ?\WP_Term => is_array( $terms ) && $terms ? reset( $terms ) : null;
 		$summaries = array();

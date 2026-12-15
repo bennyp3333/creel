@@ -1,13 +1,78 @@
 /**
- * creel's maps: their size, and creel's pin and cell.
+ * creel's maps: the Where box's size, creel's pin and cell, and an
+ * overview map's shading and popups. The Map block's size and legend
+ * are in blocks/map/style.css, as they show without JavaScript too.
  *
  * License: GPL-2.0-or-later
  */
 
 .creel-map,
 .creel-position-map {
-	height: 320px;
 	z-index: 0;
+}
+
+.creel-position-map {
+	height: 320px;
+}
+
+/* Shading at 85% strength, letting the squares beneath it be pointed at. */
+.creel-map .leaflet-heatmap-layer {
+	opacity: 0.85;
+	pointer-events: none;
+}
+
+.creel-map-popup {
+	font-size: 0.875rem;
+	line-height: 1.35;
+}
+
+.creel-map-popup p {
+	margin: 0;
+}
+
+.creel-map-popup-count {
+	font-weight: 600;
+}
+
+.creel-map-popup ul {
+	list-style: none;
+	margin: 0.5em 0;
+	padding: 0;
+}
+
+.creel-map-popup li + li {
+	margin-top: 0.4em;
+}
+
+.creel-map-popup a {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+	color: inherit;
+	text-decoration: none;
+}
+
+.creel-map-popup a:hover strong,
+.creel-map-popup a:focus strong {
+	text-decoration: underline;
+}
+
+.creel-map-popup img {
+	flex: none;
+	width: 52px;
+	height: 39px;
+	object-fit: cover;
+	border-radius: 4px;
+}
+
+.creel-map-popup strong,
+.creel-map-popup-facts {
+	display: block;
+}
+
+.creel-map-popup-facts,
+.creel-map-popup-more {
+	color: #50575e;
 }
 
 .creel-position-map {

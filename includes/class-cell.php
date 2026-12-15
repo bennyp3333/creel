@@ -117,6 +117,17 @@ final class Cell {
 	}
 
 	/**
+	 * How much of the map's world a cell of this size spans, across and down: one over how many go
+	 * across it. On the map's projection, a cell's north-west corner is its column and row times
+	 * this, from the world's north-west corner.
+	 *
+	 * @param string $size One of Privacy_Rules::CELL_SIZES.
+	 */
+	public static function world_share( string $size ): float {
+		return self::SMALLEST_ACROSS_CELL[ $size ] / self::SMALLEST_ACROSS_WORLD;
+	}
+
+	/**
 	 * The cell of a bigger size that holds this one, or this cell itself if it's already that size or bigger.
 	 *
 	 * @param string $size One of Privacy_Rules::CELL_SIZES.

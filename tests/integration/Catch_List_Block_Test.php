@@ -411,17 +411,7 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 	 * @return string The preview's HTML.
 	 */
 	private function preview( array $attributes ): string {
-		$preview = $this->rest(
-			'GET',
-			'/wp/v2/block-renderer/creel/catch-list',
-			array(
-				'context'    => 'edit',
-				'attributes' => $attributes + array( 'source' => 'chosen' ),
-			)
-		);
-		$this->assertSame( 200, $preview->get_status() );
-
-		return $preview->get_data()['rendered'];
+		return $this->preview_block( 'creel/catch-list', $attributes + array( 'source' => 'chosen' ) );
 	}
 
 	/**
@@ -481,25 +471,5 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 		}
 
 		return $listed;
-	}
-
-	/**
-	 * Requests a published page holding blocks, as a visitor.
-	 *
-	 * @param string $blocks The page's block markup.
-	 * @return string The page's HTML.
-	 */
-	private function page_holding( string $blocks ): string {
-		$page_id = self::factory()->post->create(
-			array(
-				'post_type'    => 'page',
-				'post_content' => $blocks,
-			)
-		);
-		wp_set_current_user( 0 );
-		$page = $this->request_page( get_permalink( $page_id ) );
-		$this->assertSame( 200, $page['status'] );
-
-		return $page['html'];
 	}
 }

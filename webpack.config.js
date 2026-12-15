@@ -7,14 +7,49 @@
  *
  * License: GPL-2.0-or-later
  */
+const fs = require( 'fs' );
 const path = require( 'path' );
 const CopyWebpackPlugin = require( 'copy-webpack-plugin' );
 const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );
 
 /**
- * The packages bundled into creel's scripts.
+ * The packages bundled into creel's scripts: Leaflet.heat brings simpleheat with it.
  */
-const BUNDLED = [ 'leaflet', 'exifreader' ];
+const BUNDLED = [ 'leaflet', 'exifreader', 'leaflet.heat', 'simpleheat' ];
+
+/**
+ * A package's folder: the nearest above its main file that holds its package.json. A package's
+ * exports may hide its package.json from require.resolve(), but never its main file.
+ *
+ * @param {string} name The package's name.
+ * @return {string} Its folder.
+ */
+function packageFolder( name ) {
+	let folder = path.dirname( require.resolve( name ) );
+	while ( ! isPackage( folder, name ) ) {
+		const above = path.dirname( folder );
+		if ( above === folder ) {
+			throw new Error( `${ name }'s package.json wasn't found.` );
+		}
+		folder = above;
+	}
+	return folder;
+}
+
+/**
+ * Whether a folder is a package's own.
+ *
+ * @param {string} folder The folder.
+ * @param {string} name   The package's name.
+ * @return {boolean} Whether its package.json names the package.
+ */
+function isPackage( folder, name ) {
+	const manifest = path.join( folder, 'package.json' );
+	return (
+		fs.existsSync( manifest ) &&
+		JSON.parse( fs.readFileSync( manifest, 'utf8' ) ).name === name
+	);
+}
 
 module.exports = {
 	...defaultConfig,
@@ -22,12 +57,16 @@ module.exports = {
 		...defaultConfig.plugins,
 		new CopyWebpackPlugin( {
 			patterns: BUNDLED.map( ( name ) => {
-				// A package's own files may be hidden by its exports, but its package.json isn't.
-				const manifest = require.resolve( `${ name }/package.json` );
-				const { version } = require( manifest );
+				const folder = packageFolder( name );
+				const { version } = JSON.parse(
+					fs.readFileSync(
+						path.join( folder, 'package.json' ),
+						'utf8'
+					)
+				);
 
 				return {
-					from: path.join( path.dirname( manifest ), 'LICENSE' ),
+					from: path.join( folder, 'LICENSE' ),
 					to: `licenses/${ name }.txt`,
 					transform: ( licence ) =>
 						`${ name } ${ version }, bundled into creel's scripts. Its source: https://www.npmjs.com/package/${ name }/v/${ version }\n\n${ licence }`,

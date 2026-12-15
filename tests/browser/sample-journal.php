@@ -19,6 +19,7 @@ use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
+use Creel\Starting_Content;
 use Creel\Web_Versions;
 
 defined( 'ABSPATH' ) || exit;
@@ -344,8 +345,7 @@ foreach ( $finish_days as $device => $day ) {
 
 // The Catches page's catches: 26 published in 2019, a year no other test's are, so its tests filter
 // them apart, a page of 24 and two to Load more. The pike are at a Location name only location,
-// three walleye at a Hidden one, and the rest at none; some are weighed, and three have photos. A
-// page holding a Map block of every catch stands for the Map page.
+// three walleye at a Hidden one, and the rest at none; some are weighed, and three have photos.
 $catches_page_year    = 2019;
 $pike_point           = creel_sample_made( Locations::create( 'Sample Pike Point', array( 'privacy_level' => 'location_name' ) ), 'the pike\'s location' );
 $secret_cove          = creel_sample_made( Locations::create( 'Sample Secret Cove', array( 'privacy_level' => 'hidden' ) ), 'the Hidden location' );
@@ -374,18 +374,46 @@ foreach ( range( 0, 25 ) as $number ) {
 }
 $weighed = array_filter( $catches_page_catches, static fn( array $fields ): bool => isset( $fields['weight_kg'] ) );
 uasort( $weighed, static fn( array $one, array $other ): int => $other['weight_kg'] <=> $one['weight_kg'] );
-$unweighed   = array_diff_key( $catches_page_catches, $weighed );
-$map_page_id = creel_sample_made(
+$unweighed = array_diff_key( $catches_page_catches, $weighed );
+
+// The map's catches: six Approximate lake trout of 2018, a year no other test's are, caught at one
+// spot far out at sea from the rest, so in one square; the newest four have photos. A page maps
+// just them, besides the Map page activation made.
+$map_page_id = Starting_Content::map_page();
+if ( ! $map_page_id || 'publish' !== get_post_status( $map_page_id ) ) {
+	WP_CLI::error( 'Activating creel should have made the Map page.' );
+}
+$map_catches = array();
+foreach ( range( 1, 6 ) as $number ) {
+	$catch_id = creel_sample_made(
+		Catches::create(
+			array(
+				'species'       => 'Lake Trout',
+				'local_date'    => sprintf( '2018-07-%02d', $number ),
+				'title'         => "Sample map trout {$number}",
+				'privacy_level' => 'approximate',
+				'position'      => new Position( 33.3331789, -40.4041123 ),
+			)
+		),
+		"the map's catch {$number}"
+	);
+	if ( $number > 2 ) {
+		creel_sample_file( $catch_id, "creel-map-{$number}.jpg", Sample_Image::jpeg( 400, 300 )->bytes() );
+	}
+	creel_sample_made( Catches::publish( $catch_id ), "the map's catch {$number} public" );
+	$map_catches[ $catch_id ] = creel_sample_page( $catch_id );
+}
+$one_square_id = creel_sample_made(
 	wp_insert_post(
 		array(
 			'post_type'    => 'page',
 			'post_status'  => 'publish',
-			'post_title'   => 'Sample Map',
-			'post_content' => '<!-- wp:creel/map /-->',
+			'post_title'   => 'Sample Map of One Square',
+			'post_content' => '<!-- wp:creel/map {"source":"chosen","catchIds":' . wp_json_encode( array_keys( $map_catches ) ) . '} /-->',
 		),
 		true
 	),
-	'the Map page'
+	'the page mapping one square'
 );
 
 /**
@@ -435,6 +463,14 @@ file_put_contents(
 				'location'       => 'Sample Pike Point',
 				'hidden'         => 'Sample Secret Cove',
 				'mapUrl'         => (string) get_permalink( $map_page_id ),
+			),
+			// The Map page, and a page mapping the six catches in one square, with their newest four,
+			// newest first.
+			'map'         => array(
+				'url'       => (string) get_permalink( $map_page_id ),
+				'oneSquare' => (string) get_permalink( $one_square_id ),
+				'count'     => count( $map_catches ),
+				'newest'    => array_slice( array_reverse( array_values( $map_catches ) ), 0, 4 ),
 			),
 			// Each device's folder of files for photo import, and the Groups test's, taken on its
 			// day: the catches they make, each with its files, its local time and its position; and

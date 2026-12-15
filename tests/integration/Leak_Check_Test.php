@@ -129,6 +129,20 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $catch_lists_page;
 
 	/**
+	 * The Map page, as activation made it.
+	 *
+	 * @var int
+	 */
+	private int $map_page;
+
+	/**
+	 * A page the owner built of Maps, one for each source and every record.
+	 *
+	 * @var int
+	 */
+	private int $maps_page;
+
+	/**
 	 * A species no catch has, as the species picker adds them.
 	 *
 	 * @var int
@@ -228,6 +242,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->activate_fresh_journal();
 		$this->gear_page = Starting_Content::gear_page();
 		$this->assertGreaterThan( 0, $this->gear_page, 'Activation should make the Gear page.' );
+		$this->map_page = Starting_Content::map_page();
+		$this->assertGreaterThan( 0, $this->map_page, 'Activation should make the Map page.' );
 		// Sites made before WordPress 6.4 still give each file a page of its own.
 		update_option( 'wp_attachment_pages_enabled', 1 );
 		$this->set_privacy(
@@ -465,6 +481,42 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'post_type'    => 'page',
 				'post_title'   => 'Catch lists',
 				'post_content' => implode( '', array_map( static fn( array $catch_list ): string => '<!-- wp:creel/catch-list ' . wp_json_encode( $catch_list ) . ' /-->', $catch_lists ) ),
+			)
+		);
+
+		// And Maps: every catch, the featured ones, each session's, species' and location's, and every
+		// catch chosen. A map holds no position, however few catches it shows.
+		$maps = array(
+			array( 'source' => 'all' ),
+			array( 'source' => 'featured' ),
+			array(
+				'source'   => 'chosen',
+				'catchIds' => array_values( $this->seeded_catches() ),
+			),
+		);
+		foreach ( array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) ) as $session_id ) {
+			$maps[] = array(
+				'source'    => 'session',
+				'sessionId' => $session_id,
+			);
+		}
+		foreach ( array( ...array_values( $this->species ), Species::named( 'Muskellunge' ), $this->unused_species ) as $species_id ) {
+			$maps[] = array(
+				'source'    => 'species',
+				'speciesId' => $species_id,
+			);
+		}
+		foreach ( $this->locations as $location_id ) {
+			$maps[] = array(
+				'source'     => 'location',
+				'locationId' => $location_id,
+			);
+		}
+		$this->maps_page = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'Mapcheck: every source',
+				'post_content' => implode( '', array_map( static fn( array $map ): string => '<!-- wp:creel/map ' . wp_json_encode( $map ) . ' /-->', $maps ) ),
 			)
 		);
 
@@ -887,6 +939,35 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->may_hold[ $output ][] = 'the Exact catch\'s photo';
 		}
 
+		// Maps print the cells of the catches that show where they were made, with each cell's newest
+		// catches' covers, titles and locations, but never a position: the Map page, the page of
+		// Maps, and the session, species and location pages, wherever WordPress draws them.
+		$mapped                              = array_map( 'get_the_title', array( $this->published['Exact'], $this->published['Approximate'], $this->published['Faded'] ) );
+		$outputs['the Map page']             = array(
+			'page'  => get_permalink( $this->map_page ),
+			'shows' => array( 'data-creel-map', ...$mapped, 'Breakwater Light', 'Each square is about 1 km.' ),
+		);
+		$outputs['the page of Maps']         = array(
+			'page'  => get_permalink( $this->maps_page ),
+			'shows' => array( 'data-creel-map', ...$mapped, 'Breakwater Light' ),
+		);
+		$outputs['the search for Maps']      = array(
+			'page'  => home_url( '/?s=mapcheck' ),
+			'shows' => array( 'Mapcheck' ),
+		);
+		$outputs['the search feed for Maps'] = array(
+			'feed'  => home_url( '/?s=mapcheck&feed=rss2' ),
+			'shows' => array( 'Mapcheck', 'data-creel-map' ),
+		);
+		foreach ( array( 'the Published session\'s page', 'the Walleye species\' page', 'the Breakwater Light location\'s page' ) as $output ) {
+			$outputs[ $output ]['shows'][] = 'data-creel-map';
+		}
+		foreach ( array( 'the Map page', 'the page of Maps', 'the search for Maps', 'the search feed for Maps', "GET /wp/v2/pages/{$this->map_page}", "GET /wp/v2/pages/{$this->maps_page}" ) as $output ) {
+			foreach ( array_keys( $this->published ) as $name ) {
+				$this->may_hold[ $output ][] = "the {$name} catch's photo";
+			}
+		}
+
 		// The Catches page lists every published catch with its cover, through any filters, sorts and
 		// pages, and offers only the species, locations and years the public sees: a filter for one
 		// it doesn't picks nothing.
@@ -1217,7 +1298,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->gear_page, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->gear_page, $this->map_page, $this->maps_page, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

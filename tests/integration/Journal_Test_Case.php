@@ -162,6 +162,48 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A block's preview, as the signed-in user gets it in the block editor or the Site Editor.
+	 *
+	 * @param string               $name       The block's name, such as creel/map.
+	 * @param array<string, mixed> $attributes The block's settings.
+	 * @param int                  $post_id    The post being edited, if any.
+	 * @return string The preview's HTML.
+	 */
+	protected function preview_block( string $name, array $attributes = array(), int $post_id = 0 ): string {
+		$params = array(
+			'context'    => 'edit',
+			'attributes' => $attributes,
+		);
+		if ( $post_id ) {
+			$params['post_id'] = $post_id;
+		}
+		$preview = $this->rest( 'GET', '/wp/v2/block-renderer/' . $name, $params );
+		$this->assertSame( 200, $preview->get_status(), $this->refusal( $preview ) );
+
+		return $preview->get_data()['rendered'];
+	}
+
+	/**
+	 * Requests a published page holding blocks, as a visitor.
+	 *
+	 * @param string $blocks The page's block markup.
+	 * @return string The page's HTML.
+	 */
+	protected function page_holding( string $blocks ): string {
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_content' => $blocks,
+			)
+		);
+		wp_set_current_user( 0 );
+		$page = $this->request_page( get_permalink( $page_id ) );
+		$this->assertSame( 200, $page['status'] );
+
+		return $page['html'];
+	}
+
+	/**
 	 * A catch as the catches route gives it in the edit context, to the signed-in user.
 	 *
 	 * @param int $catch_id The catch.
@@ -762,12 +804,14 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 
 	/**
 	 * Activates creel as on a site that has never had it, so it makes what a fresh journal starts
-	 * with, such as the Gear page.
+	 * with, such as the Gear and Map pages.
 	 */
 	protected function activate_fresh_journal(): void {
 		// What an earlier activation made, such as the test suite's own, wasn't there on a fresh site.
-		if ( Starting_Content::gear_page() ) {
-			wp_delete_post( Starting_Content::gear_page(), true );
+		foreach ( array( Starting_Content::gear_page(), Starting_Content::map_page() ) as $page_id ) {
+			if ( $page_id ) {
+				wp_delete_post( $page_id, true );
+			}
 		}
 		delete_option( Starting_Content::OPTION );
 		do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );

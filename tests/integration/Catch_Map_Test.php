@@ -165,7 +165,7 @@ final class Catch_Map_Test extends Journal_Test_Case {
 		$this->assertArrayHasKey( 'cell', $this->map_data( $html ), 'Away from its own page, an Exact catch shows only its cell.' );
 	}
 
-	public function test_a_map_left_at_its_default_source_never_shows_the_catch_it_sits_on(): void {
+	public function test_a_map_left_at_its_default_source_is_an_overview_map_of_cells(): void {
 		$this->set_privacy( array( 'default_level' => 'exact' ) );
 		$this->publish_catch_at_sea();
 		// The default source is all catches, an overview map, so a saved block never changes meaning.
@@ -179,7 +179,8 @@ final class Catch_Map_Test extends Journal_Test_Case {
 		$html = $this->request_page( get_permalink( $list_id ) )['html'];
 
 		$this->assertNoPositionIn( $html );
-		$this->assertNull( $this->map_data( $html ) );
+		$this->assertArrayNotHasKey( 'pin', $this->map_data( $html ) );
+		$this->assertArrayHasKey( 'cells', $this->map_data( $html ), 'It maps every catch, never the one it sits on.' );
 	}
 
 	public function test_the_map_prints_nothing_outside_a_catch(): void {

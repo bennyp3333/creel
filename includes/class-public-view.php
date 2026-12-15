@@ -662,6 +662,8 @@ final class Public_View {
 	 * @return Public_Catch[] The catches, in order.
 	 */
 	private static function listed( array $catch_ids, int $count, ?callable $shown = null ): array {
+		// A map of every catch reads them all.
+		Catches::read_ahead( $count > 0 ? array_slice( $catch_ids, 0, $count ) : $catch_ids );
 		$listed = array();
 		foreach ( $catch_ids as $catch_id ) {
 			$catch = self::listed_catch( $catch_id );

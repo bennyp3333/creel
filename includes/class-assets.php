@@ -17,9 +17,15 @@ defined( 'ABSPATH' ) || exit;
 final class Assets {
 
 	/**
-	 * The map on a catch's own page: its pin or its cell.
+	 * The Map block's maps on the site: a catch's pin or cell on its own page, and overview maps
+	 * of cells elsewhere.
 	 */
 	public const CATCH_MAP = 'creel-catch-map';
+
+	/**
+	 * The Map block's sidebar in the block editor and the Site Editor (blocks/map).
+	 */
+	public const MAP_BLOCK = 'creel-map-block';
 
 	/**
 	 * The pin map in a catch's Where box, on its edit screen.
@@ -98,6 +104,7 @@ final class Assets {
 		self::PHOTO_IMPORT    => 'photo-import',
 		self::CATCH_LIST      => 'catch-list',
 		self::CATCH_FILTERS   => 'catch-filters',
+		self::MAP_BLOCK       => 'map-block',
 	);
 
 	/**
@@ -108,13 +115,14 @@ final class Assets {
 		self::CATCH_PHOTOS   => array( 'heartbeat' ),
 		self::PHOTO_IMPORT   => array( 'heartbeat' ),
 		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
+		self::MAP_BLOCK      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 	);
 
 	/**
 	 * The editors' block scripts, which register their blocks before an editor reads the blocks
 	 * in what it opens, so they aren't deferred.
 	 */
-	private const BLOCK_EDITOR = array( self::CATCH_LIST );
+	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK );
 
 	/**
 	 * WordPress styles a built style goes over, by handle.
