@@ -33,7 +33,7 @@ The page of the angler's site that lists every published catch, which visitors f
 _Avoid_: Archive, gallery, catch database
 
 **Map page**:
-The page of the angler's site that fills the screen with an overview map of every published catch that shows where it was made. creel makes it once, when the plugin is first activated, at /map/; after that it's an ordinary page the angler can edit, move or delete.
+The page of the angler's site that fills the screen with an overview map of every published catch that shows where it was made, with the Catches page's filters over it, carried between the two pages in the address. creel makes it once, when the plugin is first activated, at /map/; after that it's an ordinary page the angler can edit, move or delete.
 _Avoid_: Heatmap, catch map
 
 **Cover**:
@@ -141,6 +141,10 @@ _Avoid_: Delay, freshness window
 **Overview map**:
 Any map except the one on a catch's own page, such as the Map page, a location's page or a map in a post, even one showing a single catch. It shows cells only, never a position; only a catch's own page can show its position. Zoomed out, neighbouring cells merge into bigger squares, so the shading stays readable.
 _Avoid_: Heatmap (that's how it looks, not what it is)
+
+**Map square**:
+What an overview map shades and opens a popup for: one cell, or neighbouring cells merged into a bigger square as the map zooms out. On a map of every catch, a species or a location, its popup's "See all N in the list" opens its catches on the Catches page, as an "In one map square" filter. Only catches that show their cell are in a map square.
+_Avoid_: Area, region, grid square
 
 **Base map**:
 The map drawn underneath creel's shading: streets, terrain or aerial photos from an outside provider. It's only a background, so changing it never changes a catch.
