@@ -2,10 +2,14 @@
 /**
  * Renders the Catch list block: catches as Photo cards or List rows, each linking to its page.
  *
- * Its source says which catches: featured ones, a fishing session's, a species', a location's, or
- * chosen ones, in the order picked. A session, species or location left unset is the one whose
- * page the block is on, as in creel's layouts. It also sets how many and in which order: one
+ * Its source says which catches: featured ones, a fishing session's, a species', a location's,
+ * chosen ones, in the order picked, or all. A session, species or location left unset is the one
+ * whose page the block is on, as in creel's layouts. It also sets how many and in which order: one
  * catch in Photo cards is one large card, as the block menu's Catch shows it.
+ *
+ * Every catch with its filters shown is the Catches page (see Catches_Page and Catch_Filters_Html): visitors filter and
+ * sort the catches through the page's address, and how many is how many a page shows before Load
+ * more.
  *
  * Visitors only ever see published catches, as Public_View gives them. A chosen catch that isn't
  * published, or was deleted, is left out, and a list with nothing left prints nothing. In an
@@ -43,11 +47,25 @@ if ( ! $creel_record_id ) {
 	};
 }
 
+$creel_filtered = 'all' === $creel_source && ! empty( $attributes['showFilters'] );
+$creel_found    = $creel_filtered ? Creel\Public_View::filtered_catches( Creel\Catches_Page::filters_of_request(), $creel_count ) : null;
+// A journal with no published catch has nothing to filter, and shows what an empty list does.
+if ( $creel_found && $creel_found->years ) {
+	wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
+	?>
+	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'has-filters' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+		<?php echo Creel\Catch_Filters_Html::html( $creel_found, (string) ( $attributes['display'] ?? 'cards' ), (string) ( $attributes['cardShape'] ?? '3:4' ), Creel\Catches_Page::base_address(), Creel\Catches_Page::map_address() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
+	</div>
+	<?php
+	return;
+}
+
 $creel_catches = match ( $creel_source ) {
 	'featured' => Creel\Public_View::featured_catches( $creel_newest, $creel_count ),
 	'session'  => Creel\Public_View::catches_of_session( $creel_record_id, $creel_newest, $creel_count ),
 	'species'  => Creel\Public_View::catches_of_species( $creel_record_id, $creel_newest, $creel_count ),
 	'location' => Creel\Public_View::catches_at_location( $creel_record_id, $creel_newest, $creel_count ),
+	'all'      => Creel\Public_View::all_catches( $creel_newest, $creel_count ),
 	'chosen'   => array_slice(
 		array_values(
 			array_filter(
@@ -75,6 +93,8 @@ if ( ! $creel_catches ) {
 			'session' === $creel_source  => __( 'The catches of a fishing session show here: the session chosen in this block\'s settings, or on a session\'s page, that session.', 'creel' ),
 			'species' === $creel_source  => __( 'The catches of a species show here: the species chosen in this block\'s settings, or on a species\' page, that species.', 'creel' ),
 			'location' === $creel_source => __( 'The catches made at a location show here: the location chosen in this block\'s settings, or on a location\'s page, that location. Catches that hide where they were made aren\'t listed.', 'creel' ),
+			$creel_filtered              => __( 'Every published catch shows here, which visitors filter by species, location and year, sort, and page through with Load more.', 'creel' ),
+			'all' === $creel_source      => __( 'Every published catch shows here, newest or oldest first.', 'creel' ),
 			1 === $creel_count           => __( 'The catch you choose shows here. Search for it in this block\'s settings.', 'creel' ),
 			default                      => __( 'The catches you choose show here. Search for them in this block\'s settings.', 'creel' ),
 		};

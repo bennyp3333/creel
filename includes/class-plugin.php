@@ -54,6 +54,9 @@ final class Plugin {
 		add_filter( 'terms_clauses', array( Species_Visibility::class, 'leave_unseen_out_of_term_queries' ), 10, 3 );
 		add_filter( 'get_post_status', array( Species_Visibility::class, 'status_of_photo' ), 10, 2 );
 
+		// The Catches page's filters are its own, never WordPress's date archive.
+		add_filter( 'request', array( Catches_Page::class, 'leave_filters_out_of_query' ) );
+
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
 		add_action( 'init', array( Species::class, 'register' ) );

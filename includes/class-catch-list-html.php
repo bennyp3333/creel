@@ -32,9 +32,10 @@ final class Catch_List_Html {
 	 *
 	 * @param Public_Catch[] $catches The catches, in order.
 	 * @param string         $shape   The cards' shape, a key of CARD_SHAPES.
-	 * @param bool           $single  Whether it's one catch, shown as one large card.
+	 * @param bool           $single   Whether it's one catch, shown as one large card.
+	 * @param bool           $anchored Whether each card is a place an address can go to (see anchor()).
 	 */
-	public static function cards( array $catches, string $shape, bool $single ): string {
+	public static function cards( array $catches, string $shape, bool $single, bool $anchored = false ): string {
 		$classes = array( 'creel-catch-cards', 'is-shape-' . ( self::CARD_SHAPES[ $shape ] ?? self::CARD_SHAPES['3:4'] ) );
 		if ( $single ) {
 			$classes[] = 'is-single';
@@ -42,7 +43,7 @@ final class Catch_List_Html {
 
 		$html = '<ul class="' . esc_attr( implode( ' ', $classes ) ) . '">';
 		foreach ( $catches as $item ) {
-			$html .= self::card( $item, $single );
+			$html .= self::card( $item, $single, $anchored );
 		}
 
 		return $html . '</ul>';
@@ -52,24 +53,47 @@ final class Catch_List_Html {
 	 * Catches as List rows: each one's small photo, title, date and time, location, weight, bait,
 	 * and whether it was released or kept.
 	 *
-	 * @param Public_Catch[] $catches The catches, in order.
+	 * @param Public_Catch[] $catches  The catches, in order.
+	 * @param bool           $anchored Whether each row is a place an address can go to (see anchor()).
 	 */
-	public static function rows( array $catches ): string {
+	public static function rows( array $catches, bool $anchored = false ): string {
 		$html = '<ul class="creel-catch-rows">';
 		foreach ( $catches as $item ) {
-			$html .= self::row( $item );
+			$html .= self::row( $item, $anchored );
 		}
 
 		return $html . '</ul>';
 	}
 
 	/**
+	 * The ID of a catch's card or row in a list whose catches are anchored, which an address's
+	 * fragment goes to, as Load more's does.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 */
+	public static function anchor( int $catch_id ): string {
+		return 'creel-catch-' . $catch_id;
+	}
+
+	/**
+	 * A list item's opening tag.
+	 *
+	 * @param string       $class_name Its class.
+	 * @param Public_Catch $item       The catch it shows.
+	 * @param bool         $anchored   Whether it's a place an address can go to.
+	 */
+	private static function item( string $class_name, Public_Catch $item, bool $anchored ): string {
+		return '<li class="' . $class_name . '"' . ( $anchored ? ' id="' . esc_attr( self::anchor( $item->id ) ) . '"' : '' ) . '>';
+	}
+
+	/**
 	 * One catch as a Photo card.
 	 *
-	 * @param Public_Catch $item  The catch.
-	 * @param bool         $single Whether it's the list's one large card.
+	 * @param Public_Catch $item     The catch.
+	 * @param bool         $single   Whether it's the list's one large card.
+	 * @param bool         $anchored Whether it's a place an address can go to.
 	 */
-	private static function card( Public_Catch $item, bool $single ): string {
+	private static function card( Public_Catch $item, bool $single, bool $anchored ): string {
 		$units = Settings::units();
 		$sizes = array();
 		if ( null !== $item->length_cm ) {
@@ -79,7 +103,7 @@ final class Catch_List_Html {
 			$sizes[] = Units::weight( $item->weight_kg, $units );
 		}
 
-		$html  = '<li class="creel-catch-card">';
+		$html  = self::item( 'creel-catch-card', $item, $anchored );
 		$html .= '<a class="creel-catch-card-link" href="' . esc_url( (string) get_permalink( $item->id ) ) . '">';
 		// The link's name starts with the catch's title, which the card shows only to screen readers.
 		$html .= '<span class="creel-catch-card-title">' . esc_html( $item->title ) . '</span>';
@@ -110,9 +134,10 @@ final class Catch_List_Html {
 	/**
 	 * One catch as a List row.
 	 *
-	 * @param Public_Catch $item The catch.
+	 * @param Public_Catch $item     The catch.
+	 * @param bool         $anchored Whether it's a place an address can go to.
 	 */
-	private static function row( Public_Catch $item ): string {
+	private static function row( Public_Catch $item, bool $anchored ): string {
 		$facts = array();
 		if ( '' !== $item->local_date ) {
 			$when = '' !== $item->local_time
@@ -136,7 +161,7 @@ final class Catch_List_Html {
 			$facts[] = '<span class="creel-catch-row-kept-or-released">' . esc_html( $kept_or_released ) . '</span>';
 		}
 
-		$html  = '<li class="creel-catch-row">';
+		$html  = self::item( 'creel-catch-row', $item, $anchored );
 		$html .= '<span class="creel-catch-row-photo">' . self::cover( $item, 'thumbnail' ) . '</span>';
 		$html .= '<span class="creel-catch-row-text">';
 		$html .= '<a class="creel-catch-row-title" href="' . esc_url( (string) get_permalink( $item->id ) ) . '">' . esc_html( $item->title ) . '</a>';

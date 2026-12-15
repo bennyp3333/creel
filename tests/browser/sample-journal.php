@@ -342,6 +342,52 @@ foreach ( $finish_days as $device => $day ) {
 	}
 }
 
+// The Catches page's catches: 26 published in 2019, a year no other test's are, so its tests filter
+// them apart, a page of 24 and two to Load more. The pike are at a Location name only location,
+// three walleye at a Hidden one, and the rest at none; some are weighed, and three have photos. A
+// page holding a Map block of every catch stands for the Map page.
+$catches_page_year    = 2019;
+$pike_point           = creel_sample_made( Locations::create( 'Sample Pike Point', array( 'privacy_level' => 'location_name' ) ), 'the pike\'s location' );
+$secret_cove          = creel_sample_made( Locations::create( 'Sample Secret Cove', array( 'privacy_level' => 'hidden' ) ), 'the Hidden location' );
+$catches_page_catches = array();
+foreach ( range( 0, 25 ) as $number ) {
+	$species = array( 'Northern Pike', 'Walleye', 'Yellow Perch' )[ $number % 3 ];
+	$fields  = array(
+		'species'    => $species,
+		'local_date' => gmdate( 'Y-m-d', gmmktime( 0, 0, 0, 5, 1 + $number, $catches_page_year ) ),
+		'local_time' => '07:00',
+		'utc_offset' => '-05:00',
+	);
+	if ( 'Northern Pike' === $species ) {
+		$fields['location']  = $pike_point;
+		$fields['weight_kg'] = 2 + ( $number * 37 % 11 ) / 2;
+	} elseif ( 'Walleye' === $species && $number < 9 ) {
+		$fields['location']  = $secret_cove;
+		$fields['weight_kg'] = 1 + $number / 10;
+	}
+	$catch_id = creel_sample_made( Catches::create( $fields ), "the Catches page's catch {$number}" );
+	if ( $number < 3 ) {
+		creel_sample_file( $catch_id, "creel-catches-page-{$number}.jpg", Sample_Image::jpeg( 400, 300 )->bytes() );
+	}
+	creel_sample_made( Catches::publish( $catch_id ), "the Catches page's catch {$number} public" );
+	$catches_page_catches[ $catch_id ] = $fields + array( 'title' => get_the_title( $catch_id ) );
+}
+$weighed = array_filter( $catches_page_catches, static fn( array $fields ): bool => isset( $fields['weight_kg'] ) );
+uasort( $weighed, static fn( array $one, array $other ): int => $other['weight_kg'] <=> $one['weight_kg'] );
+$unweighed   = array_diff_key( $catches_page_catches, $weighed );
+$map_page_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Map',
+			'post_content' => '<!-- wp:creel/map /-->',
+		),
+		true
+	),
+	'the Map page'
+);
+
 /**
  * A catch as the tests know it.
  *
@@ -359,7 +405,7 @@ file_put_contents(
 	$args[0],
 	wp_json_encode(
 		array(
-			'catches' => array(
+			'catches'     => array(
 				'full'  => creel_sample_page( $full_id ) + array(
 					'species'  => $full['species'],
 					'location' => $location_name,
@@ -371,18 +417,36 @@ file_put_contents(
 				),
 				'other' => creel_sample_page( $other_id ),
 			),
-			'session' => creel_sample_page( $session_id ),
+			'session'     => creel_sample_page( $session_id ),
+			// The Catches page and its catches of one year: how many, and of the pike; the titles
+			// of the heaviest three, in order, and how many are weighed, with the address of the
+			// newest that isn't, which follows them; the oldest's address; the locations shown and
+			// Hidden; and the Map page.
+			'catchesPage' => array(
+				'url'            => (string) get_post_type_archive_link( Catches::POST_TYPE ),
+				'year'           => $catches_page_year,
+				'count'          => count( $catches_page_catches ),
+				'perPage'        => 24,
+				'pike'           => count( array_filter( $catches_page_catches, static fn( array $fields ): bool => 'Northern Pike' === $fields['species'] ) ),
+				'heaviest'       => array_slice( array_column( $weighed, 'title' ), 0, 3 ),
+				'weighed'        => count( $weighed ),
+				'firstUnweighed' => (string) get_permalink( (int) array_key_last( $unweighed ) ),
+				'oldest'         => (string) get_permalink( (int) array_key_first( $catches_page_catches ) ),
+				'location'       => 'Sample Pike Point',
+				'hidden'         => 'Sample Secret Cove',
+				'mapUrl'         => (string) get_permalink( $map_page_id ),
+			),
 			// Each device's folder of files for photo import, and the Groups test's, taken on its
 			// day: the catches they make, each with its files, its local time and its position; and
 			// the fishing session on the Groups test's day.
-			'import'  => array(
+			'import'      => array(
 				'days'    => $import_days,
 				'catches' => $import_catches,
 				'session' => $groups_session,
 			),
 			// The day each device's Finish catches drafts were caught on, and the species of the one
 			// with no date.
-			'finish'  => array(
+			'finish'      => array(
 				'days'    => $finish_days,
 				'species' => $finish_species,
 			),

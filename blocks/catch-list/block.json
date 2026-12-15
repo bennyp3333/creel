@@ -4,14 +4,14 @@
 	"name": "creel/catch-list",
 	"title": "Catch list",
 	"category": "widgets",
-	"description": "Catches as photo cards or list rows: featured catches, a fishing session's, a species', a location's, or catches you choose.",
+	"description": "Catches as photo cards or list rows: featured catches, a fishing session's, a species', a location's, catches you choose, or every catch, which visitors can filter and sort.",
 	"keywords": [ "fishing", "catches", "featured", "cards", "gallery" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId", "postType" ],
 	"attributes": {
 		"source": {
 			"type": "string",
-			"enum": [ "featured", "session", "species", "location", "chosen" ],
+			"enum": [ "featured", "session", "species", "location", "chosen", "all" ],
 			"default": "featured"
 		},
 		"sessionId": {
@@ -52,6 +52,10 @@
 			"type": "string",
 			"enum": [ "3:4", "1:1", "9:16", "4:3" ],
 			"default": "3:4"
+		},
+		"showFilters": {
+			"type": "boolean",
+			"default": false
 		}
 	},
 	"variations": [

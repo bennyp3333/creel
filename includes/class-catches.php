@@ -157,7 +157,8 @@ final class Catches {
 				// Its REST route answers only creel's editors (Rest_Lockdown).
 				'rest_base'        => 'catches',
 				'supports'         => array( 'title' ),
-				'has_archive'      => false,
+				// The Catches page, at /catches/ (see Layouts and Catch_Filters).
+				'has_archive'      => true,
 				'rewrite'          => array(
 					'slug'       => 'catches',
 					'with_front' => false,
@@ -574,10 +575,71 @@ final class Catches {
 	 * @return string One of Privacy_Rules::LEVELS.
 	 */
 	public static function effective_level( int $catch_id ): string {
-		$fields   = self::get( $catch_id );
-		$location = $fields?->location ? Locations::level( $fields->location->term_id ) : '';
+		$fields = self::get( $catch_id );
 
-		return Privacy_Rules::effective_level( Settings::privacy(), $fields ? $fields->privacy_level : '', $location, $fields ? $fields->local_date : '', wp_date( 'Y-m-d' ) );
+		return self::level_in_effect( $fields ? $fields->privacy_level : '', $fields?->location, $fields ? $fields->local_date : '' );
+	}
+
+	/**
+	 * How much the public sees of where a catch was made, as effective_level() gives it, from what a
+	 * summary holds.
+	 *
+	 * @param Catch_Summary $summary The catch's summary.
+	 * @return string One of Privacy_Rules::LEVELS.
+	 */
+	public static function effective_level_of( Catch_Summary $summary ): string {
+		return self::level_in_effect( $summary->privacy_level, $summary->location, $summary->local_date );
+	}
+
+	/**
+	 * How much the public sees of where a catch was made (see effective_level()).
+	 *
+	 * @param string        $own_level  The catch's own level, or '' for none.
+	 * @param \WP_Term|null $location   Its location, or null for none.
+	 * @param string        $local_date Its date, as YYYY-MM-DD, or ''.
+	 * @return string One of Privacy_Rules::LEVELS.
+	 */
+	private static function level_in_effect( string $own_level, ?\WP_Term $location, string $local_date ): string {
+		return Privacy_Rules::effective_level( Settings::privacy(), $own_level, $location ? Locations::level( $location->term_id ) : '', $local_date, wp_date( 'Y-m-d' ) );
+	}
+
+	/**
+	 * What lists filter and sort catches by, for many catches at once: it reads them all in a few
+	 * queries, where get() would take several for each.
+	 *
+	 * @param int[] $catch_ids The catches' IDs.
+	 * @return Catch_Summary[] Their summaries, in the same order, leaving out what isn't a catch.
+	 */
+	public static function summaries( array $catch_ids ): array {
+		// The posts, their terms and their meta, each in one query, but for those already read.
+		_prime_post_caches( $catch_ids, false, false );
+		update_meta_cache( 'post', $catch_ids );
+		update_object_term_cache( $catch_ids, self::POST_TYPE );
+
+		$first     = static fn( mixed $terms ): ?\WP_Term => is_array( $terms ) && $terms ? reset( $terms ) : null;
+		$summaries = array();
+		foreach ( $catch_ids as $catch_id ) {
+			if ( self::POST_TYPE !== get_post_type( $catch_id ) ) {
+				continue;
+			}
+
+			// The cache holds terms as stored, past the get_the_terms filter that public outputs see
+			// locations through (see stored_location()).
+			$species  = get_object_term_cache( $catch_id, self::SPECIES );
+			$location = get_object_term_cache( $catch_id, Locations::TAXONOMY );
+
+			$summaries[] = new Catch_Summary(
+				id: $catch_id,
+				species: $first( false === $species ? get_the_terms( $catch_id, self::SPECIES ) : $species ),
+				location: false === $location ? self::stored_location( $catch_id ) : $first( $location ),
+				privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
+				local_date: (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true ),
+				length_cm: self::stored_size( $catch_id, 'length_cm' ),
+				weight_kg: self::stored_size( $catch_id, 'weight_kg' ),
+			);
+		}
+
+		return $summaries;
 	}
 
 	/**

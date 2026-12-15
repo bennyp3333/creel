@@ -78,6 +78,11 @@ final class Assets {
 	public const CATCH_LIST = 'creel-catch-list';
 
 	/**
+	 * The Catches page's filters, on the site: they fetch each new address and swap the list in.
+	 */
+	public const CATCH_FILTERS = 'creel-catch-filters';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -92,6 +97,7 @@ final class Assets {
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
 		self::PHOTO_IMPORT    => 'photo-import',
 		self::CATCH_LIST      => 'catch-list',
+		self::CATCH_FILTERS   => 'catch-filters',
 	);
 
 	/**
@@ -144,7 +150,11 @@ final class Assets {
 						'strategy'  => 'defer',
 					)
 			);
-			wp_set_script_translations( $handle, 'creel' );
+			// Only for scripts with words to translate: it makes a script load WordPress's wp-i18n,
+			// which the site's own scripts, such as the Catches page's, do without.
+			if ( in_array( 'wp-i18n', $asset['dependencies'], true ) ) {
+				wp_set_script_translations( $handle, 'creel' );
+			}
 			wp_register_style( $handle, plugins_url( 'build/' . $file . '.css', __DIR__ ), self::STYLE_NEEDS[ $handle ] ?? array(), $asset['version'] );
 		}
 	}

@@ -49,6 +49,15 @@ final class Layouts {
 		);
 
 		register_block_template(
+			'creel//archive-' . Catches::POST_TYPE,
+			array(
+				'title'       => __( 'Catches', 'creel' ),
+				'description' => __( 'The Catches page: every published catch, which visitors filter by species, location and year, and sort.', 'creel' ),
+				'content'     => self::markup( 'archive-' . Catches::POST_TYPE ),
+			)
+		);
+
+		register_block_template(
 			'creel//taxonomy-' . Species::TAXONOMY,
 			array(
 				'title'       => __( 'Species', 'creel' ),

@@ -1,0 +1,171 @@
+<?php
+/**
+ * Tests for the Catches page's filters, as its address holds them.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+use Creel\Catch_Filters;
+use Yoast\PHPUnitPolyfills\TestCases\TestCase;
+
+/**
+ * The Catches page keeps its filters in its address, as a plain form sends them: each species,
+ * location and year picked as its own species=, location= or year=, then the sort and how many
+ * pages of catches are shown. The same filters make the addresses of its chips, Clear all, Load
+ * more and the map.
+ */
+final class Catch_Filters_Test extends TestCase {
+
+	public function test_filters_are_read_from_the_address_as_a_form_sends_them(): void {
+		$filters = Catch_Filters::from_query( 'species=walleye&species=yellow-perch&location=breakwater-light&year=2025&year=2024&sort=heaviest&pages=3' );
+
+		$this->assertSame( array( 'walleye', 'yellow-perch' ), $filters->species );
+		$this->assertSame( array( 'breakwater-light' ), $filters->locations );
+		$this->assertSame( array( 2025, 2024 ), $filters->years );
+		$this->assertSame( 'heaviest', $filters->sort );
+		$this->assertSame( 3, $filters->pages );
+	}
+
+	public function test_an_address_without_filters_shows_the_first_page_newest_first(): void {
+		$filters = Catch_Filters::from_query( '' );
+
+		$this->assertSame( array(), $filters->species );
+		$this->assertSame( array(), $filters->locations );
+		$this->assertSame( array(), $filters->years );
+		$this->assertSame( 'newest', $filters->sort );
+		$this->assertSame( 1, $filters->pages );
+		$this->assertFalse( $filters->is_filtered() );
+	}
+
+	public function test_values_no_filter_takes_are_left_out(): void {
+		$filters = Catch_Filters::from_query( 'species=Walleye&species=walleye&species=walleye&species=%3Cb%3E&species[]=perch&location=&year=25&year=2025.5&year=2025&sort=biggest&pages=0&utm_source=feed' );
+
+		$this->assertSame( array( 'walleye' ), $filters->species, 'A slug is lower case, and each is taken once.' );
+		$this->assertSame( array(), $filters->locations );
+		$this->assertSame( array( 2025 ), $filters->years );
+		$this->assertSame( 'newest', $filters->sort );
+		$this->assertSame( 1, $filters->pages );
+	}
+
+	public function test_the_address_holds_the_filters_as_a_form_sends_them_leaving_out_defaults(): void {
+		$filters = Catch_Filters::from_query( 'year=2025&species=walleye&species=yellow-perch&location=breakwater-light&sort=heaviest&pages=2' );
+
+		$this->assertSame( 'https://fish.example/catches/?species=walleye&species=yellow-perch&location=breakwater-light&year=2025&sort=heaviest&pages=2', $filters->address( 'https://fish.example/catches/' ) );
+		$this->assertSame( 'https://fish.example/catches/', Catch_Filters::from_query( 'sort=newest&pages=1' )->address( 'https://fish.example/catches/' ) );
+		$this->assertSame( 'https://fish.example/?post_type=creel_catch&year=2025', Catch_Filters::from_query( 'year=2025' )->address( 'https://fish.example/?post_type=creel_catch' ), 'Plain addresses keep their own query.' );
+		$this->assertSame( 'https://fish.example/catches/?species=ruffe-caf%25c3%25a9', Catch_Filters::from_query( 'species=ruffe-caf%25c3%25a9' )->address( 'https://fish.example/catches/' ) );
+	}
+
+	public function test_a_chip_takes_its_filter_away_and_goes_back_to_the_first_page(): void {
+		$filters = Catch_Filters::from_query( 'species=walleye&species=yellow-perch&location=breakwater-light&year=2025&sort=oldest&pages=3' );
+
+		$this->assertSame( '/catches/?species=yellow-perch&location=breakwater-light&year=2025&sort=oldest', $filters->without( 'species', 'walleye' )->address( '/catches/' ) );
+		$this->assertSame( '/catches/?species=walleye&species=yellow-perch&year=2025&sort=oldest', $filters->without( 'location', 'breakwater-light' )->address( '/catches/' ) );
+		$this->assertSame( '/catches/?species=walleye&species=yellow-perch&location=breakwater-light&sort=oldest', $filters->without( 'year', '2025' )->address( '/catches/' ) );
+	}
+
+	public function test_clear_all_takes_every_filter_away_and_keeps_the_sort(): void {
+		$filters = Catch_Filters::from_query( 'species=walleye&location=breakwater-light&year=2025&sort=longest&pages=3' );
+
+		$this->assertSame( '/catches/?sort=longest', $filters->cleared()->address( '/catches/' ) );
+	}
+
+	public function test_load_more_shows_one_more_page(): void {
+		$this->assertSame( '/catches/?species=walleye&pages=2', Catch_Filters::from_query( 'species=walleye' )->next_page()->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sort=oldest&pages=4', Catch_Filters::from_query( 'sort=oldest&pages=3' )->next_page()->address( '/catches/' ) );
+	}
+
+	public function test_the_map_takes_the_filters_without_the_sort_or_pages(): void {
+		$filters = Catch_Filters::from_query( 'species=walleye&year=2025&sort=heaviest&pages=2' );
+
+		$this->assertSame( '/map/?species=walleye&year=2025', $filters->without_sort_or_pages()->address( '/map/' ) );
+	}
+
+	public function test_values_the_journal_lacks_are_left_out(): void {
+		$filters = Catch_Filters::from_query( 'species=walleye&species=moonscale-sculpin&location=hushwater-pond&location=breakwater-light&year=1999&year=2025&sort=oldest&pages=2' );
+
+		$known = $filters->among( array( 'walleye', 'yellow-perch' ), array( 'breakwater-light' ), array( 2025, 2024 ) );
+
+		$this->assertSame( array( 'walleye' ), $known->species );
+		$this->assertSame( array( 'breakwater-light' ), $known->locations );
+		$this->assertSame( array( 2025 ), $known->years );
+		$this->assertSame( 'oldest', $known->sort );
+		$this->assertSame( 2, $known->pages );
+	}
+
+	public function test_a_catch_matches_any_value_picked_in_a_filter_and_every_filter_picked(): void {
+		$catches = array(
+			$this->caught( 1, 'walleye', 'breakwater-light', 2026 ),
+			$this->caught( 2, 'yellow-perch', 'breakwater-light', 2025 ),
+			$this->caught( 3, 'walleye', '', 2025 ),
+			$this->caught( 4, 'rock-bass', 'mill-pond', 2025 ),
+			$this->caught( 5, 'walleye', 'mill-pond', 2024 ),
+		);
+
+		$this->assertSame( array( 1, 2, 3, 5 ), $this->ids( Catch_Filters::from_query( 'species=walleye&species=yellow-perch' )->apply( $catches ) ) );
+		$this->assertSame( array( 2, 3 ), $this->ids( Catch_Filters::from_query( 'species=walleye&species=yellow-perch&year=2025' )->apply( $catches ) ) );
+		$this->assertSame( array( 1, 2, 5 ), $this->ids( Catch_Filters::from_query( 'location=breakwater-light&location=mill-pond&species=walleye&species=yellow-perch' )->apply( $catches ) ), 'A catch that shows no location is never at one.' );
+		$this->assertSame( array( 1, 2, 3, 4, 5 ), $this->ids( Catch_Filters::from_query( '' )->apply( $catches ) ) );
+	}
+
+	public function test_oldest_first_reverses_the_newest_first_order(): void {
+		$catches = array( $this->caught( 1 ), $this->caught( 2 ), $this->caught( 3 ) );
+
+		$this->assertSame( array( 3, 2, 1 ), $this->ids( Catch_Filters::from_query( 'sort=oldest' )->apply( $catches ) ) );
+	}
+
+	public function test_heaviest_lists_weighed_catches_first_biggest_first_then_the_rest_newest_first(): void {
+		$catches = array(
+			$this->caught( 1, weight_kg: null, length_cm: 80.0 ),
+			$this->caught( 2, weight_kg: 1.2 ),
+			$this->caught( 3, weight_kg: null ),
+			$this->caught( 4, weight_kg: 3.4 ),
+			$this->caught( 5, weight_kg: 1.2 ),
+			$this->caught( 6, weight_kg: 0.0 ),
+		);
+
+		$this->assertSame( array( 4, 2, 5, 6, 1, 3 ), $this->ids( Catch_Filters::from_query( 'sort=heaviest' )->apply( $catches ) ), 'Of two as heavy, the newer comes first.' );
+	}
+
+	public function test_longest_lists_measured_catches_first_longest_first_then_the_rest_newest_first(): void {
+		$catches = array(
+			$this->caught( 1, length_cm: null, weight_kg: 9.0 ),
+			$this->caught( 2, length_cm: 30.5 ),
+			$this->caught( 3, length_cm: 62.0 ),
+			$this->caught( 4, length_cm: null ),
+		);
+
+		$this->assertSame( array( 3, 2, 1, 4 ), $this->ids( Catch_Filters::from_query( 'sort=longest' )->apply( $catches ) ) );
+	}
+
+	public function test_a_slug_written_out_by_a_form_is_read_as_the_slug(): void {
+		// WordPress writes a slug's accented letters as %c3%a9, which a form sends as %25c3%25a9.
+		$this->assertSame( array( 'ruffe-caf%c3%a9' ), Catch_Filters::from_query( 'species=ruffe-caf%25c3%25a9' )->species );
+	}
+
+	/**
+	 * A catch as the public sees it in a list.
+	 *
+	 * @param int        $id        Its ID.
+	 * @param string     $species   Its species' slug.
+	 * @param string     $location  The slug of the location it shows, or '' for none.
+	 * @param int        $year      The year it was caught.
+	 * @param float|null $length_cm Its length, or null if it wasn't measured.
+	 * @param float|null $weight_kg Its weight, or null if it wasn't weighed.
+	 * @return array{id: int, species: string, location: string, year: int, length_cm: ?float, weight_kg: ?float}
+	 */
+	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null ): array {
+		return compact( 'id', 'species', 'location', 'year', 'length_cm', 'weight_kg' );
+	}
+
+	/**
+	 * The IDs of catches, in order.
+	 *
+	 * @param array<int, array{id: int}> $catches The catches.
+	 * @return int[]
+	 */
+	private function ids( array $catches ): array {
+		return array_column( $catches, 'id' );
+	}
+}

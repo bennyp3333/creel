@@ -9,7 +9,8 @@
  *
  * Each test runs on a PC and on a Galaxy S23-size phone with a touch screen, but photo import's
  * Groups test only on the phone: it changes its day's fishing sessions, which a second run would find.
- * Its keyboard test runs only on the PC.
+ * Its keyboard test runs only on the PC. A test tagged `@phone` runs only on the phone, and one
+ * tagged `@pc` only on the PC.
  *
  * Finish catches lists every unpublished catch and publishes all those ready, so its tests run
  * once the others are done, and never two at once: on the PC, then on the phone, then Publish all
@@ -45,6 +46,7 @@ export default defineConfig( {
 		{
 			name: 'PC',
 			use: { ...devices[ 'Desktop Chrome' ] },
+			grepInvert: /@phone/,
 			testIgnore: [
 				'photo-import-groups.spec.js',
 				FINISH_CATCHES,
@@ -56,6 +58,7 @@ export default defineConfig( {
 			// at three device pixels each, and its touch screen.
 			name: 'Galaxy S23',
 			use: { ...devices[ 'Galaxy S24' ] },
+			grepInvert: /@pc/,
 			// Photo import's keyboard and the block editor are for a PC.
 			testIgnore: [
 				'photo-import-keyboard.spec.js',

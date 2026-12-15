@@ -19,7 +19,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4: the install script supports Debian 12 until June 2028.
 - **Dev site:** Local (WP Engine) at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
-  - Its `wp-content\plugins\creel` is a junction to this working copy (it sees `vendor/`, `node_modules/` and `tests/`; the updater skips it for its `.git`). Its `wp-config.php` sets `CREEL_FFMPEG` to `C:\Program Files\ffmpeg\bin\ffmpeg.exe`: Local's PHP doesn't see the PATH.
+  - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips it for its `.git`). Its `wp-config.php` sets `CREEL_FFMPEG` (`C:\Program Files\ffmpeg\bin\ffmpeg.exe`): Local's PHP doesn't see the PATH.
   - No home server yet; no Docker or WSL on the PC (Docker checks run in CI).
 - **Nextcloud** syncs the working copy. Its ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`, read on restart) holds `node_modules/`, `vendor/` and this repo's `build/`: update it if the copy moves.
 - **PC tools:** PHP 8.4 (winget, with a hand-made `php.ini`), Composer 2 and Node 24, all on the user PATH.
@@ -80,7 +80,8 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-gear-list.php, class-gear-used.php, class-public-gear.php   what the Gear list and Gear used blocks get from Public_View
   class-gear-html.php    an item's HTML, its shop links and the disclosure
   -- public reading and privacy
-  class-public-view.php  the only public read path: catch(), session(), species(), location(), the catch lists, gear_list(), gear_used()
+  class-public-view.php  the only public read path: catch(), session(), species(), location(), the catch lists, filtered_catches(),
+                         gear_list(), gear_used()
   class-public-{catch,session,species}.php   its read models
   class-privacy-rules.php, class-privacy-settings.php, class-cell.php   levels and effective_level() (pure), the settings, the cell grid
                          (pure, ADR 0003)
@@ -108,11 +109,14 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- output
   class-blocks.php, class-layouts.php   register blocks/ and templates/; is_editor_preview(), story_html(), may_show_shop_links()
   class-catch-list-html.php  the Catch list's cards and rows
+  class-catch-filters.php  the Catches page's filters: address, matching, sorts (pure); -html.php its form, chips, Load more;
+                         class-catches-page.php its request, Map link, year= hook; class-catch-summary/filtered-catches.php
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
 blocks/                PHP-only blocks (block.json + render.php, some with style.css): catch-facts, photos-and-videos, notes,
                        session-details, fishing-session, gear-list, gear-used, map, species-details, catch-list
-templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html
+templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
+                       archive-creel_catch.html (the Catches page, /catches/)
 data/species-list.json the species list: built by bin/species-list/, never edited by hand
 src/                   JavaScript built by @wordpress/scripts into build/ (entries in package.json's build and start scripts);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
@@ -126,6 +130,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js          the Catch list's sidebar (catch-list/: picks, record-picker)
+  catch-filters.js       the Catches page on the site: fetches each new address and swaps the list in (catch-filters/address.js)
   photo-import.js        photo import (React); photo-import/: metadata (+ mp4-header), grouping, importer, summary, app,
                          step-bar, groups (fixes; catches follow), sessions, timeline, routes, groups-screen, fill-in*, species-field, finish*
 tests/
@@ -157,7 +162,7 @@ docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 
 ```
 Git ignores `vendor/`, `node_modules/`, `build/`, `languages/*.pot`, `creel.zip` and `test-results/`. The translation template and the zip are made only in CI.
 
-Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets (prototypes at `creel.local/…/plugins/creel/prototype/<name>/`).
+Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branches, linked from their tickets.
 
 ## Commands
 Run these from the repo root after `composer install` and `npm install`.
@@ -188,12 +193,13 @@ Run these from the repo root after `composer install` and `npm install`.
 ## Gotchas
 - **Two `gh` accounts are logged in:** "not found" usually means the wrong one (`gh auth status`, `gh auth switch --user bennyp3333`).
 - **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`): add a new or renamed built entry or block file. A newly bundled package also joins `webpack.config.js`'s `BUNDLED` list, as minifying drops its licence notice.
-- **Plugin Check:** page checks (need a published catch) are off in CI; it fails on each new WordPress major (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit` (CPU time; none on Windows). CI skips `plugin_updater`.
+- **Plugin Check:** page checks (need a published catch) are off in CI; it fails on each new WordPress major (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit`. CI skips `plugin_updater`.
 - **PHPCompatibility 9.3.5** checks to about PHP 7.4 and reads a multi-condition `match` arm then a ternary as a chained ternary (use a helper). Move to PHPCompatibilityWP 3 with PHPCompatibility 10.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** to Windows programs: avoid them or set `MSYS_NO_PATHCONV=1`.
 - **Local's PHP writes 17-digit JSON floats:** tests match a shorter prefix.
-- **Git writes CRLF on the PC** (`core.autocrlf`), which PHPCS and Prettier refuse: strip it (`sed -i 's/\r$//'`) from what you touch.
+- **Git writes CRLF on the PC** (`core.autocrlf`, `git stash` too), which PHPCS and Prettier refuse: strip it (`sed -i 's/\r$//'`) from what you touch, always: Git Bash's grep doesn't see CRs.
+- **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on the Catches page and singular pages; Load more uses `pages=`.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg (with libx264); CI's Debian runs set `CREEL_TESTS_NEED_HEIC` and `CREEL_TESTS_NEED_FFMPEG` to fail instead.
 - **Debian 12's ImageMagick 6 reads no HEIC colour profile or XMP,** so a converted iPhone photo loses Display P3.
 - **PHP-FPM often runs with an empty PATH,** so `Ffmpeg::path()` then searches `/usr/local/bin`, `/usr/bin` and `/bin`.
@@ -224,7 +230,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
 - **A datalist offers only options matching the field's text.**
 - **A password-protected or Private catch isn't kept private yet** (#78). Sessions share the gap except for the story.
-- **Browser tests:** Finish catches' run last, as Publish all ready publishes every test's ready drafts; all sign in once, as two sign-ins of one user at once can drop one.
+- **Browser tests:** Finish catches' run last (Publish all ready publishes every test's ready drafts); all sign in once (two sign-ins at once can drop one); `@phone`/`@pc` tags pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
-- **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and 502s after a heavy query (retried); ITIS's `hierarchy` lacks a TSN index.
+- **Species list build:** Wikidata needs `hint:Query hint:optimizer "None"` and 502s after a heavy query; ITIS's `hierarchy` lacks a TSN index.
 - **The repo is public.** Test images and clips are made up (`tests/support/`), bar one freely licensed iPhone HEIC with no position. Never commit the owner's photos, a real position or personal data (locations, gear, species).

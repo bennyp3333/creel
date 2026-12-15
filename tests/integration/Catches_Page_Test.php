@@ -1,0 +1,425 @@
+<?php
+/**
+ * Tests for the Catches page.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+use Creel\Catches;
+use Creel\Locations;
+use Creel\Privacy_Rules;
+
+/**
+ * The Catches page, /catches/, lists every published catch as photo cards, which visitors filter
+ * by species, location and year, sort by date or size, and page through with Load more, all kept
+ * in its address.
+ */
+final class Catches_Page_Test extends Journal_Test_Case {
+
+	/**
+	 * The journal's catches, by name (see seed_journal()).
+	 *
+	 * @var array<string, int>
+	 */
+	private array $catches = array();
+
+	public function set_up(): void {
+		parent::set_up();
+		update_option( 'date_format', 'F j, Y' );
+		$this->sign_in_as( 'administrator' );
+	}
+
+	public function test_the_catches_page_lists_every_published_catch_as_photo_cards_newest_first(): void {
+		$older = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2025-06-03',
+			)
+		);
+		$newer = $this->publish_catch(
+			array(
+				'species'    => 'Yellow Perch',
+				'local_date' => '2026-06-04',
+			)
+		);
+		Catches::create(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-05',
+			)
+		);
+
+		$page = $this->catches_page();
+
+		$this->assertSame( array( $newer, $older ), $this->listed( $page ) );
+		$this->assertStringContainsString( 'creel-catch-cards is-shape-3-4', $page );
+	}
+
+	public function test_each_filter_offers_what_the_public_sees_with_its_published_catches(): void {
+		$this->seed_journal();
+
+		$page = $this->catches_page();
+
+		$this->assertSame(
+			array(
+				'rock-bass'       => array( 'Rock Bass', 1 ),
+				'smallmouth-bass' => array( 'Smallmouth Bass', 1 ),
+				'walleye'         => array( 'Walleye', 3 ),
+				'yellow-perch'    => array( 'Yellow Perch', 1 ),
+			),
+			$this->offered( 'species', $page ),
+			'A species with no published catch isn\'t offered.'
+		);
+		$this->assertSame(
+			array(
+				'breakwater-light' => array( 'Breakwater Light', 2 ),
+				'mill-pond'        => array( 'Mill Pond', 2 ),
+			),
+			$this->offered( 'location', $page ),
+			'A Hidden location isn\'t offered, and a catch that hides where it was made counts at none.'
+		);
+		$this->assertSame(
+			array(
+				'2026' => array( '2026', 2 ),
+				'2025' => array( '2025', 3 ),
+				'2024' => array( '2024', 1 ),
+			),
+			$this->offered( 'year', $page ),
+			'Each year counts the catches caught that year where they were caught.'
+		);
+		$this->assertStringNotContainsString( 'Hushwater', $page );
+		$this->assertSame(
+			array( 'Newest first', 'Oldest first', 'Heaviest', 'Longest' ),
+			$this->sorts( $page )
+		);
+	}
+
+	public function test_a_filter_lists_the_catches_with_any_value_picked_and_filters_together_narrow_them(): void {
+		$this->seed_journal();
+		$c = $this->catches;
+
+		$this->assertSame( array( $c['walleye 2026'], $c['hidden walleye'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'species=walleye' ) ), 'A catch that hides where it was made is listed like any other.' );
+		$this->assertSame( array( $c['walleye 2026'], $c['smallmouth'], $c['hidden walleye'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'species=walleye&species=smallmouth-bass' ) ) );
+		$this->assertSame( array( $c['hidden walleye'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'species=walleye&year=2025' ) ) );
+		$this->assertSame( array( $c['walleye 2026'], $c['perch'] ), $this->listed( $this->catches_page( 'location=breakwater-light' ) ), 'A catch that hides where it was made is at no location.' );
+		$this->assertSame( array( $c['smallmouth'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'location=mill-pond' ) ), 'A Location name only catch shows its location.' );
+		$this->assertSame( array( $c['perch'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'location=mill-pond&location=breakwater-light&year=2025' ) ) );
+	}
+
+	public function test_a_filter_the_public_cant_see_picks_nothing(): void {
+		$this->seed_journal();
+
+		$page = $this->catches_page( 'location=hushwater-pond&species=muskellunge' );
+
+		$this->assertCount( 6, $this->listed( $page ), 'Every published catch is listed, as with no filter.' );
+		$this->assertStringNotContainsString( 'Hushwater', $page );
+		$this->assertStringNotContainsString( 'hushwater', $page );
+		$this->assertStringNotContainsString( 'Muskellunge', $page );
+		$this->assertStringNotContainsString( 'creel-catch-chip', $page );
+	}
+
+	public function test_the_filters_picked_are_ticked(): void {
+		$this->seed_journal();
+
+		$page = $this->catches_page( 'species=walleye&year=2025&year=2024&sort=longest' );
+
+		$this->assertSame(
+			array(
+				'species' => array( 'walleye' ),
+				'year'    => array( '2025', '2024' ),
+			),
+			$this->ticked( $page )
+		);
+		$this->assertMatchesRegularExpression( '#<option value="longest" selected=\'selected\'>#', $page );
+	}
+
+	public function test_each_filter_picked_shows_as_a_chip_that_takes_it_away_with_clear_all(): void {
+		$this->seed_journal();
+		$catches_page = get_post_type_archive_link( Catches::POST_TYPE );
+
+		$page = $this->catches_page( 'species=walleye&location=breakwater-light&year=2026&sort=oldest&pages=2' );
+
+		$this->assertSame(
+			array(
+				'Walleye'          => $catches_page . '?location=breakwater-light&year=2026&sort=oldest',
+				'Breakwater Light' => $catches_page . '?species=walleye&year=2026&sort=oldest',
+				'2026'             => $catches_page . '?species=walleye&location=breakwater-light&sort=oldest',
+				'Clear all'        => $catches_page . '?sort=oldest',
+			),
+			$this->chips( $page )
+		);
+		$this->assertStringContainsString( 'aria-label="Remove filter: Walleye"', $page );
+		$this->assertSame( array(), $this->chips( $this->catches_page( 'sort=heaviest' ) ), 'With nothing picked, there are no chips.' );
+	}
+
+	public function test_the_page_says_how_many_catches_match(): void {
+		$this->seed_journal();
+
+		$this->assertStringContainsString( '<span class="creel-catch-total-count">3 catches</span>', $this->catches_page( 'species=walleye' ) );
+		$this->assertStringContainsString( 'Show 3 catches', $this->catches_page( 'species=walleye' ) );
+		$this->assertStringContainsString( '<span class="creel-catch-total-count">1 catch</span>', $this->catches_page( 'species=walleye&year=2026' ) );
+
+		$none = $this->catches_page( 'species=rock-bass&year=2026' );
+		$this->assertStringContainsString( 'No catches match these filters.', $none );
+		$this->assertStringContainsString( 'Clear all', $none );
+	}
+
+	public function test_the_size_sorts_list_measured_catches_first_biggest_first_then_the_rest_newest_first(): void {
+		$this->seed_journal();
+		$c = $this->catches;
+
+		$this->assertSame( array( $c['hidden walleye'], $c['walleye 2026'], $c['perch'], $c['smallmouth'], $c['walleye 2025'], $c['rock bass'] ), $this->listed( $this->catches_page( 'sort=heaviest' ) ) );
+		$this->assertSame( array( $c['walleye 2026'], $c['smallmouth'], $c['rock bass'], $c['hidden walleye'], $c['perch'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'sort=longest' ) ) );
+		$this->assertSame( array( $c['rock bass'], $c['walleye 2025'], $c['perch'], $c['hidden walleye'], $c['smallmouth'], $c['walleye 2026'] ), $this->listed( $this->catches_page( 'sort=oldest' ) ) );
+		$this->assertSame( array( $c['hidden walleye'], $c['walleye 2026'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'species=walleye&sort=heaviest' ) ) );
+	}
+
+	public function test_load_more_is_a_link_to_the_same_catches_with_one_more_page(): void {
+		$this->seed_journal();
+		$c       = $this->catches;
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_content' => '<!-- wp:creel/catch-list {"source":"all","count":2,"showFilters":true} /-->',
+			)
+		);
+		$address = get_permalink( $page_id );
+
+		$first = $this->page_at( $address . '?species=walleye&species=yellow-perch' );
+		$this->assertSame( array( $c['walleye 2026'], $c['hidden walleye'] ), $this->listed( $first ) );
+		$this->assertSame( $address . '?species=walleye&species=yellow-perch&pages=2#creel-catch-' . $c['perch'], $this->load_more( $first ), 'It goes to the first catch it adds.' );
+
+		$second = $this->page_at( $address . '?species=walleye&species=yellow-perch&pages=2' );
+		$this->assertSame( array( $c['walleye 2026'], $c['hidden walleye'], $c['perch'], $c['walleye 2025'] ), $this->listed( $second ), 'It shows the catches before too.' );
+		$this->assertStringContainsString( 'id="creel-catch-' . $c['perch'] . '"', $second );
+		$this->assertSame( '', $this->load_more( $second ), 'With every catch shown, there\'s no Load more.' );
+	}
+
+	public function test_a_year_filter_is_never_taken_for_a_date_archive(): void {
+		$this->seed_journal();
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_content' => '<!-- wp:creel/catch-list {"source":"all","showFilters":true} /-->',
+			)
+		);
+
+		$catches_page = $this->catches_page( 'year=2024' );
+		$this->assertSame( array( $this->catches['rock bass'] ), $this->listed( $catches_page ) );
+		$this->assertMatchesRegularExpression( '#<h1[^>]*>Catches</h1>#', $catches_page );
+		$this->assertSame( array( $this->catches['rock bass'] ), $this->listed( $this->page_at( get_permalink( $page_id ) . '?year=2024' ) ), 'Nor on a page.' );
+
+		$post_id = self::factory()->post->create( array( 'post_content' => '<!-- wp:creel/catch-list {"source":"all","showFilters":true} /-->' ) );
+		$this->assertSame( array( $this->catches['rock bass'] ), $this->listed( $this->page_at( get_permalink( $post_id ) . '?year=2024' ) ), 'Nor on a post.' );
+
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_on_front', $page_id );
+		$this->assertSame( array( $this->catches['rock bass'] ), $this->listed( $this->page_at( home_url( '/?year=2024' ) ) ), 'Nor on the front page.' );
+	}
+
+	public function test_see_these_on_the_map_opens_the_map_page_with_the_same_filters(): void {
+		$this->seed_journal();
+		$this->assertStringNotContainsString( 'creel-catch-map-link', $this->catches_page(), 'With no Map page, there\'s no link.' );
+
+		self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'A map of one catch',
+				'post_content' => '<!-- wp:creel/map {"source":"catch"} /-->',
+			)
+		);
+		$map_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'Map',
+				'post_content' => '<!-- wp:group --><div class="wp-block-group"><!-- wp:creel/map /--></div><!-- /wp:group -->',
+			)
+		);
+
+		$this->assertStringContainsString(
+			'<a class="creel-catch-map-link" href="' . esc_url( get_permalink( $map_id ) . '?species=walleye&year=2025' ) . '">See these on the map →</a>',
+			$this->catches_page( 'species=walleye&year=2025&sort=heaviest&pages=2' )
+		);
+	}
+
+	/**
+	 * Seeds a journal of published catches of four species, in three years, at a public location,
+	 * at a Location name only one and at a Hidden one, with a catch that hides where it was made,
+	 * and a draft of a fifth species.
+	 */
+	private function seed_journal(): void {
+		$breakwater = Locations::create( 'Breakwater Light' );
+		$mill_pond  = Locations::create( 'Mill Pond', array( 'privacy_level' => Privacy_Rules::LOCATION_NAME ) );
+		$hushwater  = Locations::create( 'Hushwater Pond', array( 'privacy_level' => Privacy_Rules::HIDDEN ) );
+
+		$this->catches = array(
+			'walleye 2026'   => $this->publish_catch(
+				array(
+					'species'    => 'Walleye',
+					'local_date' => '2026-06-03',
+					'location'   => $breakwater,
+					'length_cm'  => 55.0,
+					'weight_kg'  => 2.0,
+				)
+			),
+			'smallmouth'     => $this->publish_catch(
+				array(
+					'species'    => 'Smallmouth Bass',
+					'local_date' => '2026-01-10',
+					'location'   => $mill_pond,
+					'length_cm'  => 40.0,
+				)
+			),
+			'hidden walleye' => $this->publish_catch(
+				array(
+					'species'       => 'Walleye',
+					'local_date'    => '2025-08-01',
+					'location'      => $breakwater,
+					'privacy_level' => Privacy_Rules::HIDDEN,
+					'weight_kg'     => 3.1,
+				)
+			),
+			'perch'          => $this->publish_catch(
+				array(
+					'species'    => 'Yellow Perch',
+					'local_date' => '2025-07-04',
+					'location'   => $breakwater,
+					'weight_kg'  => 0.3,
+				)
+			),
+			'walleye 2025'   => $this->publish_catch(
+				array(
+					'species'    => 'Walleye',
+					'local_date' => '2025-05-01',
+					'location'   => $mill_pond,
+				)
+			),
+			'rock bass'      => $this->publish_catch(
+				array(
+					'species'    => 'Rock Bass',
+					'local_date' => '2024-06-01',
+					'location'   => $hushwater,
+					'length_cm'  => 20.0,
+				)
+			),
+		);
+		Catches::create(
+			array(
+				'species'    => 'Muskellunge',
+				'local_date' => '2026-06-05',
+			)
+		);
+	}
+
+	/**
+	 * What a filter offers, in order.
+	 *
+	 * @param string $filter The filter's field name.
+	 * @param string $html   The page.
+	 * @return array<string, array{string, int}> Each value's label and count, by value.
+	 */
+	private function offered( string $filter, string $html ): array {
+		preg_match_all( '#<input type="checkbox" name="' . $filter . '" value="([^"]*)"[^>]*><span class="creel-catch-filter-name">([^<]*)</span> <span class="creel-catch-filter-count">(\d+)</span>#', $html, $choices, PREG_SET_ORDER );
+
+		$offered = array();
+		foreach ( $choices as $choice ) {
+			$offered[ $choice[1] ] = array( html_entity_decode( $choice[2] ), (int) $choice[3] );
+		}
+
+		return $offered;
+	}
+
+	/**
+	 * The boxes ticked in the filters.
+	 *
+	 * @param string $html The page.
+	 * @return array<string, string[]> The values ticked, by filter.
+	 */
+	private function ticked( string $html ): array {
+		preg_match_all( '#<input type="checkbox" name="([^"]+)" value="([^"]*)" checked#', $html, $boxes, PREG_SET_ORDER );
+
+		$ticked = array();
+		foreach ( $boxes as $box ) {
+			$ticked[ $box[1] ][] = $box[2];
+		}
+
+		return $ticked;
+	}
+
+	/**
+	 * The sorts offered, in order.
+	 *
+	 * @param string $html The page.
+	 * @return string[] Their labels.
+	 */
+	private function sorts( string $html ): array {
+		preg_match( '#<select name="sort">(.*?)</select>#s', $html, $select );
+		preg_match_all( '#<option[^>]*>([^<]*)</option>#', $select[1] ?? '', $options );
+
+		return $options[1];
+	}
+
+	/**
+	 * The chips of the filters picked, and Clear all.
+	 *
+	 * @param string $html The page.
+	 * @return array<string, string> Where each links to, by its text.
+	 */
+	private function chips( string $html ): array {
+		preg_match_all( '#<a class="creel-catch-(?:chip|chips-clear)" href="([^"]+)"[^>]*>([^<]+)#', $html, $chips, PREG_SET_ORDER );
+
+		$links = array();
+		foreach ( $chips as $chip ) {
+			$links[ html_entity_decode( $chip[2] ) ] = html_entity_decode( $chip[1] );
+		}
+
+		return $links;
+	}
+
+	/**
+	 * Where a page's Load more links to.
+	 *
+	 * @param string $html The page.
+	 * @return string The address, or '' if there's no Load more.
+	 */
+	private function load_more( string $html ): string {
+		return preg_match( '#<a class="creel-catch-more-link" href="([^"]+)">Load more</a>#', $html, $link ) ? html_entity_decode( $link[1] ) : '';
+	}
+
+	/**
+	 * The Catches page as a visitor gets it.
+	 *
+	 * @param string $query What follows the ? in its address, if anything.
+	 * @return string The page's HTML.
+	 */
+	private function catches_page( string $query = '' ): string {
+		return $this->page_at( get_post_type_archive_link( Catches::POST_TYPE ) . ( '' !== $query ? '?' . $query : '' ) );
+	}
+
+	/**
+	 * A page of the site as a visitor gets it.
+	 *
+	 * @param string $address The page's address.
+	 * @return string The page's HTML.
+	 */
+	private function page_at( string $address ): string {
+		wp_set_current_user( 0 );
+		$page = $this->request_page( $address );
+		$this->assertSame( 200, $page['status'], "{$address} should be found." );
+
+		return $page['html'];
+	}
+
+	/**
+	 * The catches a page's cards link to, in order.
+	 *
+	 * @param string $html The page.
+	 * @return int[] The catches' IDs.
+	 */
+	private function listed( string $html ): array {
+		preg_match_all( '#class="creel-catch-card-link" href="([^"]+)"#', $html, $links );
+
+		return array_map( static fn( string $link ): int => url_to_postid( html_entity_decode( $link ) ), $links[1] );
+	}
+}

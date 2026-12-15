@@ -1,0 +1,226 @@
+<?php
+/**
+ * Catch_Filters class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The filters of a Catch list of every catch, such as the Catches page's, as its address holds them:
+ * the species, locations and years picked, the sort, and how many pages of catches are shown.
+ *
+ * A plain form sends each value picked as its own field, so the address repeats a name for each
+ * one: /catches/?species=walleye&species=yellow-perch&year=2025. Pure: it knows nothing of the
+ * journal, so a value may name a species or location that isn't there (see among()).
+ */
+final class Catch_Filters {
+
+	/**
+	 * The sorts, the first the default: newest first, oldest first, heaviest and longest.
+	 */
+	public const SORTS = array( 'newest', 'oldest', 'heaviest', 'longest' );
+
+	/**
+	 * The most values a filter takes from an address: more than a journal has, fewer than a
+	 * made-up address could ask for.
+	 */
+	private const MOST_VALUES = 200;
+
+	/**
+	 * The filters.
+	 *
+	 * @param string[] $species   The species picked, by slug.
+	 * @param string[] $locations The locations picked, by slug.
+	 * @param int[]    $years     The years picked.
+	 * @param string   $sort      One of SORTS.
+	 * @param int      $pages     How many pages of catches are shown, from 1.
+	 */
+	public function __construct(
+		public readonly array $species = array(),
+		public readonly array $locations = array(),
+		public readonly array $years = array(),
+		public readonly string $sort = self::SORTS[0],
+		public readonly int $pages = 1,
+	) {}
+
+	/**
+	 * The filters an address's query holds. What isn't a filter, or isn't a value one takes, is
+	 * left out.
+	 *
+	 * @param string $query The address's query, after its ?.
+	 */
+	public static function from_query( string $query ): self {
+		$given = array(
+			'species'  => array(),
+			'location' => array(),
+			'year'     => array(),
+			'sort'     => array(),
+			'pages'    => array(),
+		);
+		foreach ( explode( '&', $query ) as $pair ) {
+			$parts = explode( '=', $pair, 2 );
+			$name  = urldecode( $parts[0] );
+			if ( isset( $given[ $name ] ) && isset( $parts[1] ) ) {
+				$given[ $name ][] = trim( urldecode( $parts[1] ) );
+			}
+		}
+
+		$sort  = end( $given['sort'] );
+		$pages = end( $given['pages'] );
+
+		return new self(
+			species: self::slugs( $given['species'] ),
+			locations: self::slugs( $given['location'] ),
+			years: array_slice( array_values( array_unique( array_map( 'intval', preg_grep( '/^\d{4}$/', $given['year'] ) ) ) ), 0, self::MOST_VALUES ),
+			sort: in_array( $sort, self::SORTS, true ) ? $sort : self::SORTS[0],
+			pages: is_string( $pages ) && preg_match( '/^\d{1,4}$/', $pages ) ? max( 1, (int) $pages ) : 1,
+		);
+	}
+
+	/**
+	 * Whether any species, location or year is picked.
+	 */
+	public function is_filtered(): bool {
+		return $this->species || $this->locations || $this->years;
+	}
+
+	/**
+	 * The catches these filters list, in their sort. A catch matches a filter when it has any value
+	 * picked in it, and is listed when it matches every filter picked. The size sorts list catches
+	 * with that size first, biggest first, then the rest, newest first.
+	 *
+	 * Each catch is an array{id: int, species: string, location: string, year: int, length_cm: ?float,
+	 * weight_kg: ?float}: its ID, its species' slug, the slug of the location it shows ('' for none),
+	 * the year it was caught, and its size.
+	 *
+	 * @param array[] $catches The catches as the public sees them, newest first.
+	 * @return array[] The catches listed, in order.
+	 */
+	public function apply( array $catches ): array {
+		$listed = array_values(
+			array_filter(
+				$catches,
+				fn( array $caught ): bool => ( ! $this->species || in_array( $caught['species'], $this->species, true ) )
+					&& ( ! $this->locations || in_array( $caught['location'], $this->locations, true ) )
+					&& ( ! $this->years || in_array( $caught['year'], $this->years, true ) )
+			)
+		);
+
+		$size = match ( $this->sort ) {
+			'heaviest' => 'weight_kg',
+			'longest'  => 'length_cm',
+			default    => '',
+		};
+		if ( '' !== $size ) {
+			// A stable sort, so catches of one size, and those without, stay newest first.
+			usort(
+				$listed,
+				static function ( array $one, array $other ) use ( $size ): int {
+					$measured_first = ( null === $one[ $size ] ) <=> ( null === $other[ $size ] );
+
+					return 0 !== $measured_first ? $measured_first : $other[ $size ] <=> $one[ $size ];
+				}
+			);
+		}
+
+		return 'oldest' === $this->sort ? array_reverse( $listed ) : $listed;
+	}
+
+	/**
+	 * The address of a page showing these filters, as its form would send them: each species,
+	 * location and year picked, then the sort and the pages, leaving out the first sort and page.
+	 *
+	 * @param string $base The page's address, which may have a query of its own, as a plain one
+	 *                     such as /?page_id=12 does.
+	 */
+	public function address( string $base ): string {
+		$fields = array();
+		foreach ( array(
+			'species'  => $this->species,
+			'location' => $this->locations,
+			'year'     => $this->years,
+			'sort'     => self::SORTS[0] !== $this->sort ? array( $this->sort ) : array(),
+			'pages'    => $this->pages > 1 ? array( $this->pages ) : array(),
+		) as $name => $values ) {
+			foreach ( $values as $value ) {
+				$fields[] = $name . '=' . rawurlencode( (string) $value );
+			}
+		}
+		if ( ! $fields ) {
+			return $base;
+		}
+
+		return $base . ( str_contains( $base, '?' ) ? '&' : '?' ) . implode( '&', $fields );
+	}
+
+	/**
+	 * These filters without one value picked, from the first page, as its chip links to.
+	 *
+	 * @param string $filter The filter: species, location or year.
+	 * @param string $value  The value picked: a slug, or a year.
+	 */
+	public function without( string $filter, string $value ): self {
+		$all_but = static fn( array $values ): array => array_values( array_filter( $values, static fn( string|int $picked ): bool => (string) $picked !== $value ) );
+
+		return new self(
+			species: 'species' === $filter ? $all_but( $this->species ) : $this->species,
+			locations: 'location' === $filter ? $all_but( $this->locations ) : $this->locations,
+			years: 'year' === $filter ? $all_but( $this->years ) : $this->years,
+			sort: $this->sort,
+		);
+	}
+
+	/**
+	 * No species, location or year picked, in the same sort, from the first page: Clear all.
+	 */
+	public function cleared(): self {
+		return new self( sort: $this->sort );
+	}
+
+	/**
+	 * These filters showing one more page: Load more.
+	 */
+	public function next_page(): self {
+		return new self( $this->species, $this->locations, $this->years, $this->sort, $this->pages + 1 );
+	}
+
+	/**
+	 * The species, locations and years picked, without the sort or the pages, as the map takes them.
+	 */
+	public function without_sort_or_pages(): self {
+		return new self( $this->species, $this->locations, $this->years );
+	}
+
+	/**
+	 * These filters with only the values a journal has: a species, location or year that isn't
+	 * there, or the public can't see, is left out, as if it weren't picked.
+	 *
+	 * @param string[] $species   The slugs of the species there are.
+	 * @param string[] $locations The slugs of the locations there are.
+	 * @param int[]    $years     The years there are.
+	 */
+	public function among( array $species, array $locations, array $years ): self {
+		return new self(
+			species: array_values( array_intersect( $this->species, $species ) ),
+			locations: array_values( array_intersect( $this->locations, $locations ) ),
+			years: array_values( array_intersect( $this->years, $years ) ),
+			sort: $this->sort,
+			pages: $this->pages,
+		);
+	}
+
+	/**
+	 * The values given that may be slugs, each once, in the order given.
+	 *
+	 * @param string[] $values The values given.
+	 * @return string[] The slugs.
+	 */
+	private static function slugs( array $values ): array {
+		return array_slice( array_values( array_unique( preg_grep( '/^[a-z0-9_%-]{1,200}$/', $values ) ) ), 0, self::MOST_VALUES );
+	}
+}

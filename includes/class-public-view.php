@@ -83,6 +83,77 @@ final class Public_View {
 	}
 
 	/**
+	 * Every catch the public sees: the published ones.
+	 *
+	 * @param bool $newest_first Whether the newest come first, or the oldest.
+	 * @param int  $count        How many at most, or 0 for all.
+	 * @return Public_Catch[] The catches, in order.
+	 */
+	public static function all_catches( bool $newest_first, int $count ): array {
+		return self::listed( self::published_catch_ids( array(), $newest_first ), $count );
+	}
+
+	/**
+	 * Every catch the public sees through some filters, as the Catches page lists them. A catch
+	 * that hides where it was made, or is at a location the public can't see, is listed like any
+	 * other, but at no location: no location filter finds it, and the Location filter counts it
+	 * nowhere. The filters keep only the values the public sees, so a Hidden location's slug picks
+	 * nothing, as if it weren't there.
+	 *
+	 * @param Catch_Filters $filters  The filters, as the page's address holds them.
+	 * @param int           $per_page How many catches a page shows, or 0 for all on one.
+	 */
+	public static function filtered_catches( Catch_Filters $filters, int $per_page ): Filtered_Catches {
+		$catches   = array();
+		$species   = array();
+		$locations = array();
+		$years     = array();
+		foreach ( Catches::summaries( self::published_catch_ids( array(), true ) ) as $summary ) {
+			$location = self::shown_location( Catches::effective_level_of( $summary ), $summary->location );
+			$year     = (int) substr( $summary->local_date, 0, 4 );
+
+			if ( $summary->species ) {
+				$species[ $summary->species->slug ]['name']  = $summary->species->name;
+				$species[ $summary->species->slug ]['count'] = ( $species[ $summary->species->slug ]['count'] ?? 0 ) + 1;
+			}
+			if ( $location ) {
+				$locations[ $location->slug ]['name']  = $location->name;
+				$locations[ $location->slug ]['count'] = ( $locations[ $location->slug ]['count'] ?? 0 ) + 1;
+			}
+			if ( $year ) {
+				$years[ $year ] = ( $years[ $year ] ?? 0 ) + 1;
+			}
+
+			$catches[] = array(
+				'id'        => $summary->id,
+				'species'   => $summary->species ? $summary->species->slug : '',
+				'location'  => $location ? $location->slug : '',
+				'year'      => $year,
+				'length_cm' => $summary->length_cm,
+				'weight_kg' => $summary->weight_kg,
+			);
+		}
+		$by_name = static fn( array $one, array $other ): int => strnatcasecmp( $one['name'], $other['name'] );
+		uasort( $species, $by_name );
+		uasort( $locations, $by_name );
+		krsort( $years );
+
+		$filters = $filters->among( array_map( 'strval', array_keys( $species ) ), array_map( 'strval', array_keys( $locations ) ), array_keys( $years ) );
+		$listed  = array_column( $filters->apply( $catches ), 'id' );
+		$shown   = $per_page > 0 ? array_slice( $listed, 0, $per_page * $filters->pages ) : $listed;
+
+		return new Filtered_Catches(
+			filters: $filters,
+			catches: self::listed( $shown, 0 ),
+			total: count( $listed ),
+			next: $listed[ count( $shown ) ] ?? 0,
+			species: $species,
+			locations: $locations,
+			years: $years,
+		);
+	}
+
+	/**
 	 * The catches the public sees in a fishing session: those it lists (see session()).
 	 *
 	 * @param int  $session_id   The session's ID.
@@ -224,10 +295,20 @@ final class Public_View {
 			media: $media,
 			posters: $posters,
 			cover: $cover,
-			location: Privacy_Rules::HIDDEN !== $level ? $fields->location : null,
+			location: self::shown_location( $level, $fields->location ),
 			session: Privacy_Rules::HIDDEN !== $level && $fields->session && 'publish' === get_post_status( $fields->session ) ? $fields->session : 0,
 			published: 'publish' === get_post_status( $catch_id ),
 		);
+	}
+
+	/**
+	 * The location a catch shows: its own, unless the catch is Hidden.
+	 *
+	 * @param string        $level    The catch's effective level.
+	 * @param \WP_Term|null $location Its location, or null for none.
+	 */
+	private static function shown_location( string $level, ?\WP_Term $location ): ?\WP_Term {
+		return Privacy_Rules::HIDDEN !== $level ? $location : null;
 	}
 
 	/**

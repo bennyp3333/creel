@@ -166,3 +166,334 @@
 	font-size: 0.8125em;
 	font-style: italic;
 }
+
+/*
+ * Filters: the Catches page's, a Catch list of every catch with its filters
+ * shown. On a PC they're a row of dropdowns above the cards; on a phone, a
+ * Filters button opens them as a full-screen sheet. With JavaScript
+ * (.is-scripted) each change shows its catches at once, so the button that
+ * sends the form only closes the phone's sheet, saying how many it shows.
+ */
+
+.wp-block-creel-catch-list.is-scripted .creel-when-unscripted,
+.wp-block-creel-catch-list:not(.is-scripted) .creel-when-scripted {
+	display: none;
+}
+
+.wp-block-creel-catch-list[aria-busy="true"] .creel-catch-cards,
+.wp-block-creel-catch-list[aria-busy="true"] .creel-catch-rows {
+	opacity: 0.6;
+	transition: opacity 0.2s 0.2s;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filters {
+	margin: 0 0 1em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 0.5em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filters-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.wp-block-creel-catch-list .creel-catch-filters-open,
+.wp-block-creel-catch-list .creel-catch-filters-head {
+	display: none;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter {
+	position: relative;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter summary,
+:where(.wp-block-creel-catch-list) .creel-catch-filters-open,
+:where(.wp-block-creel-catch-list) .creel-catch-sort select,
+:where(.wp-block-creel-catch-list) .creel-catch-filters-show {
+	box-sizing: border-box;
+	min-height: 2.5em;
+	padding: 0.375em 0.875em;
+	border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+	border-radius: 1.25em;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter summary {
+	display: flex;
+	align-items: center;
+	gap: 0.375em;
+	list-style: none;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter summary::-webkit-details-marker {
+	display: none;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter summary::after {
+	content: "";
+	width: 0.4em;
+	height: 0.4em;
+	margin: -0.2em 0 0 0.125em;
+	border-right: 2px solid;
+	border-bottom: 2px solid;
+	transform: rotate(45deg);
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter[open] summary::after {
+	margin-top: 0.2em;
+	transform: rotate(-135deg);
+}
+
+/* How many are picked: the page's background on a pill of its text's colour. */
+:where(.wp-block-creel-catch-list) .creel-catch-filter-picked {
+	min-width: 1.5em;
+	padding: 0 0.375em;
+	border-radius: 0.75em;
+	background: var(--wp--preset--color--contrast, CanvasText);
+	color: var(--wp--preset--color--base, Canvas);
+	font-size: 0.8125em;
+	text-align: center;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter-choices {
+	position: absolute;
+	z-index: 20;
+	top: calc(100% + 0.25em);
+	left: 0;
+	box-sizing: border-box;
+	min-width: 14em;
+	max-width: min(22em, calc(100vw - 2em));
+	max-height: 22em;
+	margin: 0;
+	padding: 0.5em;
+	overflow-y: auto;
+	border: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+	border-radius: 6px;
+	background: var(--wp--preset--color--base, Canvas);
+	color: var(--wp--preset--color--contrast, CanvasText);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter-choice {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 0.375em 0.25em;
+	cursor: pointer;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter-choice input {
+	flex: none;
+	width: 1.125em;
+	height: 1.125em;
+	margin: 0;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter-name {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter-count {
+	opacity: 0.7;
+	font-size: 0.875em;
+	font-variant-numeric: tabular-nums;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-sort {
+	display: flex;
+	align-items: center;
+	gap: 0.375em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filters-show {
+	background: currentcolor;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filters-show > span {
+	color: var(--wp--preset--color--base, Canvas);
+}
+
+/* With JavaScript, a PC shows each change's catches at once. */
+.wp-block-creel-catch-list.is-scripted .creel-catch-filters-show {
+	display: none;
+}
+
+/* Chips, how many, and Load more */
+
+:where(.wp-block-creel-catch-list) .creel-catch-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0 0 0.75em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375em;
+	padding: 0.125em 0.625em 0.125em 0.75em;
+	border-radius: 1em;
+	background: color-mix(in srgb, currentcolor 12%, transparent);
+	color: inherit;
+	font-size: 0.875em;
+	text-decoration: none;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-chip:hover,
+:where(.wp-block-creel-catch-list) .creel-catch-chip:focus-visible {
+	background: color-mix(in srgb, currentcolor 22%, transparent);
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-chip-remove {
+	font-size: 1.25em;
+	line-height: 1;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-chips-clear {
+	font-size: 0.875em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-total {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0.25em 1em;
+	margin: 0 0 1em;
+	font-size: 0.875em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-more {
+	margin: 1.5em 0 0;
+	text-align: center;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-more-link {
+	display: inline-block;
+	padding: 0.5em 1.5em;
+	border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+	border-radius: 1.5em;
+	color: inherit;
+	text-decoration: none;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-more-link:hover,
+:where(.wp-block-creel-catch-list) .creel-catch-more-link:focus-visible {
+	background: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+/* On a phone: the Filters button, and the filters as a full-screen sheet. */
+@media (max-width: 599px) {
+
+	.wp-block-creel-catch-list .creel-catch-filters-open {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375em;
+		text-decoration: none;
+	}
+
+	.wp-block-creel-catch-list .creel-catch-filters-sheet {
+		display: none;
+	}
+
+	.wp-block-creel-catch-list .creel-catch-filters-sheet:target,
+	.wp-block-creel-catch-list.is-sheet-open .creel-catch-filters-sheet {
+		position: fixed;
+		z-index: 100000;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		gap: 0;
+		overflow: hidden;
+		background: var(--wp--preset--color--base, Canvas);
+		color: var(--wp--preset--color--contrast, CanvasText);
+	}
+
+	.wp-block-creel-catch-list .creel-catch-filters-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 0.75em 1em;
+		border-bottom: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-title {
+		font-size: 1.125em;
+		font-weight: 600;
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-filters-row {
+		flex: 1;
+		flex-direction: column;
+		flex-wrap: nowrap;
+		align-items: stretch;
+		gap: 0;
+		padding: 0 1em;
+		overflow-y: auto;
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-filter {
+		border-bottom: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-filter summary {
+		justify-content: space-between;
+		min-height: 3em;
+		padding: 0.5em 0;
+		border: 0;
+		border-radius: 0;
+		font-weight: 600;
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-filter-picked {
+		margin-left: auto;
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-filter-choices {
+		position: static;
+		max-width: none;
+		max-height: none;
+		padding: 0 0 0.5em;
+		overflow: visible;
+		border: 0;
+		box-shadow: none;
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-filter-choice {
+		min-height: 2.75em;
+		padding: 0;
+	}
+
+	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-sort {
+		justify-content: space-between;
+		padding: 0.75em 0;
+		font-weight: 600;
+	}
+
+	.wp-block-creel-catch-list .creel-catch-filters-sheet .creel-catch-filters-show {
+		display: block;
+		flex: none;
+		margin: 0.75em 1em;
+		border-radius: 1.5em;
+		min-height: 3em;
+	}
+
+	.creel-has-sheet-open {
+		overflow: hidden;
+	}
+}

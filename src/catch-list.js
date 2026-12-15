@@ -2,7 +2,8 @@
  * The Catch list block in the block editor and the Site Editor: the server draws its preview, and
  * this sidebar sets its settings in words, which can be translated. Which catches: featured, a
  * fishing session's, a species', a location's, or catches the angler chooses by searching them,
- * drafts included, kept in the order picked. Then how many and in which order, and whether they
+ * drafts included, kept in the order picked, or every catch, with or without the visitors' filters,
+ * sorts and Load more of the Catches page. Then how many and in which order, and whether they
  * show as Photo cards, in a card shape, or as List rows. The block menu also offers it as Catch:
  * one chosen catch.
  *
@@ -200,9 +201,11 @@ function ChosenCatches( { catchIds, one, onChange } ) {
  * @return {Element} The sidebar's panels.
  */
 function Settings( { attributes, setAttributes } ) {
-	const { source, catchIds, count, order, display, cardShape } = attributes;
+	const { source, catchIds, count, order, display, cardShape, showFilters } =
+		attributes;
 	const one = isOneCatch( attributes );
 	const recordSource = RECORD_SOURCES[ source ];
+	const filtered = 'all' === source && showFilters;
 
 	return (
 		<>
@@ -233,6 +236,10 @@ function Settings( { attributes, setAttributes } ) {
 							value: 'chosen',
 							label: __( 'Catches you choose', 'creel' ),
 						},
+						{
+							value: 'all',
+							label: __( 'Every catch', 'creel' ),
+						},
 					] }
 					onChange={ ( picked ) =>
 						setAttributes( { source: picked } )
@@ -247,6 +254,20 @@ function Settings( { attributes, setAttributes } ) {
 						value={ attributes[ recordSource.attribute ] || null }
 						onChange={ ( id ) =>
 							setAttributes( { [ recordSource.attribute ]: id } )
+						}
+					/>
+				) }
+				{ 'all' === source && (
+					<ToggleControl
+						__nextHasNoMarginBottom
+						label={ __( 'Filters, sorts and Load more', 'creel' ) }
+						help={ __(
+							'Visitors filter the catches by species, location and year, sort them, and load more, all kept in the page’s address, as on the Catches page.',
+							'creel'
+						) }
+						checked={ !! showFilters }
+						onChange={ ( shown ) =>
+							setAttributes( { showFilters: shown } )
 						}
 					/>
 				) }
@@ -271,7 +292,11 @@ function Settings( { attributes, setAttributes } ) {
 					<RangeControl
 						__next40pxDefaultSize
 						__nextHasNoMarginBottom
-						label={ __( 'How many', 'creel' ) }
+						label={
+							filtered
+								? __( 'How many before Load more', 'creel' )
+								: __( 'How many', 'creel' )
+						}
 						help={
 							1 === count && 'cards' === display
 								? __(
@@ -288,14 +313,23 @@ function Settings( { attributes, setAttributes } ) {
 						}
 					/>
 				) }
-				{ 'chosen' === source ? (
+				{ 'chosen' === source && (
 					<p>
 						{ __(
 							'Chosen catches show in the order picked.',
 							'creel'
 						) }
 					</p>
-				) : (
+				) }
+				{ filtered && (
+					<p>
+						{ __(
+							'Visitors see the newest first, unless they pick another sort.',
+							'creel'
+						) }
+					</p>
+				) }
+				{ 'chosen' !== source && ! filtered && (
 					<SelectControl
 						__next40pxDefaultSize
 						__nextHasNoMarginBottom

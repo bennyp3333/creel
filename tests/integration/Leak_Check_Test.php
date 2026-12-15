@@ -887,6 +887,28 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->may_hold[ $output ][] = 'the Exact catch\'s photo';
 		}
 
+		// The Catches page lists every published catch with its cover, through any filters, sorts and
+		// pages, and offers only the species, locations and years the public sees: a filter for one
+		// it doesn't picks nothing.
+		$catches_page                = get_post_type_archive_link( Catches::POST_TYPE );
+		$outputs['the Catches page'] = array(
+			'page'  => $catches_page,
+			'shows' => array( ...$titles, 'Breakwater Light', 'creel-catch-filters' ),
+		);
+		$outputs['the Catches page, filtered, sorted and paged']   = array(
+			'page'  => $catches_page . '?species=walleye&location=breakwater-light&year=' . wp_date( 'Y' ) . '&sort=heaviest&pages=2',
+			'shows' => array( get_the_title( $this->published['Exact'] ) ),
+		);
+		$outputs['the Catches page, sorted by length']             = array( 'page' => $catches_page . '?sort=longest' );
+		$outputs['the Catches page, filtered by unseen locations'] = array( 'page' => $catches_page . '?location=hushwater-pond&location=gullwing-shoal&location=driftwood-cove&location=tidewrack-flats' );
+		$outputs['the Catches page, filtered by unseen species']   = array( 'page' => $catches_page . '?species=moonscale-sculpin&species=muskellunge&species=glimmerfin-darter' );
+		foreach ( array( 'the catches, by address', 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species' ) as $output ) {
+			foreach ( array_keys( $this->published ) as $name ) {
+				$this->may_hold[ $output ][] = "the {$name} catch's photo";
+			}
+		}
+		$outputs['the catches, by address']['shows'][] = 'creel-catch-filters';
+
 		foreach ( $this->rest_routes_filled_in() as $route ) {
 			foreach ( array(
 				''              => array(),
