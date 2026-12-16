@@ -217,5 +217,9 @@ Switching a catch to a combo used earlier in its fishing session, which brings b
 _Avoid_: Preset, loadout
 
 **Retired gear**:
-Gear the angler no longer uses. It's gone from the pick lists and the public gear page but still shows on the catches made with it.
+Gear the angler no longer uses. It's gone from the pick lists and the public gear page but still shows on the catches made with it, and in the Gear cards that held it before.
 _Avoid_: Deleted, archived
+
+**Gear card**:
+Gear items the angler picks to show in a post, such as a gear review or a season recap, each shown as on the Gear page with its shop links. A combo in it keeps the parts it had when it was picked, so the post stays as written after the angler re-rigs it, until they pick it again.
+_Avoid_: Product box, gear widget
