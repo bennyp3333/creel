@@ -46,6 +46,22 @@ final class Post_Mentions_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( '<time datetime="2026-06-20">June 20, 2026</time>', $section );
 	}
 
+	public function test_a_post_with_no_title_is_listed_as_no_title(): void {
+		$catch_id = $this->a_catch();
+		$this->write_post(
+			'',
+			$this->block(
+				'catch-list',
+				array(
+					'source'   => 'chosen',
+					'catchIds' => array( $catch_id ),
+				)
+			)
+		);
+
+		$this->assertSame( array( '(no title)' ), $this->listed_on( $catch_id ) );
+	}
+
 	public function test_a_post_whose_map_has_a_catch_chosen_is_listed_on_the_catchs_page_even_inside_another_block(): void {
 		$catch_id = $this->a_catch();
 		$this->write_post(
