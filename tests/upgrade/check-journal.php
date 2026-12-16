@@ -17,6 +17,7 @@
 use Creel\Catches;
 use Creel\Gear;
 use Creel\Locations;
+use Creel\Mentions;
 use Creel\Public_View;
 use Creel\Sessions;
 use Creel\Settings;
@@ -284,9 +285,24 @@ foreach ( $journal['gear'] ?? array() as $name => $made ) {
 	}
 }
 
+// Posts, which loaders of releases before them didn't make, and the catches and sessions they
+// mention, whose pages list them.
+$listed_on = array();
+foreach ( $journal['posts'] ?? array() as $name => $made ) {
+	$mentioned = array(
+		...array_map( static fn( string $catch_name ): int => (int) $journal['catches'][ $catch_name ]['id'], $made['catches'] ),
+		...array_map( static fn( string $session_name ): int => (int) $journal['sessions'][ $session_name ]['id'], $made['sessions'] ),
+	);
+	sort( $mentioned );
+	$expect( "What the {$name} post mentions", $mentioned, Mentions::of_post( (int) $made['id'] ), $problems );
+	foreach ( $mentioned as $record_id ) {
+		$listed_on[ $record_id ][] = $made['title'];
+	}
+}
+
 // The pages: the home page, each published catch's page with its species and the gear it was made
-// on, each session's page with its title, each species page with its name and description, and the
-// Gear page with the current gear.
+// on, each session's page with its title, each species page with its name and description, the
+// Gear page with the current gear, and the posts that mention a catch or session on its page.
 $page_shows = array( home_url( '/' ) => array() );
 foreach ( $journal['catches'] as $made ) {
 	if ( ! $made['published'] ) {
@@ -318,6 +334,9 @@ foreach ( $journal['species'] ?? array() as $made ) {
 }
 if ( isset( $journal['gear_page'] ) ) {
 	$page_shows[ get_permalink( (int) $journal['gear_page'] ) ] = $current_gear;
+}
+foreach ( $listed_on as $record_id => $titles ) {
+	$page_shows[ get_permalink( $record_id ) ] = array( ...$page_shows[ get_permalink( $record_id ) ] ?? array(), ...$titles );
 }
 foreach ( $page_shows as $url => $shows ) {
 	$response = wp_remote_get( $url, array( 'timeout' => 30 ) );

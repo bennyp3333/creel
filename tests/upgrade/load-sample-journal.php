@@ -438,6 +438,40 @@ if ( ! Starting_Content::gear_page() ) {
 	WP_CLI::error( 'Activation made no Gear page.' );
 }
 
+// A post that mentions the published catch, through a Catch list that chooses it, and the
+// published session, through a Session list that chooses it. Their pages list it.
+$sample_posts = array(
+	'recap' => array(
+		'title'    => 'Sample season recap',
+		'catches'  => array( 'published' ),
+		'sessions' => array( 'published' ),
+	),
+);
+$made_posts   = array();
+foreach ( $sample_posts as $name => $sample ) {
+	$catch_list   = array(
+		'source'   => 'chosen',
+		'catchIds' => array_map( static fn( string $catch_name ): int => $made[ $catch_name ]['id'], $sample['catches'] ),
+	);
+	$session_list = array(
+		'source'     => 'chosen',
+		'sessionIds' => array_map( static fn( string $session_name ): int => $made_sessions[ $session_name ]['id'], $sample['sessions'] ),
+	);
+	$sample_post  = wp_insert_post(
+		array(
+			'post_title'   => $sample['title'],
+			'post_status'  => 'publish',
+			'post_content' => '<!-- wp:creel/catch-list ' . wp_json_encode( $catch_list ) . ' /-->'
+				. '<!-- wp:creel/session-list ' . wp_json_encode( $session_list ) . ' /-->',
+		),
+		true
+	);
+	if ( is_wp_error( $sample_post ) ) {
+		WP_CLI::error( "Couldn't make the {$name} post: " . $sample_post->get_error_message() );
+	}
+	$made_posts[ $name ] = array( 'id' => $sample_post ) + $sample;
+}
+
 file_put_contents(
 	$args[0],
 	wp_json_encode(
@@ -449,8 +483,9 @@ file_put_contents(
 			'sessions'  => $made_sessions,
 			'gear'      => $made_gear,
 			'gear_page' => Starting_Content::gear_page(),
+			'posts'     => $made_posts,
 		),
 		JSON_PRETTY_PRINT
 	)
 );
-WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches of %d species at %d locations, in %d fishing sessions, and %d gear items.', count( $made ), count( $made_species ), count( $made_locations ), count( $made_sessions ), count( $made_gear ) ) );
+WP_CLI::success( sprintf( 'Loaded a sample journal of %d catches of %d species at %d locations, in %d fishing sessions, %d gear items and %d posts.', count( $made ), count( $made_species ), count( $made_locations ), count( $made_sessions ), count( $made_gear ), count( $made_posts ) ) );

@@ -277,6 +277,7 @@ jobs:
             creel/blocks/species-details/block.json creel/blocks/species-details/render.php \
             creel/blocks/catch-list/block.json creel/blocks/catch-list/render.php creel/blocks/catch-list/style.css \
             creel/blocks/session-list/block.json creel/blocks/session-list/render.php creel/blocks/session-list/style.css \
+            creel/blocks/posts/block.json creel/blocks/posts/render.php \
             creel/templates/single-creel_catch.html creel/templates/single-creel_session.html \
             creel/templates/taxonomy-creel_location.html creel/templates/taxonomy-creel_species.html \
             creel/templates/archive-creel_catch.html creel/templates/archive-creel_session.html \

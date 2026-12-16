@@ -229,6 +229,10 @@ final class Plugin {
 		// Scripts and styles, built from src/.
 		add_action( 'init', array( Assets::class, 'register' ) );
 
+		// Mentions: the catches and sessions a post mentions, for their pages' Posts sections.
+		add_action( 'init', array( Mentions::class, 'register' ) );
+		add_action( 'save_post_' . Mentions::POST_TYPE, array( Mentions::class, 'work_out' ), 10, 2 );
+
 		// Public pages: blocks, and the layouts and patterns made from them.
 		add_action( 'init', array( Blocks::class, 'register' ) );
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );

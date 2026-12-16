@@ -11,8 +11,9 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The only way public code reads catches, fishing sessions, species, locations and gear: every block, layout
- * and other public output goes through here, so the privacy rules are applied in one place.
+ * The only way public code reads catches, fishing sessions, species, locations, gear and the posts
+ * that mention them: every block, layout and other public output goes through here, so the privacy
+ * rules are applied in one place.
  *
  * It gives a catch's position only to the catch's own page, and only while the catch is Exact, and
  * its videos only there too, once their web versions are ready.
@@ -391,6 +392,33 @@ final class Public_View {
 		);
 
 		return array_values( array_filter( array_map( static fn( $session_id ): ?Public_Session => self::listed_session( (int) $session_id ), $session_ids ) ) );
+	}
+
+	/**
+	 * The published posts that mention a catch or fishing session the public sees, the newest
+	 * first (see Mentions). A catch's include those that mention its session, unless the catch is
+	 * Hidden, which keeps its session to itself.
+	 *
+	 * @param int $record_id The catch's or session's ID.
+	 * @return Public_Post[] The posts, or none if the public can't see such a catch or session.
+	 */
+	public static function posts_mentioning( int $record_id ): array {
+		$catch     = self::catch( $record_id );
+		$mentioned = array();
+		if ( $catch ) {
+			$mentioned = array_filter( array( $record_id, $catch->session ) );
+		} elseif ( self::session( $record_id ) ) {
+			$mentioned = array( $record_id );
+		}
+
+		return array_map(
+			static fn( int $post_id ): Public_Post => new Public_Post(
+				id: $post_id,
+				title: get_the_title( $post_id ),
+				local_date: (string) get_the_date( 'Y-m-d', $post_id ),
+			),
+			Mentions::published_posts_mentioning( $mentioned )
+		);
 	}
 
 	/**

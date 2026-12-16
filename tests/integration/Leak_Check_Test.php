@@ -223,6 +223,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private int $owner;
 
+	/**
+	 * The title of the published post that mentions every published catch and session.
+	 *
+	 * @var string
+	 */
+	private string $published_post_title;
+
 	public function test_no_public_output_holds_private_data(): void {
 		$this->seed_journal();
 		$this->assertNoStoredFileSaysWhereItWasTaken();
@@ -607,6 +614,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		);
 
 		$this->seed_gear();
+		$this->seed_posts();
 		$this->make_web_versions();
 
 		// The private map, in wp-admin, holds every catch at its exact position: nothing of it, its
@@ -615,6 +623,70 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 		$this->assertNoCellLooksLikeAPosition();
 		wp_set_current_user( 0 );
+	}
+
+	/**
+	 * Seeds posts that mention the catches and sessions, which their pages list in their Posts
+	 * sections: a published one, through links to the published ones' pages, so it shows no photo
+	 * of its own, and a draft and a trashed one, whose titles show nowhere, through Catch lists,
+	 * Maps and Session lists that choose every catch and session or are set to each session.
+	 */
+	private function seed_posts(): void {
+		$this->published_post_title = 'Leakcheck season recap';
+		self::factory()->post->create(
+			array(
+				'post_title'   => $this->published_post_title,
+				'post_content' => implode(
+					'',
+					array_map(
+						static fn( int $record_id ): string => '<!-- wp:paragraph --><p>See <a href="' . esc_url( get_permalink( $record_id ) ) . '">this one</a>.</p><!-- /wp:paragraph -->',
+						array( ...array_values( $this->published ), ...array_values( $this->published_sessions ) )
+					)
+				),
+			)
+		);
+
+		$every_session = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
+		$blocks        = array(
+			'<!-- wp:creel/session-list ' . wp_json_encode(
+				array(
+					'source'     => 'chosen',
+					'sessionIds' => $every_session,
+				)
+			) . ' /-->',
+		);
+		foreach ( array( 'catch-list', 'map' ) as $name ) {
+			$blocks[] = '<!-- wp:creel/' . $name . ' ' . wp_json_encode(
+				array(
+					'source'   => 'chosen',
+					'catchIds' => array_values( $this->seeded_catches() ),
+				)
+			) . ' /-->';
+		}
+		foreach ( $every_session as $session_id ) {
+			$blocks[] = '<!-- wp:creel/catch-list ' . wp_json_encode(
+				array(
+					'source'    => 'session',
+					'sessionId' => $session_id,
+				)
+			) . ' /-->';
+		}
+		foreach ( array(
+			'draft' => 'Unsent recap',
+			'trash' => 'Binned recap',
+		) as $status => $title ) {
+			$post_id = self::factory()->post->create(
+				array(
+					'post_title'   => $title,
+					'post_content' => implode( '', $blocks ),
+					'post_status'  => 'draft' === $status ? 'draft' : 'publish',
+				)
+			);
+			if ( 'trash' === $status ) {
+				wp_trash_post( $post_id );
+			}
+			$this->secrets[ "a {$status} post's title" ] = $this->pattern_for( $title );
+		}
 	}
 
 	/**
@@ -1217,6 +1289,14 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 		foreach ( $this->gear_photos as $name => $photo_id ) {
 			$outputs[ "the {$name}'s photo's page" ] = array( 'page' => get_attachment_link( $photo_id ) );
+		}
+
+		// The page of each published catch and session lists the published post that mentions it.
+		foreach ( array_keys( $this->published ) as $name ) {
+			$outputs[ "the {$name} catch's page" ]['shows'][] = $this->published_post_title;
+		}
+		foreach ( array_keys( $this->published_sessions ) as $name ) {
+			$outputs[ "the {$name} session's page" ]['shows'][] = $this->published_post_title;
 		}
 
 		$this->assertArrayHasKey( 'GET /wp/v2/catches/' . $this->published['Exact'], $outputs, 'The REST crawl should fill in routes with the seeded records.' );
