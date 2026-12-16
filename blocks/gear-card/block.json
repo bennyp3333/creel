@@ -7,6 +7,7 @@
 	"description": "Gear you choose from your catalog, for a gear review or a recap: each item's photo, name, note and shop links, and a combo with its parts.",
 	"keywords": [ "fishing", "gear", "tackle", "combo", "review", "shop", "affiliate" ],
 	"textdomain": "creel",
+	"usesContext": [ "postId" ],
 	"attributes": {
 		"items": {
 			"type": "array",

@@ -489,6 +489,51 @@ final class Map_Block_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'wp-block-creel-map', $this->page_holding( '<!-- wp:creel/map ' . wp_json_encode( $block ) . ' /-->' ) );
 	}
 
+	public function test_in_feeds_and_the_posts_route_a_map_is_a_link_to_see_it_in_its_post(): void {
+		$shown   = $this->catch_at( 12.3456789, -45.6789123 );
+		$unseen  = $this->catch_at( 12.4567891, -45.7891234, array( 'privacy_level' => 'location_name' ) );
+		$map     = static fn( int $catch_id ): string => '<!-- wp:creel/map ' . wp_json_encode(
+			array(
+				'source'   => 'chosen',
+				'catchIds' => array( $catch_id ),
+			)
+		) . ' /-->';
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'Where the walleye were',
+				'post_content' => $map( $shown ),
+			)
+		);
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'Season map',
+				'post_content' => $map( $shown ),
+			)
+		);
+		$empty   = self::factory()->post->create(
+			array(
+				'post_title'   => 'Nothing to see',
+				'post_content' => $map( $unseen ),
+				'post_date'    => wp_date( 'Y-m-d H:i:s', strtotime( '-1 day' ) ),
+			)
+		);
+		wp_set_current_user( 0 );
+
+		foreach ( array(
+			'the posts route' => array( $this->rest( 'GET', "/wp/v2/posts/{$post_id}" )->get_data()['content']['rendered'], $post_id ),
+			'the pages route' => array( $this->rest( 'GET', "/wp/v2/pages/{$page_id}" )->get_data()['content']['rendered'], $page_id ),
+			'the main feed'   => array( $this->request_feed( home_url( '/feed/' ) ), $post_id ),
+		) as $output => list( $content, $holder_id ) ) {
+			$content = html_entity_decode( $content );
+			$this->assertStringContainsString( 'href="' . get_permalink( $holder_id ) . '">See the map →</a>', $content, "{$output} links to the map." );
+			$this->assertStringNotContainsString( 'data-creel-map', $content, "{$output} holds no map: a reader would get no script to draw it." );
+			$this->assertNoPositionIn( $content );
+		}
+
+		$this->assertStringNotContainsString( 'See the map', $this->rest( 'GET', "/wp/v2/posts/{$empty}" )->get_data()['content']['rendered'], 'A map with nothing to show prints nothing there either.' );
+	}
+
 
 
 	/**

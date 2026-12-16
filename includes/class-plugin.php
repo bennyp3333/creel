@@ -242,6 +242,11 @@ final class Plugin {
 		add_action( 'init', array( Patterns::class, 'register' ) );
 		add_filter( 'the_content', array( Plain_Text::class, 'catch_content' ), 0 );
 
+		// Feeds: fishing sessions in the main feed, each with its catches, and videos as their posters.
+		add_action( 'pre_get_posts', array( Feeds::class, 'add_sessions_to_main_feed' ) );
+		add_filter( 'the_content_feed', array( Feeds::class, 'session_item' ) );
+		add_filter( 'wp_video_shortcode', array( Feeds::class, 'video_as_poster' ), 20, 2 );
+
 		// Settings › creel.
 		add_action( 'admin_menu', array( Settings::class, 'add_page' ) );
 		add_action( 'admin_init', array( Settings::class, 'register' ) );

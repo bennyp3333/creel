@@ -21,7 +21,9 @@
  * and whether a map of every catch shows its filters, puts them behind a Filters button or has none.
  *
  * The page holds the map's data (see Map_Data) and look, and a script draws the map from them. Without
- * JavaScript, a catch's map still says where in words, and an overview map shows its legend.
+ * JavaScript, a catch's map still says where in words, and an overview map shows its legend. A feed
+ * or a REST answer, such as WordPress's posts route, gets "See the map →" instead, linking to the
+ * post it's in.
  * In the editors it's a still picture instead (see Map_Picture), as Leaflet misbehaves in their
  * frame, of cells only; where there's no record yet, as in the Site Editor's layouts, it pictures
  * every catch and says what goes there.
@@ -79,6 +81,10 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	}
 
 	if ( ! $creel_data ) {
+		return;
+	}
+	if ( Creel\Blocks::is_feed_or_rest() ) {
+		echo Creel\Map_Html::link( (int) ( $block->context['postId'] ?? 0 ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it.
 		return;
 	}
 
@@ -153,6 +159,10 @@ if ( $creel_catch->position ) {
 		Creel\Settings::cell_size_label( $creel_catch->cell->size )
 	);
 } else {
+	return;
+}
+if ( Creel\Blocks::is_feed_or_rest() ) {
+	echo Creel\Map_Html::link( $creel_catch->id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it.
 	return;
 }
 

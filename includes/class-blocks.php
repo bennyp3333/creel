@@ -58,12 +58,20 @@ final class Blocks {
 	}
 
 	/**
+	 * Whether a block is being drawn for a feed or a REST answer, such as WordPress's posts route,
+	 * rather than a page: a reader there gets it apart from the page, with none of creel's scripts
+	 * or styles. An editor's preview isn't one: it shows a block as the page will.
+	 */
+	public static function is_feed_or_rest(): bool {
+		return ! self::$previewing && ( is_feed() || Rest_Lockdown::is_answering_rest() );
+	}
+
+	/**
 	 * Whether a gear block may print shop links: on a page, but never in a feed or a REST answer
-	 * (such as WordPress's pages route), where a reader would see them without their labels and
-	 * disclosure. An editor's preview shows them as the page will.
+	 * (see is_feed_or_rest()), where a reader would see them without their labels and disclosure.
 	 */
 	public static function may_show_shop_links(): bool {
-		return self::$previewing || ( ! is_feed() && ! Rest_Lockdown::is_answering_rest() );
+		return ! self::is_feed_or_rest();
 	}
 
 	/**

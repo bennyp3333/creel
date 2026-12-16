@@ -12,8 +12,25 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The Map block's HTML around the map its script draws: its size, and an overview map's legend.
+ * In a feed or a REST answer, where no script draws it, it's a link instead.
  */
 final class Map_Html {
+
+	/**
+	 * A map as a feed or a REST answer gives it (see Blocks::is_feed_or_rest()): a link to see it in
+	 * the post it's in, as a reader there gets no script to draw it.
+	 *
+	 * @param int $post_id The post the map is in, or 0 for the one being shown.
+	 * @return string The link's HTML, or '' with no post.
+	 */
+	public static function link( int $post_id ): string {
+		$address = (string) get_permalink( $post_id );
+		if ( '' === $address ) {
+			return '';
+		}
+
+		return '<p class="creel-map-link"><a href="' . esc_url( $address ) . '">' . esc_html__( 'See the map →', 'creel' ) . '</a></p>';
+	}
 
 	/**
 	 * The classes and style that size a map as its block's settings say: the height of the screen,

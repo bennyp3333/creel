@@ -98,4 +98,16 @@ final class Gear_Html {
 	public static function disclosure(): string {
 		return '<p class="creel-gear-disclosure">' . esc_html( Settings::disclosure() ) . '</p>';
 	}
+
+	/**
+	 * What a list of gear with shop links says in their place where it may not print them (see
+	 * Blocks::may_show_shop_links()): a link to the page that does, beside their labels and disclosure.
+	 *
+	 * @param string $address The page's address.
+	 * @param string $label   The link's text, such as "Where to buy: see the post →".
+	 * @return string Its HTML.
+	 */
+	public static function where_to_buy( string $address, string $label ): string {
+		return '<p class="creel-gear-where-to-buy"><a href="' . esc_url( $address ) . '">' . esc_html( $label ) . '</a></p>';
+	}
 }

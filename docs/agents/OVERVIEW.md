@@ -4,7 +4,7 @@ Last verified: 2026-12-16
 A map, not documentation: where things are, not how features behave. Under 25 KB; a task edits only its lines (a new file one line, a real surprise one gotcha).
 
 ## What it does
-creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler, who logs fishing sessions and catches, keeps a gear catalog and maps catches on their own site. Not multi-user or social.
+creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's fishing sessions, catches, gear and catch maps, on their own site. Not multi-user or social.
 
 ## Where the truth lives
 - **What to build:** issue #36, the first-release spec (it supersedes [`project-plan.md`](../../project-plan.md)), split into build tickets #37 to #77.
@@ -19,7 +19,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4 (the install script's Debian 12, until June 2028).
 - **Dev site:** Local at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
-  - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips it: `.git`); its `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP doesn't see the PATH).
+  - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips `.git` copies); `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP lacks the PATH).
   - No home server yet; no Docker or WSL on the PC (Docker checks run in CI).
 - **Nextcloud** syncs the working copy; its ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`) holds `node_modules/`, `vendor/`, `build/`.
 - **PC tools:** PHP 8.4 (winget, a hand-made `php.ini`), Composer 2 and Node 24, on the user PATH.
@@ -34,7 +34,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **wp-admin** uses classic edit screens (no block editor), one screen class each.
 - **REST: visitors get pages, not data.**
   - creel's own `creel/v1` routes are for editors.
-  - Shop links never reach feeds or REST (`Blocks::may_show_shop_links()`).
+  - Feeds and REST get no shop links, and Maps as links (`Blocks::is_feed_or_rest()`).
 - **Public output** is PHP-only blocks (`blocks/<name>/`) placed in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block, or a block attribute, is never renamed or removed once it may be saved in content.
 - **The leak check** (`tests/integration/Leak_Check_Test.php`) seeds a journal with every kind of private data and requests every public output.
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
@@ -54,7 +54,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-settings.php     Settings › creel (one creel_settings option): units, privacy, paid links, videos, maps, the data version
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
-  class-catches.php      the catch data layer: saving, publishing, reading and checking a catch and all it holds; carry-over
+  class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
   class-catch-edit-screen.php  the edit screen and its boxes
   class-catch-list-screen.php  wp-admin's catch list: Feature, Quick Edit, bulk actions, the Session column
@@ -107,7 +107,8 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-updater.php      updates from GitHub releases
   -- output
   class-blocks.php, class-layouts.php, class-patterns.php   register blocks/, templates/, patterns/; is_editor_preview(),
-                         story_html(), may_show_shop_links()
+                         story_html(), is_feed_or_rest(), may_show_shop_links()
+  class-feeds.php        the main feed's sessions: catches, link, video posters
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
   class-catch-list-html.php  the Catch list's cards and rows
@@ -118,8 +119,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
                          class-catches-page.php its request, the Map page, year= hook; class-catch-summary/filtered-catches.php
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
-blocks/                PHP-only blocks (block.json + render.php, some with style.css): catch-facts, photos-and-videos, notes,
-                       session-details, fishing-session, gear-list, gear-used, gear-card, map, species-details, catch-list, session-list, posts
+blocks/                PHP-only blocks, a folder each (block.json + render.php, some with style.css), listed in Blocks::BLOCKS
 templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
                        archive-creel_{catch,session}.html (the Catches page, /catches/; the Sessions page, /sessions/)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
@@ -178,7 +178,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Tests:** `composer test` runs the PHP unit tests, `npm test` the JavaScript ones (**Vitest 5**, not Jest).
 - **Lint:** `composer lint` (PHPCS; `vendor/bin/phpcbf` fixes) and `npm run lint` (`npx wp-scripts lint-js --fix` fixes).
 - **Licences:** `npm run check-licenses`. **Build:** `npm run build` or `npm start` (watch).
-- **Integration tests:** `composer test:integration` (`-- --filter <Test>` for one), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
+- **Integration tests:** `composer test:integration` (`-- --filter <Test>` for one; `A|B` only by Git Bash's `php vendor/bin/phpunit -c phpunit-integration.xml.dist`), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
 - **Browser tests:** `bin/check-browser.sh 13 creel.zip` (CI only).

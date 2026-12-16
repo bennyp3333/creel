@@ -230,6 +230,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private string $published_post_title;
 
+	/**
+	 * A published post holding every creel block, each set to every record it can name.
+	 *
+	 * @var int
+	 */
+	private int $every_block_post;
+
 	public function test_no_public_output_holds_private_data(): void {
 		$this->seed_journal();
 		$this->assertNoStoredFileSaysWhereItWasTaken();
@@ -630,6 +637,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * sections: a published one, through links to the published ones' pages, so it shows no photo
 	 * of its own, and a draft and a trashed one, whose titles show nowhere, through Catch lists,
 	 * Maps and Session lists that choose every catch and session or are set to each session.
+	 *
+	 * Then a published post holding every creel block: those, a Gear card of every gear item, and
+	 * the rest with their default settings, for feeds and WordPress's posts route to draw.
 	 */
 	private function seed_posts(): void {
 		$this->published_post_title = 'Leakcheck season recap';
@@ -671,6 +681,27 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				)
 			) . ' /-->';
 		}
+		// A Gear card of every item, the combo with its parts, and every other creel block as it's
+		// inserted, a block added to creel later included.
+		$blocks[] = '<!-- wp:creel/gear-card ' . wp_json_encode(
+			array(
+				'items' => array_map(
+					fn( int $gear_id ): array => array( 'id' => $gear_id ) + ( $this->gear['Combo'] === $gear_id ? array( 'parts' => Gear::get( $gear_id )->parts() ) : array() ),
+					array_values( $this->gear )
+				),
+			)
+		) . ' /-->';
+		foreach ( array_keys( WP_Block_Type_Registry::get_instance()->get_all_registered() ) as $name ) {
+			if ( str_starts_with( $name, 'creel/' ) && ! str_contains( implode( '', $blocks ), "<!-- wp:{$name} " ) ) {
+				$blocks[] = "<!-- wp:{$name} /-->";
+			}
+		}
+		$this->every_block_post = self::factory()->post->create(
+			array(
+				'post_title'   => 'Leakcheck every block',
+				'post_content' => implode( '', $blocks ),
+			)
+		);
 		foreach ( array(
 			'draft' => 'Unsent recap',
 			'trash' => 'Binned recap',
@@ -934,6 +965,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'the owner\'s author feed'     => array( 'feed' => get_author_feed_link( $this->owner ) ),
 			'the main feed'                => array( 'feed' => home_url( '/feed/' ) ),
 			'the main feed in Atom'        => array( 'feed' => home_url( '/feed/atom/' ) ),
+			'the main feed in RSS 0.92'    => array( 'feed' => home_url( '/feed/rss/' ) ),
+			'the main feed in RDF'         => array( 'feed' => home_url( '/feed/rdf/' ) ),
 			'the comments feed'            => array( 'feed' => home_url( '/comments/feed/' ) ),
 			'the search feed'              => array(
 				'feed'  => home_url( '/?s=breakline&feed=rss2' ),
@@ -1139,7 +1172,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 		// Maps print the cells of the catches that show where they were made, with each cell's newest
 		// catches' covers, titles and locations, but never a position: the Map page, the page of
-		// Maps, and the session, species and location pages, wherever WordPress draws them.
+		// Maps, and the session, species and location pages. Feeds and the pages route link to them.
 		$mapped                  = array_map( 'get_the_title', array( $this->published['Exact'], $this->published['Approximate'], $this->published['Faded'] ) );
 		$outputs['the Map page'] = array(
 			'page'  => get_permalink( $this->map_page ),
@@ -1163,7 +1196,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		);
 		$outputs['the search feed for Maps']                   = array(
 			'feed'  => home_url( '/?s=mapcheck&feed=rss2' ),
-			'shows' => array( 'Mapcheck', 'data-creel-map' ),
+			'shows' => array( 'Mapcheck', 'See the map' ),
 		);
 		foreach ( array( 'the Published session\'s page', 'the Walleye species\' page', 'the Breakwater Light location\'s page' ) as $output ) {
 			$outputs[ $output ]['shows'][] = 'data-creel-map';
@@ -1289,6 +1322,28 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 		foreach ( $this->gear_photos as $name => $photo_id ) {
 			$outputs[ "the {$name}'s photo's page" ] = array( 'page' => get_attachment_link( $photo_id ) );
+		}
+
+		// The main feed holds each published session, with its story and the catches the public sees
+		// in it, and the post holding every creel block. Feeds and the posts route draw that post's
+		// gear without shop links, sending readers to the post (or the Gear page) for them, and its
+		// maps as links to see them there. Searched for by its blocks, the post is in the search feeds.
+		// RSS 0.92 carries only excerpts, which leave blocks out.
+		$every_block       = array( 'Leakcheck every block', 'Where to buy: see the post', 'Where to buy: see the page', 'See the map', 'Seaspray Combo', 'creel-catch-cards', 'creel-session-cards' );
+		$published_session = array( get_the_title( $this->published_sessions['Published'] ), 'story of the Published session', get_the_title( $this->published['Exact'] ), 'See the session' );
+		foreach ( array( 'the main feed', 'the main feed in Atom', 'the main feed in RDF' ) as $output ) {
+			$outputs[ $output ]['shows'] = array( ...$every_block, ...$published_session );
+		}
+		$outputs['the main feed in RSS 0.92']['shows'] = array( 'Leakcheck every block', ...$session_titles );
+		foreach ( array( 'GET /wp/v2/posts', "GET /wp/v2/posts/{$this->every_block_post}" ) as $output ) {
+			$outputs[ $output ]['shows'] = $every_block;
+		}
+		foreach ( array( 'the main feed', 'the main feed in Atom', 'the main feed in RDF', 'the owner\'s author feed', 'GET /wp/v2/posts', "GET /wp/v2/posts/{$this->every_block_post}", 'the search feed for Catch lists', 'the search feed for Session lists', 'the search feed for the Gear list', 'the search feed for Gear used', 'the search feed for Gear cards' ) as $output ) {
+			$this->assertArrayHasKey( $output, $outputs );
+			foreach ( array_keys( $this->published ) as $name ) {
+				$this->may_hold[ $output ][] = "the {$name} catch's photo";
+			}
+			$this->may_hold[ $output ][] = 'the Retired gear\'s name';
 		}
 
 		// The page of each published catch and session lists the published post that mentions it.
@@ -1560,7 +1615,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->every_block_post, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

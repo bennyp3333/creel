@@ -62,6 +62,6 @@ $creel_labels     = Creel\Gear::part_labels();
 	<?php if ( $creel_with_links && $creel_used->has_affiliate_link() ) : ?>
 		<?php echo Creel\Gear_Html::disclosure(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Gear_Html escapes it. ?>
 	<?php elseif ( ! $creel_with_links && $creel_used->has_shop_link() ) : ?>
-		<p class="creel-gear-where-to-buy"><a href="<?php echo esc_url( (string) get_permalink( $creel_catch_id ) ); ?>"><?php esc_html_e( 'Where to buy: see the catch →', 'creel' ); ?></a></p>
+		<?php echo Creel\Gear_Html::where_to_buy( (string) get_permalink( $creel_catch_id ), __( 'Where to buy: see the catch →', 'creel' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Gear_Html escapes it. ?>
 	<?php endif; ?>
 </div>

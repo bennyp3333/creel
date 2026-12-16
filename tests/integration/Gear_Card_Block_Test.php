@@ -168,8 +168,9 @@ final class Gear_Card_Block_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'Not published: visitors won\'t see this', html_entity_decode( $preview, ENT_QUOTES ) );
 	}
 
-	public function test_feeds_and_the_pages_route_get_no_shop_links_or_disclosure(): void {
-		$grub    = $this->gear(
+	public function test_feeds_and_the_posts_route_show_each_item_without_shop_links_and_send_readers_to_the_post_to_buy(): void {
+		$this->sign_in_as( 'administrator' );
+		$grub = $this->gear(
 			'Glow Grub',
 			'bait',
 			array(
@@ -182,28 +183,57 @@ final class Gear_Card_Block_Test extends Journal_Test_Case {
 				),
 			)
 		);
+		$this->assertTrue( Gear::update( $grub, array( 'photo' => $this->photo_of( $grub, 'glow-grub' ) ) ) );
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'My winter baits',
+				'post_content' => $this->card_block( array( array( 'id' => $grub ) ) ),
+			)
+		);
 		$page_id = self::factory()->post->create(
 			array(
 				'post_type'    => 'page',
+				'post_title'   => 'Baits I trust',
+				'post_content' => $this->card_block( array( array( 'id' => $grub ) ) ),
+			)
+		);
+		wp_set_current_user( 0 );
+
+		$posts_route = $this->rest( 'GET', "/wp/v2/posts/{$post_id}" );
+		$pages_route = $this->rest( 'GET', "/wp/v2/pages/{$page_id}" );
+		$this->assertSame( 200, $posts_route->get_status() );
+		$this->assertSame( 200, $pages_route->get_status() );
+		foreach ( array(
+			'the posts route' => array( $posts_route->get_data()['content']['rendered'], array( $post_id ) ),
+			'the pages route' => array( $pages_route->get_data()['content']['rendered'], array( $page_id ) ),
+			'the main feed'   => array( $this->request_feed( home_url( '/feed/' ) ), array( $post_id ) ),
+			// Searched for by its block, the post and page are in the search feed with their content.
+			'a search feed'   => array( $this->request_feed( home_url( '/?s=gear-card&feed=rss2' ) ), array( $post_id, $page_id ) ),
+		) as $output => list( $content, $holders ) ) {
+			$content = html_entity_decode( $content );
+			$this->assertStringContainsString( 'Glow Grub', $content, "{$output} shows the gear." );
+			$this->assertStringContainsString( 'glow-grub', $content, "{$output} shows its photo." );
+			$this->assertStringNotContainsString( 'amzn.to', $content, "{$output} holds no shop link." );
+			$this->assertStringNotContainsString( '(paid link)', $content, $output );
+			$this->assertStringNotContainsString( 'creel-gear-disclosure', $content, $output );
+			foreach ( $holders as $holder_id ) {
+				$this->assertStringContainsString( 'href="' . get_permalink( $holder_id ) . '">Where to buy: see the post →</a>', $content, "{$output} sends readers to the post for the links." );
+			}
+		}
+	}
+
+	public function test_a_card_with_no_shop_links_says_nothing_of_where_to_buy(): void {
+		$grub    = $this->gear( 'Glow Grub', 'bait' );
+		$post_id = self::factory()->post->create(
+			array(
 				'post_title'   => 'My winter baits',
 				'post_content' => $this->card_block( array( array( 'id' => $grub ) ) ),
 			)
 		);
 
-		$route = $this->rest( 'GET', "/wp/v2/pages/{$page_id}" );
-		$this->assertSame( 200, $route->get_status() );
-		// Searched for by its block, the page is in the search feed with its content.
-		$feed = $this->request_feed( home_url( '/?s=gear-card&feed=rss2' ) );
-		foreach ( array(
-			'the pages route' => $route->get_data()['content']['rendered'],
-			'a feed'          => $feed,
-		) as $output => $content ) {
-			$content = html_entity_decode( $content );
-			$this->assertStringContainsString( 'Glow Grub', $content, "{$output} shows the gear." );
-			$this->assertStringNotContainsString( 'amzn.to', $content, "{$output} holds no shop link." );
-			$this->assertStringNotContainsString( '(paid link)', $content, $output );
-			$this->assertStringNotContainsString( 'creel-gear-disclosure', $content, $output );
-		}
+		$content = $this->rest( 'GET', "/wp/v2/posts/{$post_id}" )->get_data()['content']['rendered'];
+		$this->assertStringContainsString( 'Glow Grub', $content );
+		$this->assertStringNotContainsString( 'Where to buy', $content );
 	}
 
 	public function test_the_sidebars_search_leaves_retired_gear_out_and_a_combo_gives_its_parts_to_pick_with_it(): void {

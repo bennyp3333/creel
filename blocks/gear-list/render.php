@@ -76,6 +76,6 @@ $creel_page   = (int) ( $block->context['postId'] ?? 0 );
 	<?php endforeach; ?>
 
 	<?php if ( ! $creel_with_links && $creel_list->has_shop_link() && $creel_page ) : ?>
-		<p class="creel-gear-where-to-buy"><a href="<?php echo esc_url( get_permalink( $creel_page ) ); ?>"><?php esc_html_e( 'Where to buy: see the page →', 'creel' ); ?></a></p>
+		<?php echo Creel\Gear_Html::where_to_buy( (string) get_permalink( $creel_page ), __( 'Where to buy: see the page →', 'creel' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Gear_Html escapes it. ?>
 	<?php endif; ?>
 </div>
