@@ -1,0 +1,120 @@
+/**
+ * The Session list: the theme's look. Cards sit in a grid, one to a row on
+ * a phone, each with its cover cropped from the centre to a landscape shape
+ * above its title, facts and the start of its story. The whole card opens
+ * the session, though only its title is the link screen readers hear.
+ *
+ * The rules sit inside :where() so a theme, or the Site Editor's colour and
+ * link settings, win over them.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+:where(.wp-block-creel-session-list) .creel-session-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+	gap: 1.5em 1.25em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-cover {
+	margin-bottom: 0.5em;
+	overflow: hidden;
+	border-radius: 4px;
+	aspect-ratio: 3 / 2;
+	background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-cover img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-text {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125em;
+	overflow-wrap: anywhere;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-text p {
+	margin: 0;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-title {
+	font-weight: 600;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-title a {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* The title's link covers the whole card. */
+:where(.wp-block-creel-session-list) .creel-session-card-title a::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card:hover .creel-session-card-title a,
+:where(.wp-block-creel-session-list) .creel-session-card-title a:focus-visible {
+	text-decoration: underline;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-facts,
+:where(.wp-block-creel-session-list) .creel-session-card-catches {
+	font-size: 0.875em;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-story {
+	display: -webkit-box;
+	margin-top: 0.25em;
+	overflow: hidden;
+	font-size: 0.875em;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	line-clamp: 3;
+}
+
+/* In an editor's preview only: a session visitors won't see. */
+:where(.wp-block-creel-session-list) .creel-session-unpublished {
+	font-size: 0.8125em;
+	font-style: italic;
+}
+
+.wp-block-creel-session-list[aria-busy="true"] .creel-session-cards {
+	opacity: 0.6;
+	transition: opacity 0.2s 0.2s;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-more {
+	margin: 1.5em 0 0;
+	text-align: center;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-more-link {
+	display: inline-block;
+	padding: 0.5em 1.5em;
+	border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+	border-radius: 1.5em;
+	color: inherit;
+	text-decoration: none;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-more-link:hover,
+:where(.wp-block-creel-session-list) .creel-session-more-link:focus-visible {
+	background: color-mix(in srgb, currentcolor 8%, transparent);
+}

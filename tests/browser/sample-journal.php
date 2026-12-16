@@ -377,6 +377,22 @@ $weighed = array_filter( $catches_page_catches, static fn( array $fields ): bool
 uasort( $weighed, static fn( array $one, array $other ): int => $other['weight_kg'] <=> $one['weight_kg'] );
 $unweighed = array_diff_key( $catches_page_catches, $weighed );
 
+// The Sessions page's sessions: 13 published in 2017, before every other test's, so with the sample
+// session they fill its first page of 12 and leave more to Load more.
+foreach ( range( 1, 13 ) as $number ) {
+	$sessions_page_session = creel_sample_made(
+		Sessions::create(
+			array(
+				'local_date' => gmdate( 'Y-m-d', gmmktime( 0, 0, 0, 7, $number, 2017 ) ),
+				'utc_offset' => '-05:00',
+				'story'      => "Sample story of the Sessions page's made-up session {$number}.",
+			)
+		),
+		"the Sessions page's session {$number}"
+	);
+	creel_sample_made( Sessions::publish( $sessions_page_session ), "the Sessions page's session {$number} public" );
+}
+
 // The map's catches: six Approximate lake trout of 2018, a year no other test's are, caught at one
 // spot far out at sea from the rest, so in one square; the newest four have photos. A page maps
 // just them, besides the Map page activation made.
@@ -527,7 +543,7 @@ file_put_contents(
 	$args[0],
 	wp_json_encode(
 		array(
-			'catches'     => array(
+			'catches'      => array(
 				'full'  => creel_sample_page( $full_id ) + array(
 					'species'  => $full['species'],
 					'location' => $location_name,
@@ -539,12 +555,12 @@ file_put_contents(
 				),
 				'other' => creel_sample_page( $other_id ),
 			),
-			'session'     => creel_sample_page( $session_id ),
+			'session'      => creel_sample_page( $session_id ),
 			// The Catches page and its catches of one year: how many, and of the pike; the titles
 			// of the heaviest three, in order, and how many are weighed, with the address of the
 			// newest that isn't, which follows them; the oldest's address; the locations shown and
 			// Hidden; and the Map page.
-			'catchesPage' => array(
+			'catchesPage'  => array(
 				'url'            => (string) get_post_type_archive_link( Catches::POST_TYPE ),
 				'year'           => $catches_page_year,
 				'count'          => count( $catches_page_catches ),
@@ -558,9 +574,14 @@ file_put_contents(
 				'hidden'         => 'Sample Secret Cove',
 				'mapUrl'         => (string) get_permalink( $map_page_id ),
 			),
+			// The Sessions page, and how many sessions it shows before Load more.
+			'sessionsPage' => array(
+				'url'     => (string) get_post_type_archive_link( Sessions::POST_TYPE ),
+				'perPage' => 12,
+			),
 			// The Map page, and a page mapping the six catches in one square, with their newest four,
 			// newest first; their year and species, and the species' page.
-			'map'         => array(
+			'map'          => array(
 				'url'        => (string) get_permalink( $map_page_id ),
 				'oneSquare'  => (string) get_permalink( $one_square_id ),
 				'year'       => 2018,
@@ -570,21 +591,21 @@ file_put_contents(
 				'newest'     => array_slice( array_reverse( array_values( $map_catches ) ), 0, 4 ),
 			),
 			// The page mapping the map look's catches, once for each look, in order.
-			'looks'       => array(
+			'looks'        => array(
 				'url'  => (string) get_permalink( $looks_page_id ),
 				'maps' => array_keys( $looks ),
 			),
 			// Each device's folder of files for photo import, and the Groups test's, taken on its
 			// day: the catches they make, each with its files, its local time and its position; and
 			// the fishing session on the Groups test's day.
-			'import'      => array(
+			'import'       => array(
 				'days'    => $import_days,
 				'catches' => $import_catches,
 				'session' => $groups_session,
 			),
 			// The day each device's Finish catches drafts were caught on, and the species of the one
 			// with no date.
-			'finish'      => array(
+			'finish'       => array(
 				'days'    => $finish_days,
 				'species' => $finish_species,
 			),

@@ -1,0 +1,53 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "creel/session-list",
+	"title": "Session list",
+	"category": "widgets",
+	"description": "Fishing sessions as cards, the latest few or ones you choose: each with its cover, date, location, catches and the start of its story.",
+	"keywords": [ "fishing", "sessions", "trips", "latest", "cards" ],
+	"textdomain": "creel",
+	"attributes": {
+		"source": {
+			"type": "string",
+			"enum": [ "latest", "chosen" ],
+			"default": "latest"
+		},
+		"sessionIds": {
+			"type": "array",
+			"items": {
+				"type": "integer"
+			},
+			"default": []
+		},
+		"count": {
+			"type": "integer",
+			"minimum": 0,
+			"default": 3
+		},
+		"loadMore": {
+			"type": "boolean",
+			"default": false
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"color": {
+			"background": true,
+			"text": true,
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true
+		}
+	},
+	"editorScript": "creel-session-list",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

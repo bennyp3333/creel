@@ -58,6 +58,15 @@ final class Layouts {
 		);
 
 		register_block_template(
+			'creel//archive-' . Sessions::POST_TYPE,
+			array(
+				'title'       => __( 'Fishing sessions', 'creel' ),
+				'description' => __( 'The Sessions page: every published fishing session, the newest first, with Load more.', 'creel' ),
+				'content'     => self::markup( 'archive-' . Sessions::POST_TYPE ),
+			)
+		);
+
+		register_block_template(
 			'creel//taxonomy-' . Species::TAXONOMY,
 			array(
 				'title'       => __( 'Species', 'creel' ),

@@ -33,6 +33,8 @@ final class Public_Session {
 	 *                                  were caught.
 	 * @param int           $cover      Its cover, as an attachment ID (see Public_View::session_cover()),
 	 *                                  or 0 if it has none.
+	 * @param bool          $published  Whether it's published. One that isn't is seen only on its
+	 *                                  own page, or in the editor's preview of a Session list.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -44,5 +46,6 @@ final class Public_Session {
 		public readonly ?\WP_Term $location,
 		public readonly array $catches,
 		public readonly int $cover,
+		public readonly bool $published,
 	) {}
 }

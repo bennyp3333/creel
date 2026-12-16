@@ -5,7 +5,8 @@
  * Load more fetch the new address and swap the list in, or the map's filters and data (which
  * src/catch-map.js draws), and the address bar follows, so Back and a reload still find the same
  * catches. On a phone, the Filters button opens the filters as a full-screen sheet. On a PC, a
- * map's filters float over it, and Hide puts them behind that button.
+ * map's filters float over it, and Hide puts them behind that button. A Session list's Load more,
+ * as on the Sessions page, swaps its sessions in the same way.
  *
  * Plain JavaScript with no WordPress scripts, as the site's visitors load it: every word it shows
  * comes from the page.
@@ -15,9 +16,11 @@
 import { addressOf } from './catch-filters/address';
 
 /**
- * A Catch list or a map with its filters shown: a "list" below, either way.
+ * A Catch list or a map with its filters shown, or a Session list with Load more: a "list" below,
+ * whichever it is.
  */
-const LIST = ':is(.wp-block-creel-catch-list, .wp-block-creel-map).has-filters';
+const LIST =
+	':is(:is(.wp-block-creel-catch-list, .wp-block-creel-map).has-filters, .wp-block-creel-session-list.has-load-more)';
 
 /**
  * A map with its filters shown.
@@ -333,7 +336,9 @@ document.addEventListener( 'click', ( event ) => {
 	if ( link.matches( '.creel-catch-chip, .creel-catch-chips-clear' ) ) {
 		event.preventDefault();
 		show( list, link.href, 'push' );
-	} else if ( link.matches( '.creel-catch-more-link' ) ) {
+	} else if (
+		link.matches( '.creel-catch-more-link, .creel-session-more-link' )
+	) {
 		event.preventDefault();
 		const address = new URL( link.href );
 		const first = address.hash.slice( 1 );

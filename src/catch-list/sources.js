@@ -1,6 +1,7 @@
 /**
  * Which catches a Catch list or a Map block shows, set in its sidebar: the session, species or
- * location it's set to, searched by name, or the catches chosen, in order.
+ * location it's set to, searched by name, or the catches chosen, in order. A Session list's
+ * sessions are chosen the same way.
  *
  * License: GPL-2.0-or-later
  */
@@ -111,39 +112,73 @@ export function RecordSourcePicker( { source, attributes, setAttributes } ) {
  * @return {Element} The list and the search box that adds to it.
  */
 export function ChosenCatches( { catchIds, one, onChange } ) {
-	const picked = useRecords( CATCHES, true, catchIds );
+	return (
+		<ChosenRecords
+			route={ CATCHES }
+			ids={ catchIds }
+			one={ one }
+			label={
+				one ? __( 'Catch', 'creel' ) : __( 'Add a catch', 'creel' )
+			}
+			help={ __(
+				'Search your catches. A draft can be chosen: visitors see it once it’s published.',
+				'creel'
+			) }
+			deleted={ __( 'A deleted catch', 'creel' ) }
+			className="creel-catch-list-chosen"
+			onChange={ onChange }
+		/>
+	);
+}
+
+/**
+ * Catches or fishing sessions chosen, in order, each with buttons to move it and take it out.
+ *
+ * @param {Object}                  props           Its settings.
+ * @param {string}                  props.route     The records' route, such as /wp/v2/catches.
+ * @param {number[]}                props.ids       The records chosen, in order.
+ * @param {boolean}                 [props.one]     Whether the block shows one, which picking replaces.
+ * @param {string}                  props.label     The search box's label.
+ * @param {string}                  props.help      What it's for.
+ * @param {string}                  props.deleted   What a record deleted since it was picked is called.
+ * @param {string}                  props.className The list's class.
+ * @param {(ids: number[]) => void} props.onChange  Called with the records in their new order.
+ * @return {Element} The list and the search box that adds to it.
+ */
+export function ChosenRecords( {
+	route,
+	ids,
+	one = false,
+	label,
+	help,
+	deleted,
+	className,
+	onChange,
+} ) {
+	const picked = useRecords( route, true, ids );
 
 	return (
 		<>
 			<RecordPicker
-				route={ CATCHES }
+				route={ route }
 				posts
-				label={
-					one ? __( 'Catch', 'creel' ) : __( 'Add a catch', 'creel' )
-				}
-				help={ __(
-					'Search your catches. A draft can be chosen: visitors see it once it’s published.',
-					'creel'
-				) }
+				label={ label }
+				help={ help }
 				value={ null }
-				onChange={ ( catchId ) =>
-					catchId && onChange( pick( catchIds, catchId, one ) )
-				}
+				onChange={ ( id ) => id && onChange( pick( ids, id, one ) ) }
 			/>
-			{ catchIds.length > 0 && (
-				<ol className="creel-catch-list-chosen">
-					{ catchIds.map( ( catchId, index ) => {
+			{ ids.length > 0 && (
+				<ol className={ className }>
+					{ ids.map( ( id, index ) => {
 						const record = picked.find(
-							( { id } ) => id === catchId
+							( found ) => found.id === id
 						);
-						const label = record
-							? recordLabel( record )
-							: __( 'A deleted catch', 'creel' );
+						const name = record ? recordLabel( record ) : deleted;
 
 						return (
-							<li key={ catchId }>
+							<li key={ id }>
 								<Flex align="center">
-									<FlexBlock>{ label }</FlexBlock>
+									<FlexBlock>{ name }</FlexBlock>
 									{ ! one && (
 										<>
 											<FlexItem>
@@ -159,7 +194,7 @@ export function ChosenCatches( { catchIds, one, onChange } ) {
 													onClick={ () =>
 														onChange(
 															move(
-																catchIds,
+																ids,
 																index,
 																-1
 															)
@@ -176,14 +211,13 @@ export function ChosenCatches( { catchIds, one, onChange } ) {
 														'creel'
 													) }
 													disabled={
-														index ===
-														catchIds.length - 1
+														index === ids.length - 1
 													}
 													accessibleWhenDisabled
 													onClick={ () =>
 														onChange(
 															move(
-																catchIds,
+																ids,
 																index,
 																1
 															)
@@ -199,9 +233,7 @@ export function ChosenCatches( { catchIds, one, onChange } ) {
 											icon="no-alt"
 											label={ __( 'Remove', 'creel' ) }
 											onClick={ () =>
-												onChange(
-													unpick( catchIds, catchId )
-												)
+												onChange( unpick( ids, id ) )
 											}
 										/>
 									</FlexItem>

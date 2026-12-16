@@ -63,6 +63,7 @@ export default defineConfig( {
 			testIgnore: [
 				'photo-import-keyboard.spec.js',
 				'catch-list-editor.spec.js',
+				'session-list-editor.spec.js',
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
 			],

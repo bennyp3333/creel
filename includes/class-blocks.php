@@ -15,14 +15,15 @@ defined( 'ABSPATH' ) || exit;
  *
  * They're drawn by the server. Most are WordPress 7.0 PHP-only blocks: autoRegister in block.json
  * puts them in the editors with a preview drawn by the server, so they need no JavaScript of their
- * own. The Catch list has a sidebar of its own instead, in src/catch-list.js, its editorScript.
+ * own. The Catch list, Session list and Map have sidebars of their own instead, in their
+ * editorScripts (src/catch-list.js, src/session-list.js, src/map-block.js).
  */
 final class Blocks {
 
 	/**
 	 * The folders of creel's blocks, in blocks/.
 	 */
-	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'species-details', 'catch-list' );
+	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'species-details', 'catch-list', 'session-list' );
 
 	/**
 	 * Whether the request being answered is an editor's preview of one of creel's blocks.

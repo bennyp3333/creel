@@ -104,7 +104,8 @@ final class Sessions {
 				// The story is the post's content, written in WordPress's classic editor, and the cover
 				// the angler picks WordPress's featured image (see Public_View::session_cover()).
 				'supports'         => array( 'title', 'editor', 'thumbnail' ),
-				'has_archive'      => false,
+				// The Sessions page, /sessions/ (see Sessions_Page).
+				'has_archive'      => true,
 				'rewrite'          => array(
 					'slug'       => 'sessions',
 					'with_front' => false,

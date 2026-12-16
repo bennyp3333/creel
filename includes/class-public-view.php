@@ -334,8 +334,74 @@ final class Public_View {
 	 *                             own page, which WordPress shows only to those who may preview it.
 	 */
 	public static function session( int $session_id ): ?Public_Session {
+		if ( 'publish' !== get_post_status( $session_id ) && ! self::is_own_page( $session_id, Sessions::POST_TYPE ) ) {
+			return null;
+		}
+
+		return self::public_session( $session_id );
+	}
+
+	/**
+	 * What the public may see of a fishing session in a list: a published session, even on its own
+	 * page.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return Public_Session|null The session, or null if there's no such session or it isn't published.
+	 */
+	public static function listed_session( int $session_id ): ?Public_Session {
+		return 'publish' === get_post_status( $session_id ) ? self::public_session( $session_id ) : null;
+	}
+
+	/**
+	 * What the public would see of a fishing session that isn't published, in a list, for an
+	 * editor's preview of a block that names it (Blocks::is_editor_preview()), so they see which
+	 * session it is. Visitors never get it, and nor do users who may not edit sessions.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return Public_Session|null The session, or null if there's no such session, it's published,
+	 *                             or it isn't asked for in such a preview by one of creel's editors.
+	 */
+	public static function unpublished_session( int $session_id ): ?Public_Session {
+		if ( ! Blocks::is_editor_preview() || ! Permissions::is_editor_of( Sessions::POST_TYPE ) || 'publish' === get_post_status( $session_id ) ) {
+			return null;
+		}
+
+		return self::public_session( $session_id );
+	}
+
+	/**
+	 * The latest fishing sessions the public sees: published ones, the newest first.
+	 *
+	 * @param int $count How many at most, or 0 for all.
+	 * @return Public_Session[] The sessions, in order.
+	 */
+	public static function latest_sessions( int $count ): array {
+		$session_ids = get_posts(
+			array(
+				'post_type'      => Sessions::POST_TYPE,
+				'post_status'    => 'publish',
+				'posts_per_page' => $count > 0 ? $count : -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'orderby'        => array(
+					'date' => 'DESC',
+					'ID'   => 'DESC',
+				),
+			)
+		);
+
+		return array_values( array_filter( array_map( static fn( $session_id ): ?Public_Session => self::listed_session( (int) $session_id ), $session_ids ) ) );
+	}
+
+	/**
+	 * What the public may see of a fishing session, wherever it's allowed to (see session()).
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return Public_Session|null The session, or null if there's no such session.
+	 */
+	private static function public_session( int $session_id ): ?Public_Session {
 		$fields = Sessions::get( $session_id );
-		if ( ! $fields || ( 'publish' !== get_post_status( $session_id ) && ! self::is_own_page( $session_id, Sessions::POST_TYPE ) ) ) {
+		if ( ! $fields ) {
 			return null;
 		}
 
@@ -352,6 +418,7 @@ final class Public_View {
 			location: $fields->location && Privacy_Rules::HIDDEN !== Locations::level_in_effect( $fields->location->term_id ) ? $fields->location : null,
 			catches: $catches,
 			cover: self::cover_of( $fields, $story, $catches ),
+			published: 'publish' === get_post_status( $session_id ),
 		);
 	}
 

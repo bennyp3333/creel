@@ -84,7 +84,13 @@ final class Assets {
 	public const CATCH_LIST = 'creel-catch-list';
 
 	/**
-	 * The Catches page's filters, on the site: they fetch each new address and swap the list in.
+	 * The Session list block's sidebar in the block editor and the Site Editor (blocks/session-list).
+	 */
+	public const SESSION_LIST = 'creel-session-list';
+
+	/**
+	 * The Catches page's filters, on the site: they fetch each new address and swap the list in,
+	 * as a Session list's Load more does on the Sessions page.
 	 */
 	public const CATCH_FILTERS = 'creel-catch-filters';
 
@@ -118,6 +124,7 @@ final class Assets {
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
 		self::PHOTO_IMPORT    => 'photo-import',
 		self::CATCH_LIST      => 'catch-list',
+		self::SESSION_LIST    => 'session-list',
 		self::CATCH_FILTERS   => 'catch-filters',
 		self::MAP_BLOCK       => 'map-block',
 		self::MAP_SETTINGS    => 'map-settings',
@@ -133,6 +140,7 @@ final class Assets {
 		self::CATCH_PHOTOS   => array( 'heartbeat' ),
 		self::PHOTO_IMPORT   => array( 'heartbeat' ),
 		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
+		self::SESSION_LIST   => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::MAP_BLOCK      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::STORY_MEDIA    => array( 'media-models', 'wp-plupload' ),
 	);
@@ -141,7 +149,7 @@ final class Assets {
 	 * The editors' block scripts, which register their blocks before an editor reads the blocks
 	 * in what it opens, so they aren't deferred.
 	 */
-	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK );
+	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK, self::SESSION_LIST );
 
 	/**
 	 * WordPress styles a built style goes over, by handle.

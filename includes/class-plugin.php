@@ -226,12 +226,13 @@ final class Plugin {
 		// Scripts and styles, built from src/.
 		add_action( 'init', array( Assets::class, 'register' ) );
 
-		// Public pages: blocks, and the layouts made from them.
+		// Public pages: blocks, and the layouts and patterns made from them.
 		add_action( 'init', array( Blocks::class, 'register' ) );
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );
 		add_filter( 'rest_request_before_callbacks', array( Blocks::class, 'note_preview_start' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( Blocks::class, 'note_preview_end' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );
+		add_action( 'init', array( Patterns::class, 'register' ) );
 		add_filter( 'the_content', array( Plain_Text::class, 'catch_content' ), 0 );
 
 		// Settings › creel.
