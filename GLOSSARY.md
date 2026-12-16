@@ -20,6 +20,10 @@ _Avoid_: Article, report (a day's story belongs in its fishing session)
 A post mentions a catch or fishing session when a Catch list, Map or Session list in it shows that one because the angler chose it, a Catch list or Map in it shows that fishing session's catches, or its text links to that one's page. A list of featured catches, or of a species' or a location's, mentions none of them: what it shows changes without the post. The page of a catch or fishing session lists, in its Posts section, the published posts that mention it, and a catch's also those that mention its fishing session, so a visitor who finds a catch on the map finds the write-up.
 _Avoid_: Reference, backlink, tag
 
+**Like**:
+A visitor's tap on the ♥ under a published catch, fishing session or post, to show they enjoyed it, with no account. Each browser likes each one once, and a second tap takes the like back. The journal keeps only how many likes each has, never who gave them. A visitor's reply in words is a comment, WordPress's own.
+_Avoid_: Favourite, upvote, reaction, kudos
+
 **Catch**:
 One fish the angler caught, recorded on its own: what it was, how big, when and where, and what it bit. Fifteen perch logged from a pier are fifteen catches. A catch belongs to one fishing session or to none.
 _Avoid_: Entry, log, record
