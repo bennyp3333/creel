@@ -15,8 +15,9 @@ containers=()
 start_machine() {
 	local debian=$1 zip=$3 image=creel-machine:debian-$1
 
+	# mirror.gcr.io is Google's copy of Docker Hub, which sometimes refuses GitHub's runners.
 	docker build --quiet --tag "$image" - <<-EOF
-		FROM debian:$debian
+		FROM mirror.gcr.io/library/debian:$debian
 		ENV container=docker
 		# Docker's Debian images stop packages starting their services, which a real machine lets them do.
 		RUN apt-get update \

@@ -5,6 +5,8 @@
 # also checks the base maps' live tiles still draw water in the colours creel expects.
 # The Release workflow (release.yml) runs it on the tag it made, and releases its creel.zip: every
 # checkout takes that tag, inputs.ref, which is empty on other runs, for the commit that started them.
+# Docker Hub's images come through mirror.gcr.io, Google's copy of them: Docker Hub sometimes
+# refuses GitHub's runners for hours.
 #
 # License: GPL-2.0-or-later
 
@@ -120,16 +122,16 @@ jobs:
       matrix:
         include:
           - name: Debian 12, PHP 8.2, MariaDB 10.11, WordPress 7.0
-            image: debian:12
-            db: mariadb:10.11
+            image: mirror.gcr.io/library/debian:12
+            db: mirror.gcr.io/library/mariadb:10.11
             wp: '7.0'
           - name: Debian 13, PHP 8.4, MariaDB 11.8, newest WordPress
-            image: debian:13
-            db: mariadb:11.8
+            image: mirror.gcr.io/library/debian:13
+            db: mirror.gcr.io/library/mariadb:11.8
             wp: latest
           - name: Debian 13, PHP 8.4, MariaDB 11.8, WordPress nightly (allowed to fail)
-            image: debian:13
-            db: mariadb:11.8
+            image: mirror.gcr.io/library/debian:13
+            db: mirror.gcr.io/library/mariadb:11.8
             wp: nightly
     services:
       db:
@@ -183,7 +185,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       db:
-        image: mysql:8.4
+        image: mirror.gcr.io/library/mysql:8.4
         env:
           MYSQL_ROOT_PASSWORD: root
           MYSQL_DATABASE: wordpress_tests
@@ -300,6 +302,14 @@ jobs:
       # catch for them, which matters once creel ships front-end scripts and styles.
       # plugin_updater is WordPress.org's rule against plugins updating from elsewhere: creel isn't
       # on WordPress.org, and updates from its GitHub releases (includes/class-updater.php).
+      # Plugin Check runs on wp-env, which pulls its images itself: Docker fetches them through the mirror.
+      - name: Pull Docker Hub images through mirror.gcr.io
+        run: |
+          { sudo cat /etc/docker/daemon.json 2>/dev/null || echo '{}'; } |
+            jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' > "$RUNNER_TEMP/daemon.json"
+          sudo mv "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
+          sudo systemctl restart docker
+
       - uses: WordPress/plugin-check-action@v1
         with:
           build-dir: dist/creel
@@ -384,7 +394,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       db:
-        image: mariadb:11.8
+        image: mirror.gcr.io/library/mariadb:11.8
         env:
           MARIADB_ROOT_PASSWORD: root
           MARIADB_DATABASE: wordpress
