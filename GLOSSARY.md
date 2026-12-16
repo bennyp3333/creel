@@ -139,12 +139,16 @@ How long after it was caught a catch may show its exact position publicly. After
 _Avoid_: Delay, freshness window
 
 **Overview map**:
-Any map except the one on a catch's own page, such as the Map page, a location's page or a map in a post, even one showing a single catch. It shows cells only, never a position; only a catch's own page can show its position. Zoomed out, neighbouring cells merge into bigger squares, so the shading stays readable.
+Any map on the angler's site except the one on a catch's own page, such as the Map page, a location's page or a map in a post, even one showing a single catch. It shows cells only, never a position; only a catch's own page can show its position. Zoomed out, neighbouring cells merge into bigger squares, so the shading stays readable.
 _Avoid_: Heatmap (that's how it looks, not what it is)
 
 **Map square**:
 What an overview map shades and opens a popup for: one cell, or neighbouring cells merged into a bigger square as the map zooms out. On a map of every catch, a species or a location, its popup's "See all N in the list" opens its catches on the Catches page, as an "In one map square" filter. Only catches that show their cell are in a map square.
 _Avoid_: Area, region, grid square
+
+**Private map**:
+The angler's own map in wp-admin, Catches › Private map, of every catch with a position, published or not, each at its exact position. Pins near each other merge into numbered bubbles, which open as the map zooms in, and each pin links to its catch's edit screen. Only those who may see exact positions can open it, and nothing of it reaches the site. It follows the site's map look, with no settings of its own.
+_Avoid_: Admin map, heatmap, catch map
 
 **Base map**:
 The map drawn underneath creel's shading: streets, terrain or aerial photos from an outside provider (OpenStreetMap, OpenTopoMap, USGS Topo, USGS Imagery, or a tile address of the angler's own). It's only a background, so changing it never changes a catch. The visitors' switch, when on, lets visitors change to a second base map.
