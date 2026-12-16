@@ -11,9 +11,14 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * What creel does when it's activated.
+ * What creel does when it's activated, and on the first request after it's updated.
  */
 final class Lifecycle {
+
+	/**
+	 * The option that records the release of creel whose addresses WordPress last built.
+	 */
+	public const RELEASE_OPTION = 'creel_release';
 
 	/**
 	 * Runs when creel is activated. Refuses multisite's network activation, because creel is
@@ -51,12 +56,33 @@ final class Lifecycle {
 		if ( ! post_type_exists( Gear::POST_TYPE ) ) {
 			Gear::register();
 		}
-		flush_rewrite_rules( false );
+		self::rebuild_addresses();
 
 		// The gear types and the Gear page, made on the first activation only.
 		Starting_Content::make();
 
 		// A journal left by an older creel is upgraded, as on the first page load after an update.
 		Upgrades::check();
+	}
+
+	/**
+	 * Rebuilds creel's addresses on the first request after its release changes. An update doesn't
+	 * activate creel again, so without this an address the new release adds would be "Page not
+	 * found" until the angler saved Settings › Permalinks. Hooked to wp_loaded, after creel's types
+	 * are registered: an updater's own hooks run while the old copy's code is still loaded.
+	 */
+	public static function rebuild_addresses_after_update(): void {
+		if ( get_option( self::RELEASE_OPTION ) !== Plugin::release() ) {
+			self::rebuild_addresses();
+		}
+	}
+
+	/**
+	 * Rebuilds the site's addresses from what registers them, creel's included, and records this
+	 * release as the one they were built on. Leaves .htaccess alone.
+	 */
+	private static function rebuild_addresses(): void {
+		flush_rewrite_rules( false );
+		update_option( self::RELEASE_OPTION, Plugin::release(), true );
 	}
 }

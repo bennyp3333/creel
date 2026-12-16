@@ -252,6 +252,9 @@ final class Plugin {
 		add_action( 'admin_post_' . Upgrade_Notices::TRY_AGAIN, array( Upgrade_Notices::class, 'try_again' ) );
 		add_filter( 'site_status_tests', array( Upgrade_Notices::class, 'add_site_health_test' ) );
 
+		// Addresses: rebuilt once after any update, since an update doesn't activate creel again.
+		add_action( 'wp_loaded', array( Lifecycle::class, 'rebuild_addresses_after_update' ) );
+
 		// Updates: creel's GitHub releases, offered as any plugin's updates are.
 		add_filter( 'update_plugins_github.com', array( Updater::class, 'offer' ), 10, 3 );
 		add_filter( 'plugins_api', array( Updater::class, 'describe' ), 10, 3 );

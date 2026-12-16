@@ -12,7 +12,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour:** the code and its tests.
 - **History:** git, the closed issues and [`CHANGELOG.md`](CHANGELOG.md).
-- **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** the 2026-12-14 overview (#38 to #50 write-ups, #1 to #35 decisions). Frozen: grep it.
+- **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** the 2026-12-14 overview (#1 to #50). Frozen: grep it.
 
 ## Project facts
 - **Repo:** GitHub `bennyp3333/creel`, branch `main`. Issues are in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
@@ -48,7 +48,7 @@ creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, activati
 includes/              PHP classes in the Creel namespace, one per file (autoload.php: Creel\Foo_Bar is class-foo-bar.php)
   class-plugin.php       Plugin::boot(), every hook; release(), creel.php's Version
   class-lifecycle.php, class-starting-content.php   activation: Permissions, Settings, types, Upgrades::check(), and once
-                         Starting_Content::make() (gear types, the Gear and Map pages); no network activation
+                         Starting_Content::make() (gear types, Gear and Map pages); no network activation
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
   class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type; is_answering_rest()
   class-settings.php     Settings › creel (one creel_settings option): units, privacy, paid links, videos, maps, the data version
@@ -218,7 +218,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **`go_to()` lets private query vars through** (`?post_type=creel_gear&p=ID`), unlike a visitor's request, hence `Gear::refuse_front_end_addresses()`.
 - **`wp_send_json()` ends PHP outside admin-ajax.** An admin-ajax test filters `wp_doing_ajax` and `wp_die_ajax_handler` (`admin_ajax()`).
 - **WordPress's defaults hide gaps:** `register_setting()`'s a missing option (`Settings::seed()` passes `false`); a REST list's objects get none (the route fills them).
-- **Activation runs on activate, not on update:** a site from before #49, #65 or #70 gets the Gear or Map page, or /sessions/, on reactivating.
+- **Activation runs on activate, not on update:** a site from before #49 or #65 gets the Gear or Map page on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
 - **A block's Site Editor preview has no post.** Blocks check `Blocks::is_editor_preview()` and show what goes where.
 - **The Catch list, Session list and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **The Site Editor's Reset** loads the layout with `?source=plugin` and saves it over the customised copy.
