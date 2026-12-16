@@ -31,6 +31,8 @@ final class Public_Session {
 	 * @param \WP_Term|null $location   Its location, unless it's Hidden; otherwise null.
 	 * @param int[]         $catches    Its published catches that aren't Hidden, in the order they
 	 *                                  were caught.
+	 * @param int           $cover      Its cover, as an attachment ID (see Public_View::session_cover()),
+	 *                                  or 0 if it has none.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -41,5 +43,6 @@ final class Public_Session {
 		public readonly string $story,
 		public readonly ?\WP_Term $location,
 		public readonly array $catches,
+		public readonly int $cover,
 	) {}
 }

@@ -41,6 +41,8 @@ final class Session_Fields {
 	 *                                        they were caught.
 	 * @param int[]         $media            The session's own files, as attachment IDs, in the order
 	 *                                        they arrived.
+	 * @param int           $cover            The photo the angler picked as its cover, as an attachment
+	 *                                        ID, or 0 to fall back (see Public_View::session_cover()).
 	 */
 	public function __construct(
 		public readonly string $local_date,
@@ -55,5 +57,6 @@ final class Session_Fields {
 		public readonly ?\WP_Term $location,
 		public readonly array $catches,
 		public readonly array $media,
+		public readonly int $cover,
 	) {}
 }

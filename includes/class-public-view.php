@@ -339,9 +339,8 @@ final class Public_View {
 			return null;
 		}
 
-		// WordPress asks for a password in the post content block, which the session layout hasn't:
-		// while the session has one, its story stays unseen.
-		$story = '' === get_post_field( 'post_password', $session_id, 'raw' ) ? $fields->story : '';
+		$story   = self::seen_story( $session_id, $fields );
+		$catches = self::seen_catches( $fields );
 
 		return new Public_Session(
 			id: $session_id,
@@ -351,12 +350,97 @@ final class Public_View {
 			title: $fields->title,
 			story: $story,
 			location: $fields->location && Privacy_Rules::HIDDEN !== Locations::level_in_effect( $fields->location->term_id ) ? $fields->location : null,
-			catches: array_values(
-				array_filter(
-					$fields->catches,
-					static fn( int $catch_id ): bool => 'publish' === get_post_status( $catch_id ) && Privacy_Rules::HIDDEN !== Catches::effective_level( $catch_id )
-				)
-			),
+			catches: $catches,
+			cover: self::cover_of( $fields, $story, $catches ),
+		);
+	}
+
+	/**
+	 * A fishing session's cover, wherever it's shown small, such as in lists, cards and link
+	 * previews: the photo the angler picked, or else the first photo in its story, or else the
+	 * cover of its first catch the public sees that has one, or else the poster of the first video
+	 * in its story whose web version is ready. A Hidden or unpublished catch never gives its cover.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return int The cover's attachment ID, or 0 if it has none or there's no such session.
+	 */
+	public static function session_cover( int $session_id ): int {
+		$fields = Sessions::get( $session_id );
+
+		return $fields ? self::cover_of( $fields, self::seen_story( $session_id, $fields ), self::seen_catches( $fields ) ) : 0;
+	}
+
+	/**
+	 * Gives WordPress's own outputs, such as embed cards, the Post Featured Image block and link
+	 * previews, a session's cover as its featured image (see session_cover()). creel's editors'
+	 * REST routes get the photo the angler picked, if any. Hooked to post_thumbnail_id.
+	 *
+	 * @param int      $thumbnail_id The featured image WordPress found.
+	 * @param \WP_Post $post         The post.
+	 * @return int The featured image's attachment ID.
+	 */
+	public static function show_session_cover( int $thumbnail_id, \WP_Post $post ): int {
+		return Sessions::POST_TYPE === $post->post_type && ! Rest_Lockdown::is_answering_editors() ? self::session_cover( $post->ID ) : $thumbnail_id;
+	}
+
+	/**
+	 * A session's cover (see session_cover()).
+	 *
+	 * @param Session_Fields $fields  The session's fields.
+	 * @param string         $story   Its story, as the public sees it.
+	 * @param int[]          $catches Its catches the public sees, in the order caught.
+	 * @return int The cover's attachment ID, or 0 if it has none.
+	 */
+	private static function cover_of( Session_Fields $fields, string $story, array $catches ): int {
+		if ( $fields->cover && wp_attachment_is_image( $fields->cover ) ) {
+			return $fields->cover;
+		}
+		foreach ( Story_Files::photos( $story ) as $photo_id ) {
+			if ( wp_attachment_is_image( $photo_id ) ) {
+				return $photo_id;
+			}
+		}
+		foreach ( $catches as $catch_id ) {
+			$cover = (int) self::listed_catch( $catch_id )?->cover;
+			if ( $cover ) {
+				return $cover;
+			}
+		}
+		foreach ( Story_Files::videos( $story ) as $addresses ) {
+			$video_id  = (int) current( array_filter( array_map( array( Videos::class, 'at' ), $addresses ) ) );
+			$poster_id = $video_id && Web_Versions::is_ready( $video_id ) ? Videos::poster_of( $video_id ) : 0;
+			if ( $poster_id ) {
+				return $poster_id;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
+	 * A session's story as the public sees it.
+	 *
+	 * @param int            $session_id The session's ID.
+	 * @param Session_Fields $fields     Its fields.
+	 * @return string The story, or '' while the session has a password: WordPress asks for one in
+	 *                the post content block, which the session layout hasn't.
+	 */
+	private static function seen_story( int $session_id, Session_Fields $fields ): string {
+		return '' === get_post_field( 'post_password', $session_id, 'raw' ) ? $fields->story : '';
+	}
+
+	/**
+	 * A session's catches the public sees: published, and not Hidden.
+	 *
+	 * @param Session_Fields $fields The session's fields.
+	 * @return int[] Their IDs, in the order caught.
+	 */
+	private static function seen_catches( Session_Fields $fields ): array {
+		return array_values(
+			array_filter(
+				$fields->catches,
+				static fn( int $catch_id ): bool => 'publish' === get_post_status( $catch_id ) && Privacy_Rules::HIDDEN !== Catches::effective_level( $catch_id )
+			)
 		);
 	}
 

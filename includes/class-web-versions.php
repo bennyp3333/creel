@@ -290,22 +290,23 @@ final class Web_Versions {
 
 	/**
 	 * Leaves a video whose web version isn't ready out of a [video] shortcode, as the classic
-	 * editor's Add Media inserts one. Hooked to wp_video_shortcode.
+	 * editor's Add Media inserts one: the player goes if any video it plays is held back. In the
+	 * story box, the angler reads why instead. Hooked to wp_video_shortcode.
 	 *
 	 * @param string               $html The player's HTML.
-	 * @param array<string, mixed> $atts The shortcode's attributes, its video's addresses among them.
-	 * @return string The HTML, or '' if the video is held back.
+	 * @param array<string, mixed> $atts The shortcode's attributes, its videos' addresses among them.
+	 * @return string The HTML, or '' if a video is held back.
 	 */
 	public static function hide_in_shortcode( string $html, array $atts ): string {
-		foreach ( array( 'src', 'mp4', 'm4v', 'webm', 'ogv', 'flv' ) as $source ) {
-			$address  = is_string( $atts[ $source ] ?? null ) ? strtok( $atts[ $source ], '?' ) : false;
-			$video_id = is_string( $address ) && '' !== $address ? attachment_url_to_postid( $address ) : 0;
-			if ( $video_id && self::holds_back( $video_id ) ) {
-				return '';
-			}
+		$held_back = current( array_filter( Videos::in_shortcode( $atts ), array( self::class, 'holds_back' ) ) );
+		if ( ! $held_back ) {
+			return $html;
 		}
 
-		return $html;
+		// The editor's preview of what's placed (TinyMCE's media view), which any signed-in user can ask for.
+		$preview = wp_doing_ajax() && 'parse-media-shortcode' === sanitize_key( wp_unslash( $_REQUEST['action'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only says which request this is.
+
+		return $preview && current_user_can( 'edit_post', $held_back ) ? '<p>' . esc_html( Video_Screens::status_label( self::status( $held_back ) ) ) . '</p>' : '';
 	}
 
 	/**

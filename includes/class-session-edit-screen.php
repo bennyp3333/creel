@@ -12,11 +12,12 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * A fishing session's edit screen: WordPress's classic edit screen, with the story in its
- * formatting box and creel's When, Where, Catches and Private note boxes.
+ * formatting box, WordPress's featured image box as the Cover box, and creel's When, Where,
+ * Catches and Private note boxes.
  *
- * WordPress saves the form itself (title, story and status). creel's fields are declared to the
- * data layer just before, and the data layer keeps a session without a date from being published.
- * The screen then says what's missing (Publish_Notice).
+ * WordPress saves the form itself (title, story, status and the Cover box's photo). creel's fields
+ * are declared to the data layer just before, and the data layer keeps a session without a date
+ * from being published. The screen then says what's missing (Publish_Notice).
  */
 final class Session_Edit_Screen {
 
@@ -79,6 +80,21 @@ final class Session_Edit_Screen {
 		<p class="description"><?php esc_html_e( 'The title is made from the location and date, and follows them. It never names a Hidden location. Type your own to keep it, or empty the box to have it made again.', 'creel' ); ?></p>
 		<h2 class="creel-story-heading"><?php esc_html_e( 'The story of the day', 'creel' ); ?></h2>
 		<?php
+	}
+
+	/**
+	 * Says in the Cover box (WordPress's featured image box) what a session's cover falls back to.
+	 * Hooked to admin_post_thumbnail_html.
+	 *
+	 * @param string $html    The box's HTML.
+	 * @param int    $post_id The post being edited.
+	 */
+	public static function render_cover_help( string $html, int $post_id ): string {
+		if ( Sessions::POST_TYPE !== get_post_type( $post_id ) ) {
+			return $html;
+		}
+
+		return $html . '<p class="description">' . esc_html__( 'Left empty, the cover is the first photo in the story, then the cover of the first catch visitors see, then the poster of the first video in the story. Lists, cards and link previews show it.', 'creel' ) . '</p>';
 	}
 
 	/**

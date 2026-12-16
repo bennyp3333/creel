@@ -81,6 +81,14 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private array $videos = array();
 
 	/**
+	 * What the Published session's story places, by the secret's name: whatever output shows the
+	 * story may show them with it, as the angler put them there.
+	 *
+	 * @var string[]
+	 */
+	private array $placed_in_story = array();
+
+	/**
 	 * Where each seeded video says it was made, as its ISO 6709 text.
 	 *
 	 * @var string[]
@@ -401,6 +409,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array( $this->published['Exact'], $this->published['Hidden'] ),
 			new Position( 21.6141357, -38.2971357 )
 		);
+		// Its story plays the Exact catch's video, which stays the catch's.
+		if ( isset( $this->videos['Exact'] ) ) {
+			$session_id = $this->published_sessions['Published'];
+			$story      = Sessions::get( $session_id )->story . "\n\n" . $this->placed_in_story( $session_id, $this->videos['Exact'] );
+			$this->assertTrue( Sessions::update( $session_id, array( 'story' => $story ) ) );
+			$this->placed_in_story[] = 'the Exact catch\'s video';
+		}
 		$this->seed_session(
 			'At a Hidden location',
 			array( 'location' => $this->locations['Hushwater Pond'] ),
@@ -451,7 +466,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'All my sessions',
-				'post_content' => '<!-- wp:query {"queryId":2,"query":{"postType":"creel_session","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/session-details /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->',
+				'post_content' => '<!-- wp:query {"queryId":2,"query":{"postType":"creel_session","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-featured-image /--><!-- wp:post-excerpt /--><!-- wp:creel/session-details /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->',
 			)
 		);
 
@@ -857,6 +872,21 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// The Published session shows its story and its location, and a catch of it links back to it.
 		array_push( $outputs['the Published session\'s page']['shows'], 'Breakwater Light', 'story of the Published session' );
 		$outputs['the Exact catch\'s page']['shows'][] = get_the_title( $this->published_sessions['Published'] );
+		// Its cover is its first catch the public sees that has one, the Exact catch: its photo shows in
+		// lists of sessions and link previews. The Hidden catch, and the catch of the session at a
+		// Hidden location, never give their covers.
+		foreach ( array( 'the page listing sessions', 'the Published session\'s embed card', 'the Published session\'s embed route' ) as $output ) {
+			$outputs[ $output ]['shows'][] = sanitize_title( 'Exact' ) . '-catch-photo';
+			$this->may_hold[ $output ][]   = 'the Exact catch\'s photo';
+		}
+		$this->may_hold[ "GET /wp/v2/pages/{$this->session_list_page}" ][] = 'the Exact catch\'s photo';
+		// Its story plays the Exact catch's video on its page and the list (and wherever else the story
+		// shows: see assertNothingPrivateIn()).
+		if ( isset( $this->videos['Exact'] ) ) {
+			foreach ( array( 'the Published session\'s page', 'the page listing sessions' ) as $output ) {
+				$outputs[ $output ]['shows'][] = sanitize_title( 'Exact' ) . '-catch-video.mp4';
+			}
+		}
 
 		foreach ( $every_catch as $name => $catch_id ) {
 			$published = isset( $this->published[ $name ] );
@@ -1499,9 +1529,14 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function assertNothingPrivateIn( string $body, string $output, string $who ): void {
 		// As read, whether it's written for HTML (&amp;) or JSON (\/).
-		$body = html_entity_decode( str_replace( '\\/', '/', $body ), ENT_QUOTES | ENT_HTML5 );
+		$body     = html_entity_decode( str_replace( '\\/', '/', $body ), ENT_QUOTES | ENT_HTML5 );
+		$may_hold = $this->may_hold[ $output ] ?? array();
+		// What the Published session's story places shows wherever the story does.
+		if ( str_contains( $body, 'story of the Published session' ) ) {
+			$may_hold = array( ...$may_hold, ...$this->placed_in_story );
+		}
 		foreach ( $this->secrets as $secret => $pattern ) {
-			if ( in_array( $secret, $this->may_hold[ $output ] ?? array(), true ) ) {
+			if ( in_array( $secret, $may_hold, true ) ) {
 				continue;
 			}
 			$this->assertSame( 0, preg_match( $pattern, $body ), "{$output}, {$who}, holds {$secret}." );

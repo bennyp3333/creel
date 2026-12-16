@@ -229,6 +229,10 @@ foreach ( $journal['sessions'] ?? array() as $name => $made ) {
 	}
 	$expect( "The {$name} session's private note", $given['private_note'] ?? '', Sessions::private_note( $session_id ), $problems );
 	$expect( "The {$name} session's location", $made['location'], $session->location ? Locations::plain_name( $session->location ) : null, $problems );
+	// Covers, which loaders of releases before them didn't pick.
+	if ( isset( $made['cover'] ) ) {
+		$expect( "The {$name} session's cover", (int) $made['cover'], $session->cover, $problems );
+	}
 	$expect(
 		"The {$name} session's catches",
 		array_map( static fn( string $catch_name ): int => (int) $journal['catches'][ $catch_name ]['id'], $made['catches'] ),

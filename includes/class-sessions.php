@@ -92,13 +92,18 @@ final class Sessions {
 					'item_published'         => __( 'Fishing session published.', 'creel' ),
 					'item_updated'           => __( 'Fishing session updated.', 'creel' ),
 					'item_reverted_to_draft' => __( 'Fishing session reverted to draft.', 'creel' ),
+					'featured_image'         => __( 'Cover', 'creel' ),
+					'set_featured_image'     => __( 'Set cover', 'creel' ),
+					'remove_featured_image'  => __( 'Remove cover', 'creel' ),
+					'use_featured_image'     => __( 'Use as cover', 'creel' ),
 				),
 				'public'           => true,
 				'show_in_rest'     => true,
 				// Its REST route answers only creel's editors (Rest_Lockdown).
 				'rest_base'        => 'sessions',
-				// The story is the post's content, written in WordPress's classic editor.
-				'supports'         => array( 'title', 'editor' ),
+				// The story is the post's content, written in WordPress's classic editor, and the cover
+				// the angler picks WordPress's featured image (see Public_View::session_cover()).
+				'supports'         => array( 'title', 'editor', 'thumbnail' ),
 				'has_archive'      => false,
 				'rewrite'          => array(
 					'slug'       => 'sessions',
@@ -137,7 +142,9 @@ final class Sessions {
 	 * @param array<string, mixed> $fields The session's fields: local_date, start_time, end_time and
 	 *                                     utc_offset (left out or '' to take it from the site's time
 	 *                                     zone), location (a term ID or a name, found or added, or
-	 *                                     null for none), title, story, private_note.
+	 *                                     null for none), title, story, private_note, cover (a
+	 *                                     photo's attachment ID, or 0 to fall back, see
+	 *                                     Public_View::session_cover()).
 	 * @return int|\WP_Error The new session's ID, or why it couldn't be added.
 	 */
 	public static function create( array $fields ): int|\WP_Error {
@@ -395,6 +402,8 @@ final class Sessions {
 			location: is_array( $locations ) && $locations ? reset( $locations ) : null,
 			catches: Catches::in_session( $session_id ),
 			media: self::stored_media( $session_id ),
+			// As picked: get_post_thumbnail_id() gives the cover it falls back to.
+			cover: (int) get_post_meta( $session_id, '_thumbnail_id', true ),
 		);
 	}
 
@@ -471,6 +480,37 @@ final class Sessions {
 				)
 			)
 		);
+	}
+
+	/**
+	 * The files the angler most likely places in a session's story: the session's own, however they
+	 * were uploaded, newest first, then its catches' photos and videos, in the order the catches
+	 * were caught and each catch's own order. A catch's file stays its catch's when it's placed.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return int[] Their attachment IDs, or none if there's no such session.
+	 */
+	public static function files_to_place( int $session_id ): array {
+		$fields = self::get( $session_id );
+		if ( ! $fields ) {
+			return array();
+		}
+
+		$own        = get_children(
+			array(
+				'post_parent' => $session_id,
+				'post_type'   => 'attachment',
+				'post_status' => 'any',
+				'fields'      => 'ids',
+				'orderby'     => array(
+					'date' => 'DESC',
+					'ID'   => 'DESC',
+				),
+			)
+		);
+		$of_catches = array_map( static fn( int $catch_id ): array => Catches::get( $catch_id )->media, $fields->catches );
+
+		return array_values( array_map( 'intval', array_merge( $own, ...$of_catches ) ) );
 	}
 
 	/**
@@ -644,6 +684,7 @@ final class Sessions {
 				'title'        => is_string( $value ) ? '' : __( 'A session\'s title must be text, or empty to make it from the location and date.', 'creel' ),
 				'story'        => is_string( $value ) ? '' : __( 'A session\'s story must be text.', 'creel' ),
 				'private_note' => is_string( $value ) ? '' : __( 'A session\'s private note must be text.', 'creel' ),
+				'cover'        => 0 === $value || ( is_int( $value ) && wp_attachment_is_image( $value ) ) ? '' : __( 'A session\'s cover must be a photo in the Media Library, or 0 to fall back to the story\'s and the catches\' photos.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default        => sprintf( __( 'Sessions have no field called %s.', 'creel' ), $field ),
 			};
@@ -787,6 +828,14 @@ final class Sessions {
 			wp_set_object_terms( $session_id, $location ? array( $location ) : array(), Locations::TAXONOMY );
 		}
 
+		if ( array_key_exists( 'cover', $changes ) ) {
+			if ( $changes['cover'] ) {
+				set_post_thumbnail( $session_id, $changes['cover'] );
+			} else {
+				delete_post_thumbnail( $session_id );
+			}
+		}
+
 		// A dated session keeps the site's time zone as it was, so it stays put if that changes later.
 		if ( '' !== (string) get_post_meta( $session_id, self::META_KEYS['local_date'], true )
 			&& '' === (string) get_post_meta( $session_id, self::TIME_ZONE_KEY, true ) ) {
@@ -849,6 +898,38 @@ final class Sessions {
 	public static function let_go_of_catches( int $post_id ): void {
 		if ( self::POST_TYPE === get_post_type( $post_id ) ) {
 			Catches::leave_session( $post_id );
+		}
+	}
+
+	/**
+	 * Takes a photo or video out of every session's story that places it, as its file is deleted
+	 * for good, wherever that happens, such as with its catch (see Story_Files). A catch that's only
+	 * unpublished or in the Trash leaves its files where they were placed. Only the stories change,
+	 * so the sessions' modified dates and save hooks are left alone. Hooked to delete_attachment.
+	 *
+	 * @param int $attachment_id The file's attachment ID.
+	 */
+	public static function let_go_of_file( int $attachment_id ): void {
+		global $wpdb;
+
+		$is_photo = wp_attachment_is_image( $attachment_id );
+		$address  = (string) wp_get_attachment_url( $attachment_id );
+		if ( ! $is_photo && ( ! wp_attachment_is( 'video', $attachment_id ) || '' === $address ) ) {
+			return;
+		}
+
+		// The stories that may place it, found as Story_Files reads them, before it looks closer.
+		$named_as = $is_photo ? 'wp-image-' . $attachment_id : wp_basename( $address );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Once for each file deleted; no query takes a story's text.
+		$session_ids = $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_content LIKE %s", self::POST_TYPE, '%' . $wpdb->esc_like( $named_as ) . '%' ) );
+		foreach ( array_map( 'intval', $session_ids ) as $session_id ) {
+			$story   = (string) get_post_field( 'post_content', $session_id, 'raw' );
+			$without = $is_photo ? Story_Files::without_photo( $story, $attachment_id ) : Story_Files::without_video( $story, $address );
+			if ( $without !== $story ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Only the story changes; the cache is cleared next.
+				$wpdb->update( $wpdb->posts, array( 'post_content' => $without ), array( 'ID' => $session_id ) );
+				clean_post_cache( $session_id );
+			}
 		}
 	}
 

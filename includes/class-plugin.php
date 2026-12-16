@@ -77,9 +77,11 @@ final class Plugin {
 		add_action( 'wp_trash_post', array( Sessions::class, 'let_go_of_catches' ) );
 		add_action( 'before_delete_post', array( Sessions::class, 'let_go_of_catches' ) );
 		add_action( 'rest_api_init', array( Session_Rest::class, 'register_fields' ) );
+		add_filter( 'post_thumbnail_id', array( Public_View::class, 'show_session_cover' ), 10, 2 );
 		add_filter( 'rest_pre_insert_' . Sessions::POST_TYPE, array( Session_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
 		add_action( 'delete_attachment', array( Catches::class, 'let_go_of_file' ) );
+		add_action( 'delete_attachment', array( Sessions::class, 'let_go_of_file' ) );
 		add_action( 'delete_attachment', array( Videos::class, 'delete_poster' ) );
 		add_action( 'before_delete_post', array( Catches::class, 'delete_files' ) );
 		add_filter( 'get_post_status', array( Catches::class, 'status_of_file' ), 10, 2 );
@@ -130,6 +132,11 @@ final class Plugin {
 		add_action( 'load-post.php', array( Session_Edit_Screen::class, 'declare_form_changes' ) );
 		add_filter( 'enter_title_here', array( Session_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
 		add_action( 'edit_form_after_title', array( Session_Edit_Screen::class, 'render_title_help' ) );
+		add_filter( 'admin_post_thumbnail_html', array( Session_Edit_Screen::class, 'render_cover_help' ), 10, 2 );
+		add_filter( 'ajax_query_attachments_args', array( Story_Media_Window::class, 'put_session_files_first' ) );
+		add_filter( 'posts_orderby', array( Story_Media_Window::class, 'order_first' ), 10, 2 );
+		add_filter( 'wp_prepare_attachment_for_js', array( Story_Media_Window::class, 'mark_place' ), 10, 2 );
+		add_action( 'admin_enqueue_scripts', array( Story_Media_Window::class, 'enqueue_script' ) );
 
 		// Species: two never share a name, wherever one is added, and one in use is never deleted.
 		add_filter( 'pre_insert_term', array( Species::class, 'refuse_names_in_use' ), 10, 2 );
@@ -191,6 +198,7 @@ final class Plugin {
 		add_action( 'delete_attachment', array( Web_Versions::class, 'delete_original' ) );
 		add_filter( 'render_block_core/video', array( Web_Versions::class, 'hide_in_block' ), 10, 2 );
 		add_filter( 'wp_video_shortcode', array( Web_Versions::class, 'hide_in_shortcode' ), 10, 2 );
+		add_filter( 'shortcode_atts_video', array( Videos::class, 'play_in_shortcode' ) );
 		add_action( 'attachment_submitbox_misc_actions', array( Video_Screens::class, 'render_video_status' ) );
 		add_action( 'admin_post_' . Video_Screens::DOWNLOAD_ORIGINAL, array( Video_Screens::class, 'download_original' ) );
 		add_filter( 'heartbeat_received', array( Video_Screens::class, 'heartbeat' ), 10, 2 );

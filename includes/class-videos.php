@@ -250,6 +250,60 @@ final class Videos {
 	}
 
 	/**
+	 * Plays a video creel stored in a [video] shortcode, such as one placed in a session's story,
+	 * as creel's videos play: behind its poster as it is now ("Use this frame" may have changed it
+	 * since it was placed), loading nothing until play is pressed, and never by itself. Hooked to
+	 * shortcode_atts_video.
+	 *
+	 * @param array<string, mixed> $atts The shortcode's attributes, WordPress's defaults filled in.
+	 * @return array<string, mixed> The attributes.
+	 */
+	public static function play_in_shortcode( array $atts ): array {
+		$video_id = self::in_shortcode( $atts )[0] ?? 0;
+		if ( ! $video_id || '' === Web_Versions::status( $video_id ) ) {
+			return $atts;
+		}
+
+		$poster_id        = self::poster_of( $video_id );
+		$atts['poster']   = $poster_id ? (string) wp_get_attachment_image_url( $poster_id, 'large' ) : '';
+		$atts['preload']  = 'none';
+		$atts['autoplay'] = '';
+
+		return $atts;
+	}
+
+	/**
+	 * The videos a [video] shortcode plays, found by its addresses.
+	 *
+	 * @param array<string, mixed> $atts The shortcode's attributes.
+	 * @return int[] The attachment IDs of those in the Media Library, in the shortcode's order.
+	 */
+	public static function in_shortcode( array $atts ): array {
+		$videos = array();
+		foreach ( Story_Files::VIDEO_SOURCES as $source ) {
+			$video_id = is_string( $atts[ $source ] ?? null ) ? self::at( $atts[ $source ] ) : 0;
+			if ( $video_id ) {
+				$videos[] = $video_id;
+			}
+		}
+
+		return $videos;
+	}
+
+	/**
+	 * The video in the Media Library at an address.
+	 *
+	 * @param string $address The address, with or without a query.
+	 * @return int The video's attachment ID, or 0 if there's none there.
+	 */
+	public static function at( string $address ): int {
+		$address  = strtok( $address, '?' );
+		$video_id = is_string( $address ) && '' !== $address ? attachment_url_to_postid( $address ) : 0;
+
+		return $video_id && wp_attachment_is( 'video', $video_id ) ? $video_id : 0;
+	}
+
+	/**
 	 * Deletes a video's poster with it, wherever the video is deleted from. Hooked to
 	 * delete_attachment.
 	 *

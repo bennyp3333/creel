@@ -99,6 +99,11 @@ final class Assets {
 	public const PRIVATE_MAP = 'creel-private-map';
 
 	/**
+	 * The Add Media window on a session's edit screen, which keeps the session's files first.
+	 */
+	public const STORY_MEDIA = 'creel-story-media';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -117,6 +122,7 @@ final class Assets {
 		self::MAP_BLOCK       => 'map-block',
 		self::MAP_SETTINGS    => 'map-settings',
 		self::PRIVATE_MAP     => 'private-map',
+		self::STORY_MEDIA     => 'story-media',
 	);
 
 	/**
@@ -128,6 +134,7 @@ final class Assets {
 		self::PHOTO_IMPORT   => array( 'heartbeat' ),
 		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::MAP_BLOCK      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
+		self::STORY_MEDIA    => array( 'media-models', 'wp-plupload' ),
 	);
 
 	/**

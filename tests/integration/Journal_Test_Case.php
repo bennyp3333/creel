@@ -356,6 +356,105 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The files the Add Media window lists on a record's edit screen as the signed-in user opens it:
+	 * its first page, newest first, as wp-admin's media script asks admin-ajax.php for it.
+	 *
+	 * @param int                   $post_id The record being edited.
+	 * @param array<string, string> $query   More of the window's query, such as post_mime_type for its Images filter.
+	 * @return array<int, array<string, mixed>> The files, in the order the window gets them.
+	 */
+	protected function media_window( int $post_id, array $query = array() ): array {
+		$answer = $this->admin_ajax(
+			'wp_ajax_query_attachments',
+			array(
+				'action'  => 'query-attachments',
+				'post_id' => (string) $post_id,
+				'query'   => $query + array(
+					'orderby'        => 'date',
+					'order'          => 'DESC',
+					'posts_per_page' => '80',
+					'paged'          => '1',
+				),
+			)
+		);
+		$this->assertTrue( $answer['success'], 'The window should get its files.' );
+
+		return $answer['data'];
+	}
+
+	/**
+	 * Places a file in a session's story from its Add Media window, as WordPress's window sends it
+	 * to the classic editor: a photo at its large size, linked to its file, or a video as WordPress's
+	 * script writes its [video] shortcode.
+	 *
+	 * @param int $session_id    The session's ID.
+	 * @param int $attachment_id The file's attachment ID.
+	 * @return string What the window puts in the story.
+	 */
+	protected function placed_in_story( int $session_id, int $attachment_id ): string {
+		$address = (string) wp_get_attachment_url( $attachment_id );
+		$size    = wp_get_attachment_metadata( $attachment_id );
+		$poster  = wp_get_attachment_image_src( (int) get_post_thumbnail_id( $attachment_id ), 'full' );
+		$answer  = $this->admin_ajax(
+			'wp_ajax_send_attachment_to_editor',
+			array(
+				'nonce'      => wp_create_nonce( 'media-send-to-editor' ),
+				'post_id'    => (string) $session_id,
+				'attachment' => array(
+					'id'         => (string) $attachment_id,
+					'align'      => 'none',
+					'image-size' => 'large',
+					'url'        => $address,
+				),
+				'html'       => sprintf( '[video poster="%s" width="%d" height="%d" mp4="%s"][/video]', $poster ? $poster[0] : '', $size['width'] ?? 0, $size['height'] ?? 0, $address ),
+			)
+		);
+		$this->assertTrue( $answer['success'], 'The window should place the file.' );
+
+		return $answer['data'];
+	}
+
+	/**
+	 * Sends a request to an admin-ajax.php action as the signed-in user, as wp-admin's scripts do.
+	 *
+	 * @param string               $handler WordPress's handler for the action, such as wp_ajax_query_attachments.
+	 * @param array<string, mixed> $request What the script sends.
+	 * @return array<string, mixed> The JSON answer, decoded.
+	 */
+	protected function admin_ajax( string $handler, array $request ): array {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
+
+		$_POST    = wp_slash( $request );
+		$_REQUEST = $_POST;
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', array( $this, 'get_wp_die_handler' ) );
+		// Some actions send headers, which the test run has already sent.
+		$previous = set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Lets an action send headers, as it would in a real request.
+			static function ( int $level, string $message, string $file = '', int $line = 0 ) use ( &$previous ): bool {
+				return str_starts_with( $message, 'Cannot modify header information' ) || ( $previous && $previous( $level, $message, $file, $line ) );
+			}
+		);
+		ob_start();
+		try {
+			$handler();
+			$this->fail( 'The action should end the request.' );
+		} catch ( WPDieException $end ) {
+			$answer = json_decode( (string) ob_get_contents(), true );
+		} finally {
+			ob_end_clean();
+			restore_error_handler();
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', array( $this, 'get_wp_die_handler' ) );
+			$_POST    = array();
+			$_REQUEST = array();
+		}
+		$this->assertIsArray( $answer, 'The action should answer with JSON.' );
+
+		return $answer;
+	}
+
+	/**
 	 * Every file in the uploads folder.
 	 *
 	 * @return string[] The files' paths.

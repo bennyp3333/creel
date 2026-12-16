@@ -283,8 +283,8 @@ if ( is_wp_error( $merged ) ) {
 }
 $made_species['merged_into'] = array( 'merged_from' => $merged_from ) + $species_made( $walleye_id );
 
-// Fishing sessions: one at the location the public sees, holding the published catch, and one at
-// the Hidden location, whose title and page never name it.
+// Fishing sessions: one at the location the public sees, holding the published catch, with a
+// cover the angler picked, and one at the Hidden location, whose title and page never name it.
 $sessions      = array(
 	'published'       => array(
 		'fields'   => array(
@@ -297,6 +297,7 @@ $sessions      = array(
 		),
 		'location' => 'seen',
 		'catches'  => array( 'published' ),
+		'cover'    => array( 21.6141357, -38.2971357 ),
 	),
 	'hidden_location' => array(
 		'fields'   => array(
@@ -317,12 +318,31 @@ foreach ( $sessions as $name => $sample ) {
 		WP_CLI::error( "Couldn't make the {$name} session: " . $done->get_error_message() );
 	}
 
+	// A photo uploaded to the session, saying where it was taken, as its cover.
+	$cover = 0;
+	if ( isset( $sample['cover'] ) ) {
+		$file = wp_tempnam( 'creel-sample.jpg' );
+		file_put_contents( $file, Sample_Image::jpeg( 400, 200 )->taken( '2026:06:14 07:12:40', '47', '-05:00' )->at( ...$sample['cover'] )->bytes() );
+		$cover = media_handle_sideload(
+			array(
+				'name'     => 'creel-sample-session-cover.jpg',
+				'tmp_name' => $file,
+			),
+			$session_id
+		);
+		$done  = is_wp_error( $cover ) ? $cover : Sessions::update( $session_id, array( 'cover' => $cover ) );
+		if ( is_wp_error( $done ) ) {
+			WP_CLI::error( "Couldn't give the {$name} session its cover: " . $done->get_error_message() );
+		}
+	}
+
 	$made_sessions[ $name ] = array(
 		'id'       => $session_id,
 		'fields'   => $sample['fields'],
 		'location' => $made_locations[ $sample['location'] ]['name'],
 		'catches'  => $sample['catches'],
 		'title'    => get_the_title( $session_id ),
+		'cover'    => $cover,
 	);
 }
 
