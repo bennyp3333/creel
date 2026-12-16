@@ -15,7 +15,22 @@ const defaultConfig = require( '@wordpress/scripts/config/webpack.config' );
 /**
  * The packages bundled into creel's scripts: Leaflet.heat brings simpleheat with it.
  */
-const BUNDLED = [ 'leaflet', 'exifreader', 'leaflet.heat', 'simpleheat' ];
+const BUNDLED = [
+	'leaflet',
+	'exifreader',
+	'leaflet.heat',
+	'simpleheat',
+	'leaflet.markercluster',
+];
+
+/**
+ * Licences kept in licenses/, by package, for packages whose own leaves its licence file out:
+ * Leaflet.markercluster 2.0.0's, copied from its source at that version. A new version of one
+ * needs its licence copied again.
+ */
+const LICENCES_IN_REPO = {
+	'leaflet.markercluster': 'licenses/leaflet.markercluster.txt',
+};
 
 /**
  * A package's folder: the nearest above its main file that holds its package.json. A package's
@@ -66,7 +81,9 @@ module.exports = {
 				);
 
 				return {
-					from: path.join( folder, 'LICENSE' ),
+					from: LICENCES_IN_REPO[ name ]
+						? path.join( __dirname, LICENCES_IN_REPO[ name ] )
+						: path.join( folder, 'LICENSE' ),
 					to: `licenses/${ name }.txt`,
 					transform: ( licence ) =>
 						`${ name } ${ version }, bundled into creel's scripts. Its source: https://www.npmjs.com/package/${ name }/v/${ version }\n\n${ licence }`,

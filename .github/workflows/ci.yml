@@ -262,9 +262,9 @@ jobs:
             creel/build/location-picker.asset.php creel/build/species-picker.asset.php creel/build/upgrade-notice.asset.php \
             creel/build/gear-edit.asset.php creel/build/gear-picker.asset.php creel/build/photo-import.asset.php \
             creel/build/species-screen.asset.php creel/build/catch-list.asset.php creel/build/catch-filters.asset.php \
-            creel/build/map-block.asset.php creel/build/map-settings.asset.php \
+            creel/build/map-block.asset.php creel/build/map-settings.asset.php creel/build/private-map.asset.php \
             creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
-            creel/build/licenses/leaflet.heat.txt creel/build/licenses/simpleheat.txt \
+            creel/build/licenses/leaflet.heat.txt creel/build/licenses/simpleheat.txt creel/build/licenses/leaflet.markercluster.txt \
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php \
             creel/blocks/map/block.json creel/blocks/map/render.php creel/blocks/map/style.css \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \

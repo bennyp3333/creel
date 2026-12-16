@@ -181,6 +181,23 @@ final class Map_Look {
 	}
 
 	/**
+	 * The look of the private map (Catches › Private map): the site's base map, colours, water and
+	 * visitors' switch, as it has no settings of its own, fitting every catch. It fills the screen
+	 * below wp-admin's bar, so the mouse wheel zooms it, and its full-screen button fills the rest.
+	 *
+	 * @param Map_Settings $site The site's map settings.
+	 */
+	public static function private_map( Map_Settings $site ): self {
+		return self::of(
+			$site,
+			array(
+				'wheelZoom'        => true,
+				'fullScreenButton' => true,
+			)
+		);
+	}
+
+	/**
 	 * The look as the shared map code takes it (src/map/look.js): each base map with the CSS
 	 * filter over it, the Bolder blue filters those name, the outline of water, if any, and the rest.
 	 *

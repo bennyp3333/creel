@@ -21,7 +21,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **Dev site:** Local (WP Engine) at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
   - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips it for its `.git`). Its `wp-config.php` sets `CREEL_FFMPEG`, as Local's PHP doesn't see the PATH.
   - No home server yet; no Docker or WSL on the PC (Docker checks run in CI).
-- **Nextcloud** syncs the working copy. Its ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`, read on restart) holds `node_modules/`, `vendor/` and this repo's `build/`: update it if the copy moves.
+- **Nextcloud** syncs the working copy. Its ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`, read on restart) holds `node_modules/`, `vendor/` and `build/`: update it if the copy moves.
 - **PC tools:** PHP 8.4 (winget, with a hand-made `php.ini`), Composer 2 and Node 24, all on the user PATH.
 
 ## How it fits together
@@ -59,10 +59,10 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catch-edit-screen.php  the edit screen's boxes (Photos & videos, When, Details, Where, Gear, Notes…)
   class-catch-list-screen.php  wp-admin's catch list: Feature, Quick Edit, bulk actions, the Session column
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
-  class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time and its labels (catches and sessions)
+  class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time and its labels
   -- sessions
   class-sessions.php, class-session-fields.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
-  class-session-edit-screen.php, class-session-rest.php   its edit screen (When, Where, Catches, Private note) and REST fields
+  class-session-edit-screen.php, class-session-rest.php   its edit screen and REST fields
   -- species
   class-species.php, class-species-fields.php   the species data layer (duplicates, named(), merge()) and read model
   class-species-list.php, class-species-routes.php   reads data/species-list.json; the editor routes creel/v1/species
@@ -84,16 +84,17 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-privacy-rules.php, class-privacy-settings.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, map squares (pure but the settings; ADR 0003)
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
-  class-media-pipeline.php  every upload refused or stripped before it's moved; HEIC to JPEG, videos rewrapped; Site Health tests
+  class-media-pipeline.php  every upload refused or stripped before it's moved; HEIC to JPEG, videos rewrapped; Site Health
   class-heic-converter.php  HEIC to JPEG through Imagick, with the EXIF block it held
   class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH or CREEL_FFMPEG
   class-web-versions.php  web versions (a WP-Cron job), kept originals (uploads/creel-originals/)
   class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake and Delete kept originals
   class-video-format.php, class-video-quality.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
   class-{image,video}-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
-  class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up); creel/v1/uploads
+  class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, 24-hour clean-up), its route
   class-photo-import-screen.php  Catches › Import photos, the page photo-import.js fills
   class-finish-catches-screen.php  Catches › Finish catches (count bubble), on photo import's app
+  class-private-map-screen.php  Catches › Private map, for "see exact positions" only
   class-import-routes.php  creel/v1/import/: merge, split, move, delete, a day's sessions, Fill in's prefill
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
@@ -119,9 +120,10 @@ templates/             Site Editor layouts: single-creel_{catch,session}.html, t
 data/species-list.json the species list: built by bin/species-list/, never edited by hand
 src/                   JavaScript built by @wordpress/scripts into build/ (entries in package.json's build and start scripts);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
-  map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js its heat and
-                         squares (squares.js merges cells); catch-map.js draws the Map block, map-block.js its sidebar
+  map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js heat, squares
+                         (squares.js merges cells), popup.js a popup's catch; catch-map.js draws the Map block, map-block.js its sidebar
   map-settings.js        Settings › creel › Maps' preview (preview-look.js: Map_Look in JS)
+  private-map.js         the private map's pins in numbered bubbles (Leaflet.markercluster)
   catch-position.js      the Where box's pin map
   location-picker.js     the Where box's location field and suggestions
   species-picker.js      the Details box's species picker (photo import reuses it)
@@ -139,22 +141,22 @@ tests/
   support/imagick-reads-heic.php  prints what Imagick reads from that HEIC (CI runs it before the integration tests)
   integration/           WordPress's test suite on a real database (composer test:integration), <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
-    Journal_Test_Case.php  the base class: helpers for requests, REST, block previews, uploads and more (check its methods first)
+    Journal_Test_Case.php  the base class and its helpers (check its methods first)
     fixtures/themes/       a classic and a block theme for the page tests
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, *Samples, press(), open*()), layout.js;
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press()…), layout.js;
                          map-look.spec.js: screenshots over saved tiles (tiles/)
   live/                  live tiles' water (composer test:live; Mondays in CI)
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
 install/install.sh     the install script: the site in /srv/creel/, `wp` (WP-CLI), CREEL_FFMPEG's ffmpeg wrapper
 .github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip and its required
-                       files, Plugin Check, the upgrade from the last release, the install check, browser tests
+                       files, Plugin Check, the upgrade from the last release, install and browser checks
 .github/workflows/release.yml  Actions › Release (see README), with .github/release-checklist.md
 .github/workflows/update-screenshots.yml  Actions › Update screenshots: retakes and commits the screenshots
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, *.config.mjs, .nvmrc   tools, scripts and settings
-readme.txt             WordPress-format readme, shipped (its Stable tag must match the plugin Version)
+readme.txt             WordPress-format readme, shipped (its Stable tag matches the plugin Version)
 README.md, LICENSE, project-plan.md, next-steps.md, CLAUDE.md, GLOSSARY.md
 docs/agents/           this overview, OVERVIEW-ARCHIVE.md, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
 docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 0003 cell grid
@@ -167,7 +169,7 @@ Research and prototypes: unmerged `research/<name>` and `prototype/<name>` branc
 Run these from the repo root after `composer install` and `npm install`.
 - **Tests:** `composer test` runs the PHP unit tests, `npm test` the JavaScript ones (**Vitest 5**, not Jest).
 - **Lint:** `composer lint` (PHPCS; `vendor/bin/phpcbf` fixes) and `npm run lint` (`npx wp-scripts lint-js --fix` fixes).
-- **Licences:** `npm run check-licenses`. **Build:** `npm run build`, or `npm start` (watch).
+- **Licences:** `npm run check-licenses`. **Build:** `npm run build` or `npm start` (watch).
 - **Integration tests:** `composer test:integration` (`-- --filter <Test>` for one), on the `creel_tests` database on Local's MariaDB (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
@@ -178,20 +180,20 @@ Run these from the repo root after `composer install` and `npm install`.
 ## Dependencies
 - **Runtime:**
   - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
-  - Leaflet 1.9.4, Leaflet.heat 1.0.1 (with simpleheat 1.0.0) and ExifReader 4.58.0, bundled with their licences.
+  - Leaflet 1.9.4, Leaflet.heat 1.0.1 (with simpleheat 1.0.0), Leaflet.markercluster 2.0.0 and ExifReader 4.58.0, bundled.
   - Map tiles (OpenStreetMap, OpenTopoMap, USGS), GitHub's releases (readme.txt's "External services").
-- **Planned:** in the spec (#36). An external service's data is saved with the record; a failed call never blocks creating or reading one.
-- **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list. A site never contacts them.
+- **Planned:** in the spec (#36). An outside service's data is saved with the record; a failed call never blocks one.
+- **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never contact them.
 - **Tooling:** `gh`, `@wordpress/scripts`; Playwright, `e2e-test-utils-playwright`; PHPUnit 9.6 with Yoast's Polyfills, WPCS and PHPCompatibilityWP; in CI, WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
 
 ## Workflow
-- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets are done with `/mattpocock-skills:implement`, one per session.
+- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets: `/mattpocock-skills:implement`, one per session.
 - **Next ticket:** the lowest-numbered open `ready-for-agent` one after #36 (`gh issue list --state open --label ready-for-agent --search "sort:created-asc"`); tickets are in dependency order.
-- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N": they close it on push, before CI. Close it by hand once CI is green.
+- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close it on push, before CI). Close it once CI is green.
 
 ## Gotchas
 - **Two `gh` accounts are logged in:** "not found" usually means the wrong one (`gh auth status`, `gh auth switch --user bennyp3333`).
-- **CI lists the zip's required files** ("Check the zip's contents" in `ci.yml`): add a new or renamed built entry or block file. A newly bundled package also joins `webpack.config.js`'s `BUNDLED` list, as minifying drops its licence notice.
+- **CI lists the zip's required files** (`ci.yml`'s "Check the zip's contents"): add each new or renamed built entry or block file. A newly bundled package joins `webpack.config.js`'s `BUNDLED`, as minifying drops its licence; one shipping none gets a copy in `licenses/`.
 - **Plugin Check:** page checks (need a published catch) are off in CI; it fails on each new WordPress major (test, then bump `Tested up to` in `readme.txt`); it forbids `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit`. CI skips `plugin_updater`.
 - **PHPCompatibility 9.3.5** checks to about PHP 7.4 and reads a multi-condition `match` arm then a ternary as a chained ternary (use a helper).
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
@@ -210,7 +212,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Requests in tests** need what WordPress sets for real ones: use `request_page()`, `request_feed()`, `catch_list()`. Admin screen tests remove `admin_init`'s header actions, set `pagenow`.
 - **`go_to()` lets private query vars through** (`?post_type=creel_gear&p=ID`), unlike a visitor's request, hence `Gear::refuse_front_end_addresses()`.
 - **`wp_send_json()` ends PHP outside admin-ajax.** An admin-ajax test filters `wp_doing_ajax` and `wp_die_ajax_handler`.
-- **`register_setting()`'s default hides a missing option;** `Settings::seed()` passes `false` to spot a fresh install.
+- **`register_setting()`'s default hides a missing option:** `Settings::seed()` passes `false`.
 - **WordPress doesn't fill defaults of properties in a REST list's objects,** so the route fills them.
 - **Activation runs on activate, not on update:** a site from before #49 or #65 gets the Gear or Map page on reactivating.
 - **A block's Site Editor preview has no post.** Blocks check `Blocks::is_editor_preview()` and show what goes where.
@@ -231,5 +233,5 @@ Run these from the repo root after `composer install` and `npm install`.
 - **A password-protected or Private catch isn't kept private yet** (#78). Sessions share the gap except for the story.
 - **Browser tests:** Finish catches' run last (Publish all ready publishes every test's ready drafts); all sign in once (two sign-ins at once can drop one); `@phone`/`@pc` tags pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
-- **Species list build:** Wikidata 502s after a heavy query; ITIS's `hierarchy` lacks a TSN index.
-- **The repo is public.** Test images and clips are made up (`tests/support/`), bar one freely licensed iPhone HEIC with no position and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).
+- **Species list build:** Wikidata 502s after heavy queries; ITIS's `hierarchy` has no TSN index.
+- **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT iPhone HEIC with no position and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).

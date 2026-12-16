@@ -557,6 +557,35 @@ final class Catches {
 	}
 
 	/**
+	 * Every catch with a position, for its editors, published or not but none in the Trash, newest
+	 * first. Their positions are read with them, so position() takes no more queries.
+	 *
+	 * @return int[] Their IDs.
+	 */
+	public static function with_position(): array {
+		$catch_ids = array_map(
+			'intval',
+			get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+					'orderby'        => array(
+						'date' => 'DESC',
+						'ID'   => 'DESC',
+					),
+					'meta_key'       => self::POSITION_KEYS['latitude'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- The angler's own map, in wp-admin.
+				)
+			)
+		);
+		self::read_ahead( $catch_ids );
+
+		return $catch_ids;
+	}
+
+	/**
 	 * The cell a catch's position falls in, as it was saved with the catch.
 	 *
 	 * @param int $catch_id The catch's ID.

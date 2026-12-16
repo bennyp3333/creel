@@ -1,0 +1,12 @@
+/**
+ * Catches › Private map: the map fills the screen below wp-admin's bar and
+ * the screen's heading.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.creel-private-map {
+	height: calc(100vh - 200px);
+	min-height: 320px;
+	margin-top: 1em;
+}

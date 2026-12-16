@@ -77,7 +77,12 @@
 	margin-top: 0.4em;
 }
 
-.creel-map-popup a {
+/*
+ * A catch in a popup, linked to its page, or on the private map to its
+ * edit screen, unless the user can't edit it.
+ */
+.creel-map-popup a,
+.creel-map-popup li > span {
 	display: flex;
 	align-items: center;
 	gap: 0.6em;

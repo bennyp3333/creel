@@ -211,6 +211,10 @@ final class Plugin {
 		add_action( 'admin_menu', array( Finish_Catches_Screen::class, 'add_page' ) );
 		add_action( 'admin_enqueue_scripts', array( Finish_Catches_Screen::class, 'enqueue_scripts' ) );
 
+		// The private map: Catches › Private map, every catch at its exact position.
+		add_action( 'admin_menu', array( Private_Map_Screen::class, 'add_page' ) );
+		add_action( 'admin_enqueue_scripts', array( Private_Map_Screen::class, 'enqueue_scripts' ) );
+
 		// Scripts and styles, built from src/.
 		add_action( 'init', array( Assets::class, 'register' ) );
 

@@ -94,6 +94,11 @@ final class Assets {
 	public const MAP_SETTINGS = 'creel-map-settings';
 
 	/**
+	 * Catches › Private map: every catch at its exact position, its pins merged into numbered bubbles.
+	 */
+	public const PRIVATE_MAP = 'creel-private-map';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -111,6 +116,7 @@ final class Assets {
 		self::CATCH_FILTERS   => 'catch-filters',
 		self::MAP_BLOCK       => 'map-block',
 		self::MAP_SETTINGS    => 'map-settings',
+		self::PRIVATE_MAP     => 'private-map',
 	);
 
 	/**

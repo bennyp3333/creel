@@ -11,6 +11,7 @@ use Creel\Ffmpeg;
 use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
+use Creel\Private_Map_Screen;
 use Creel\Sessions;
 use Creel\Species;
 use Creel\Starting_Content;
@@ -25,7 +26,7 @@ use Creel\Web_Versions;
  * location or species the public doesn't see, and that a catch's photos show only where the catch does. Its
  * videos, once their web versions are made, show only on its own page, and their kept originals
  * nowhere. Gear shows only on the Gear page, and only what's current: its shop links nowhere else.
- * No stored file may say where it was taken.
+ * No stored file may say where it was taken, and nothing of the private map leaves wp-admin.
  *
  * Later parts of creel extend it in two places: seed_journal() for a new kind of private data
  * (media, gear, sessions…), and public_outputs() for a new public output (the Map and Catches
@@ -229,6 +230,28 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		wp_set_current_user( $this->owner );
 		foreach ( $public as $name ) {
 			$this->assertNothingPrivateIn( $this->request( $outputs[ $name ] )['body'], $name, 'signed in as the owner' );
+		}
+
+		$this->assertThePrivateMapHoldsWhatTheCheckLooksFor();
+	}
+
+	/**
+	 * Asserts that the private map, as the owner opens it in wp-admin, holds what the check looks
+	 * for on every public output: itself, and the exact position of every catch that isn't in the
+	 * Trash. The check has to reach what the private map holds.
+	 */
+	private function assertThePrivateMapHoldsWhatTheCheckLooksFor(): void {
+		wp_set_current_user( $this->owner );
+		$map    = html_entity_decode( $this->catches_screen( Private_Map_Screen::PAGE ), ENT_QUOTES | ENT_HTML5 );
+		$on_map = array( 'the private map' );
+		foreach ( $this->seeded_catches() as $name => $catch_id ) {
+			if ( 'trash' !== get_post_status( $catch_id ) ) {
+				array_push( $on_map, "the {$name} catch's latitude", "the {$name} catch's longitude" );
+			}
+		}
+
+		foreach ( $on_map as $secret ) {
+			$this->assertSame( 1, preg_match( $this->secrets[ $secret ], $map ), "The private map should hold {$secret}: the check has to reach it." );
 		}
 	}
 
@@ -538,6 +561,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 		$this->seed_gear();
 		$this->make_web_versions();
+
+		// The private map, in wp-admin, holds every catch at its exact position: nothing of it, its
+		// script and style included, reaches a public output.
+		$this->secrets['the private map'] = $this->pattern_for( Private_Map_Screen::PAGE );
 
 		$this->assertNoCellLooksLikeAPosition();
 		wp_set_current_user( 0 );

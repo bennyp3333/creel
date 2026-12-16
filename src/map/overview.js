@@ -14,6 +14,7 @@
 import { _n, sprintf } from '@wordpress/i18n';
 import { HeatLayer } from 'leaflet.heat';
 import { createMap, L } from './base-map';
+import { catchEntry, textElement } from './popup';
 import { cellsAcross, mergeCells, squareEdges, squareId } from './squares';
 
 /**
@@ -222,29 +223,7 @@ function popup( square, { size, list } ) {
 
 	const entries = document.createElement( 'ul' );
 	for ( const entry of square.newest ) {
-		const link = document.createElement( 'a' );
-		link.href = entry.link;
-		if ( entry.cover ) {
-			const cover = document.createElement( 'img' );
-			cover.src = entry.cover;
-			cover.alt = '';
-			cover.loading = 'lazy';
-			link.append( cover );
-		}
-		const text = document.createElement( 'span' );
-		text.append( textElement( 'strong', entry.title ) );
-		const facts = [ entry.date, entry.location ]
-			.filter( Boolean )
-			.join( ' · ' );
-		if ( facts ) {
-			text.append(
-				textElement( 'span', facts, 'creel-map-popup-facts' )
-			);
-		}
-		link.append( text );
-		const item = document.createElement( 'li' );
-		item.append( link );
-		entries.append( item );
+		entries.append( catchEntry( entry, [ entry.date, entry.location ] ) );
 	}
 	content.append( entries );
 
@@ -284,21 +263,4 @@ function popup( square, { size, list } ) {
 	}
 
 	return content;
-}
-
-/**
- * An element holding some words, as text.
- *
- * @param {string} tag         The element's tag.
- * @param {string} text        The words.
- * @param {string} [className] Its class.
- * @return {HTMLElement} The element.
- */
-function textElement( tag, text, className = '' ) {
-	const element = document.createElement( tag );
-	element.textContent = text;
-	if ( className ) {
-		element.className = className;
-	}
-	return element;
 }

@@ -178,6 +178,28 @@ final class Map_Look_Test extends TestCase {
 		$this->assertNull( $look->view );
 	}
 
+	public function test_the_private_map_has_the_sites_look_and_switch_zooming_with_the_wheel_and_a_full_screen_button(): void {
+		$look = Map_Look::private_map(
+			Map_Settings::from(
+				array(
+					'base_map'        => Base_Maps::OPENTOPOMAP,
+					'second_base_map' => Base_Maps::USGS_IMAGERY,
+					'map_colours'     => Base_Map_Filters::MUTED,
+					'map_water'       => Map_Look::BOLDER,
+				)
+			)
+		);
+
+		$this->assertSame( Base_Maps::OPENTOPOMAP, $look->base->id );
+		$this->assertSame( Base_Maps::USGS_IMAGERY, $look->second?->id, 'The visitors\' switch too.' );
+		$this->assertSame( Base_Map_Filters::MUTED, $look->colours );
+		$this->assertSame( Map_Look::BOLDER, $look->water );
+		$this->assertTrue( $look->zoom_buttons );
+		$this->assertTrue( $look->wheel_zoom, 'It fills the screen below wp-admin\'s bar.' );
+		$this->assertTrue( $look->full_screen_button, 'It can fill all of it.' );
+		$this->assertNull( $look->view, 'It fits every catch.' );
+	}
+
 	public function test_outlined_water_draws_usgs_rivers_and_lakes_over_any_base_map(): void {
 		$script = Map_Look::of( Map_Settings::from( array( 'map_water' => Map_Look::OUTLINED ) ), array( 'baseMap' => Base_Maps::USGS_IMAGERY ) )->to_script();
 
