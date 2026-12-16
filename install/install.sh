@@ -229,8 +229,9 @@ package_installed() {
 check_system() {
 	step "Checking this machine"
 	[[ -d /run/systemd/system ]] || die "This machine doesn't run systemd, which creel's install script needs."
-	command -v apt-get > /dev/null && [[ -r /etc/os-release ]] \
-		|| die "This isn't Debian or a system built on it, so creel's install script can't set it up."
+	if ! command -v apt-get > /dev/null || [[ ! -r /etc/os-release ]]; then
+		die "This isn't Debian or a system built on it, so creel's install script can't set it up."
+	fi
 
 	local system architecture
 	system=$(os_release PRETTY_NAME)

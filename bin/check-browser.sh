@@ -24,7 +24,7 @@ zip=${2:?Give the path to creel.zip.}
 shift 2
 
 start_machine "$debian" "creel-browser-check-$debian" "$zip"
-address=http://$(machine_address)
+address=http://$(machine_address "$machine")
 run_install_script --yes --zip /root/creel.zip --url "$address"
 
 echo "::group::The sample journal"
