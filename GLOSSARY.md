@@ -28,6 +28,10 @@ _Avoid_: Highlight, pinned, sticky, cover (that's a record's lead photo)
 Catches shown together on a page of the angler's site, as photo cards or as rows: their featured catches, a fishing session's, a species', a location's, ones the angler picks, or every one. Visitors only ever see published catches in it.
 _Avoid_: Gallery, feed, grid, list of catches (that's wp-admin's list, where the angler manages every catch)
 
+**Session list**:
+Fishing sessions shown together on a page of the angler's site, as cards: the latest few, or ones the angler picks. Each card shows a session's cover, title, date and location, how many catches it has and of which species, and the start of its story. Visitors only ever see published sessions in it, and never the location of one at a Hidden location.
+_Avoid_: Trip list, feed, list of sessions (that's wp-admin's list)
+
 **Catches page**:
 The page of the angler's site that lists every published catch, which visitors filter by species, location and year, sort by date or size, and page through with Load more. What they pick is kept in the page's address, so a filtered list can be shared, and carried to the map. A catch that hides where it was made is listed like any other, but at no location.
 _Avoid_: Archive, gallery, catch database
@@ -35,6 +39,14 @@ _Avoid_: Archive, gallery, catch database
 **Map page**:
 The page of the angler's site that fills the screen with an overview map of every published catch that shows where it was made, with the Catches page's filters over it, carried between the two pages in the address. creel makes it once, when the plugin is first activated, at /map/; after that it's an ordinary page the angler can edit, move or delete.
 _Avoid_: Heatmap, catch map
+
+**Sessions page**:
+The page of the angler's site that lists every published fishing session, the newest first, and pages through them with Load more, at /sessions/.
+_Avoid_: Archive, trip log
+
+**Journal home**:
+A home page for the angler's site that creel offers to start from: a landscape photo the angler picks, behind the site's title, then the featured catches, the latest three fishing sessions, and links to the Catches, Sessions and Map pages. Once inserted it's the angler's own page, which creel never changes.
+_Avoid_: Front page template, dashboard
 
 **Cover**:
 The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. A catch's cover is its first photo, or its video's poster when it has no photo. A fishing session's cover is the one the angler picks, or else the first photo in its story, or else the cover of its first catch that the public sees and that has one, or else the poster of the first video in its story. A cover never plays.
