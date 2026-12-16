@@ -121,6 +121,12 @@ final class Assets {
 	public const LIKE = 'creel-like';
 
 	/**
+	 * Settings › creel's Data section: ticking "Delete all creel data when creel is deleted" asks
+	 * to confirm it.
+	 */
+	public const DATA_SETTINGS = 'creel-data-settings';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -143,6 +149,7 @@ final class Assets {
 		self::PRIVATE_MAP     => 'private-map',
 		self::STORY_MEDIA     => 'story-media',
 		self::LIKE            => 'like',
+		self::DATA_SETTINGS   => 'data-settings',
 	);
 
 	/**

@@ -304,6 +304,29 @@ final class Videos {
 	}
 
 	/**
+	 * Lets go of the posters creel made (poster_of()), so each stays in the Media Library, attached
+	 * to nothing, as creel is deleted with its data. A video keeps its poster as its featured image,
+	 * which WordPress shows. As WordPress lets go of a deleted post's files, without a save's hooks.
+	 */
+	public static function let_go_of_posters(): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Run once, as creel is deleted.
+		$poster_ids = $wpdb->get_col(
+			"SELECT poster.ID FROM {$wpdb->posts} AS poster
+			INNER JOIN {$wpdb->posts} AS video ON video.ID = poster.post_parent
+			INNER JOIN {$wpdb->postmeta} AS featured ON featured.post_id = video.ID AND featured.meta_key = '_thumbnail_id'
+			WHERE poster.post_type = 'attachment' AND video.post_type = 'attachment'
+			AND video.post_mime_type LIKE 'video/%' AND featured.meta_value = poster.ID"
+		);
+		foreach ( array_map( 'intval', $poster_ids ) as $poster_id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Only the parent changes; the cache is cleared next.
+			$wpdb->update( $wpdb->posts, array( 'post_parent' => 0 ), array( 'ID' => $poster_id ) );
+			clean_post_cache( $poster_id );
+		}
+	}
+
+	/**
 	 * Deletes a video's poster with it, wherever the video is deleted from. Hooked to
 	 * delete_attachment.
 	 *

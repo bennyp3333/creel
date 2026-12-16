@@ -64,6 +64,19 @@ final class Permissions {
 	}
 
 	/**
+	 * Takes creel's permissions back from every role that has them, as creel is deleted with its data.
+	 */
+	public static function revoke(): void {
+		foreach ( wp_roles()->role_objects as $role ) {
+			foreach ( array( ...self::EDITING, self::SEE_EXACT_POSITIONS ) as $permission ) {
+				if ( isset( $role->capabilities[ $permission ] ) ) {
+					$role->remove_cap( $permission );
+				}
+			}
+		}
+	}
+
+	/**
 	 * Whether the signed-in user is one of creel's editors: has any of the permissions creel's
 	 * types are looked after with.
 	 */

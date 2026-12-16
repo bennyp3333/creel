@@ -6,6 +6,10 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Assets;
+use Creel\Catches;
+use Creel\Gear;
+use Creel\Sessions;
 use Creel\Settings;
 
 /**
@@ -283,6 +287,72 @@ final class Settings_Test extends Journal_Test_Case {
 		// The form sends 0 before the tick, so an unticked box sends 0 alone.
 		update_option( 'creel_settings', array( 'keep_video_originals' => '0' ) );
 		$this->assertFalse( Settings::keeps_video_originals() );
+	}
+
+	public function test_deleting_creel_keeps_its_data_unless_the_data_sections_tick_says_otherwise(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+		$this->sign_in_as( 'administrator' );
+
+		$screen = $this->settings_screen();
+
+		$this->assertMatchesRegularExpression( '#<h2[^>]*>Data</h2>#', $screen );
+		$this->assertStringContainsString( 'Delete all creel data when creel is deleted', $screen );
+		$this->assertSame( array( '0' ), $this->choices( $screen, 'creel_settings[delete_data]' )['picked'], 'It\'s off.' );
+		$this->assertFalse( Settings::deletes_data() );
+
+		update_option( 'creel_settings', array( 'delete_data' => '1' ) );
+		$this->assertTrue( Settings::deletes_data() );
+		$this->assertSame( array( '0', '1' ), $this->choices( $this->settings_screen(), 'creel_settings[delete_data]' )['picked'], 'The tick shows.' );
+
+		update_option( 'creel_settings', array( 'units' => 'metric' ) );
+		$this->assertTrue( Settings::deletes_data(), 'Saving without the tick\'s field, as creel does, keeps it.' );
+
+		// The form sends 0 before the tick, so an unticked box sends 0 alone.
+		update_option( 'creel_settings', array( 'delete_data' => '0' ) );
+		$this->assertFalse( Settings::deletes_data() );
+	}
+
+	public function test_ticking_delete_all_creel_data_asks_to_confirm_with_how_much_it_deletes(): void {
+		$this->sign_in_as( 'administrator' );
+		$catch = array(
+			'species'    => 'Walleye',
+			'local_date' => '2026-06-14',
+		);
+		$this->publish_catch( $catch );
+		Catches::create( $catch );
+		wp_trash_post( $this->publish_catch( $catch ) );
+		$this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		Sessions::create( array( 'local_date' => '2026-06-15' ) );
+		Gear::create( array( 'name' => 'Made-up Ultralight Rod' ) );
+
+		$screen = $this->settings_screen();
+
+		$this->assertSame(
+			'When creel is deleted, this also deletes 3 catches, 2 sessions, 1 gear item and creel\'s settings. This can\'t be undone.',
+			$this->confirmation( $screen, 'creel_settings[delete_data]' ),
+			'The Trash and drafts count too.'
+		);
+		$this->assertTrue( wp_script_is( Assets::DATA_SETTINGS, 'enqueued' ), 'The screen loads the script that asks.' );
+	}
+
+	/**
+	 * What ticking a box asks to confirm.
+	 *
+	 * @param string $html The form's HTML.
+	 * @param string $name The box's name.
+	 * @return string|null The question, or null if ticking it asks none.
+	 */
+	private function confirmation( string $html, string $name ): ?string {
+		$form = new WP_HTML_Tag_Processor( $html );
+		while ( $form->next_tag( array( 'tag_name' => 'input' ) ) ) {
+			if ( $name === $form->get_attribute( 'name' ) && 'checkbox' === $form->get_attribute( 'type' ) ) {
+				$question = $form->get_attribute( 'data-confirm' );
+
+				return is_string( $question ) ? $question : null;
+			}
+		}
+
+		return null;
 	}
 
 	/**

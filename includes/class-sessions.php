@@ -529,6 +529,40 @@ final class Sessions {
 	}
 
 	/**
+	 * Deletes every fishing session for good, whatever its status, the Trash included, with its
+	 * comments and likes, as creel is deleted with its data. Its files stay in the Media Library.
+	 * Its catches are deleted first (Catches::delete_all()).
+	 */
+	public static function delete_all(): void {
+		$session_ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array_values( get_post_stati() ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		foreach ( $session_ids as $session_id ) {
+			Catches::let_go_of_files( $session_id );
+			wp_delete_post( $session_id, true );
+		}
+	}
+
+	/**
+	 * How many fishing sessions the journal holds, whatever their status, the Trash included. A
+	 * new session that Add New hasn't saved yet isn't one.
+	 *
+	 * @return int The number.
+	 */
+	public static function count_all(): int {
+		$counts = (array) wp_count_posts( self::POST_TYPE );
+		unset( $counts['auto-draft'] );
+
+		return (int) array_sum( $counts );
+	}
+
+	/**
 	 * Every session but those in the Trash, newest first, as the edit screens offer them.
 	 *
 	 * @return int[] Their IDs.

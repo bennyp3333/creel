@@ -20,6 +20,38 @@ defined( 'ABSPATH' ) || exit;
 final class Layouts {
 
 	/**
+	 * The names of creel's layouts, which a theme's own templates for them share too.
+	 */
+	private const NAMES = array(
+		'single-' . Catches::POST_TYPE,
+		'single-' . Sessions::POST_TYPE,
+		'archive-' . Catches::POST_TYPE,
+		'archive-' . Sessions::POST_TYPE,
+		'taxonomy-' . Species::TAXONOMY,
+		'taxonomy-' . Locations::TAXONOMY,
+	);
+
+	/**
+	 * Deletes the angler's own versions of creel's layouts, saved in the Site Editor for any theme,
+	 * as creel is deleted with its data: without creel they lay out nothing.
+	 */
+	public static function delete_customised(): void {
+		$customised = get_posts(
+			array(
+				'post_type'      => 'wp_template',
+				'post_status'    => array_values( get_post_stati() ),
+				'post_name__in'  => self::NAMES,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		foreach ( $customised as $template_id ) {
+			wp_delete_post( $template_id, true );
+		}
+	}
+
+	/**
 	 * Registers creel's layouts, on block themes only. Hooked to init.
 	 *
 	 * A classic theme that supports block templates would otherwise draw creel's layouts without

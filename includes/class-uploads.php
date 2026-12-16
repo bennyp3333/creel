@@ -160,6 +160,24 @@ final class Uploads {
 	}
 
 	/**
+	 * Deletes every unfinished upload, and creel's private folder where their pieces wait, as creel
+	 * is deleted.
+	 */
+	public static function delete_all(): void {
+		$folder = self::folder_path();
+		if ( ! is_dir( $folder ) ) {
+			return;
+		}
+
+		foreach ( array_diff( (array) scandir( $folder ), array( '.', '..' ) ) as $file ) {
+			if ( is_file( $folder . $file ) ) {
+				wp_delete_file( $folder . $file );
+			}
+		}
+		rmdir( $folder ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- creel's private folder, outside WordPress's filesystem.
+	}
+
+	/**
 	 * Takes one piece of an upload. The piece may start anywhere up to the end of what the server
 	 * holds, so a piece sent again after a lost answer is simply written again. Once the file is
 	 * whole, it goes through the media pipeline onto its catch.

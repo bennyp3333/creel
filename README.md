@@ -158,6 +158,12 @@ Visitors comment on catches, fishing sessions and posts with WordPress's own com
 
 The Like button needs no sign-in. Each browser remembers what it liked, and creel stores only each count, never who liked. To stop one address flooding the counts, the install script's nginx lets each address like or unlike about 30 times a minute. A server of your own can do the same with nginx's `limit_req` on `POST` and `DELETE` to `/wp-json/creel/v1/likes/`.
 
+### Switching creel off and deleting it
+
+Deactivating creel hides your journal without harming it. Catch, session, species and location pages, `/catches/` and `/sessions/` show "Page not found". The Map and Gear pages stay, but empty, as creel's blocks print nothing; the block editor offers to keep or remove them. creel's background jobs pause. Activating it again brings everything back and carries on any job that was paused.
+
+Deleting creel on the Plugins screen keeps your journal, so installing creel again picks it up. It removes only creel's code, unfinished uploads and its scheduled jobs. To delete the journal too, first tick **Delete all creel data when creel is deleted** in Settings › creel › Data. Deleting creel then deletes catches and sessions (the Trash included, with their comments and likes), gear, species, locations, bait and tackle types, creel's settings, its permissions and your own versions of its layouts. It also removes creel's notes, such as likes and mentions, from your posts, and moves the Map and Gear pages to the Trash. Every photo and video, poster and kept video original stays in the Media Library as an ordinary file. Your posts and pages themselves are never touched. Back up first: this can't be undone.
+
 ## Development
 
 You need PHP 8.2+, Composer and Node 24. Then:

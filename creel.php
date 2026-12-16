@@ -25,5 +25,6 @@ define( 'CREEL_DIR', __DIR__ );
 require_once __DIR__ . '/includes/autoload.php';
 
 register_activation_hook( __FILE__, array( Creel\Lifecycle::class, 'activate' ) );
+register_deactivation_hook( __FILE__, array( Creel\Lifecycle::class, 'deactivate' ) );
 
 Creel\Plugin::boot();

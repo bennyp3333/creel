@@ -377,6 +377,23 @@ final class Species {
 	}
 
 	/**
+	 * Deletes every species, with its notes, as creel is deleted with its data. A species' photo
+	 * stays in the Media Library. The catches of each are deleted first (Catches::delete_all()).
+	 */
+	public static function delete_all(): void {
+		$species_ids = get_terms(
+			array(
+				'taxonomy'   => self::TAXONOMY,
+				'hide_empty' => false,
+				'fields'     => 'ids',
+			)
+		);
+		foreach ( is_array( $species_ids ) ? $species_ids : array() as $species_id ) {
+			wp_delete_term( (int) $species_id, self::TAXONOMY );
+		}
+	}
+
+	/**
 	 * Whether catches use a species, in any status and trashed ones included. A species in use is
 	 * never deleted (see refuse_deleting()), only merged into another or renamed, so a catch never
 	 * loses its species.

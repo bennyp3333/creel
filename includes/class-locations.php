@@ -268,6 +268,23 @@ final class Locations {
 	}
 
 	/**
+	 * Deletes every location, with its notes, as creel is deleted with its data. The catches and
+	 * fishing sessions at each are deleted first (Catches::delete_all(), Sessions::delete_all()).
+	 */
+	public static function delete_all(): void {
+		$location_ids = get_terms(
+			array(
+				'taxonomy'   => self::TAXONOMY,
+				'hide_empty' => false,
+				'fields'     => 'ids',
+			)
+		);
+		foreach ( is_array( $location_ids ) ? $location_ids : array() as $location_id ) {
+			wp_delete_term( (int) $location_id, self::TAXONOMY );
+		}
+	}
+
+	/**
 	 * Whether a location has catches or fishing sessions, in any status and trashed ones included.
 	 * A location that has is never deleted (see refuse_deleting()), only merged into another.
 	 *

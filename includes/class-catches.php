@@ -449,6 +449,19 @@ final class Catches {
 	}
 
 	/**
+	 * How many catches the journal holds, whatever their status, the Trash included. A new catch
+	 * that Add New hasn't saved yet isn't one.
+	 *
+	 * @return int The number.
+	 */
+	public static function count_all(): int {
+		$counts = (array) wp_count_posts( self::POST_TYPE );
+		unset( $counts['auto-draft'] );
+
+		return (int) array_sum( $counts );
+	}
+
+	/**
 	 * Whether a catch is a draft, as photo import makes them, rather than published or scheduled.
 	 *
 	 * @param int $catch_id The catch's ID.
@@ -1588,6 +1601,50 @@ final class Catches {
 		);
 		foreach ( $files as $attachment_id ) {
 			wp_delete_attachment( $attachment_id, true );
+		}
+	}
+
+	/**
+	 * Lets go of a catch's or fishing session's files, so each stays in the Media Library, attached
+	 * to nothing, rather than going with it when it's deleted (delete_files()). As WordPress lets
+	 * go of a deleted post's files, without the hooks of a save, which creel's would refuse.
+	 *
+	 * @param int $post_id The catch or session.
+	 */
+	public static function let_go_of_files( int $post_id ): void {
+		global $wpdb;
+
+		$files = get_children(
+			array(
+				'post_parent' => $post_id,
+				'post_type'   => 'attachment',
+				'fields'      => 'ids',
+			)
+		);
+		foreach ( $files as $attachment_id ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Only the parent changes; the cache is cleared next.
+			$wpdb->update( $wpdb->posts, array( 'post_parent' => 0 ), array( 'ID' => $attachment_id ) );
+			clean_post_cache( $attachment_id );
+		}
+	}
+
+	/**
+	 * Deletes every catch for good, whatever its status, the Trash included, with its comments and
+	 * likes, as creel is deleted with its data. Its files stay in the Media Library.
+	 */
+	public static function delete_all(): void {
+		$catch_ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array_values( get_post_stati() ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		foreach ( $catch_ids as $catch_id ) {
+			self::let_go_of_files( $catch_id );
+			wp_delete_post( $catch_id, true );
 		}
 	}
 

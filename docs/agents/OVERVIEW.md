@@ -10,32 +10,31 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **What to build:** issue #36, the first-release spec (it supersedes [`project-plan.md`](../../project-plan.md)), split into build tickets #37 to #77.
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not the words it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
-- **Behaviour:** the code and its tests.
-- **History:** git, the closed issues and [`CHANGELOG.md`](CHANGELOG.md).
+- **Behaviour and history:** the code and its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
 - **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** the 2026-12-14 overview (#1 to #50). Frozen: grep it.
 
 ## Project facts
-- **Repo:** GitHub `bennyp3333/creel`, branch `main`. Issues are in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
+- **Repo:** GitHub `bennyp3333/creel`, branch `main`; issues in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4 (the install script's Debian 12, until June 2028).
 - **Dev site:** Local at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
   - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips `.git` copies); `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP lacks the PATH).
-  - No home server yet; no Docker or WSL on the PC (Docker checks run in CI).
-- **Nextcloud** syncs the working copy; its ignore list (`%APPDATA%\Nextcloud\sync-exclude.lst`) holds `node_modules/`, `vendor/`, `build/`.
+  - No home server yet.
+- **Nextcloud** syncs the working copy, bar `node_modules/`, `vendor/`, `build/` (`%APPDATA%\Nextcloud\sync-exclude.lst`).
 - **PC tools:** PHP 8.4 (winget), Composer 2, Node 24.
 
 ## How it fits together
-- **Storage** is WordPress-native, no database tables (ADR 0001): catches and fishing sessions are public post types, gear a private one, species and locations taxonomies (all `creel_*`), photos and videos attachments. Meta keys are `_creel_*`.
-- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, and `Likes` (counts only). Every read and write goes through it, and nothing else touches its meta.
+- **Storage** is WordPress-native, no database tables (ADR 0001): catches and sessions are public post types, gear a private one, species and locations taxonomies (all `creel_*`), photos and videos attachments. Meta keys are `_creel_*`, options and transients `creel_*`, the names uninstall deletes.
+- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, and `Likes` (counts only). Every read and write goes through it; nothing else touches its meta.
   - A post type saves in three steps: screens and routes call `declare_changes()`, `wp_insert_post_data` derives the post fields, and `save_post_<type>` writes the meta.
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
 - **Public code reads only through `Public_View`.** It applies the privacy rules (`Privacy_Rules`) and gives `Public_*` read models.
-- **Every hook is added in `Plugin::boot()`,** bar the activation hook in `creel.php`.
+- **Every hook is added in `Plugin::boot()`,** bar `creel.php`'s (de)activation hooks.
 - **wp-admin** uses classic edit screens (no block editor), one screen class each.
 - **REST: visitors get pages, not data.**
   - creel's own `creel/v1` routes are for editors, bar the public likes routes (`Like_Routes`).
   - Feeds and REST get no shop links, and Maps as links (`Blocks::is_feed_or_rest()`).
-- **Public output** is PHP-only blocks (`blocks/<name>/`) placed in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block, or a block attribute, is never renamed or removed once it may be saved in content.
+- **Public output** is PHP-only blocks (`blocks/<name>/`) placed in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block or attribute that may be saved in content is never renamed or removed.
 - **The leak check** (`tests/integration/Leak_Check_Test.php`) seeds a journal with every kind of private data and requests every public output.
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
   - A new REST route needs an entry only for its params: every GET route is crawled bare.
@@ -44,13 +43,15 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 
 ## Structure
 ```text
-creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, activation hook, Plugin::boot()
+creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, (de)activation hooks, Plugin::boot()
+uninstall.php          deleting creel; runs without creel loaded
 includes/              PHP classes in the Creel namespace, one per file (autoload.php: Creel\Foo_Bar is class-foo-bar.php)
   class-plugin.php       Plugin::boot(), every hook; release(), creel.php's Version
-  class-lifecycle.php, class-starting-content.php   activation, and once Starting_Content::make() (gear types, Gear, Map pages)
+  class-lifecycle.php, class-starting-content.php   (de)activate, uninstall; once Starting_Content::make()
+  class-journal-deletion.php  deleting creel's data (Settings › creel › Data ticked)
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
   class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type; is_answering_rest()
-  class-settings.php     Settings › creel (one creel_settings option): units, privacy, paid links, videos, maps, the data version
+  class-settings.php     Settings › creel (one creel_settings option): units, privacy, paid links, videos, maps, data, data version
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
@@ -143,12 +144,13 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   photo-import.js        photo import (React; photo-import/)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js                the Like button's counts, likes and unlikes (like/likes.js)
+  data-settings.js       Settings › creel › Data's confirmation
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up images with fake EXIF and GPS at sea; iphone_heic(): a real, MIT iPhone HEIC with no position
   support/Sample_Video.php  made-up clips (ffmpeg, boxes-only skeletons) with fake GPS
-  support/imagick-reads-heic.php  prints what Imagick reads from that HEIC (CI runs it first)
-  integration/           WordPress's test suite on a real database (composer test:integration), <Area>_<Topic>_Test.php per feature
+  support/imagick-reads-heic.php  what Imagick reads from that HEIC (CI runs it first)
+  integration/           WordPress's test suite on a real database, <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
     Journal_Test_Case.php  the base class and its helpers (check its methods first)
     fixtures/themes/       page tests' themes (the block one's index.html: a bare Post Content)
@@ -164,9 +166,9 @@ install/install.sh     the install script (/srv/creel/): `wp`, CREEL_FFMPEG's ff
 .github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip, Plugin Check,
                        the upgrade from the last release, install and browser checks
 .github/workflows/release.yml  Actions › Release (see README), with .github/release-checklist.md
-.github/workflows/update-screenshots.yml  Actions › Update screenshots: retakes and commits the screenshots
+.github/workflows/update-screenshots.yml  Actions › Update screenshots: retakes and commits them
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/
-composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, *.config.mjs, .nvmrc   tools, scripts and settings
+composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, *.config.mjs, .nvmrc   tools and settings
 readme.txt             WordPress-format readme, shipped (its Stable tag matches the plugin Version)
 README.md, LICENSE, project-plan.md, next-steps.md, CLAUDE.md, GLOSSARY.md
 docs/agents/           this overview, OVERVIEW-ARCHIVE.md, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
@@ -181,12 +183,12 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Tests:** `composer test` runs the PHP unit tests, `npm test` the JavaScript ones (**Vitest 5**, not Jest).
 - **Lint:** `composer lint` (PHPCS; `vendor/bin/phpcbf` fixes) and `npm run lint` (`npx wp-scripts lint-js --fix` fixes).
 - **Licences:** `npm run check-licenses`. **Build:** `npm run build` or `npm start` (watch).
-- **Integration tests:** `composer test:integration` (`-- --filter <Test>` for one; `A|B` only by Git Bash's `php vendor/bin/phpunit -c phpunit-integration.xml.dist`), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
+- **Integration tests:** `composer test:integration` (`-- --filter 'A|B'` from Git Bash), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
 - **Quick checks:** `bin/check-quick.sh` (CI's PHP and JS jobs; pre-push via `core.hooksPath .githooks`). **Docker's:** `bin/wsl-check.sh browser [args]|install|integration` (WSL).
 - **Species list:** `npm run species-list` yearly; then delete `%TEMP%\creel-species-list` (1 GB).
-- **WP-CLI** isn't installed. Run a hash-checked `wp-cli.phar` with `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`.
+- **WP-CLI** isn't installed: run a hash-checked `wp-cli.phar` as `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`.
 
 ## Dependencies
 - **Runtime:**
@@ -195,16 +197,16 @@ Run these from the repo root after `composer install` and `npm install`.
   - Map tiles (OpenStreetMap, OpenTopoMap, USGS), GitHub's releases (readme.txt's "External services").
 - **Planned:** in the spec (#36). An outside service's data is saved with the record; a failed call never blocks one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never contact them.
-- **Tooling:** `gh`, and what `package.json` and `composer.json` list (PHPUnit 9.6, Playwright); in CI, WP-CLI's `i18n make-pot`, ShellCheck and Plugin Check.
+- **Tooling:** `gh`, `package.json`'s and `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 
 ## Workflow
 - **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets: `/mattpocock-skills:implement`, one per session.
-- **Next ticket:** the lowest-numbered open `ready-for-agent` one after #36 (`gh issue list --label ready-for-agent --search "sort:created-asc"`); tickets are in dependency order.
+- **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one after #36 (`gh issue list --label ready-for-agent --search "sort:created-asc"`).
 - **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close it on push, before CI). Close it once CI is green.
 
 ## Gotchas
 - **Two `gh` accounts are logged in:** "not found" usually means the wrong one (`gh auth switch --user bennyp3333`).
-- **CI lists the zip's required files** (`ci.yml`): add each new built entry, block or layout file; a new top folder joins `bin/build-zip.sh`. A newly bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops its licence); one with none gets a copy in `licenses/`.
+- **CI lists the zip's required files** (`ci.yml`): add each new built entry, block or layout; a new top file or folder joins `bin/build-zip.sh`. A newly bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops its licence); one with none gets a copy in `licenses/`.
 - **Plugin Check:** CI skips page checks (they need a published catch) and `plugin_updater`; each WordPress major fails it (bump `readme.txt`'s `Tested up to`); no `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit`.
 - **PHPCompatibility 9.3.5** checks to about PHP 7.4 and reads a multi-condition `match` arm then a ternary as chained (use a helper).
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
@@ -213,18 +215,18 @@ Run these from the repo root after `composer install` and `npm install`.
 - **`@wordpress/scripts` builds an imported `style.css` as `style-<entry>.css`:** name it otherwise.
 - **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on the Catches page and singular pages; Load more uses `pages=`.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg; CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.
-- **Debian 12's ImageMagick 6 reads no HEIC colour profile or XMP:** converted iPhone photos lose Display P3.
 - **PHP-FPM often has an empty PATH,** so `Ffmpeg::path()` also searches usual bin folders.
 - **Upload pieces use a real PUT, not apiFetch** (its POST body PHP drops over `post_max_size`); a proxy must allow 16 MB bodies.
 - **CI certifies with Pebble via `/etc/letsencrypt/cli.ini`,** not a script switch.
 - **CI's integration jobs have no `build/`** (creel's missing-build notice shows): a notice test looks for its own notice's ID, never for none.
 - **WordPress newer than the PC's 7.0 escapes differently** (heading `id`s, `&#38;`): match patterns allowing attributes, entities decoded.
-- **WordPress's test case** unregisters meta keys after each test, drops creel's query vars (`set_up()` adds them) and sitemaps (`request_sitemap()`), keeps options and deletes posts across classes: a test needing the Gear or Map page calls `activate_fresh_journal()`.
+- **WordPress's test case** unregisters meta keys after each test, drops creel's query vars (`set_up()` adds them) and sitemaps (`request_sitemap()`), keeps options but deletes posts across classes: tests needing the Gear or Map page call `activate_fresh_journal()`.
 - **Requests in tests** need what real ones set: `request_page()`, `request_feed()`, `catch_list()`; admin screen tests remove `admin_init`'s header actions, set `pagenow`.
 - **`go_to()` lets private query vars through,** unlike a visitor's request, hence `Gear::refuse_front_end_addresses()`.
 - **`wp_send_json()` ends PHP outside admin-ajax:** use `admin_ajax()`.
 - **WordPress's defaults hide gaps:** `register_setting()`'s a missing option (`Settings::seed()` passes `false`); a REST list's objects get none (the route fills them).
 - **Activation runs on activate, not on update:** an older site gets the Gear or Map page on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
+- **A rewrite build keeps permastructs' rules in `extra_rules_top` for the request,** so `deactivate()` deletes `rewrite_rules`.
 - **A block's Site Editor preview has no post.** Blocks check `Blocks::is_editor_preview()` and show what goes where.
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.

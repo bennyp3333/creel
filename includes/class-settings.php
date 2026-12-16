@@ -104,6 +104,9 @@ final class Settings {
 		add_settings_field( 'creel-video-quality', __( 'Quality', 'creel' ), array( self::class, 'render_video_quality_field' ), self::PAGE, 'creel-videos' );
 		add_settings_field( 'creel-video-size-limit', __( 'Size limit', 'creel' ), array( self::class, 'render_video_size_limit_field' ), self::PAGE, 'creel-videos', array( 'label_for' => 'creel-video-size-limit' ) );
 		add_settings_field( 'creel-video-originals', __( 'Originals', 'creel' ), array( self::class, 'render_video_originals_field' ), self::PAGE, 'creel-videos' );
+
+		add_settings_section( 'creel-data', __( 'Data', 'creel' ), '__return_null', self::PAGE );
+		add_settings_field( 'creel-delete-data', __( 'Deleting creel', 'creel' ), array( self::class, 'render_delete_data_field' ), self::PAGE, 'creel-data' );
 	}
 
 	/**
@@ -447,6 +450,33 @@ final class Settings {
 	}
 
 	/**
+	 * Prints the Data section's tick: whether deleting creel deletes its data too. Ticking it asks
+	 * to confirm, with how much it deletes (data-settings.js).
+	 */
+	public static function render_delete_data_field(): void {
+		$counts   = Journal_Deletion::counts();
+		$question = sprintf(
+			/* translators: 1: a number of catches, such as 312 catches. 2: a number of fishing sessions, such as 85 sessions. 3: a number of gear items, such as 41 gear items. */
+			__( 'When creel is deleted, this also deletes %1$s, %2$s, %3$s and creel\'s settings. This can\'t be undone.', 'creel' ),
+			/* translators: %s: a number of catches. */
+			sprintf( _n( '%s catch', '%s catches', $counts['catches'], 'creel' ), number_format_i18n( $counts['catches'] ) ),
+			/* translators: %s: a number of fishing sessions. */
+			sprintf( _n( '%s session', '%s sessions', $counts['sessions'], 'creel' ), number_format_i18n( $counts['sessions'] ) ),
+			/* translators: %s: a number of gear items. */
+			sprintf( _n( '%s gear item', '%s gear items', $counts['gear'], 'creel' ), number_format_i18n( $counts['gear'] ) )
+		);
+		wp_enqueue_script( Assets::DATA_SETTINGS );
+		?>
+		<input type="hidden" name="<?php echo esc_attr( self::OPTION ); ?>[delete_data]" value="0">
+		<label>
+			<input type="checkbox" name="<?php echo esc_attr( self::OPTION ); ?>[delete_data]" value="1" data-confirm="<?php echo esc_attr( $question ); ?>" aria-describedby="creel-delete-data-help" <?php checked( self::deletes_data() ); ?>>
+			<?php esc_html_e( 'Delete all creel data when creel is deleted', 'creel' ); ?>
+		</label>
+		<p class="description" id="creel-delete-data-help"><?php esc_html_e( 'Off, deleting creel on the Plugins screen keeps your journal, for when creel is installed again; switching creel off always keeps it. On, deleting creel also deletes its catches, sessions, gear, species, locations and settings. Your photos and videos stay in the Media Library either way, and your posts and pages are never touched.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
 	 * Prints the videos' Size limit field: a number of MB.
 	 */
 	public static function render_video_size_limit_field(): void {
@@ -527,6 +557,9 @@ final class Settings {
 		// The form sends 0 before the tick, so a setting saved without it is left as it was.
 		if ( array_key_exists( 'keep_video_originals', $input ) ) {
 			$settings['keep_video_originals'] = in_array( $input['keep_video_originals'], array( true, '1', 1 ), true );
+		}
+		if ( array_key_exists( 'delete_data', $input ) ) {
+			$settings['delete_data'] = in_array( $input['delete_data'], array( true, '1', 1 ), true );
 		}
 		$size_limit = trim( (string) ( $input['video_size_limit'] ?? '' ) );
 		if ( ctype_digit( $size_limit ) && (int) $size_limit >= 1 && (int) $size_limit <= self::BIGGEST_VIDEO_SIZE_LIMIT ) {
@@ -750,6 +783,13 @@ final class Settings {
 	 */
 	public static function keeps_video_originals(): bool {
 		return true === ( self::saved()['keep_video_originals'] ?? false );
+	}
+
+	/**
+	 * Whether deleting creel deletes its data too: off unless the angler ticked it.
+	 */
+	public static function deletes_data(): bool {
+		return true === ( self::saved()['delete_data'] ?? false );
 	}
 
 	/**

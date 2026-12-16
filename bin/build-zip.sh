@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # Everything that goes in the zip. Anything not listed here stays out.
-release_files=(creel.php includes blocks templates patterns build data languages readme.txt LICENSE)
+release_files=(creel.php uninstall.php includes blocks templates patterns build data languages readme.txt LICENSE)
 
 if [ -z "$(ls -A build 2> /dev/null)" ]; then
 	echo "build/ is missing or empty: run npm run build first." >&2

@@ -227,6 +227,63 @@ final class Web_Versions {
 	}
 
 	/**
+	 * Puts every kept original in the Media Library, as creel is deleted with its data: each an
+	 * ordinary file attached to nothing, beside its video and named after it. Then the private
+	 * folder goes, unless an original couldn't be moved out of it or the Media Library refused it.
+	 */
+	public static function release_originals(): void {
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+
+		foreach ( self::with_originals() as $video_id ) {
+			$kept  = self::kept_original( $video_id );
+			$video = (string) get_attached_file( $video_id );
+			if ( '' === $kept || '' === $video ) {
+				continue;
+			}
+			$folder = dirname( $video );
+			$name   = wp_unique_filename( $folder, pathinfo( $video, PATHINFO_FILENAME ) . '-original.' . pathinfo( $kept, PATHINFO_EXTENSION ) );
+			$file   = $folder . '/' . $name;
+			if ( ! rename( $kept, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- A local file into the uploads folder, as WordPress moves uploads.
+				continue;
+			}
+			clearstatcache( true, $file );
+			// As wp_handle_upload() sets an upload's.
+			chmod( $file, fileperms( $folder ) & 0666 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- As above.
+
+			$original_id = wp_insert_attachment(
+				array(
+					/* translators: %s: a video's title. */
+					'post_title'     => sprintf( __( '%s (original)', 'creel' ), get_the_title( $video_id ) ),
+					'post_excerpt'   => (string) get_post_field( 'post_excerpt', $video_id ),
+					'post_mime_type' => (string) wp_check_filetype( $name )['type'],
+					'post_status'    => 'inherit',
+					'guid'           => trailingslashit( dirname( (string) wp_get_attachment_url( $video_id ) ) ) . $name,
+				),
+				$file,
+				0,
+				true
+			);
+			if ( is_wp_error( $original_id ) ) {
+				// Back to the private folder, which then stays, rather than lost beside the video.
+				rename( $file, $kept ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- As above.
+				continue;
+			}
+			wp_update_attachment_metadata( $original_id, wp_generate_attachment_metadata( $original_id, $file ) );
+			delete_post_meta( $video_id, self::KEPT_ORIGINAL_KEY );
+		}
+
+		$folder = self::originals_folder();
+		$left   = is_dir( $folder ) ? array_diff( (array) scandir( $folder ), array( '.', '..' ) ) : array();
+		if ( is_dir( $folder ) && ! array_diff( $left, array( 'index.php', '.htaccess' ) ) ) {
+			foreach ( $left as $guard ) {
+				wp_delete_file( $folder . $guard );
+			}
+			rmdir( $folder ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- creel's private folder, as it made it.
+		}
+	}
+
+	/**
 	 * Deletes a video's kept original with it, wherever the video is deleted from. Hooked to
 	 * delete_attachment.
 	 *

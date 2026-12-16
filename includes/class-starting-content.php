@@ -70,6 +70,20 @@ final class Starting_Content {
 	}
 
 	/**
+	 * Moves the Gear and Map pages creel made to the Trash, wherever the angler has since put them,
+	 * and forgets what it made, as creel is deleted with its data. The angler can still restore
+	 * a page; its blocks then print nothing.
+	 */
+	public static function trash_pages(): void {
+		foreach ( array( self::gear_page(), self::map_page() ) as $page_id ) {
+			if ( $page_id && 'page' === get_post_type( $page_id ) ) {
+				wp_trash_post( $page_id );
+			}
+		}
+		delete_option( self::OPTION );
+	}
+
+	/**
 	 * What creel has made, as the option records it.
 	 *
 	 * @return array<string, mixed>

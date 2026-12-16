@@ -316,6 +316,52 @@ final class Gear {
 	}
 
 	/**
+	 * Deletes every gear item for good, whatever its status, the Trash included, then the bait and
+	 * tackle types, as creel is deleted with its data. An item's photo stays in the Media Library.
+	 * The catches that use the gear are deleted first (Catches::delete_all()).
+	 */
+	public static function delete_all(): void {
+		$gear_ids = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array_values( get_post_stati() ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+			)
+		);
+		foreach ( $gear_ids as $gear_id ) {
+			wp_delete_post( $gear_id, true );
+		}
+
+		foreach ( self::TYPED_KINDS as $taxonomy ) {
+			$type_ids = get_terms(
+				array(
+					'taxonomy'   => $taxonomy,
+					'hide_empty' => false,
+					'fields'     => 'ids',
+				)
+			);
+			foreach ( is_array( $type_ids ) ? $type_ids : array() as $type_id ) {
+				wp_delete_term( (int) $type_id, $taxonomy );
+			}
+		}
+	}
+
+	/**
+	 * How many gear items the catalog holds, whatever their status, the Trash included. A new item
+	 * that Add New hasn't saved yet isn't one.
+	 *
+	 * @return int The number.
+	 */
+	public static function count_all(): int {
+		$counts = (array) wp_count_posts( self::POST_TYPE );
+		unset( $counts['auto-draft'] );
+
+		return (int) array_sum( $counts );
+	}
+
+	/**
 	 * The gear the angler fishes with now: published, and not retired.
 	 *
 	 * @return Gear_Fields[] The items, A to Z by name.
