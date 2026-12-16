@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # creel's install script. It turns a fresh machine running Debian 13 or 12, or 64-bit Raspberry Pi
 # OS built on either, on amd64 or arm64, into a WordPress site running creel. Visitors reach the
-# site on the home network, over plain HTTP at the machine's address.
+# site through a proxy or tunnel on another machine, at a domain with a Let's Encrypt certificate,
+# or on the home network only. It hardens the site, keeps it updated and dumps its database nightly.
 #
 # Run it as root from a clone of a release tag:
 #
@@ -31,17 +32,25 @@ readonly SITE_DIR=/srv/creel
 readonly WORDPRESS_DIR=$SITE_DIR/wordpress
 readonly TEMP_DIR=$SITE_DIR/tmp
 readonly BACKUPS_DIR=$SITE_DIR/backups
+readonly ACME_DIR=$SITE_DIR/acme
 readonly ANSWERS_FILE=/etc/creel/install.conf
-readonly ANSWER_NAMES=(site_url site_title admin_user admin_email time_zone)
+readonly ANSWER_NAMES=(site_url site_access proxy_addresses site_title admin_user admin_email certificate_email
+	time_zone fluentsmtp updates)
 readonly NEW_SITE_MARKER=/etc/creel/new-site
 readonly CREDENTIALS_FILE=/root/creel-credentials.txt
 readonly LOG_FILE=/var/log/creel-install.log
 readonly TOOLS_DIR=/usr/local/lib/creel
 readonly WP_CLI_PHAR=$TOOLS_DIR/wp-cli.phar
 readonly FFMPEG_WRAPPER=$TOOLS_DIR/ffmpeg
+readonly BLOCKLIST_COMMAND=$TOOLS_DIR/nginx-blocklist
+readonly BACKUP_COMMAND=$TOOLS_DIR/backup
 readonly WP_COMMAND=/usr/local/bin/wp
+readonly THEME_UPDATES_PLUGIN=$WORDPRESS_DIR/wp-content/mu-plugins/creel-theme-updates.php
+readonly NGINX_SITE=/etc/nginx/sites-available/creel
+readonly BLOCKLIST=/etc/nginx/creel-blocked.conf
 readonly DB_NAME=creel
 readonly DB_USER=creel
+readonly KEPT_BACKUPS=14
 
 # Below these it warns, and never refuses. A 2 GB machine reports a little less memory than 2 GB,
 # as the kernel and firmware keep some.
@@ -56,10 +65,15 @@ zip_option=
 
 # The answers.
 site_url=
+site_access=
+proxy_addresses=
 site_title=
 admin_user=
 admin_email=
+certificate_email=
 time_zone=
+fluentsmtp=
+updates=
 
 rerun=0
 saved_site_url=
@@ -80,8 +94,8 @@ whether to go ahead. A re-run checks and repairs the install.
 
 Options:
   --yes         Don't ask anything: take the saved answers, or else each question's default.
-  --url <url>   The site's address, such as http://192.168.1.20. On a re-run it moves the site
-                there and rewrites the addresses stored in it.
+  --url <url>   The site's address, such as http://192.168.1.20 or https://journal.example.com.
+                On a re-run it moves the site there and rewrites the addresses stored in it.
   --zip <file>  Install creel from this creel.zip rather than its GitHub release (for testing).
   --force       Go on with a system the script doesn't support, or one that already has a web
                 server, a WordPress site or databases it didn't make.
@@ -319,15 +333,103 @@ check_site_url() {
 	if [[ $url != *://* ]]; then
 		url=http://$url
 	fi
-	if [[ $url == https://* ]]; then
-		say "The site is reached on your home network only, over plain HTTP, so its address starts with http://."
-		return 1
-	fi
-	if [[ ! $url =~ ^http://[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
-		say "Give the machine's address or name, such as http://192.168.1.20, with nothing after it."
+	if [[ ! $url =~ ^https?://[a-z0-9]([a-z0-9.-]*[a-z0-9])?$ ]]; then
+		say "Give the address visitors use, such as http://192.168.1.20 or https://journal.example.com, with nothing after it."
 		return 1
 	fi
 	say "$url"
+}
+
+# The site address's machine name or IP address.
+site_host() {
+	printf '%s' "${site_url#*://}"
+}
+
+# How visitors reach the site, which must fit its address (site_url, checked first).
+check_site_access() {
+	local access host
+	access=$(check_access_word "$1") || { say "$access"; return 1; }
+	host=$(site_host)
+	case $access in
+		domain)
+			if [[ $site_url != https://* ]]; then
+				say "With a Let's Encrypt certificate, the site's address starts with https://."
+				return 1
+			fi
+			if [[ $host != *.* || $host =~ ^[0-9.]+$ ]]; then
+				say "Let's Encrypt certifies a domain name, such as journal.example.com, not an IP address or a machine's name."
+				return 1
+			fi
+			;;
+		home)
+			if [[ $site_url != http://* ]]; then
+				say "On the home network only, the site is reached over plain HTTP, so its address starts with http://."
+				return 1
+			fi
+			;;
+	esac
+	say "$access"
+}
+
+# The IP addresses or ranges of the proxies or tunnels that visitors come through, kept only when they
+# do (site_access, checked first).
+check_proxy_addresses() {
+	if [[ $site_access != proxy ]]; then
+		return 0
+	fi
+	local addresses=() address
+	read -r -a addresses <<< "${1//,/ }"
+	if (( ! ${#addresses[@]} )); then
+		say "Give the IP address of each machine that runs a proxy or tunnel to the site, such as 192.168.1.10."
+		return 1
+	fi
+	for address in "${addresses[@]}"; do
+		if ! is_ip_address "$address"; then
+			say "$address isn't an IP address, such as 192.168.1.10, or a range, such as 192.168.1.0/24."
+			return 1
+		fi
+	done
+	say "${addresses[*]}"
+}
+
+# An IPv4 or IPv6 address, or a range of them such as 192.168.1.0/24.
+is_ip_address() {
+	local address=${1%/*} prefix=-1 most=32 part parts=()
+	if [[ $1 == */* ]]; then
+		[[ ${1##*/} =~ ^[0-9]{1,3}$ ]] || return 1
+		prefix=$(( 10#${1##*/} ))
+	fi
+	if [[ $address == *:* ]]; then
+		most=128
+		is_ipv6_address "$address" || return 1
+	else
+		[[ $address =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || return 1
+		IFS=. read -r -a parts <<< "$address"
+		for part in "${parts[@]}"; do
+			(( 10#$part <= 255 )) || return 1
+		done
+	fi
+	(( prefix <= most ))
+}
+
+# Eight groups of up to four hex digits, or fewer around one :: that stands for groups of zeros.
+is_ipv6_address() {
+	local address=$1 head tail groups=() group most=8
+	[[ $address =~ ^[0-9A-Fa-f:]+$ ]] || return 1
+	if [[ $address == *::* ]]; then
+		head=${address%%::*}
+		tail=${address#*::}
+		[[ $tail != *::* && $head != *: && $tail != :* ]] || return 1
+		address=$head${head:+${tail:+:}}$tail
+		most=7
+	fi
+	if [[ -n $address ]]; then
+		IFS=: read -r -a groups <<< "$address:"
+	fi
+	(( ${#groups[@]} <= most )) && { (( most == 7 )) || (( ${#groups[@]} == 8 )); } || return 1
+	for group in "${groups[@]}"; do
+		[[ $group =~ ^[0-9A-Fa-f]{1,4}$ ]] || return 1
+	done
 }
 
 check_site_title() {
@@ -358,6 +460,15 @@ check_admin_email() {
 	say "$1"
 }
 
+# The email Let's Encrypt knows the site's certificate by, kept only when the site has one
+# (site_access, checked first). It defaults to the admin's.
+check_certificate_email() {
+	if [[ $site_access != domain ]]; then
+		return 0
+	fi
+	check_admin_email "${1:-$admin_email}"
+}
+
 check_time_zone() {
 	case $1 in
 		UTC | Etc/UTC | Etc/Universal | Universal | Etc/Zulu | Zulu | GMT | Etc/GMT)
@@ -373,12 +484,38 @@ check_time_zone() {
 	return 1
 }
 
+check_fluentsmtp() {
+	case ${1,,} in
+		y | yes) say yes ;;
+		n | no) say no ;;
+		*)
+			say "Answer yes or no."
+			return 1
+			;;
+	esac
+}
+
+check_updates() {
+	case ${1,,} in
+		security | everything | off) say "${1,,}" ;;
+		*)
+			say "Answer security, everything or off."
+			return 1
+			;;
+	esac
+}
+
 default_answers() {
 	site_url=http://$(machine_address)
+	site_access=home
+	proxy_addresses=
 	site_title='My fishing journal'
 	admin_user=angler
 	admin_email=
+	certificate_email=
 	time_zone=$(machine_time_zone)
+	fluentsmtp=yes
+	updates=security
 }
 
 load_answers() {
@@ -407,9 +544,12 @@ save_answers() {
 
 # Asks a question until its check passes. The variable named holds the default, and gets the answer.
 ask() {
-	local name=$1 question=$2 check=$3 answer value
+	local name=$1 question=$2 check=$3 answer value default=
 	while :; do
-		read -r -p "$question [${!name}]: " answer || die "There was no answer to \"$question\", so nothing was changed."
+		if [[ -n ${!name} ]]; then
+			default=" [${!name}]"
+		fi
+		read -r -p "$question$default: " answer || die "There was no answer to \"$question\", so nothing was changed."
 		if value=$("$check" "${answer:-${!name}}"); then
 			printf -v "$name" '%s' "$value"
 			return 0
@@ -418,23 +558,80 @@ ask() {
 	done
 }
 
+# The site's address and how visitors reach it, asked again together until they fit.
+ask_site_address() {
+	local problem
+	ask site_url "Site address" check_site_url
+	if [[ $site_url == https://* ]]; then
+		site_access=proxy
+	fi
+	while :; do
+		say "" "How do visitors reach the site?" \
+			"  proxy   through a proxy or tunnel on another machine, such as a Cloudflare Tunnel" \
+			"  domain  at a domain name pointed at this machine, with a certificate from Let's Encrypt" \
+			"  home    on your home network only, over plain HTTP"
+		ask site_access "How visitors reach it" check_access_word
+		if problem=$(check_site_access "$site_access"); then
+			return 0
+		fi
+		say "  $problem" ""
+		ask site_url "Site address" check_site_url
+	done
+}
+
+# proxy, domain or home, whatever the address.
+check_access_word() {
+	case ${1,,} in
+		proxy | domain | home) say "${1,,}" ;;
+		*)
+			say "Answer proxy, domain or home."
+			return 1
+			;;
+	esac
+}
+
 ask_questions() {
 	step "Questions"
-	ask site_url "Site address" check_site_url
+	ask_site_address
+	if [[ $site_access == proxy ]]; then
+		say "" "Only requests from the proxies' addresses may say which visitor they carry and that the visitor used HTTPS."
+		ask proxy_addresses "The proxies' IP addresses" check_proxy_addresses
+	fi
+	say ""
 	ask site_title "Site title" check_site_title
 	ask admin_user "Admin username" check_admin_user
 	admin_email=${admin_email:-$admin_user@example.com}
 	ask admin_email "Admin email" check_admin_email
+	if [[ $site_access == domain ]]; then
+		certificate_email=${certificate_email:-$admin_email}
+		ask certificate_email "Email for Let's Encrypt" check_certificate_email
+	fi
 	ask time_zone "Time zone" check_time_zone
+
+	say "" "WordPress sends email, such as password resets and comment notices, through FluentSMTP once it's set up in wp-admin."
+	ask fluentsmtp "Install the FluentSMTP email plugin?" check_fluentsmtp
+
+	say "" "Automatic updates:" \
+		"  security    Debian's security updates and WordPress's minor releases" \
+		"  everything  Debian's point releases too, Raspberry Pi OS's kernel and firmware, every WordPress release" \
+		"              and themes' updates, restarting the machine at 04:00 when an update needs it" \
+		"  off         none" \
+		"creel itself is always updated by hand."
+	ask updates "Automatic updates" check_updates
 }
 
 # Checks every answer, as given with --url or --yes, or saved by an earlier run.
 check_answers() {
 	admin_email=${admin_email:-$admin_user@example.com}
-	local name check value
+	local name check value change=
+	if (( rerun )); then
+		change=" Change it in $ANSWERS_FILE, then run the script again."
+	elif (( assume_yes )); then
+		change=" Run the script without --yes to answer its questions."
+	fi
 	for name in "${ANSWER_NAMES[@]}"; do
 		check=check_$name
-		value=$("$check" "${!name}") || die "The answer for $name, ${!name}, won't do: $value"
+		value=$("$check" "${!name}") || die "The answer for $name, ${!name:-nothing}, won't do: $value$change"
 		printf -v "$name" '%s' "$value"
 	done
 }
@@ -454,21 +651,38 @@ show_summary() {
 	else
 		say "creel will be installed with these answers:"
 	fi
-	printf '  %-16s %s\n' \
+	local access email_plugin=none automatic_updates
+	case $site_access in
+		proxy) access="through a proxy or tunnel at ${proxy_addresses// /, }" ;;
+		domain) access="at its domain, with a certificate from Let's Encrypt, registered to $certificate_email" ;;
+		home) access="on the home network only, over plain HTTP" ;;
+	esac
+	if [[ $fluentsmtp == yes ]]; then
+		email_plugin="FluentSMTP, to set up in wp-admin"
+	fi
+	case $updates in
+		security) automatic_updates="security fixes only" ;;
+		everything) automatic_updates="everything, restarting the machine at 04:00 when an update needs it" ;;
+		off) automatic_updates="off" ;;
+	esac
+	printf '  %-19s %s\n' \
 		"Site address:" "$site_url" \
+		"Visitors reach it:" "$access" \
 		"Site title:" "$site_title" \
 		"Admin username:" "$admin_user" \
 		"Admin email:" "$admin_email" \
-		"Time zone:" "$time_zone"
+		"Time zone:" "$time_zone" \
+		"Email plugin:" "$email_plugin" \
+		"Automatic updates:" "$automatic_updates"
 
 	local tag
 	tag=$(checked_out_tag)
 	if [[ -n $zip_option ]]; then
-		printf '  %-16s %s\n' "creel:" "$zip_option, as given with --zip"
+		printf '  %-19s %s\n' "creel:" "$zip_option, as given with --zip"
 	elif [[ -n $tag ]]; then
-		printf '  %-16s %s\n' "creel:" "the release for $tag, checked against GitHub's SHA-256 digest"
+		printf '  %-19s %s\n' "creel:" "the release for $tag, checked against GitHub's SHA-256 digest, and updated by hand"
 	else
-		printf '  %-16s %s\n' "creel:" "the latest release, checked against GitHub's SHA-256 digest"
+		printf '  %-19s %s\n' "creel:" "the latest release, checked against GitHub's SHA-256 digest, and updated by hand"
 	fi
 
 	say ""
@@ -483,6 +697,9 @@ show_summary() {
 
 # Shown before going ahead and again at the end.
 warn_plain_http() {
+	if [[ $site_access != home ]]; then
+		return 0
+	fi
 	say "Visitors reach the site on your home network only, over plain HTTP." \
 		"Warning: passwords, yours included, cross the network unencrypted, so anyone on it could read them."
 }
@@ -540,19 +757,25 @@ install_packages() {
 		"php$php_version-xml" "php$php_version-mbstring" "php$php_version-intl" "php$php_version-zip"
 		"php$php_version-gd" "php$php_version-bcmath" "php$php_version-opcache"
 		php-imagick php-igbinary php-apcu
+		fail2ban unattended-upgrades
 	)
 	# Debian 13 moved the old time zone names WordPress still lists into their own package.
 	if apt_has tzdata-legacy; then
 		packages+=(tzdata-legacy)
 	fi
-	apt-get install -y -q --no-install-recommends -o Acquire::Retries=3 "${packages[@]}"
+	if [[ $site_access == domain ]]; then
+		packages+=(certbot)
+	fi
+	# A configuration file already on the machine is kept, rather than asked about.
+	apt-get install -y -q --no-install-recommends -o Acquire::Retries=3 \
+		-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "${packages[@]}"
 }
 
 make_folders() {
 	step "Making creel's folders"
-	mkdir -p "$SITE_DIR" "$WORDPRESS_DIR" "$TEMP_DIR" "$BACKUPS_DIR" "$TOOLS_DIR"
-	chown root:root "$SITE_DIR" "$BACKUPS_DIR" "$TOOLS_DIR"
-	chmod 755 "$SITE_DIR" "$TOOLS_DIR"
+	mkdir -p "$SITE_DIR" "$WORDPRESS_DIR" "$TEMP_DIR" "$BACKUPS_DIR" "$TOOLS_DIR" "$ACME_DIR"
+	chown root:root "$SITE_DIR" "$BACKUPS_DIR" "$TOOLS_DIR" "$ACME_DIR"
+	chmod 755 "$SITE_DIR" "$TOOLS_DIR" "$ACME_DIR"
 	chmod 700 "$BACKUPS_DIR"
 	chown -R www-data:www-data "$WORDPRESS_DIR" "$TEMP_DIR"
 	chmod 755 "$WORDPRESS_DIR"
@@ -683,6 +906,8 @@ install_wordpress() {
 	wp config set DISABLE_WP_CRON true --raw --type=constant
 	wp config set WP_TEMP_DIR "$TEMP_DIR" --type=constant
 	wp config set CREEL_FFMPEG "$FFMPEG_WRAPPER" --type=constant
+	# No editing themes' and plugins' code in wp-admin: whoever steals a sign-in can't run their own.
+	wp config set DISALLOW_FILE_EDIT true --raw --type=constant
 	chmod 640 "$WORDPRESS_DIR/wp-config.php"
 
 	# A new site's first steps are marked as undone until they're all done, so a run that stops among
@@ -843,18 +1068,186 @@ install_creel() {
 	wp rewrite flush
 }
 
+# FluentSMTP, installed and switched on once, to be set up in wp-admin. A re-run leaves it as the
+# owner left it, unless it's gone.
+install_fluentsmtp() {
+	if [[ $fluentsmtp != yes ]] || wp plugin is-installed fluent-smtp; then
+		return 0
+	fi
+	step "Installing the FluentSMTP email plugin"
+	wp plugin install fluent-smtp --activate
+}
+
+# nginx serves the site the way visitors reach it (site_access), hardened, with limits on signing
+# in and liking, and turning away the visitors fail2ban blocks.
 configure_nginx() {
 	step "Setting up nginx"
-	local ipv6=
-	if [[ -e /proc/net/if_inet6 ]]; then
-		ipv6='listen [::]:80 default_server;'
+	if [[ ! -f $BLOCKLIST ]]; then
+		blocklist_header > "$BLOCKLIST"
+		chmod 644 "$BLOCKLIST"
 	fi
-	cat > /etc/nginx/sites-available/creel <<-EOF
-		# creel's site, written by creel's install script (install/install.sh) on every run.
-		server {
-		    listen 80 default_server;
-		    $ipv6
+	write_nginx_site
+	ln -sfn "$NGINX_SITE" /etc/nginx/sites-enabled/creel
+	rm -f /etc/nginx/sites-enabled/default
+	nginx -t
+	systemctl enable nginx
+	systemctl reload-or-restart nginx
+}
+
+# At a domain, the site is served over HTTPS once it has a certificate, and until then only
+# answers Let's Encrypt's checks.
+write_nginx_site() {
+	local domain
+	domain=$(site_host)
+	{
+		nginx_head
+		if [[ $site_access == proxy ]]; then
+			nginx_proxy_trust
+		fi
+		if [[ $site_access != domain ]]; then
+			nginx_site_server 80 _
+		else
+			nginx_redirect_server "$domain"
+			if [[ -f /etc/letsencrypt/live/$domain/fullchain.pem ]]; then
+				nginx_site_server 443 "$domain"
+			fi
+		fi
+	} > "$NGINX_SITE.new"
+	mv "$NGINX_SITE.new" "$NGINX_SITE"
+}
+
+# The site's settings that come before its servers: the limits' zones and the visitors fail2ban blocks.
+nginx_head() {
+	cat <<-EOF
+		# creel's site, written by creel's install script (install/install.sh) on every run, from the
+		# answers in $ANSWERS_FILE.
+
+		# Signing in (a POST to wp-login.php): a few tries in a row from each visitor, then one every
+		# 10 seconds. fail2ban blocks a visitor turned away 10 times in 10 minutes
+		# (/etc/fail2ban/jail.d/creel.local).
+		map "\$request_method \$uri" \$creel_sign_in {
+		    "POST /wp-login.php" \$binary_remote_addr;
+		    default "";
+		}
+		limit_req_zone \$creel_sign_in zone=creel_login:10m rate=6r/m;
+
+		# Liking and unliking (creel/v1/likes/<id>, which takes nothing but POST and DELETE): about 30
+		# a minute from each visitor, however the request names it, in its path or its query, and
+		# whatever its method says, as WordPress lets a request say it's another.
+		map "\$uri?\$args" \$creel_like {
+		    "~*creel(/|%2F)v1(/|%2F)likes(/|%2F)[0-9]" \$binary_remote_addr;
+		    default "";
+		}
+		limit_req_zone \$creel_like zone=creel_likes:10m rate=30r/m;
+
+		# The visitors fail2ban blocks, whom every page turns away.
+		geo \$creel_blocked {
+		    default 0;
+		    include $BLOCKLIST;
+		}
+	EOF
+}
+
+# Only the proxies (proxy_addresses) may say which visitor a request carries, in X-Forwarded-For,
+# and that the visitor used HTTPS, in X-Forwarded-Proto.
+nginx_proxy_trust() {
+	local address addresses=()
+	read -r -a addresses <<< "$proxy_addresses"
+	cat <<-EOF
+
+		# Requests from the proxies or tunnels that visitors come through.
+		geo \$realip_remote_addr \$creel_from_proxy {
+		    default 0;
+	EOF
+	for address in "${addresses[@]}"; do
+		printf '    %s 1;\n' "$address"
+	done
+	cat <<-EOF
+		}
+		map "\$creel_from_proxy \$http_x_forwarded_proto" \$creel_https {
+		    "~*^1 https" on;
+		    default "";
+		}
+	EOF
+}
+
+nginx_listen() {
+	printf '    listen %s default_server;\n' "$1"
+	if [[ -e /proc/net/if_inet6 ]]; then
+		printf '    listen [::]:%s default_server;\n' "$1"
+	fi
+}
+
+# Whether nginx takes "http2 on;", which nginx 1.25.1 brought in for "listen ... http2".
+nginx_takes_http2_directive() {
+	local version
+	version=$(nginx -v 2>&1)
+	dpkg --compare-versions "${version##*/}" ge 1.25.1
+}
+
+# At a domain, plain HTTP answers Let's Encrypt's checks and sends everything else to HTTPS.
+nginx_redirect_server() {
+	printf '\nserver {\n'
+	nginx_listen 80
+	cat <<-EOF
 		    server_name _;
+
+		    if (\$creel_blocked) {
+		        return 403;
+		    }
+
+		    # Let's Encrypt checks that the domain is this machine's by fetching a file certbot puts here.
+		    location ^~ /.well-known/acme-challenge/ {
+		        root $ACME_DIR;
+		        default_type text/plain;
+		    }
+
+		    location / {
+		        return 301 https://$1\$request_uri;
+		    }
+		}
+	EOF
+}
+
+# The site, over plain HTTP (port 80, any name) or HTTPS (port 443, the domain's certificate).
+nginx_site_server() {
+	local port=$1 name=$2 address addresses=()
+	printf '\nserver {\n'
+	if [[ $port == 443 ]]; then
+		if nginx_takes_http2_directive; then
+			nginx_listen '443 ssl'
+			say '    http2 on;'
+		else
+			nginx_listen '443 ssl http2'
+		fi
+		cat <<-EOF
+			    server_name $name;
+
+			    ssl_certificate /etc/letsencrypt/live/$name/fullchain.pem;
+			    ssl_certificate_key /etc/letsencrypt/live/$name/privkey.pem;
+			    ssl_protocols TLSv1.2 TLSv1.3;
+			    ssl_session_cache shared:creel_tls:10m;
+			    ssl_session_timeout 1d;
+		EOF
+	else
+		nginx_listen "$port"
+		say "    server_name $name;"
+	fi
+
+	if [[ $site_access == proxy ]]; then
+		read -r -a addresses <<< "$proxy_addresses"
+		say "" "    # The visitor a proxy's request carries is the one nginx sees, limits and blocks."
+		for address in "${addresses[@]}"; do
+			printf '    set_real_ip_from %s;\n' "$address"
+		done
+		say '    real_ip_header X-Forwarded-For;' '    real_ip_recursive on;'
+	fi
+
+	cat <<-EOF
+
+		    if (\$creel_blocked) {
+		        return 403;
+		    }
 
 		    root $WORDPRESS_DIR;
 		    index index.php;
@@ -866,8 +1259,27 @@ configure_nginx() {
 		    gzip_vary on;
 		    gzip_types text/css text/plain text/xml application/javascript application/json application/xml application/rss+xml image/svg+xml;
 
+		    limit_req zone=creel_login burst=5 nodelay;
+		    limit_req zone=creel_likes burst=10 nodelay;
+		    limit_req_status 429;
+
 		    # Kept video originals still hold where they were filmed.
 		    location ^~ /wp-content/uploads/creel-originals/ {
+		        deny all;
+		    }
+
+		    # Hidden files, such as .git and .env, are never served.
+		    location ~ /\. {
+		        deny all;
+		    }
+
+		    # Nor are PHP files among uploads, which are never run either.
+		    location ~* ^/wp-content/uploads/.*\.(php[0-9]*|phtml|phar)\$ {
+		        deny all;
+		    }
+
+		    # WordPress's XML-RPC, which creel doesn't use and attackers guess passwords through.
+		    location = /xmlrpc.php {
 		        deny all;
 		    }
 
@@ -878,14 +1290,208 @@ configure_nginx() {
 		    location ~ \.php\$ {
 		        include snippets/fastcgi-php.conf;
 		        fastcgi_pass unix:/run/php/php$php_version-fpm.sock;
-		    }
-		}
 	EOF
-	ln -sfn /etc/nginx/sites-available/creel /etc/nginx/sites-enabled/creel
-	rm -f /etc/nginx/sites-enabled/default
+	if [[ $site_access == proxy ]]; then
+		cat <<-EOF
+			        # HTTPS when a proxy says the visitor used it.
+			        fastcgi_param HTTPS \$creel_https if_not_empty;
+		EOF
+	fi
+	say '    }' '}'
+}
+
+# A certificate from Let's Encrypt for the site's domain, which Debian's certbot.timer renews,
+# reloading nginx after.
+get_certificate() {
+	if [[ $site_access != domain ]]; then
+		forget_old_certificate
+		return 0
+	fi
+	step "Getting a certificate from Let's Encrypt"
+	local domain old
+	domain=$(site_host)
+	mkdir -p /etc/letsencrypt/renewal-hooks/deploy
+	cat > /etc/letsencrypt/renewal-hooks/deploy/creel-nginx <<-'EOF'
+		#!/bin/sh
+		# nginx takes up a renewed certificate. Written by creel's install script (install/install.sh)
+		# on every run.
+		exec systemctl reload nginx
+	EOF
+	chmod 755 /etc/letsencrypt/renewal-hooks/deploy/creel-nginx
+
+	if ! certbot certonly --non-interactive --agree-tos --no-eff-email --email "$certificate_email" \
+		--webroot --webroot-path "$ACME_DIR" --cert-name "$domain" --domain "$domain" --keep-until-expiring; then
+		die "Let's Encrypt gave no certificate for $domain. Check that the domain points at this machine's public" \
+			"address and that your router forwards ports 80 and 443 to this machine, then run the script again."
+	fi
+	systemctl enable --now certbot.timer
+	forget_old_certificate
+
+	write_nginx_site
 	nginx -t
-	systemctl enable nginx
-	systemctl reload-or-restart nginx
+	systemctl reload nginx
+}
+
+# The certificate for the domain the site was at, which certbot would go on trying to renew once
+# the site has moved, or is no longer reached at its domain.
+forget_old_certificate() {
+	local old=${saved_site_url#*://}
+	if [[ $saved_site_url != https://* || ! -d /etc/letsencrypt/live/$old ]]; then
+		return 0
+	fi
+	if [[ $site_access != domain || $old != "$(site_host)" ]]; then
+		certbot delete --non-interactive --cert-name "$old"
+	fi
+}
+
+# The header of the list of visitors fail2ban blocks, which its command keeps.
+blocklist_header() {
+	say "# The visitors fail2ban blocks, whom nginx turns away: a line each, \"<address> 1;\"." \
+		"# Written by $BLOCKLIST_COMMAND, which fail2ban runs. Lift every block with: fail2ban-client unban --all"
+}
+
+# fail2ban blocks a visitor whom nginx's sign-in limit turned away 10 times within 10 minutes, for an
+# hour. nginx enforces the block, so it works behind proxies, which are never blocked.
+set_up_fail2ban() {
+	step "Setting up fail2ban"
+	cat > "$BLOCKLIST_COMMAND" <<-EOF
+		#!/bin/bash
+		# The visitors fail2ban blocks, in $BLOCKLIST, whom nginx turns away. Written by creel's
+		# install script (install/install.sh) on every run. fail2ban runs it as root:
+		# add <address>, remove <address> or clear. It keeps the list's comments.
+		list=$BLOCKLIST
+	EOF
+	cat >> "$BLOCKLIST_COMMAND" <<-'EOF'
+		set -euo pipefail
+		PATH=/usr/sbin:/usr/bin:/sbin:/bin
+		exec 9> /run/creel-blocklist.lock
+		flock 9
+		case ${1-} in
+		    add | remove)
+		        if [[ ! ${2-} =~ ^[0-9A-Fa-f.:]+$ ]]; then
+		            echo "Not an IP address: ${2-}" >&2
+		            exit 1
+		        fi
+		        { grep -vxF -- "$2 1;" "$list" || true; } > "$list.new"
+		        if [[ $1 == add ]]; then
+		            printf '%s 1;\n' "$2" >> "$list.new"
+		        fi
+		        ;;
+		    clear) { grep '^#' "$list" || true; } > "$list.new" ;;
+		    *)
+		        echo "Usage: $0 add <address>, $0 remove <address> or $0 clear" >&2
+		        exit 1
+		        ;;
+		esac
+		chmod 644 "$list.new"
+		mv "$list.new" "$list"
+		systemctl try-reload-or-restart nginx
+	EOF
+	chmod 755 "$BLOCKLIST_COMMAND"
+
+	cat > /etc/fail2ban/action.d/creel-nginx.conf <<-EOF
+		# Blocks a visitor in nginx. Written by creel's install script (install/install.sh) on every run.
+		[Definition]
+		actionstart = $BLOCKLIST_COMMAND clear
+		actionstop = $BLOCKLIST_COMMAND clear
+		actioncheck =
+		actionban = $BLOCKLIST_COMMAND add <ip>
+		actionunban = $BLOCKLIST_COMMAND remove <ip>
+	EOF
+	cat > /etc/fail2ban/jail.d/creel.local <<-EOF
+		# Written by creel's install script (install/install.sh) on every run, from the answers in
+		# $ANSWERS_FILE.
+
+		# fail2ban guards the site's sign-in alone. Debian's own jail for SSH is off: it would block in
+		# a firewall the script doesn't install, and its log is missing on Debian 12, which stops
+		# fail2ban starting.
+		[sshd]
+		enabled = false
+
+		# A visitor whom nginx's sign-in limit turns away 10 times within 10 minutes is blocked for an
+		# hour, by nginx, so that it works behind proxies. This machine and the proxies never are.
+		[creel-login]
+		enabled = true
+		backend = polling
+		filter = nginx-limit-req[ngx_limit_req_zones=creel_login]
+		logpath = /var/log/nginx/error.log
+		maxretry = 10
+		findtime = 10m
+		bantime = 1h
+		ignoreip = 127.0.0.1/8 ::1 $proxy_addresses
+		action = creel-nginx
+	EOF
+	systemctl enable fail2ban
+	systemctl restart fail2ban
+	local tries=0
+	until fail2ban-client status creel-login > /dev/null 2>&1; do
+		(( ++tries < 30 )) || die "fail2ban didn't start. journalctl -u fail2ban says why."
+		sleep 1
+	done
+}
+
+# Automatic updates (updates), Debian's through unattended-upgrades and WordPress's own. creel
+# itself is always updated by hand: its auto-update is never turned on.
+set_up_updates() {
+	step "Setting up automatic updates"
+	local periodic=1 reboot=false core=minor
+	# shellcheck disable=SC2016 # unattended-upgrades fills in ${distro_codename} itself.
+	local patterns=(
+		'origin=Debian,codename=${distro_codename},label=Debian-Security'
+		'origin=Debian,codename=${distro_codename}-security,label=Debian-Security'
+	)
+	case $updates in
+		everything)
+			reboot=true
+			core=true
+			# shellcheck disable=SC2016 # unattended-upgrades fills in ${distro_codename} itself.
+			patterns+=(
+				'origin=Debian,codename=${distro_codename},label=Debian'
+				'origin=Raspberry Pi Foundation,codename=${distro_codename},label=Raspberry Pi Foundation'
+			)
+			;;
+		off)
+			periodic=0
+			core=false
+			;;
+	esac
+
+	{
+		say "// creel's automatic updates ($updates). Written by creel's install script (install/install.sh)" \
+			"// on every run, from the answers in $ANSWERS_FILE." \
+			"APT::Periodic::Update-Package-Lists \"$periodic\";" \
+			"APT::Periodic::Unattended-Upgrade \"$periodic\";" \
+			'#clear Unattended-Upgrade::Origins-Pattern;' \
+			'Unattended-Upgrade::Origins-Pattern {'
+		printf '    "%s";\n' "${patterns[@]}"
+		say '};' \
+			"Unattended-Upgrade::Automatic-Reboot \"$reboot\";" \
+			'Unattended-Upgrade::Automatic-Reboot-Time "04:00";'
+	} > /etc/apt/apt.conf.d/52creel-updates
+
+	if [[ $core == minor ]]; then
+		wp config set WP_AUTO_UPDATE_CORE minor --type=constant
+	else
+		wp config set WP_AUTO_UPDATE_CORE "$core" --raw --type=constant
+	fi
+
+	# Every theme updates itself, one installed later too, through a must-use plugin. Otherwise
+	# themes' auto-updates are as the owner sets them in wp-admin.
+	if [[ $updates == everything ]]; then
+		install -d -o www-data -g www-data "${THEME_UPDATES_PLUGIN%/*}"
+		cat > "$THEME_UPDATES_PLUGIN" <<-'EOF'
+			<?php
+			/**
+			 * Plugin Name: creel's theme updates
+			 * Description: Every theme updates itself, as creel's install script (install/install.sh) was answered. It writes this file on every run, or deletes it.
+			 */
+
+			add_filter( 'auto_update_theme', '__return_true' );
+		EOF
+		chown www-data:www-data "$THEME_UPDATES_PLUGIN"
+	else
+		rm -f "$THEME_UPDATES_PLUGIN"
+	fi
 }
 
 set_up_scheduled_jobs() {
@@ -918,6 +1524,61 @@ set_up_scheduled_jobs() {
 	systemctl enable --now creel-cron.timer
 }
 
+# A compressed dump of the database every night, of which the newest 14 are kept in BACKUPS_DIR,
+# which only root reads.
+set_up_backups() {
+	step "Setting up nightly backups"
+	cat > "$BACKUP_COMMAND" <<-EOF
+		#!/bin/bash
+		# Dumps the database of creel's site into $BACKUPS_DIR, compressed, and keeps the newest
+		# $KEPT_BACKUPS dumps. Written by creel's install script (install/install.sh) on every run.
+		# creel-backup.timer runs it every night. For a dump now, such as before an update, run as
+		# root: systemctl start creel-backup
+		backups=$BACKUPS_DIR
+		database=$DB_NAME
+		kept=$KEPT_BACKUPS
+	EOF
+	cat >> "$BACKUP_COMMAND" <<-'EOF'
+		set -euo pipefail
+		PATH=/usr/sbin:/usr/bin:/sbin:/bin
+		umask 077
+		cd "$backups"
+		name=creel-$(date +%Y-%m-%d-%H%M%S).sql.gz
+		trap 'rm -f -- ".$name.partial"' EXIT
+		mariadb-dump --single-transaction --quick --default-character-set=utf8mb4 "$database" | gzip > ".$name.partial"
+		mv -- ".$name.partial" "$name"
+		find . -maxdepth 1 -name 'creel-*.sql.gz' -printf '%f\n' | sort -r | tail -n "+$(( kept + 1 ))" | xargs -r rm --
+	EOF
+	chmod 700 "$BACKUP_COMMAND"
+
+	cat > /etc/systemd/system/creel-backup.service <<-EOF
+		# Written by creel's install script (install/install.sh) on every run.
+		[Unit]
+		Description=Dump the database of creel's site into $BACKUPS_DIR
+		After=mariadb.service
+
+		[Service]
+		Type=oneshot
+		ExecStart=$BACKUP_COMMAND
+		Nice=10
+		IOSchedulingClass=idle
+	EOF
+	cat > /etc/systemd/system/creel-backup.timer <<-EOF
+		# Written by creel's install script (install/install.sh) on every run.
+		[Unit]
+		Description=Dump the database of creel's site every night
+
+		[Timer]
+		OnCalendar=*-*-* 03:00:00
+		Persistent=true
+
+		[Install]
+		WantedBy=timers.target
+	EOF
+	systemctl daemon-reload
+	systemctl enable --now creel-backup.timer
+}
+
 finish() {
 	step "Done"
 	if (( rerun )); then
@@ -930,6 +1591,17 @@ finish() {
 		"  Sign in:   $site_url/wp-admin/ as $admin_user" \
 		""
 	warn_plain_http
+	case $site_access in
+		proxy)
+			say "Point the proxy or tunnel at http://$(machine_address), passing on the Host, X-Forwarded-For" \
+				"and X-Forwarded-Proto headers. creel's README has a recipe for a Cloudflare Tunnel."
+			;;
+		domain) say "Let's Encrypt's certificate renews itself." ;;
+	esac
+	if [[ $fluentsmtp == yes ]]; then
+		say "Set up FluentSMTP in wp-admin (Settings › FluentSMTP), so that the site can send email."
+	fi
+	say "The database is dumped every night into $BACKUPS_DIR: copy the dumps to another machine too."
 	if [[ -z $admin_password ]]; then
 		if [[ -f $CREDENTIALS_FILE ]]; then
 			say "The admin password is in $CREDENTIALS_FILE."
@@ -984,8 +1656,13 @@ main() {
 	install_wordpress
 	move_site
 	install_creel
+	install_fluentsmtp
 	configure_nginx
+	get_certificate
+	set_up_fail2ban
+	set_up_updates
 	set_up_scheduled_jobs
+	set_up_backups
 	finish
 }
 

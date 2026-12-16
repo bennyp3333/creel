@@ -19,18 +19,119 @@ git clone --depth 1 --branch <tag> https://github.com/bennyp3333/creel.git
 bash creel/install/install.sh
 ```
 
-It asks its questions first: the site's address, its title, your admin username and email, and your time zone. Each has a default. Then it shows a summary and asks once whether to go ahead, and the rest needs nothing from you. At the end it shows the admin password. That's the only time it's shown, and it's also saved in `/root/creel-credentials.txt`, which only root can read.
+It asks its questions first: the site's address, how visitors reach it, its title, your admin username and email, your time zone, whether to install an email plugin, and how the machine updates itself. Each has a default. Then it shows a summary and asks once whether to go ahead, and the rest needs nothing from you. At the end it shows the admin password. That's the only time it's shown, and it's also saved in `/root/creel-credentials.txt`, which only root can read.
 
-Visitors reach the site on your home network only, over plain HTTP at the machine's address. Passwords cross your network unencrypted, so anyone on it could read them.
+The script installs Debian's own nginx, PHP, MariaDB, ffmpeg, fail2ban and unattended-upgrades (and certbot, at a domain), then the latest WordPress, then the creel release for the checked-out tag, which it checks against the digest GitHub publishes. WordPress lives in `/srv/creel/wordpress`. Your answers are saved in `/etc/creel/install.conf`, and every run is logged in `/var/log/creel-install.log`. Run `wp` as root to use WP-CLI on the site, such as `wp plugin list`.
 
-The script installs Debian's own nginx, PHP, MariaDB and ffmpeg, then the latest WordPress, then the creel release for the checked-out tag, which it checks against the digest GitHub publishes. WordPress lives in `/srv/creel/wordpress`. Your answers are saved in `/etc/creel/install.conf`, and every run is logged in `/var/log/creel-install.log`. Run `wp` as root to use WP-CLI on the site, such as `wp plugin list`.
-
-Running the script again is safe. It shows your saved answers, asks whether to go ahead, then checks and repairs the install. It never replaces creel with an older version. Its options:
+Running the script again is safe. It shows your saved answers, asks whether to go ahead, then checks and repairs the install. It never replaces creel with an older version. To change an answer, such as how visitors reach the site, edit it in `/etc/creel/install.conf`, then run the script again. Its options:
 
 - `--url <address>` moves the site to a new address, rewriting the addresses stored in it.
 - `--yes` doesn't ask anything: it takes the saved answers, or each question's default.
 - `--force` goes on with a system the script doesn't support, or one that already has a web server, a WordPress site or databases the script didn't make. Otherwise it stops rather than risk breaking them.
 - `--zip <file>` installs creel from a `creel.zip` rather than its release, for testing.
+
+#### How visitors reach the site
+
+The script asks how visitors reach the site, and sets up nginx to match:
+
+- **`proxy`:** through a proxy or tunnel on another machine, which holds the site's certificate, such as a [Cloudflare Tunnel](#behind-a-cloudflare-tunnel) or a proxy of your own. Give the address visitors use, such as `https://journal.example.com`, and the IP address of each machine the proxy or tunnel runs on. Only requests from those machines may say who the visitor is and that they used HTTPS.
+- **`domain`:** at a domain name pointed at this machine, such as `https://journal.example.com`. certbot gets a certificate from Let's Encrypt and renews it, giving Let's Encrypt your admin email unless you give another. The domain must point at your home's public address, and your router must forward ports 80 and 443 to this machine. Visitors who come over plain HTTP are sent on to HTTPS.
+- **`home`:** on your home network only, over plain HTTP at the machine's address. Passwords, yours included, cross your network unencrypted, so anyone on it could read them.
+
+#### Behind a Cloudflare Tunnel
+
+A Cloudflare Tunnel needs a domain on Cloudflare, but no open ports on your router. Its connector, `cloudflared`, runs on another machine on your network, such as a small LXC of its own:
+
+1. In Cloudflare's Zero Trust dashboard, create a tunnel (under Networks › Tunnels), and install its connector on that machine as the dashboard shows.
+2. Give the tunnel a public hostname, such as `journal.example.com`, whose service is `HTTP` at the creel machine's address, such as `192.168.1.20:80`.
+3. Run the install script with the site address `https://journal.example.com`. Choose `proxy`, and give the connector machine's IP address.
+
+Know Cloudflare's catches before you choose it:
+
+- **It decrypts everything** that passes through it, your password, photos and videos included. Upload over your home network where you can: a local DNS entry can point the domain at a proxy on your network that holds its own certificate (give the script that proxy's address too).
+- **Its free plan caps a request at 100 MB.** creel's uploader sends photos and videos in 16 MB pieces, so they fit, but WordPress's own uploads, such as a theme's zip, fail over 100 MB.
+- **Its terms on video:** Cloudflare asks that video and other large files go through its paid services, such as Stream, rather than its free network. Read its terms before you post many videos.
+
+#### Behind a proxy of your own
+
+Check that the proxy:
+
+- reaches the creel machine over plain HTTP, on port 80;
+- passes on the `Host` header (the site's domain), `X-Forwarded-Proto` (`https`) and `X-Forwarded-For` (the visitor's address);
+- lets requests of 128 MB through, or 16 MB at least, the size of the pieces creel's uploader sends;
+- runs at one of the IP addresses you gave the script.
+
+#### Security
+
+The script hardens the site:
+
+- The editors for themes' and plugins' code are off in wp-admin (`DISALLOW_FILE_EDIT`).
+- nginx lets each visitor try to sign in a few times in a row, then once every 10 seconds. A visitor turned away 10 times within 10 minutes is blocked by fail2ban for an hour, and sees "Forbidden" on every page. As nginx enforces the block, it works behind a proxy, and never blocks the proxy itself. To lift every block, run `fail2ban-client unban --all` as root.
+- Each visitor can like or unlike about 30 times a minute.
+- `xmlrpc.php` is blocked, and nginx never serves hidden files, such as `.git` and `.env`, or PHP files among the uploads.
+
+fail2ban guards the site's sign-in alone: Debian's own jail for SSH is off. The script doesn't set up a firewall either. If you add ufw, allow SSH before turning it on, or you'll shut yourself out, then the web ports. fail2ban's blocks are in nginx, so ufw doesn't touch them.
+
+```sh
+ufw allow OpenSSH
+ufw allow 80/tcp
+ufw allow 443/tcp      # at a domain
+ufw enable
+```
+
+#### Email
+
+The script asks whether to install the [FluentSMTP](https://wordpress.org/plugins/fluent-smtp/) plugin (the default is yes). Set it up in wp-admin (Settings › FluentSMTP) with an email service, so that the site can send email, such as password resets and comment notices: the machine has no mail server of its own.
+
+#### Automatic updates
+
+The script asks how the machine updates itself:
+
+- **`security`** (the default): Debian's security updates, through unattended-upgrades, and WordPress's minor releases.
+- **`everything`:** Debian's point releases too, Raspberry Pi OS's own packages (its kernel and firmware), every WordPress release and every theme's updates, a theme installed later included. The machine restarts at 04:00 when an update needs it.
+- **`off`:** none.
+
+creel itself is always updated by hand (see [Updating](#updating)): the script never turns on its auto-update. Each run sets the updates up again from your answer. Other plugins' auto-updates, and themes' unless you chose `everything`, are yours to turn on in wp-admin.
+
+#### Backups, moving and restoring
+
+Every night at 03:00, the database is dumped, compressed, into `/srv/creel/backups`, which only root can read. The newest 14 dumps are kept. A dump holds the journal's text and settings. Photos and videos are files, in `/srv/creel/wordpress/wp-content/uploads`.
+
+Both stay on the machine, so copy them to another one, such as with rsync from that machine, or back up the whole LXC or virtual machine:
+
+```sh
+rsync -a root@creel-machine:/srv/creel/backups/ creel-backups/
+rsync -a root@creel-machine:/srv/creel/wordpress/wp-content/ creel-wp-content/
+```
+
+**Before updating** creel, WordPress or the machine, take a dump at once:
+
+```sh
+systemctl start creel-backup
+```
+
+**To restore a dump** onto the site, such as after an update that went wrong:
+
+```sh
+zcat /srv/creel/backups/creel-<date>.sql.gz | mariadb creel
+```
+
+Then, if creel was updated, reinstall the release you had: `wp plugin install https://github.com/bennyp3333/creel/releases/download/<tag>/creel.zip --force`.
+
+**To move the whole site** to a new machine, or restore it onto one:
+
+1. On the old machine, take a dump: `systemctl start creel-backup`.
+2. Run the install script on the new machine.
+3. Copy the dump and `/srv/creel/wordpress/wp-content/` from the old machine to the new one, then on the new one:
+
+   ```sh
+   zcat creel-<date>.sql.gz | mariadb creel
+   rsync -a creel-wp-content/ /srv/creel/wordpress/wp-content/
+   chown -R www-data:www-data /srv/creel/wordpress/wp-content
+   bash creel/install/install.sh
+   ```
+
+   The script moves the addresses stored in the site to the new machine's, if they differ, and makes sure creel is no older than the release you cloned. Sign in with your old site's password: the dump holds your old admin.
 
 ### On a WordPress site you already run
 
@@ -47,7 +148,7 @@ Check that your server gives creel what the install script would:
 
 ### Updating
 
-creel updates like any plugin, from its GitHub releases. WordPress checks for a new release twice a day (Dashboard › Updates › Check again checks at once) and shows it on Plugins and Dashboard › Updates. Pre-releases are never offered. Before updating, open "View details" to read the release notes, which link to the release on GitHub: if they say **Back up first**, the release changes how your journal is stored, so back up your site before updating. After an update, creel upgrades its stored data by itself, with a notice showing its progress.
+creel updates like any plugin, from its GitHub releases. WordPress checks for a new release twice a day (Dashboard › Updates › Check again checks at once) and shows it on Plugins and Dashboard › Updates. Pre-releases are never offered. Before updating, open "View details" to read the release notes, which link to the release on GitHub: if they say **Back up first**, the release changes how your journal is stored, so back up your site before updating (on the install script's machine, `systemctl start creel-backup` takes a dump: see [Backups, moving and restoring](#backups-moving-and-restoring)). After an update, creel upgrades its stored data by itself, with a notice showing its progress.
 
 Automatic updates are off unless you turn them on: "Enable auto-updates" on the Plugins screen, as for any plugin. A copy of creel that's a git clone is never offered updates: update it with git.
 
@@ -55,7 +156,7 @@ Automatic updates are off unless you turn them on: "Enable auto-updates" on the 
 
 Visitors comment on catches, fishing sessions and posts with WordPress's own comments. Settings › Discussion decides who may comment and which comments wait for your approval, and Comments in wp-admin is where you approve them. creel adds no spam filter of its own, so install an anti-spam plugin, such as [Antispam Bee](https://wordpress.org/plugins/antispam-bee/) or [Akismet Anti-spam](https://wordpress.org/plugins/akismet/), before you take comments. Unticking "Allow people to submit comments on new posts" there closes comments on new catches and sessions too. The Comments block that ends the catch and session layouts shows comments and their form: remove it in the Site Editor to show none.
 
-The Like button needs no sign-in. Each browser remembers what it liked, and creel stores only each count, never who liked. To stop one address flooding the counts, a server of your own can limit how often it may send `POST` and `DELETE` to `/wp-json/creel/v1/likes/` (nginx's `limit_req`).
+The Like button needs no sign-in. Each browser remembers what it liked, and creel stores only each count, never who liked. To stop one address flooding the counts, the install script's nginx lets each address like or unlike about 30 times a minute. A server of your own can do the same with nginx's `limit_req` on `POST` and `DELETE` to `/wp-json/creel/v1/likes/`.
 
 ## Development
 

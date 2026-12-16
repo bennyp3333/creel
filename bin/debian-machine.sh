@@ -7,13 +7,13 @@
 # License: GPL-2.0-or-later
 
 machine=
+# Every container started, all removed when the script exits.
+containers=()
 
-# Starts a fresh Debian <12|13> machine called <name>, which is removed when the script exits. It
-# holds the install script as a clone holds it, though without .git, and <creel.zip>, at
-# /root/creel/install and /root/creel.zip.
+# Starts a fresh Debian <12|13> machine called <name>. It holds the install script as a clone holds
+# it, though without .git, and <creel.zip>, at /root/creel/install and /root/creel.zip.
 start_machine() {
 	local debian=$1 zip=$3 image=creel-machine:debian-$1
-	machine=$2
 
 	docker build --quiet --tag "$image" - <<-EOF
 		FROM debian:$debian
@@ -26,10 +26,9 @@ start_machine() {
 		CMD ["/sbin/init"]
 	EOF
 
-	docker rm --force "$machine" > /dev/null 2>&1 || true
-	docker run --detach --name "$machine" --privileged --cgroupns=host \
-		--volume /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock "$image" > /dev/null
-	trap remove_machine EXIT
+	start_container "$2" --privileged --cgroupns=host \
+		--volume /sys/fs/cgroup:/sys/fs/cgroup:rw --tmpfs /run --tmpfs /run/lock "$image"
+	machine=$2
 
 	on systemctl is-system-running --wait > /dev/null || true
 	on mkdir -p /root/creel
@@ -37,17 +36,29 @@ start_machine() {
 	docker cp "$zip" "$machine:/root/creel.zip"
 }
 
-# Shows what the machine logged if the script failed, then removes the machine.
-remove_machine() {
+# Starts a container called <name> from Docker's options and image after it, such as a test server
+# beside the machine.
+start_container() {
+	local name=$1
+	shift
+	docker rm --force "$name" > /dev/null 2>&1 || true
+	docker run --detach --name "$name" "$@" > /dev/null
+	containers+=("$name")
+	trap remove_containers EXIT
+}
+
+# Shows what the machine logged if the script failed, then removes every container.
+remove_containers() {
 	local status=$?
-	if (( status != 0 )); then
+	if (( status != 0 )) && [[ -n $machine ]]; then
 		echo "::group::What the machine logged"
 		docker exec "$machine" tail -n 100 /var/log/creel-install.log || true
-		docker exec "$machine" journalctl --no-pager -n 60 -u nginx -u 'php*-fpm' -u mariadb -u creel-cron || true
+		docker exec "$machine" journalctl --no-pager -n 60 -u nginx -u 'php*-fpm' -u mariadb -u creel-cron -u fail2ban || true
 		docker exec "$machine" tail -n 30 /var/log/nginx/error.log || true
+		docker exec "$machine" tail -n 30 /var/log/letsencrypt/letsencrypt.log || true
 		echo "::endgroup::"
 	fi
-	docker rm --force "$machine" > /dev/null 2>&1 || true
+	docker rm --force "${containers[@]}" > /dev/null 2>&1 || true
 	exit "$status"
 }
 
@@ -56,9 +67,15 @@ on() {
 	docker exec "$machine" "$@"
 }
 
-# The machine's address on Docker's network, which this computer reaches it at.
+# A container's address on Docker's network, which this computer reaches it at: the machine's, or
+# that of the container named.
 machine_address() {
-	docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$machine"
+	docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "${1:-$machine}"
+}
+
+# This computer's address on Docker's network, which the machine sees its requests come from.
+this_computers_address() {
+	docker inspect --format '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}' "$machine"
 }
 
 run_install_script() {
