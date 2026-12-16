@@ -38,6 +38,7 @@ final class Plugin {
 		add_filter( 'rest_term_search_query', array( Rest_Lockdown::class, 'leave_out_of_term_search' ) );
 		add_filter( 'rest_queried_resource_route', array( Rest_Lockdown::class, 'leave_out_of_head_links' ) );
 		add_filter( 'rest_attachment_query', array( Rest_Lockdown::class, 'leave_out_of_media_list' ) );
+		add_filter( 'rest_comment_query', array( Rest_Lockdown::class, 'leave_out_of_comment_list' ) );
 		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'refuse_media_to_non_editors' ), 10, 3 );
 		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'note_answer_start' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( Rest_Lockdown::class, 'note_answer_end' ) );
@@ -67,6 +68,7 @@ final class Plugin {
 		add_filter( 'rest_pre_insert_' . Catches::POST_TYPE, array( Catch_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_filter( 'rest_' . Catches::POST_TYPE . '_query', array( Catch_Rest::class, 'order_ties_by_id' ) );
 		add_action( 'set_object_terms', array( Catches::class, 'keep_one_term' ), 10, 4 );
+		add_filter( 'close_comments_for_post_types', array( Catches::class, 'close_old_comments' ) );
 
 		// Fishing sessions: the data layer.
 		add_action( 'init', array( Sessions::class, 'register' ) );
@@ -77,6 +79,7 @@ final class Plugin {
 		add_action( 'wp_trash_post', array( Sessions::class, 'let_go_of_catches' ) );
 		add_action( 'before_delete_post', array( Sessions::class, 'let_go_of_catches' ) );
 		add_action( 'rest_api_init', array( Session_Rest::class, 'register_fields' ) );
+		add_filter( 'close_comments_for_post_types', array( Sessions::class, 'close_old_comments' ) );
 		add_filter( 'post_thumbnail_id', array( Public_View::class, 'show_session_cover' ), 10, 2 );
 		add_filter( 'rest_pre_insert_' . Sessions::POST_TYPE, array( Session_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
@@ -232,6 +235,10 @@ final class Plugin {
 		// Mentions: the catches and sessions a post mentions, for their pages' Posts sections.
 		add_action( 'init', array( Mentions::class, 'register' ) );
 		add_action( 'save_post_' . Mentions::POST_TYPE, array( Mentions::class, 'work_out' ), 10, 2 );
+
+		// Likes: each catch's, session's and post's count, through creel's public likes routes.
+		add_action( 'init', array( Likes::class, 'register' ) );
+		add_action( 'rest_api_init', array( Like_Routes::class, 'register' ) );
 
 		// Public pages: blocks, and the layouts and patterns made from them.
 		add_action( 'init', array( Blocks::class, 'register' ) );

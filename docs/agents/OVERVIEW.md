@@ -26,19 +26,19 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 
 ## How it fits together
 - **Storage** is WordPress-native, no database tables (ADR 0001): catches and fishing sessions are public post types, gear a private one, species and locations taxonomies (all `creel_*`), photos and videos attachments. Meta keys are `_creel_*`.
-- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, and `Mentions` for posts. Every read and write goes through it, and nothing else touches its meta.
+- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, and `Likes` (counts only). Every read and write goes through it, and nothing else touches its meta.
   - A post type saves in three steps: screens and routes call `declare_changes()`, `wp_insert_post_data` derives the post fields, and `save_post_<type>` writes the meta.
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
 - **Public code reads only through `Public_View`.** It applies the privacy rules (`Privacy_Rules`) and gives `Public_*` read models.
 - **Every hook is added in `Plugin::boot()`,** bar the activation hook in `creel.php`.
 - **wp-admin** uses classic edit screens (no block editor), one screen class each.
 - **REST: visitors get pages, not data.**
-  - creel's own `creel/v1` routes are for editors.
+  - creel's own `creel/v1` routes are for editors, bar the public likes routes (`Like_Routes`).
   - Feeds and REST get no shop links, and Maps as links (`Blocks::is_feed_or_rest()`).
 - **Public output** is PHP-only blocks (`blocks/<name>/`) placed in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block, or a block attribute, is never renamed or removed once it may be saved in content.
 - **The leak check** (`tests/integration/Leak_Check_Test.php`) seeds a journal with every kind of private data and requests every public output.
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
-  - A new REST route needs no entry: every GET route is crawled.
+  - A new REST route needs an entry only for its params: every GET route is crawled bare.
 - **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
 - **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests, Vitest beside a JS module); browser tests (Playwright).
 
@@ -47,8 +47,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, activation hook, Plugin::boot()
 includes/              PHP classes in the Creel namespace, one per file (autoload.php: Creel\Foo_Bar is class-foo-bar.php)
   class-plugin.php       Plugin::boot(), every hook; release(), creel.php's Version
-  class-lifecycle.php, class-starting-content.php   activation: Permissions, Settings, types, Upgrades::check(), and once
-                         Starting_Content::make() (gear types, Gear and Map pages); no network activation
+  class-lifecycle.php, class-starting-content.php   activation, and once Starting_Content::make() (gear types, Gear, Map pages)
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
   class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type; is_answering_rest()
   class-settings.php     Settings › creel (one creel_settings option): units, privacy, paid links, videos, maps, the data version
@@ -57,29 +56,29 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
   class-catch-edit-screen.php  the edit screen and its boxes
-  class-catch-list-screen.php  wp-admin's catch list: Feature, Quick Edit, bulk actions, the Session column
+  class-catch-list-screen.php  the catch list: Feature, Quick Edit, bulk actions, Session column
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time and its labels
   -- sessions
   class-sessions.php, class-session-fields.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
   class-session-edit-screen.php, class-session-rest.php   its edit screen and REST fields
   class-story-files.php  a story's placed photos and videos; taking one out (pure)
-  class-story-media-window.php  the story's Add Media window, the session's and catches' files first
+  class-story-media-window.php  the story's Add Media window
   -- species
   class-species{,-fields}.php   the species data layer (duplicates, named(), merge()) and read model
-  class-species-list.php, class-species-routes.php   reads data/species-list.json; the editor routes creel/v1/species
+  class-species-list.php, class-species-routes.php   reads data/species-list.json; creel/v1/species
   class-species-screen.php  Catches › Species (Add species, Merge into)
   class-species-visibility.php  as Public_Locations, for species (public once a catch is); merged addresses' redirects
   -- locations
   class-locations.php    the location data layer: level, by_distance(), suggestion(), merge(), the delete guard
-  class-public-locations.php  WordPress's own outputs (addresses, feeds, term lists, sitemaps, REST) see only public locations
+  class-public-locations.php  WordPress's own outputs see only public locations
   class-location-screen.php, class-location-routes.php   Catches › Locations (level, Merge into); the suggest route
   -- gear
   class-gear{,-fields}.php   the gear data layer (kinds, types, named(), shops(), the delete guard) and read model
   class-shop-link.php    a shop name, its address and the affiliate tick
   class-gear-edit-screen.php, class-gear-list-screen.php   the gear edit screen; the Gear list (filters, Retire)
   class-gear-{list,used,card}.php, class-public-gear.php   what those gear blocks get from Public_View
-  class-gear-rest.php    the gear route's kind, parts and retired= (for the Gear card's sidebar)
+  class-gear-rest.php    the gear route's kind, parts and retired=
   class-gear-html.php    an item's HTML, its shop links and the disclosure
   -- public reading and privacy
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
@@ -91,14 +90,14 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-heic-converter.php  HEIC to JPEG through Imagick, EXIF kept
   class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH or CREEL_FFMPEG
   class-web-versions.php  web versions (a WP-Cron job), kept originals (uploads/creel-originals/)
-  class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake and Delete kept originals
+  class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake, Delete originals
   class-video-format.php, class-video-quality.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
   class-{image,video}-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
   class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, clean-up), its route
-  class-photo-import-screen.php  Catches › Import photos, the page photo-import.js fills
+  class-photo-import-screen.php  Catches › Import photos (photo-import.js's page)
   class-finish-catches-screen.php  Catches › Finish catches (count bubble), on photo import's app
   class-private-map-screen.php  Catches › Private map, for "see exact positions" only
-  class-import-routes.php  creel/v1/import/: merge, split, move, delete, a day's sessions, Fill in's prefill
+  class-import-routes.php  creel/v1/import/: merge, split, move, delete, sessions, Fill in's prefill
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
   class-upgrades.php     the data version, steps(), background batches (WP-Cron), failure and try_again(), status()
@@ -111,6 +110,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-feeds.php        the main feed's sessions: catches, link, video posters
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
+  class-likes.php, class-like-routes.php   like counts; the public likes routes
   class-catch-list-html.php  the Catch list's cards and rows
   class-session-list-html.php, class-sessions-page.php   the Session list's cards; the Sessions page's Load more
   class-map-{data,html,picture}.php   a Map's printed cells and newest four; its frame and legend; its editor picture
@@ -142,6 +142,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
+  like.js                the Like button's counts, likes and unlikes (like/likes.js)
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up images with fake EXIF and GPS at sea; iphone_heic(): a real, MIT iPhone HEIC with no position
@@ -210,7 +211,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Git writes CRLF on the PC** (`core.autocrlf`, `git stash` too), which PHPCS and Prettier refuse: strip it (`sed -i 's/\r$//'`) from what you touch (Git Bash's grep doesn't see CRs).
 - **`@wordpress/scripts` builds an imported `style.css` as `style-<entry>.css`:** name it otherwise.
 - **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on the Catches page and singular pages; Load more uses `pages=`.
-- **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg (with libx264); CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.
+- **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg; CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.
 - **Debian 12's ImageMagick 6 reads no HEIC colour profile or XMP:** converted iPhone photos lose Display P3.
 - **PHP-FPM often has an empty PATH,** so `Ffmpeg::path()` also searches usual bin folders.
 - **Upload pieces use a real PUT, not apiFetch** (its POST body PHP drops over `post_max_size`); a proxy must allow 16 MB bodies.
@@ -224,7 +225,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Activation runs on activate, not on update:** an older site gets the Gear or Map page on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
 - **A block's Site Editor preview has no post.** Blocks check `Blocks::is_editor_preview()` and show what goes where.
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
-- **The Site Editor's Reset** loads the layout with `?source=plugin`, saved over the customised copy.
+- **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
 - **A trashed post's attachments keep its old status,** so `Catches::status_of_file()` trashes a catch's photos with it. A file with no parent is public.
 - **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run the job by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`.
 - **A video's poster is the video's attachment, not the catch's.** Whatever finds a record's files by `post_parent` looks a level up for posters.

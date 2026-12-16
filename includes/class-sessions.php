@@ -70,6 +70,19 @@ final class Sessions {
 	private static ?array $saving = null;
 
 	/**
+	 * Lets the Discussion setting that closes comments on posts older than so many days close them
+	 * on old sessions too, as WordPress does only for posts. Hooked to close_comments_for_post_types.
+	 *
+	 * @param string[] $post_types The post types whose old posts take no more comments.
+	 * @return string[]
+	 */
+	public static function close_old_comments( array $post_types ): array {
+		$post_types[] = self::POST_TYPE;
+
+		return $post_types;
+	}
+
+	/**
 	 * Registers the session post type and its meta. Hooked to init.
 	 */
 	public static function register(): void {
@@ -102,8 +115,9 @@ final class Sessions {
 				// Its REST route answers only creel's editors (Rest_Lockdown).
 				'rest_base'        => 'sessions',
 				// The story is the post's content, written in WordPress's classic editor, and the cover
-				// the angler picks WordPress's featured image (see Public_View::session_cover()).
-				'supports'         => array( 'title', 'editor', 'thumbnail' ),
+				// the angler picks WordPress's featured image (see Public_View::session_cover()). Visitors
+				// comment with WordPress's own comments, under the Discussion settings.
+				'supports'         => array( 'title', 'editor', 'thumbnail', 'comments' ),
 				// The Sessions page, /sessions/ (see Sessions_Page).
 				'has_archive'      => true,
 				'rewrite'          => array(

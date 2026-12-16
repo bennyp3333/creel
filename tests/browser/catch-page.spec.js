@@ -96,11 +96,12 @@ test.describe( 'A catch page', () => {
 		expect( await spillingSideways( page ) ).toEqual( [] );
 	} );
 
-	// Links off the site, such as the sample gear's shops, are made up, so they aren't followed.
+	// Links off the site, such as the sample gear's shops, are made up, so they aren't followed. Nor
+	// are hidden ones, which a visitor can't press, such as the comment form's Cancel reply.
 	test( 'has links that work', async ( { page, journal, press, baseURL } ) => {
 		const links = page
 			.getByRole( 'main' )
-			.locator( 'a[href]:not([role="button"])' );
+			.locator( 'a[href]:not([role="button"]):visible' );
 		const addresses = await links.evaluateAll( ( found ) =>
 			found.map( ( link ) => link.href ),
 		);

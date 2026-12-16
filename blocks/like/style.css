@@ -1,0 +1,45 @@
+/**
+ * The Like section: the theme's look, a round-ended ♥ button with its count,
+ * the heart filled in red once this browser has liked it. Its word, Like, is
+ * for screen readers only.
+ *
+ * The rules sit inside :where() so a theme, or the Site Editor's colour and
+ * typography settings, win over them.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+/* Until its script has the count, whatever a theme says. */
+.wp-block-creel-like[hidden] {
+	display: none;
+}
+
+:where(.wp-block-creel-like) .creel-like-button {
+	display: inline-flex;
+	gap: 0.4em;
+	align-items: center;
+	padding: 0.3em 0.9em;
+	border: 1px solid currentcolor;
+	border-radius: 999px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+
+:where(.wp-block-creel-like) .creel-like-button:disabled {
+	cursor: default;
+}
+
+:where(.wp-block-creel-like) .creel-like-button[aria-pressed="true"] .creel-like-heart {
+	color: #d63638;
+}
+
+.wp-block-creel-like .creel-like-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}

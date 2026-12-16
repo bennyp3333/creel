@@ -16,6 +16,7 @@
 
 use Creel\Catches;
 use Creel\Gear;
+use Creel\Likes;
 use Creel\Locations;
 use Creel\Mentions;
 use Creel\Public_View;
@@ -298,6 +299,15 @@ foreach ( $journal['posts'] ?? array() as $name => $made ) {
 	foreach ( $mentioned as $record_id ) {
 		$listed_on[ $record_id ][] = $made['title'];
 	}
+}
+
+// Likes and comments, which loaders of releases before them didn't make. A comment shows on its
+// catch's or session's page.
+foreach ( $journal['likes'] ?? array() as $what => $made ) {
+	$expect( "The likes of {$what}", $made['count'], Likes::count( (int) $made['id'] ), $problems );
+}
+foreach ( $journal['comments'] ?? array() as $made ) {
+	$listed_on[ (int) $made['id'] ][] = $made['text'];
 }
 
 // The pages: the home page, each published catch's page with its species and the gear it was made

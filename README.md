@@ -51,6 +51,12 @@ creel updates like any plugin, from its GitHub releases. WordPress checks for a 
 
 Automatic updates are off unless you turn them on: "Enable auto-updates" on the Plugins screen, as for any plugin. A copy of creel that's a git clone is never offered updates: update it with git.
 
+### Comments and likes
+
+Visitors comment on catches, fishing sessions and posts with WordPress's own comments. Settings › Discussion decides who may comment and which comments wait for your approval, and Comments in wp-admin is where you approve them. creel adds no spam filter of its own, so install an anti-spam plugin, such as [Antispam Bee](https://wordpress.org/plugins/antispam-bee/) or [Akismet Anti-spam](https://wordpress.org/plugins/akismet/), before you take comments. Unticking "Allow people to submit comments on new posts" there closes comments on new catches and sessions too. The Comments block that ends the catch and session layouts shows comments and their form: remove it in the Site Editor to show none.
+
+The Like button needs no sign-in. Each browser remembers what it liked, and creel stores only each count, never who liked. To stop one address flooding the counts, a server of your own can limit how often it may send `POST` and `DELETE` to `/wp-json/creel/v1/likes/` (nginx's `limit_req`).
+
 ## Development
 
 You need PHP 8.2+, Composer and Node 24. Then:

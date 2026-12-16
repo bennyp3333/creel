@@ -142,6 +142,19 @@ final class Catches {
 	private static ?array $saving = null;
 
 	/**
+	 * Lets the Discussion setting that closes comments on posts older than so many days close them
+	 * on old catches too, as WordPress does only for posts. Hooked to close_comments_for_post_types.
+	 *
+	 * @param string[] $post_types The post types whose old posts take no more comments.
+	 * @return string[]
+	 */
+	public static function close_old_comments( array $post_types ): array {
+		$post_types[] = self::POST_TYPE;
+
+		return $post_types;
+	}
+
+	/**
 	 * Registers the catch post type and the catch meta. Hooked to init.
 	 */
 	public static function register(): void {
@@ -156,7 +169,8 @@ final class Catches {
 				'show_in_rest'     => true,
 				// Its REST route answers only creel's editors (Rest_Lockdown).
 				'rest_base'        => 'catches',
-				'supports'         => array( 'title' ),
+				// Visitors comment with WordPress's own comments, under the Discussion settings.
+				'supports'         => array( 'title', 'comments' ),
 				// The Catches page, at /catches/ (see Layouts and Catch_Filters).
 				'has_archive'      => true,
 				'rewrite'          => array(

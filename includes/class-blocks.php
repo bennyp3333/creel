@@ -23,7 +23,7 @@ final class Blocks {
 	/**
 	 * The folders of creel's blocks, in blocks/.
 	 */
-	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'gear-card', 'species-details', 'catch-list', 'session-list', 'posts' );
+	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'gear-card', 'species-details', 'catch-list', 'session-list', 'posts', 'like' );
 
 	/**
 	 * Whether the request being answered is an editor's preview of one of creel's blocks.

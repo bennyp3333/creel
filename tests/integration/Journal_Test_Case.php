@@ -184,6 +184,22 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A catch's, fishing session's or post's page as a visitor gets it, whoever is signed in.
+	 *
+	 * @param int $post_id The record.
+	 * @return string The page's HTML.
+	 */
+	protected function page_as_visitor( int $post_id ): string {
+		$user = get_current_user_id();
+		wp_set_current_user( 0 );
+		$page = $this->request_page( get_permalink( $post_id ) );
+		wp_set_current_user( $user );
+		$this->assertSame( 200, $page['status'] );
+
+		return $page['html'];
+	}
+
+	/**
 	 * Requests a published page holding blocks, as a visitor.
 	 *
 	 * @param string $blocks The page's block markup.

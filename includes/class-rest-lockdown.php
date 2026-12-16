@@ -124,7 +124,7 @@ final class Rest_Lockdown {
 	public static function leave_out_of_media_list( array $query_args ): array {
 		$records = get_posts(
 			array(
-				'post_type'      => array_values( array_filter( get_post_types(), static fn( string $type ): bool => self::is_creel_type( $type ) ) ),
+				'post_type'      => self::post_types(),
 				'post_status'    => array_values( get_post_stati() ),
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
@@ -150,6 +150,21 @@ final class Rest_Lockdown {
 		if ( $species_photos ) {
 			$query_args['post__not_in'] = array( ...(array) ( $query_args['post__not_in'] ?? array() ), ...$species_photos );
 		}
+
+		return $query_args;
+	}
+
+	/**
+	 * Leaves comments on creel's records, such as catches and fishing sessions, out of WordPress's
+	 * comments route, for everyone: they're seen on their records' pages, and moderated on
+	 * wp-admin's Comments screen. Hooked to rest_comment_query.
+	 *
+	 * @param array<string, mixed> $query_args The comments route's query.
+	 * @return array<string, mixed> The query.
+	 */
+	public static function leave_out_of_comment_list( array $query_args ): array {
+		// WordPress's comment query takes only the post types to keep.
+		$query_args['post_type'] = array_values( array_diff( empty( $query_args['post_type'] ) ? get_post_types() : (array) $query_args['post_type'], self::post_types() ) );
 
 		return $query_args;
 	}
@@ -192,8 +207,8 @@ final class Rest_Lockdown {
 
 	/**
 	 * Notes when WordPress starts answering a REST request, and whether the route answers only
-	 * creel's editors: creel's own routes, and the routes of creel's types. Hooked to
-	 * rest_request_before_callbacks.
+	 * creel's editors: creel's own routes but the public likes routes, and the routes of creel's
+	 * types. Hooked to rest_request_before_callbacks.
 	 *
 	 * @param mixed            $response The response so far, passed through.
 	 * @param array            $handler  The route's handler.
@@ -204,7 +219,7 @@ final class Rest_Lockdown {
 		$controller        = is_array( $handler['callback'] ?? null ) ? $handler['callback'][0] : null;
 		self::$answering[] = $controller instanceof Editors_Only_Posts_Controller
 			|| $controller instanceof Editors_Only_Terms_Controller
-			|| str_starts_with( $request->get_route(), '/' . Upload_Routes::REST_NAMESPACE . '/' );
+			|| ( str_starts_with( $request->get_route(), '/' . Upload_Routes::REST_NAMESPACE . '/' ) && ! Like_Routes::is_route( $request->get_route() ) );
 
 		return $response;
 	}
@@ -235,6 +250,15 @@ final class Rest_Lockdown {
 	 */
 	public static function is_answering_rest(): bool {
 		return (bool) self::$answering || wp_is_serving_rest_request();
+	}
+
+	/**
+	 * creel's post types.
+	 *
+	 * @return string[]
+	 */
+	private static function post_types(): array {
+		return array_values( array_filter( get_post_types(), static fn( string $type ): bool => self::is_creel_type( $type ) ) );
 	}
 
 	/**

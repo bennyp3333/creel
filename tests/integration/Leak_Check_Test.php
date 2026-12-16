@@ -622,6 +622,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 		$this->seed_gear();
 		$this->seed_posts();
+		$this->seed_comments();
 		$this->make_web_versions();
 
 		// The private map, in wp-admin, holds every catch at its exact position: nothing of it, its
@@ -718,6 +719,50 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			}
 			$this->secrets[ "a {$status} post's title" ] = $this->pattern_for( $title );
 		}
+	}
+
+	/**
+	 * Adds a visitor's approved comment to each seeded catch and fishing session, and one still
+	 * waiting for approval to the Exact catch. A published record's comment shows on its page and
+	 * in its comments feed. One waiting, one on a record that isn't published, and the email and
+	 * address of who wrote each are secrets.
+	 */
+	private function seed_comments(): void {
+		$records = array();
+		foreach ( array(
+			'catch'   => array( $this->published, $this->unpublished ),
+			'session' => array( $this->published_sessions, $this->unpublished_sessions ),
+		) as $kind => list( $published, $unpublished ) ) {
+			foreach ( $published + $unpublished as $name => $record_id ) {
+				$records[ "the {$name} {$kind}" ] = array( $record_id, isset( $published[ $name ] ) );
+			}
+		}
+
+		$comment_on = static function ( int $record_id, string $text, int $approved ): void {
+			$comment_id = wp_insert_comment(
+				array(
+					'comment_post_ID'      => $record_id,
+					'comment_author'       => 'Leakcheck Visitor',
+					'comment_author_email' => 'leakcheck-visitor@example.com',
+					'comment_author_IP'    => '198.51.100.23',
+					'comment_content'      => $text,
+					'comment_approved'     => $approved,
+				)
+			);
+			if ( ! $comment_id ) {
+				throw new RuntimeException( "Couldn't comment: {$text}" );
+			}
+		};
+		foreach ( $records as $what => list( $record_id, $published ) ) {
+			$comment_on( $record_id, "Leakcheck comment on {$what}", 1 );
+			if ( ! $published ) {
+				$this->secrets[ "a comment on {$what}" ] = $this->pattern_for( "Leakcheck comment on {$what}" );
+			}
+		}
+		$comment_on( $this->published['Exact'], 'Leakcheck comment awaiting approval', 0 );
+		$this->secrets['a comment awaiting approval'] = $this->pattern_for( 'Leakcheck comment awaiting approval' );
+		$this->secrets['a commenter\'s email']        = $this->pattern_for( 'leakcheck-visitor@example.com' );
+		$this->secrets['a commenter\'s address']      = $this->pattern_for( '198.51.100.23' );
 	}
 
 	/**
@@ -1353,6 +1398,27 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( array_keys( $this->published_sessions ) as $name ) {
 			$outputs[ "the {$name} session's page" ]['shows'][] = $this->published_post_title;
 		}
+
+		// A published catch's or session's page, and its comments feed, show its visitor's comment.
+		foreach ( array(
+			'catch'   => $this->published,
+			'session' => $this->published_sessions,
+		) as $kind => $records ) {
+			foreach ( array_keys( $records ) as $name ) {
+				foreach ( array( 'page', 'comments feed' ) as $output ) {
+					$outputs[ "the {$name} {$kind}'s {$output}" ]['shows'][] = "Leakcheck comment on the {$name} {$kind}";
+				}
+			}
+		}
+
+		// The Like sections' counts, asked for every seeded record: only the published catches,
+		// sessions and posts take likes, and the route leaves the others out.
+		$published_records                    = array( ...array_values( $this->published ), ...array_values( $this->published_sessions ), $this->every_block_post );
+		$outputs['the likes of every record'] = array(
+			'rest'   => '/creel/v1/likes',
+			'params' => array( 'ids' => implode( ',', array( ...$published_records, ...array_values( $this->unpublished ), ...array_values( $this->unpublished_sessions ), ...array_values( $this->gear ), $this->gear_page, $this->map_page ) ) ),
+			'shows'  => array_map( static fn( int $record_id ): string => "\"{$record_id}\":0", $published_records ),
+		);
 
 		$this->assertArrayHasKey( 'GET /wp/v2/catches/' . $this->published['Exact'], $outputs, 'The REST crawl should fill in routes with the seeded records.' );
 		$this->assertArrayHasKey( 'GET /wp/v2/sessions/' . $this->published_sessions['Published'], $outputs, 'The REST crawl should fill in routes with the seeded sessions.' );

@@ -45,13 +45,22 @@ export const TILE_SERVERS = [
 	'https://basemap.nationalmap.gov/**',
 ];
 
+/**
+ * Gives a page, or every page of a browser context, a blank base map: each tile is BLANK_TILE.
+ *
+ * @param {import('@playwright/test').Page|import('@playwright/test').BrowserContext} target The page or context.
+ */
+export async function blankTiles( target ) {
+	for ( const tiles of TILE_SERVERS ) {
+		await target.route( tiles, ( route ) =>
+			route.fulfill( { contentType: 'image/png', body: BLANK_TILE } ),
+		);
+	}
+}
+
 export const test = wordPressTest.extend( {
 	page: async ( { page }, use ) => {
-		for ( const tiles of TILE_SERVERS ) {
-			await page.route( tiles, ( route ) =>
-				route.fulfill( { contentType: 'image/png', body: BLANK_TILE } ),
-			);
-		}
+		await blankTiles( page );
 		await use( page );
 	},
 

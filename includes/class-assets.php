@@ -115,6 +115,12 @@ final class Assets {
 	public const STORY_MEDIA = 'creel-story-media';
 
 	/**
+	 * The Like section's button, on the site: it loads the counts after the page, and likes and
+	 * unlikes.
+	 */
+	public const LIKE = 'creel-like';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -136,6 +142,7 @@ final class Assets {
 		self::MAP_SETTINGS    => 'map-settings',
 		self::PRIVATE_MAP     => 'private-map',
 		self::STORY_MEDIA     => 'story-media',
+		self::LIKE            => 'like',
 	);
 
 	/**

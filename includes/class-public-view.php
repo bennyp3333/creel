@@ -422,6 +422,22 @@ final class Public_View {
 	}
 
 	/**
+	 * How many times visitors have liked a published catch, fishing session or post (see Likes).
+	 * Only those take likes.
+	 *
+	 * @param int $record_id The record's ID.
+	 * @return int|null The count, or null if there's no such record, it isn't published, or it's
+	 *                  another kind of post, such as a page or gear.
+	 */
+	public static function likes( int $record_id ): ?int {
+		if ( 'publish' !== get_post_status( $record_id ) || ! in_array( get_post_type( $record_id ), Likes::POST_TYPES, true ) ) {
+			return null;
+		}
+
+		return Likes::count( $record_id );
+	}
+
+	/**
 	 * What the public may see of a fishing session, wherever it's allowed to (see session()).
 	 *
 	 * @param int $session_id The session's ID.

@@ -22,6 +22,7 @@
 
 use Creel\Catches;
 use Creel\Gear;
+use Creel\Likes;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
@@ -472,6 +473,46 @@ foreach ( $sample_posts as $name => $sample ) {
 	$made_posts[ $name ] = array( 'id' => $sample_post ) + $sample;
 }
 
+// Likes on the published catch, session and post, and a visitor's approved comment on the catch
+// and the session, which their pages show.
+$liked      = array(
+	'the published catch'   => array( $made['published']['id'], 2 ),
+	'the published session' => array( $made_sessions['published']['id'], 1 ),
+	'the recap post'        => array( $made_posts['recap']['id'], 1 ),
+);
+$made_likes = array();
+foreach ( $liked as $what => list( $record_id, $count ) ) {
+	for ( $like = 0; $like < $count; $like++ ) {
+		Likes::add( $record_id );
+	}
+	$made_likes[ $what ] = array(
+		'id'    => $record_id,
+		'count' => $count,
+	);
+}
+$made_comments = array();
+foreach ( array(
+	'the published catch'   => $made['published']['id'],
+	'the published session' => $made_sessions['published']['id'],
+) as $what => $record_id ) {
+	$text = "A sample visitor comment on {$what}.";
+	if ( ! wp_insert_comment(
+		array(
+			'comment_post_ID'      => $record_id,
+			'comment_author'       => 'Sample Visitor',
+			'comment_author_email' => 'visitor@example.com',
+			'comment_content'      => $text,
+			'comment_approved'     => 1,
+		)
+	) ) {
+		WP_CLI::error( "Couldn't comment on {$what}." );
+	}
+	$made_comments[ $what ] = array(
+		'id'   => $record_id,
+		'text' => $text,
+	);
+}
+
 file_put_contents(
 	$args[0],
 	wp_json_encode(
@@ -484,6 +525,8 @@ file_put_contents(
 			'gear'      => $made_gear,
 			'gear_page' => Starting_Content::gear_page(),
 			'posts'     => $made_posts,
+			'likes'     => $made_likes,
+			'comments'  => $made_comments,
 		),
 		JSON_PRETTY_PRINT
 	)

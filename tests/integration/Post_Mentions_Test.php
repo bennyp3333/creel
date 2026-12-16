@@ -40,7 +40,7 @@ final class Post_Mentions_Test extends Journal_Test_Case {
 			'2026-06-20 09:00:00'
 		);
 
-		$section = $this->section( 'posts', $this->page_of( $catch_id ) );
+		$section = $this->section( 'posts', $this->page_as_visitor( $catch_id ) );
 
 		$this->assertStringContainsString( '<a href="' . get_permalink( $post_id ) . '">Spring recap</a>', $section );
 		$this->assertStringContainsString( '<time datetime="2026-06-20">June 20, 2026</time>', $section );
@@ -434,28 +434,12 @@ final class Post_Mentions_Test extends Journal_Test_Case {
 	 * @return string[] The posts' titles, in order, or none when the page has no Posts section.
 	 */
 	private function listed_on( int $record_id ): array {
-		$page = $this->page_of( $record_id );
+		$page = $this->page_as_visitor( $record_id );
 		if ( ! str_contains( $page, 'wp-block-creel-posts' ) ) {
 			return array();
 		}
 		preg_match_all( '#<li><a href="[^"]*">([^<]*)</a>#', $this->section( 'posts', $page ), $titles );
 
 		return array_map( static fn( string $title ): string => html_entity_decode( $title, ENT_QUOTES ), $titles[1] );
-	}
-
-	/**
-	 * A catch's or session's page, as a visitor gets it.
-	 *
-	 * @param int $record_id The catch or session.
-	 * @return string The page's HTML.
-	 */
-	private function page_of( int $record_id ): string {
-		$user = get_current_user_id();
-		wp_set_current_user( 0 );
-		$page = $this->request_page( get_permalink( $record_id ) );
-		wp_set_current_user( $user );
-		$this->assertSame( 200, $page['status'] );
-
-		return $page['html'];
 	}
 }
