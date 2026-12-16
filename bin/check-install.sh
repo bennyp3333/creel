@@ -432,7 +432,8 @@ expect "Let's Encrypt's checks are answered over plain HTTP" \
 	[ "$(on curl -sS -H "Host: $domain" http://127.0.0.1/.well-known/acme-challenge/check)" = answer ]
 expect "certbot's timer renews the certificate" on systemctl is-active --quiet certbot.timer
 serial=$(served_serial)
-on certbot renew --force-renewal --quiet
+# Run without a terminal, certbot renew first sleeps up to 8 minutes, to spread the load on Let's Encrypt.
+on certbot renew --force-renewal --no-random-sleep-on-renew --quiet
 expect "nginx serves the renewed certificate" eventually serial_isnt "$serial"
 check_site
 
