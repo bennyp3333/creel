@@ -1,0 +1,60 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "creel/gear-card",
+	"title": "Gear card",
+	"category": "widgets",
+	"description": "Gear you choose from your catalog, for a gear review or a recap: each item's photo, name, note and shop links, and a combo with its parts.",
+	"keywords": [ "fishing", "gear", "tackle", "combo", "review", "shop", "affiliate" ],
+	"textdomain": "creel",
+	"attributes": {
+		"items": {
+			"type": "array",
+			"items": {
+				"type": "object",
+				"properties": {
+					"id": {
+						"type": "integer"
+					},
+					"parts": {
+						"type": "object",
+						"properties": {
+							"rod": {
+								"type": "integer"
+							},
+							"reel": {
+								"type": "integer"
+							},
+							"main_line": {
+								"type": "integer"
+							},
+							"leader": {
+								"type": "integer"
+							}
+						}
+					}
+				}
+			},
+			"default": []
+		}
+	},
+	"supports": {
+		"html": false,
+		"color": {
+			"background": true,
+			"text": true,
+			"link": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true
+		}
+	},
+	"editorScript": "creel-gear-card",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

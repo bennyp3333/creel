@@ -89,6 +89,11 @@ final class Assets {
 	public const SESSION_LIST = 'creel-session-list';
 
 	/**
+	 * The Gear card block's sidebar in the block editor (blocks/gear-card).
+	 */
+	public const GEAR_CARD = 'creel-gear-card';
+
+	/**
 	 * The Catches page's filters, on the site: they fetch each new address and swap the list in,
 	 * as a Session list's Load more does on the Sessions page.
 	 */
@@ -125,6 +130,7 @@ final class Assets {
 		self::PHOTO_IMPORT    => 'photo-import',
 		self::CATCH_LIST      => 'catch-list',
 		self::SESSION_LIST    => 'session-list',
+		self::GEAR_CARD       => 'gear-card',
 		self::CATCH_FILTERS   => 'catch-filters',
 		self::MAP_BLOCK       => 'map-block',
 		self::MAP_SETTINGS    => 'map-settings',
@@ -141,6 +147,7 @@ final class Assets {
 		self::PHOTO_IMPORT   => array( 'heartbeat' ),
 		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::SESSION_LIST   => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
+		self::GEAR_CARD      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::MAP_BLOCK      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::STORY_MEDIA    => array( 'media-models', 'wp-plupload' ),
 	);
@@ -149,7 +156,7 @@ final class Assets {
 	 * The editors' block scripts, which register their blocks before an editor reads the blocks
 	 * in what it opens, so they aren't deferred.
 	 */
-	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK, self::SESSION_LIST );
+	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK, self::SESSION_LIST, self::GEAR_CARD );
 
 	/**
 	 * WordPress styles a built style goes over, by handle.

@@ -91,6 +91,9 @@ final class Plugin {
 		add_filter( 'wp_insert_post_data', array( Gear::class, 'derive_post_fields' ), 10, 2 );
 		add_action( 'save_post_' . Gear::POST_TYPE, array( Gear::class, 'write_declared_changes' ) );
 		add_filter( 'request', array( Gear::class, 'refuse_front_end_addresses' ) );
+		add_action( 'rest_api_init', array( Gear_Rest::class, 'register_fields' ) );
+		add_filter( 'rest_' . Gear::POST_TYPE . '_collection_params', array( Gear_Rest::class, 'add_retired_param' ) );
+		add_filter( 'rest_' . Gear::POST_TYPE . '_query', array( Gear_Rest::class, 'apply_retired_param' ), 10, 2 );
 		// Gear a catch uses is never deleted, so catches keep their history.
 		add_filter( 'map_meta_cap', array( Gear::class, 'refuse_deleting_in_use' ), 10, 4 );
 		add_filter( 'pre_trash_post', array( Gear::class, 'refuse_removing_in_use' ), 10, 2 );

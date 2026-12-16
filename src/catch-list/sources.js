@@ -132,17 +132,21 @@ export function ChosenCatches( { catchIds, one, onChange } ) {
 }
 
 /**
- * Catches or fishing sessions chosen, in order, each with buttons to move it and take it out.
+ * Catches, fishing sessions or gear chosen, in order, each with buttons to move it and take it out.
  *
- * @param {Object}                  props           Its settings.
- * @param {string}                  props.route     The records' route, such as /wp/v2/catches.
- * @param {number[]}                props.ids       The records chosen, in order.
- * @param {boolean}                 [props.one]     Whether the block shows one, which picking replaces.
- * @param {string}                  props.label     The search box's label.
- * @param {string}                  props.help      What it's for.
- * @param {string}                  props.deleted   What a record deleted since it was picked is called.
- * @param {string}                  props.className The list's class.
- * @param {(ids: number[]) => void} props.onChange  Called with the records in their new order.
+ * @param {Object}                  props               Its settings.
+ * @param {string}                  props.route         The records' route, such as /wp/v2/catches.
+ * @param {number[]}                props.ids           The records chosen, in order.
+ * @param {boolean}                 [props.one]         Whether the block shows one, which picking replaces.
+ * @param {string}                  props.label         The search box's label.
+ * @param {string}                  props.help          What it's for.
+ * @param {string}                  props.deleted       What a record deleted since it was picked is called.
+ * @param {string}                  props.className     The list's class.
+ * @param {Object}                  [props.searchQuery] More of the search's query, such as
+ *                                                      { retired: false } for gear.
+ * @param {(id: number) => void}    [props.onPick]      Called with a record as it's picked, in
+ *                                                      place of onChange, which isn't then.
+ * @param {(ids: number[]) => void} props.onChange      Called with the records in their new order.
  * @return {Element} The list and the search box that adds to it.
  */
 export function ChosenRecords( {
@@ -153,6 +157,8 @@ export function ChosenRecords( {
 	help,
 	deleted,
 	className,
+	searchQuery,
+	onPick,
 	onChange,
 } ) {
 	const picked = useRecords( route, true, ids );
@@ -165,7 +171,17 @@ export function ChosenRecords( {
 				label={ label }
 				help={ help }
 				value={ null }
-				onChange={ ( id ) => id && onChange( pick( ids, id, one ) ) }
+				searchQuery={ searchQuery }
+				onChange={ ( id ) => {
+					if ( ! id ) {
+						return;
+					}
+					if ( onPick ) {
+						onPick( id );
+					} else {
+						onChange( pick( ids, id, one ) );
+					}
+				} }
 			/>
 			{ ids.length > 0 && (
 				<ol className={ className }>

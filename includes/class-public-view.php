@@ -736,6 +736,56 @@ final class Public_View {
 	}
 
 	/**
+	 * The gear the public sees in a Gear card: the items the angler picked, in the order picked,
+	 * published gear only, retired gear included. A combo shows the parts it had when it was picked,
+	 * not its parts now. Its shop links are for creel's gear blocks only, which label them
+	 * (Gear_Html).
+	 *
+	 * In an editor's preview of the block (Blocks::is_editor_preview()), gear that isn't published
+	 * shows too, marked so, so the angler sees which item it is. Visitors never get it, and nor do
+	 * users who may not edit gear.
+	 *
+	 * @param array<int, mixed> $items The card's items, as its block saves them: each an array with
+	 *                                 the item's id and, for a combo, its parts by part (rod, reel,
+	 *                                 main_line, leader) as they were when it was picked.
+	 */
+	public static function gear_card( array $items ): Gear_Card {
+		$chosen = array();
+		foreach ( array_filter( $items, 'is_array' ) as $item ) {
+			$fields = self::card_gear( (int) ( $item['id'] ?? 0 ) );
+			if ( ! $fields ) {
+				continue;
+			}
+
+			$parts = array();
+			foreach ( 'combo' === $fields->kind ? Gear::PARTS : array() as $part => $kind ) {
+				$part_id     = (int) ( $item['parts'][ $part ] ?? 0 );
+				$part_fields = Gear::is_in_catalog( $part_id, $kind ) ? self::card_gear( $part_id ) : null;
+				if ( $part_fields ) {
+					$parts[ $part ] = self::public_gear( $part_fields );
+				}
+			}
+			$chosen[] = self::public_gear( $fields, $parts );
+		}
+
+		return new Gear_Card( $chosen );
+	}
+
+	/**
+	 * A gear item a Gear card shows: published, retired or not, or, in an editor's preview, any
+	 * item.
+	 *
+	 * @param int $gear_id The item's ID, or 0 for none.
+	 * @return Gear_Fields|null Its fields, or null if there's none or the card doesn't show it.
+	 */
+	private static function card_gear( int $gear_id ): ?Gear_Fields {
+		$shown = 'publish' === get_post_status( $gear_id )
+			|| ( Blocks::is_editor_preview() && Permissions::is_editor_of( Gear::POST_TYPE ) );
+
+		return $gear_id && $shown ? Gear::get( $gear_id ) : null;
+	}
+
+	/**
 	 * What the public may see of a gear item if it's published, retired or not.
 	 *
 	 * @param int                        $gear_id The item's ID, or 0 for none.
@@ -749,12 +799,15 @@ final class Public_View {
 	}
 
 	/**
-	 * What the public may see of a published gear item.
+	 * What the public may see of a published gear item, or of one that isn't published, for an
+	 * editor's preview, marked so.
 	 *
 	 * @param Gear_Fields                $fields The item's fields.
 	 * @param array<string, Public_Gear> $parts  A combo's parts the public sees, by part.
 	 */
 	private static function public_gear( Gear_Fields $fields, array $parts = array() ): Public_Gear {
+		$published = 'publish' === get_post_status( $fields->id );
+
 		return new Public_Gear(
 			id: $fields->id,
 			name: $fields->name,
@@ -764,6 +817,7 @@ final class Public_View {
 			photo: $fields->photo,
 			shop_links: $fields->shop_links,
 			parts: $parts,
+			published: $published,
 		);
 	}
 

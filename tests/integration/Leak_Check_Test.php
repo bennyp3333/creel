@@ -210,6 +210,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $gear_page;
 
 	/**
+	 * A page holding Gear cards, as a post about gear would.
+	 *
+	 * @var int
+	 */
+	private int $gear_cards_page;
+
+	/**
 	 * The angler, who owns the journal.
 	 *
 	 * @var int
@@ -700,7 +707,26 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			)
 		);
 
-		// Retired after the combo picked it, and a draft after it did: neither shows in the combo.
+		// And a Gear card of every item, the combo with its parts as they are now.
+		$card_items            = array_map(
+			fn( int $gear_id ): array => $this->gear['Combo'] === $gear_id
+				? array(
+					'id'    => $gear_id,
+					'parts' => Gear::get( $gear_id )->parts(),
+				)
+				: array( 'id' => $gear_id ),
+			array_values( $this->gear )
+		);
+		$this->gear_cards_page = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'My favourite gear',
+				'post_content' => '<!-- wp:creel/gear-card ' . wp_json_encode( array( 'items' => $card_items ) ) . ' /-->',
+			)
+		);
+
+		// Retired after the combo and the cards picked it, and a draft after they did: neither shows
+		// in the combo.
 		$this->assertTrue( Gear::update( $this->gear['Retired'], array( 'retired' => true ) ) );
 		wp_update_post(
 			array(
@@ -719,7 +745,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 
 		// Current gear's shop links show only in gear blocks on pages, beside their labels and
-		// disclosure: the Gear page, and the Gear used of the Exact catch, on its page and in the list.
+		// disclosure: the Gear page, the Gear used of the Exact catch, on its page and in the list, and
+		// the Gear cards.
 		foreach ( array(
 			'the Seaspray Rod\'s shop link'       => 'tackle.example/seaspray-rod',
 			'the Seaspray Combo\'s shop link'     => 'tag=creelleak-20',
@@ -727,16 +754,17 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'the Brinehook Jig Head\'s shop link' => 'amzn.to/3LeakJig',
 		) as $secret => $address ) {
 			$this->secrets[ $secret ] = $this->pattern_for( $address );
-			foreach ( array( 'the Gear page', 'the Exact catch\'s page', 'the page listing catches' ) as $output ) {
+			foreach ( array( 'the Gear page', 'the Exact catch\'s page', 'the page listing catches', 'the Gear cards' ) as $output ) {
 				$this->may_hold[ $output ][] = $secret;
 			}
 		}
-		// The Exact catch was made on the retired reel, so its Gear used shows the reel with its links.
-		// Feeds and the pages route draw the list's Gear used too, without the links.
-		foreach ( array( 'the Exact catch\'s page', 'the page listing catches' ) as $output ) {
+		// The Exact catch was made on the retired reel, so its Gear used shows the reel with its links,
+		// and a Gear card picked it before it was retired. Feeds and the pages route draw the list's Gear
+		// used and the cards too, without the links.
+		foreach ( array( 'the Exact catch\'s page', 'the page listing catches', 'the Gear cards' ) as $output ) {
 			array_push( $this->may_hold[ $output ], 'the Retired gear\'s name', 'the Retired gear\'s shop link' );
 		}
-		foreach ( array( 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->list_page}", 'the search feed for Gear used' ) as $output ) {
+		foreach ( array( 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->list_page}", 'the search feed for Gear used', "GET /wp/v2/pages/{$this->gear_cards_page}", 'the search feed for Gear cards' ) as $output ) {
 			$this->may_hold[ $output ][] = 'the Retired gear\'s name';
 		}
 	}
@@ -1171,6 +1199,17 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'feed'  => home_url( '/?s=gear-used&feed=rss2' ),
 			'shows' => array( ...$gear_used, 'Where to buy: see the catch' ),
 		);
+		// A Gear card shows the gear picked, retired since or not, links and all, and its combo the parts
+		// it had then: the retired reel, but not the line that's a draft now.
+		$outputs['the Gear cards']                 = array(
+			'page'  => get_permalink( $this->gear_cards_page ),
+			'shows' => array( 'Seaspray Combo', 'Seaspray Rod', 'Rustbucket Reel', 'Gullcry Reel', 'Glow Grub', 'Brinehook Jig Head', 'old-reel-9931', 'tag=creelleak-20', '(paid link)', 'creel-gear-disclosure' ),
+		);
+		$outputs['the search for Gear cards']      = array( 'page' => home_url( '/?s=gear-card' ) );
+		$outputs['the search feed for Gear cards'] = array(
+			'feed'  => home_url( '/?s=gear-card&feed=rss2' ),
+			'shows' => array( 'Seaspray Combo', 'Rustbucket Reel', 'Glow Grub' ),
+		);
 		foreach ( $this->gear as $name => $gear_id ) {
 			$outputs[ "the {$name} gear's address" ]              = array( 'page' => home_url( '/?p=' . $gear_id ) );
 			$outputs[ "the {$name} gear's address, by its type" ] = array( 'page' => home_url( '/?post_type=' . Gear::POST_TYPE . '&p=' . $gear_id ) );
@@ -1441,7 +1480,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->gear_page, $this->map_page, $this->maps_page, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

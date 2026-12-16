@@ -43,6 +43,10 @@ final class Gear_Html {
 			$html .= '<span class="creel-gear-part">' . esc_html( sprintf( __( '%s:', 'creel' ), $part ) ) . '</span> ';
 		}
 		$html .= esc_html( $item->name ) . '</p>';
+		// What an editor's preview says of an item that isn't published, which visitors never get.
+		if ( ! $item->published ) {
+			$html .= '<p class="creel-gear-unpublished">' . esc_html__( 'Not published: visitors won\'t see this', 'creel' ) . '</p>';
+		}
 
 		// Plain text, with no links made: an address in a note would be a shop link without its label.
 		if ( '' !== trim( $item->note ) ) {

@@ -29,6 +29,10 @@ final class Public_Gear {
 	 * @param Shop_Link[]                $shop_links Where it can be bought, in the angler's order.
 	 * @param array<string, Public_Gear> $parts     A combo's parts the public sees, by part (rod,
 	 *                                              reel, main_line, leader), in that order.
+	 * @param bool                       $published Whether it's published: false only in an editor's
+	 *                                              preview of a Gear card that holds an item that
+	 *                                              isn't, which visitors never get
+	 *                                              (Public_View::gear_card()).
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -39,6 +43,7 @@ final class Public_Gear {
 		public readonly int $photo,
 		public readonly array $shop_links,
 		public readonly array $parts,
+		public readonly bool $published,
 	) {}
 
 	/**

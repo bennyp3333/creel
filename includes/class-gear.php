@@ -343,12 +343,7 @@ final class Gear {
 	 * @return Gear_Fields[] The items, A to Z by name.
 	 */
 	private static function not_retired( string|array $statuses, array $clause = array() ): array {
-		$meta_query = array(
-			array(
-				'key'     => self::META_KEYS['retired'],
-				'compare' => 'NOT EXISTS',
-			),
-		);
+		$meta_query = array( self::retired_query( false ) );
 		if ( $clause ) {
 			$meta_query[] = $clause;
 		}
@@ -371,6 +366,19 @@ final class Gear {
 		usort( $items, static fn( Gear_Fields $a, Gear_Fields $b ): int => strnatcasecmp( $a->name, $b->name ) );
 
 		return $items;
+	}
+
+	/**
+	 * The meta query clause that finds retired gear, or gear that isn't retired.
+	 *
+	 * @param bool $retired Whether to find retired gear.
+	 * @return array<string, string>
+	 */
+	public static function retired_query( bool $retired ): array {
+		return array(
+			'key'     => self::META_KEYS['retired'],
+			'compare' => $retired ? 'EXISTS' : 'NOT EXISTS',
+		);
 	}
 
 	/**
