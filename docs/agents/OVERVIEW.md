@@ -157,7 +157,8 @@ tests/
                          map-look.spec.js: screenshots over saved tiles (tiles/)
   live/                  live tiles' water (composer test:live; Mondays in CI)
 bin/                   install-wp-tests.sh, build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
-                       check-install.sh and check-browser.sh (on debian-machine.sh's throwaway Debian machine: Docker, so CI only)
+                       check-install.sh and check-browser.sh (debian-machine.sh's throwaway Debian, in Docker),
+                       check-quick.sh (.githooks/pre-push), wsl-setup.sh, wsl-check.sh
 install/install.sh     the install script (/srv/creel/): `wp`, CREEL_FFMPEG's ffmpeg, nginx per way in, certbot,
                        fail2ban's blocks in nginx, unattended-upgrades, nightly dumps
 .github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip, Plugin Check,
@@ -183,7 +184,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Integration tests:** `composer test:integration` (`-- --filter <Test>` for one; `A|B` only by Git Bash's `php vendor/bin/phpunit -c phpunit-integration.xml.dist`), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
-- **Browser tests:** `bin/check-browser.sh 13 creel.zip` (CI only).
+- **Quick checks:** `bin/check-quick.sh` (CI's PHP and JS jobs; pre-push via `core.hooksPath .githooks`). **Docker's:** `bin/wsl-check.sh browser [args]|install|integration` (WSL).
 - **Species list:** `npm run species-list` yearly; then delete `%TEMP%\creel-species-list` (1 GB).
 - **WP-CLI** isn't installed. Run a hash-checked `wp-cli.phar` with `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`.
 
@@ -209,7 +210,6 @@ Run these from the repo root after `composer install` and `npm install`.
 - **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
 - **Git Bash rewrites leading-slash arguments** for Windows programs (or set `MSYS_NO_PATHCONV=1`).
 - **Local's PHP writes 17-digit JSON floats:** tests match a shorter prefix.
-- **Git writes CRLF on the PC** (`core.autocrlf`, `git stash` too), which PHPCS and Prettier refuse: strip it (`sed -i 's/\r$//'`) from what you touch (Git Bash's grep doesn't see CRs).
 - **`@wordpress/scripts` builds an imported `style.css` as `style-<entry>.css`:** name it otherwise.
 - **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on the Catches page and singular pages; Load more uses `pages=`.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg; CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.

@@ -169,6 +169,18 @@ composer test && npm test  # PHP and JavaScript unit tests
 composer lint && npm run lint
 ```
 
+`bin/check-quick.sh` runs the checks of CI's PHP and JavaScript jobs in about a minute. After `git config core.hooksPath .githooks`, Git runs it before every push.
+
+The browser tests, the install script's checks and the integration tests, as CI runs them, need Linux and Docker. On Windows, Debian under WSL runs them. Set it up once, in PowerShell in creel's folder:
+
+```powershell
+wsl --install -d Debian               # choose a Linux username and password, then type exit
+wsl -d Debian bash bin/wsl-setup.sh
+wsl --shutdown
+```
+
+Then, in Git Bash, `bin/wsl-check.sh browser`, `bin/wsl-check.sh install [12|13]` or `bin/wsl-check.sh integration [7.0|latest|nightly]` checks the working copy as it stands, changes not yet committed included.
+
 creel's species list (`data/species-list.json`, the world's fish offered as suggestions when an angler picks a species) is built by a script, never on a site. The maintainer runs it about once a year with `npm run species-list` (add `-- --all` to list every change), reads the report of what changed and the diff, and commits the file. It downloads ITIS's database (about 215 MB) and asks Wikidata's query service, which can take half an hour.
 
 The integration tests use WordPress's own test suite and an empty database that they wipe on every run: set them up with `bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version]`, then run `composer test:integration`. GitHub Actions runs every check, the integration tests on three server set-ups and the release zip build on every push. It also runs the install script unattended on throwaway Debian 12 and 13 containers, amd64 and arm64, with `bin/check-install.sh <12|13> <creel.zip>`, which needs Docker.

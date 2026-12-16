@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs the checks of CI's PHP and JavaScript jobs before every push (bin/check-quick.sh), bar a push
+# that only deletes branches: Git sends it all-zero commit ids.
+#
+# License: GPL-2.0-or-later
+
+while read -r _ local_commit _ _; do
+	case $local_commit in
+		*[!0]*) exec bash bin/check-quick.sh ;;
+	esac
+done
