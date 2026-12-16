@@ -16,6 +16,10 @@ _Avoid_: Trip, outing
 A piece of writing the angler publishes that goes beyond one day's fishing, such as a season recap, a gear review or a guide. It can show catches, fishing sessions and gear, but it isn't one of them.
 _Avoid_: Article, report (a day's story belongs in its fishing session)
 
+**Mention**:
+A post mentions a catch or fishing session when a Catch list, Map or Session list in it shows that one because the angler chose it, a Catch list or Map in it shows that fishing session's catches, or its text links to that one's page. A list of featured catches, or of a species' or a location's, mentions none of them: what it shows changes without the post. The page of a catch or fishing session lists, in its Posts section, the published posts that mention it, and a catch's also those that mention its fishing session, so a visitor who finds a catch on the map finds the write-up.
+_Avoid_: Reference, backlink, tag
+
 **Catch**:
 One fish the angler caught, recorded on its own: what it was, how big, when and where, and what it bit. Fifteen perch logged from a pier are fifteen catches. A catch belongs to one fishing session or to none.
 _Avoid_: Entry, log, record
