@@ -37,7 +37,7 @@ The page of the angler's site that fills the screen with an overview map of ever
 _Avoid_: Heatmap, catch map
 
 **Cover**:
-The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. A catch's cover is its first photo, or its video's poster when it has no photo. A fishing session's cover is the one the angler picks, or else the first photo in its story, or else its first catch's cover. A cover never plays.
+The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. A catch's cover is its first photo, or its video's poster when it has no photo. A fishing session's cover is the one the angler picks, or else the first photo in its story, or else the cover of its first catch that the public sees and that has one, or else the poster of the first video in its story. A cover never plays.
 _Avoid_: Featured image (clashes with featured catch), thumbnail
 
 **Poster**:
@@ -103,7 +103,7 @@ What the angler writes about a catch or fishing session for readers, in their ow
 _Avoid_: Description, caption, comments (those are readers')
 
 **Story**:
-A fishing session's notes: the angler's telling of that day, written with formatting, with its photos and videos placed in it. A catch's notes stay plain text.
+A fishing session's notes: the angler's telling of that day, written with formatting, with its photos and videos placed in it. A catch's photo or video placed in the story still belongs to the catch, and drops out of the story only if it or its catch is deleted for good. A catch's notes stay plain text.
 _Avoid_: Report, write-up (a piece that goes beyond one day is a post)
 
 **Private note**:
