@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch photos layout prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's catch page, comparing five ways to lay out a catch's photos and videos: stacked, a big cover with a thumbnail strip, a mosaic, a square grid and a swipe carousel, each opening a full-screen viewer you swipe through. Change how many photos there are and their shapes, add a video, switch to a phone screen or a fishing session's story, or try your own photos, which stay in the browser. Also called a photo gallery, lightbox or image carousel mock-up.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #91, "Photos & videos block: how should a
+  catch's photos be laid out?" (map #86).
+
+  Plan: five layouts of the Photos & videos block on a mock catch page (Today, plus four new ones),
+  switchable from the bar at the bottom (or #today, #strip, #mosaic, #squares, #carousel; ← and →
+  cycle). The four new ones share one full-screen viewer.
+
+  Assumption: a standalone page rather than the dev site, as the map's earlier prototypes are, so it
+  can hold made-up photos (the repo is public) and the owner's own photos, read in the browser and
+  never uploaded. The mock site is Ipsum's default style (the dev site's theme). The block CSS
+  (".pv" down) is roughly what a PHP-only block could ship; the viewer would be a small script.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:light}
+html,body{margin:0}
+body{background:#fcfcfc;overflow-x:clip;font-family:system-ui,sans-serif}
+body.phone{background:#dedede}
+html:has(body.viewing){overflow:hidden}
+
+/* ---- The screen: the whole window, or a phone ---- */
+#frame{--sh:100vh}
+#frame.phone{width:390px;max-width:calc(100vw - 16px);height:min(844px,calc(100vh - var(--barh,64px) - 32px));margin:12px auto;border:10px solid #111;border-radius:38px;overflow:hidden;position:relative;transform:translateZ(0);background:#fcfcfc}
+#frame.phone #scroller{height:100%;overflow-y:auto;overscroll-behavior:contain}
+body.viewing #scroller{overflow:hidden}
+
+/* ---- The mock site: what the theme draws (Ipsum's default style) ---- */
+#site{background:#fcfcfc;color:#000000bf;font-family:"Inter",system-ui,sans-serif;font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:14rem}
+#frame.phone #site{min-height:100%;padding-bottom:3rem}
+#site a{color:inherit}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:1.25rem 16px}
+.hdr b{font-weight:500}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:1rem}
+#site .hdr a{text-decoration:none}
+main{padding:0 16px;margin-top:2.5rem}
+main>*{max-width:640px;margin:0 auto}
+main>*+*{margin-top:1.6rem}
+main>.alignwide{max-width:1280px}
+main h1{font-weight:500;font-size:clamp(1.75rem,5vw,2.4rem);line-height:1.1}
+main p{margin-bottom:0}
+.meta{font-size:1rem;opacity:.8}
+.ftr{max-width:640px;margin:4rem auto 0;padding:1.25rem 16px 0;font-size:.875rem;opacity:.75;border-top:1px solid #0a0a0a33}
+
+/* Context only: Catch facts as settled in #90, and the catch's map */
+.facts{--line:color-mix(in srgb,currentColor 16%,transparent);background:color-mix(in srgb,currentColor 6%,transparent);border-radius:16px;font-size:1rem;container-type:inline-size}
+.facts .fh{display:flex;align-items:center;gap:.7rem;padding:.9rem 1.1rem;border-bottom:1px solid var(--line);font-size:1.35rem;font-weight:500;line-height:1.2}
+.facts .fh svg{width:1.7em;height:1.7em;color:#3355ff;flex:none}
+.facts dl{margin:0;padding:.1rem 1.1rem .4rem;display:grid}
+@container (min-width:480px){.facts dl{grid-template-columns:1fr 1fr;column-gap:2rem}}
+.facts dl>div{display:flex;justify-content:space-between;gap:1rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.facts dt{opacity:.72}
+.facts dd{margin:0;font-weight:600;text-align:right}
+.mapph{aspect-ratio:16/9;border-radius:16px;background:color-mix(in srgb,#3355ff 9%,#fcfcfc);display:grid;place-items:center;font-size:.9rem}
+.placed{margin-left:auto;margin-right:auto}
+.placed img{display:block;width:100%;height:auto}
+.placed figcaption{font-size:.875rem;opacity:.75;margin-top:.4rem}
+
+/* ---- The block: what creel would ship ---- */
+.pv{container:pv/inline-size;--tint:color-mix(in srgb,currentColor 6%,transparent);--rad:14px;--cap:calc(var(--sh) * .78)}
+.pv ul{list-style:none;margin:0;padding:0}
+.pv img,.pv video{display:block;max-width:100%}
+.pv button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+.pv .tile{position:relative;display:block;width:100%;height:100%;overflow:hidden;cursor:zoom-in}
+.pv .tile img{width:100%;height:100%;object-fit:cover}
+.play{position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.62);color:#fff;border-radius:999px;padding:3px 9px 3px 8px;font-size:12px;line-height:1.3;pointer-events:none}
+.play svg{width:9px;height:9px;fill:currentColor}
+.pv .n{position:absolute;top:10px;right:10px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;line-height:1.6;pointer-events:none}
+.pv .one{display:block;width:100%;cursor:zoom-in}
+.pv .one img{width:100%;height:auto;max-height:var(--cap);object-fit:contain;background:var(--tint);border-radius:var(--rad)}
+.pv .one video,.placedvid video{width:100%;max-height:var(--cap);background:#000;border-radius:var(--rad)}
+.making{position:relative;height:100%}
+.making img{width:100%;height:100%;object-fit:contain}
+.making span{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px}
+
+/* T · Today: one under another, as wide as the column */
+.vT .stack{display:grid;gap:1rem}
+.vT .stack img{width:100%;height:auto}
+.vT .stack video{width:100%;max-height:90vh;background:#000}
+.vT .gallery{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 0}
+.vT .gallery figure{margin:0;text-align:center}
+.vT .gallery a{display:inline-block}
+.vT .gallery img{width:150px;height:auto;aspect-ratio:1;object-fit:cover;border:2px solid #cfcfcf}
+
+/* A · Cover and strip */
+.vA .lead{position:relative;height:min(calc(100cqw / var(--lr)),var(--cap));background:var(--tint);border-radius:var(--rad);overflow:hidden}
+.vA .lead .tile img,.vA .lead video,.vA .lead .making img{object-fit:contain}
+.vA .lead video{width:100%;height:100%;background:#000}
+.vA .strip{display:flex;gap:8px;overflow-x:auto;padding:4px;margin:6px -4px 0;scrollbar-width:thin}
+.vA .strip li{flex:none}
+.vA .strip button{position:relative;display:block;width:68px;height:68px;border-radius:10px;overflow:hidden;opacity:.6;transition:opacity .15s}
+.vA .strip button:hover{opacity:.9}
+.vA .strip button[aria-current=true]{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+.vA .strip img{width:100%;height:100%;object-fit:cover}
+.vA .strip .play{left:4px;bottom:4px;padding:3px 5px}
+.vA .strip .play small{display:none}
+@container pv (min-width:900px){.vA .strip button{width:96px;height:96px}}
+
+/* B · Mosaic: rows that fill the width, every photo at its own shape (CSS only) */
+.vB .mos{--h:190px;display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px}
+@container pv (max-width:520px){.vB .mos{--h:120px}}
+@container pv (min-width:900px){.vB .mos{--h:250px}}
+.vB .mos li{position:relative;flex-basis:calc(var(--r) * var(--h));aspect-ratio:var(--r);border-radius:6px;overflow:hidden}
+.vB .mos li.end{flex:1000 1 0;aspect-ratio:auto;height:0}
+.vB .mos .tile{position:absolute;inset:0}
+
+/* C · Square grid, the cover twice the size */
+.vC .sq{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+@container pv (min-width:900px){.vC .sq{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.vC .sq.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vC .sq li{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden}
+.vC .sq li.big{grid-column:span 2;grid-row:span 2}
+.vC .sq .tile{position:absolute;inset:0}
+.vC .more{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.5);color:#fff;font-size:1.6rem;font-weight:600;pointer-events:none}
+
+/* D · Swipe carousel */
+.vD .car{position:relative}
+.vD .track{display:flex;height:min(calc(100cqw / var(--lr)),var(--cap));overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;background:var(--tint);border-radius:var(--rad)}
+.vD .track::-webkit-scrollbar{display:none}
+.vD .slide{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:center;scroll-snap-stop:always}
+.vD .slide .tile img,.vD .slide .making img{object-fit:contain}
+.vD .slide video{width:100%;height:100%;object-fit:contain;background:#000}
+.vD .nav{position:absolute;top:50%;translate:0 -50%;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.9);color:#111;box-shadow:0 1px 6px rgba(0,0,0,.25);display:grid;place-items:center;font-size:24px;line-height:1}
+.vD .prev{left:10px}
+.vD .next{right:10px}
+.vD .nav[disabled]{opacity:0;pointer-events:none}
+.vD .dots{display:flex;justify-content:center;gap:7px;margin-top:10px}
+.vD .dots i{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.22}
+.vD .dots i.on{opacity:.75}
+#frame.phone .vD .nav{display:none}
+@media (hover:none){.vD .nav{display:none}}
+
+/* ---- The full-screen viewer, shared by A to D ---- */
+#viewer{position:fixed;inset:0;z-index:60;background:#0b0b0b;color:#fff;font:15px/1.3 system-ui,sans-serif}
+#viewer[hidden],#fileview[hidden]{display:none}
+#vtrack{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
+#vtrack::-webkit-scrollbar{display:none}
+#vtrack>div{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:center;scroll-snap-stop:always;padding:56px 0 20px}
+#vtrack img,#vtrack video{display:block;width:100%;height:100%;object-fit:contain}
+#vtop{position:absolute;left:0;right:0;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 18px;pointer-events:none}
+#vtop>*{pointer-events:auto}
+#viewer button{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
+#vprev,#vnext{position:absolute;top:50%;translate:0 -50%;z-index:1}
+#vprev{left:12px}
+#vnext{right:12px}
+#viewer button[disabled]{opacity:0;pointer-events:none}
+#frame.phone #vprev,#frame.phone #vnext{display:none}
+@media (hover:none){#vprev,#vnext{display:none}}
+#fileview{position:fixed;inset:0;z-index:60;background:#0e0e0e;display:grid;place-items:center;overflow:auto}
+#fileview img{display:block;max-width:100%;max-height:100%}
+#fileview p{position:absolute;left:10px;top:10px;right:10px;margin:0;display:flex;gap:10px;align-items:center;color:#ddd;font:13px/1.35 system-ui,sans-serif}
+#fileview button{flex:none;font:14px system-ui,sans-serif;color:#111;background:#fff;border:0;border-radius:999px;min-height:36px;padding:0 14px;cursor:pointer}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:70;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#bar button,#bar select{font:inherit;font-size:16px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:36px;padding:0 12px;cursor:pointer}
+#bar select:disabled{opacity:.45;cursor:default}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#vlabel{min-width:11em;text-align:center;font-weight:600}
+#opts{display:contents}
+#more{display:none}
+@media (max-width:700px){#more{display:inline-block}#opts{display:none}#bar.open #opts{display:contents}#vlabel{min-width:0}}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:69;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.15)}
+#note[hidden]{display:none}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff;border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+body.viewing:not(.phone) #bar,body.viewing:not(.phone) #note{display:none}
+@media (prefers-reduced-motion:reduce){.vA .strip button{transition:none}}
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="scroller">
+    <div id="site">
+      <header class="hdr"><b>My fishing journal</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a></nav></header>
+      <main id="pg"></main>
+      <footer class="ftr">Sample catch, session and photos, made up for this prototype.</footer>
+    </div>
+  </div>
+  <div id="viewer" role="dialog" aria-modal="true" aria-label="Photos and videos" hidden>
+    <div id="vtrack"></div>
+    <div id="vtop"><span id="vcount" aria-live="polite"></span><button id="vclose" type="button" aria-label="Close">×</button></div>
+    <button id="vprev" type="button" aria-label="Previous">‹</button>
+    <button id="vnext" type="button" aria-label="Next">›</button>
+  </div>
+  <div id="fileview" role="dialog" aria-label="The photo's file" hidden>
+    <img id="fimg" alt="">
+    <p><button id="fback" type="button">← Back</button><span>Today: the photo opens on its own, as a bare file, and Back returns to the page.</span></p>
+  </div>
+</div>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button id="prev" type="button" aria-label="Previous layout">‹</button>
+  <span id="vlabel" aria-live="polite"></span>
+  <button id="next" type="button" aria-label="Next layout">›</button>
+  <button id="more" type="button" aria-controls="opts" aria-expanded="false">Settings</button>
+  <span id="opts">
+  <label>Page <select id="o-page" data-k="page"><option value="catch">Catch</option><option value="session">Session story</option></select></label>
+  <label>Photos <select id="o-count" data-k="count"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>8</option><option>12</option></select></label>
+  <label>Video <select id="o-video" data-k="video"><option value="none">None</option><option value="one" selected>One</option></select></label>
+  <label>Shapes <select id="o-shapes" data-k="shapes"><option value="mixed">Mixed</option><option value="portrait">Tall</option><option value="landscape">Wide</option></select></label>
+  <label>Block <select id="o-width" data-k="width"><option value="content">Column width</option><option value="wide">Wide</option></select></label>
+  <label>Screen <select id="o-screen" data-k="screen"><option value="computer">Computer</option><option value="phone">Phone</option></select></label>
+  <button id="ownbtn" type="button">Your photos…</button>
+  <input type="file" id="own" multiple accept="image/*,video/*" hidden>
+  </span>
+  <button id="help" type="button" aria-controls="note" aria-expanded="true" aria-label="Notes">?</button>
+</div>
+
+<aside id="note">
+  <h2>Prototype: a catch's photos and videos</h2>
+  <p id="vdesc"></p>
+  <p><b>Opening a photo</b> (A to D): a full-screen viewer, the same for every layout. Swipe, or use ← → and the side buttons; × or Esc closes. A video opened from a tile plays there. Today opens the bare file instead.</p>
+  <ul>
+    <li>Try 1, 3 and 12 photos, Tall and Wide shapes, and the Phone screen. On a real phone, swiping works with a finger.</li>
+    <li><b>Your photos…</b> puts your own photos and videos in every layout. They're read in this browser tab only, never uploaded or saved. HEIC photos open only in Safari, and an iPhone's HEVC videos may not play in Chrome.</li>
+    <li><b>Block: Wide</b> lets the block run wider than the text, up to the theme's wide width, as WordPress's own Gallery block can.</li>
+    <li><b>Session story</b> shows a session's story: a photo placed on its own, then a gallery of the rest (WordPress's own [gallery] look, today). Should a story's galleries and photos take the same layout and viewer?</li>
+    <li>Mix and match freely: "C's grid, but D on a phone" is a fine answer.</li>
+  </ul>
+  <p id="ownmsg" hidden></p>
+  <p id="state"></p>
+</aside>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+const frame = $('#frame'), scroller = $('#scroller'), pg = $('#pg'), viewer = $('#viewer'), vtrack = $('#vtrack'), fileview = $('#fileview');
+
+// ---- Made-up photos and a made-up clip, painted here (the repo is public) ----
+const SIZES = { P: [750, 1000], L: [1000, 750], W: [1120, 630], V: [540, 960] };
+const SEQ = { mixed: 'PLPPWLPPLPWP', portrait: 'PPPPPPPPPPPP', landscape: 'LLWLLLWLLLLL' };
+const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const toUrl = c => new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/jpeg', 0.85));
+const once = (el, ev, ms = 5000) => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new Error('timeout')), ms);
+  el.addEventListener(ev, e => { clearTimeout(t); res(e); }, { once: true });
+});
+
+function paint(g, w, h, seed, label, t = 0) {
+  const hue = (195 + seed * 47) % 360, m = Math.min(w, h), hz = h * (0.34 + (seed % 3) * 0.07);
+  let gr = g.createLinearGradient(0, 0, 0, hz);
+  gr.addColorStop(0, `hsl(${hue} 50% 70%)`);
+  gr.addColorStop(1, `hsl(${(hue + 25) % 360} 60% 88%)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, w, hz);
+  g.fillStyle = `hsl(${(hue + 110) % 360} 22% 32%)`;
+  g.beginPath();
+  g.moveTo(0, hz);
+  for (let x = 0; x <= w + 1; x += w / 12) g.lineTo(x, hz - h * (0.02 + 0.05 * Math.abs(Math.sin(seed * 1.7 + (x / w) * 4))));
+  g.lineTo(w, hz);
+  g.closePath();
+  g.fill();
+  gr = g.createLinearGradient(0, hz, 0, h);
+  gr.addColorStop(0, `hsl(${hue} 40% 46%)`);
+  gr.addColorStop(1, `hsl(${hue} 50% 20%)`);
+  g.fillStyle = gr;
+  g.fillRect(0, hz, w, h - hz);
+  g.strokeStyle = 'rgba(255,255,255,.2)';
+  g.lineWidth = Math.max(2, m / 200);
+  for (let k = 1; k < 16; k++) {
+    const y = hz + ((h - hz) * k) / 16, x = (((k * 97 + seed * 31) % 100) / 100) * w + Math.sin(t * 2 + k) * m * 0.04;
+    g.beginPath();
+    g.moveTo(x - m * 0.08, y);
+    g.lineTo(x + m * 0.08, y);
+    g.stroke();
+  }
+  // The fish, held up to the camera.
+  const L = m * 0.36, wag = Math.sin(t * 9) * L * 0.05;
+  g.save();
+  g.translate(w / 2 + Math.sin(t * 1.5) * m * 0.03, h * 0.58);
+  g.rotate((seed % 2 ? -0.12 : 0.1) + Math.sin(t * 3) * 0.03);
+  g.fillStyle = `hsl(${(hue + 160) % 360} 28% 36%)`;
+  g.beginPath();
+  g.moveTo(L * 0.55, 0);
+  g.lineTo(L * 0.95, -L * 0.26 + wag);
+  g.lineTo(L * 0.95, L * 0.26 + wag);
+  g.closePath();
+  g.fill();
+  g.beginPath();
+  g.ellipse(0, 0, L * 0.62, L * 0.22, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = `hsl(${(hue + 160) % 360} 30% 72%)`;
+  g.beginPath();
+  g.ellipse(-L * 0.05, L * 0.09, L * 0.48, L * 0.09, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.arc(-L * 0.42, -L * 0.05, L * 0.035, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#111';
+  g.beginPath();
+  g.arc(-L * 0.42, -L * 0.05, L * 0.018, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // Its number, to follow the order through each layout.
+  const r = m * 0.07;
+  g.fillStyle = 'rgba(0,0,0,.5)';
+  g.beginPath();
+  g.arc(r * 1.5, r * 1.5, r, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.font = `600 ${r * 1.05}px system-ui,sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(label, r * 1.5, r * 1.55);
+}
+
+const photos = {};
+async function photo(i, shape) {
+  const key = i + shape;
+  if (!photos[key]) {
+    const [w, h] = SIZES[shape], c = canvasOf(w, h);
+    paint(c.getContext('2d'), w, h, i, String(i + 1));
+    photos[key] = { kind: 'photo', src: await toUrl(c), w, h, alt: `Sample photo ${i + 1}` };
+  }
+  return photos[key];
+}
+
+const clips = {};
+async function clip(shape) {
+  if (clips[shape]) return clips[shape];
+  const [w, h] = SIZES[shape], c = canvasOf(w, h), g = c.getContext('2d');
+  paint(g, w, h, 9, '▶');
+  const item = clips[shape] = { kind: 'video', src: '', poster: await toUrl(c), w, h, dur: 4, alt: 'Sample video' };
+  record(c, g, w, h).then(src => {
+    if (src) {
+      item.src = src;
+      draw();
+    }
+  });
+  return item;
+}
+
+// Records four seconds of the painted scene moving, where the browser can.
+async function record(c, g, w, h) {
+  try {
+    const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+    if (!type || !c.captureStream) return '';
+    const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 2e6 }), parts = [];
+    rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    const t0 = performance.now();
+    let live = true;
+    const tick = () => {
+      if (!live) return;
+      paint(g, w, h, 9, '▶', (performance.now() - t0) / 1000);
+      requestAnimationFrame(tick);
+    };
+    tick();
+    rec.start();
+    await new Promise(r => setTimeout(r, 4000));
+    const stopped = once(rec, 'stop');
+    rec.stop();
+    await stopped;
+    live = false;
+    return URL.createObjectURL(new Blob(parts, { type }));
+  } catch {
+    return '';
+  }
+}
+
+// ---- The owner's own photos and videos, read in this tab only ----
+let own = null;
+async function ownPhoto(f, n) {
+  const src = URL.createObjectURL(f), im = new Image();
+  im.src = src;
+  await im.decode();
+  return { kind: 'photo', src, w: im.naturalWidth, h: im.naturalHeight, alt: `Your photo ${n}` };
+}
+async function ownVideo(f, n) {
+  const src = URL.createObjectURL(f), v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.src = src;
+  await once(v, 'loadeddata', 8000);
+  const item = { kind: 'video', src, poster: '', w: v.videoWidth || 9, h: v.videoHeight || 16, dur: v.duration, alt: `Your video ${n}` };
+  try {
+    v.currentTime = Math.min(1, (v.duration || 0) / 2);
+    await once(v, 'seeked', 4000);
+    const c = canvasOf(v.videoWidth, v.videoHeight);
+    c.getContext('2d').drawImage(v, 0, 0);
+    item.poster = await toUrl(c);
+  } catch {}
+  return item;
+}
+
+// ---- Markup every layout shares ----
+const dur = s => (isFinite(s) && s > 0 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '');
+const PLAY = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z"/></svg>';
+const badge = m => (m.kind === 'video' ? `<span class="play">${PLAY}<small>${dur(m.dur)}</small></span>` : '');
+const pic = m => (m.kind === 'video' && !m.poster ? '<span></span>' : `<img src="${m.kind === 'video' ? m.poster : m.src}" width="${m.w}" height="${m.h}" alt="${esc(m.alt)}" draggable="false">`);
+const vid = m => (m.src
+  ? `<video src="${m.src}"${m.poster ? ` poster="${m.poster}"` : ''} preload="none" controls playsinline aria-label="${esc(m.alt)}"></video>`
+  : `<div class="making">${pic(m)}<span>Sample clip being made…</span></div>`);
+const tile = (m, k, extra = '') => `<button type="button" class="tile" data-open="${k}"${m.kind === 'video' ? ' data-play' : ''} aria-label="Open ${esc(m.alt)} full screen">${pic(m)}${badge(m)}${extra}</button>`;
+const single = (m, k) => (m.kind === 'video' ? `<div class="one">${vid(m)}</div>` : `<button type="button" class="one" data-open="${k}" aria-label="Open ${esc(m.alt)} full screen">${pic(m)}</button>`);
+const shape = m => m.w / m.h;
+const frameShape = m => Math.min(16 / 9, Math.max(4 / 5, shape(m))).toFixed(4);
+const leadInner = (items, i, base) => (items[i].kind === 'video' ? vid(items[i]) : tile(items[i], base + i)) + `<span class="n">${i + 1} / ${items.length}</span>`;
+
+const VARIANTS = {
+  T: {
+    name: 'Today',
+    hash: 'today',
+    desc: 'What the block does now: every photo as wide as the column, one under another, each linked to its bare file. Videos play in place. A dozen photos make a very long page.',
+    block: (items, base) => `<ul class="stack">${items.map((m, i) => `<li>${m.kind === 'video' ? vid(m) : `<a href="#" data-file="${base + i}">${pic(m)}</a>`}</li>`).join('')}</ul>`,
+    gallery: (items, base) => `<div class="gallery">${items.map((m, i) => `<figure><a href="#" data-file="${base + i}">${pic(m)}</a></figure>`).join('')}</div>`,
+  },
+  A: {
+    name: 'Cover and strip',
+    hash: 'strip',
+    desc: 'The cover big and whole, in a frame its own shape; the rest as small squares beneath. A square swaps into the big frame without moving the page; the big photo opens the viewer. A video plays in the big frame.',
+    block: (items, base) => (items.length < 2 ? single(items[0], base)
+      : `<div class="lead" style="--lr:${frameShape(items[0])}">${leadInner(items, 0, base)}</div>`
+        + `<ul class="strip">${items.map((m, i) => `<li><button type="button" data-pick="${i}" aria-current="${i === 0}" aria-label="Show ${esc(m.alt)}">${pic(m)}${badge(m)}</button></li>`).join('')}</ul>`),
+  },
+  B: {
+    name: 'Mosaic',
+    hash: 'mosaic',
+    desc: 'Every photo at its own shape, nothing cropped, packed into rows that fill the width. Plain CSS, so it reflows at any width; rows can come out uneven. A tile opens the viewer.',
+    block: (items, base) => (items.length < 2 ? single(items[0], base)
+      : `<ul class="mos">${items.map((m, i) => {
+        const r = shape(m).toFixed(4);
+        return `<li style="--r:${r};flex-grow:${r}">${tile(m, base + i)}</li>`;
+      }).join('')}<li class="end" aria-hidden="true"></li></ul>`),
+  },
+  C: {
+    name: 'Square grid',
+    hash: 'squares',
+    desc: 'Square crops in a grid, the cover twice the size (two and four photos share the width evenly). Past nine, the last square says how many more. A tile opens the viewer, which shows each photo whole.',
+    block: (items, base) => {
+      if (items.length < 2) return single(items[0], base);
+      const n = items.length, even = n === 2 || n === 4, shown = even ? items : items.slice(0, 9);
+      return `<ul class="sq${even ? ' two' : ''}">${shown.map((m, i) => `<li${!even && i === 0 ? ' class="big"' : ''}>${tile(m, base + i, i === 8 && n > 9 ? `<span class="more">+${n - 9}</span>` : '')}</li>`).join('')}</ul>`;
+    },
+  },
+  D: {
+    name: 'Swipe carousel',
+    hash: 'carousel',
+    desc: 'One at a time, in a frame the cover\'s shape, swiped sideways (arrows on a computer) with a counter and dots. Other shapes sit whole inside the frame. Videos play in place; a photo opens the viewer.',
+    block: (items, base) => (items.length < 2 ? single(items[0], base)
+      : `<div class="car" style="--lr:${frameShape(items[0])}"><div class="track" tabindex="0" aria-label="Photos and videos: scroll sideways">${items.map((m, i) => `<div class="slide">${m.kind === 'video' ? vid(m) : tile(m, base + i)}</div>`).join('')}</div>`
+        + `<button type="button" class="nav prev" aria-label="Previous" disabled>‹</button><button type="button" class="nav next" aria-label="Next">›</button><span class="n">1 / ${items.length}</span></div>`
+        + (items.length <= 12 ? `<div class="dots" aria-hidden="true">${items.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>` : '')),
+  },
+};
+const KEYS = Object.keys(VARIANTS);
+const BY_HASH = Object.fromEntries(KEYS.map(k => [VARIANTS[k].hash, k]));
+
+// ---- The pages ----
+const FISH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12c2.3-3.7 5.6-5.6 9.2-5.6 3.1 0 5.6 1.8 7 4.1L22 8.2v7.6l-3.3-2.3c-1.4 2.3-3.9 4.1-7 4.1-3.6 0-6.9-1.9-9.2-5.6z" fill="currentColor" fill-opacity=".18"/><circle cx="6.2" cy="11.2" r="1.1" fill="currentColor" stroke="none"/></svg>';
+const FACTS = [['Length', '17.25 in'], ['Weight', '2 lb 9 oz'], ['Caught', 'Sep 14, 2026, 7:42 pm'], ['Location', 'Sample Lake'], ['Lure', 'Green pumpkin tube'], ['Released', 'Yes']];
+
+let sets = [], pageMedia = [];
+const wrap = (key, k) => `<div class="pv v${key}${st.width === 'wide' ? ' alignwide' : ''}" data-set="${k}">${VARIANTS[key].block(sets[k].items, sets[k].base)}</div>`;
+
+function catchPage(key, items) {
+  sets = [{ items, base: 0 }];
+  pageMedia = items;
+  return `<h1>Smallmouth Bass · 17.25 in</h1>`
+    + `<div class="facts"><div class="fh">${FISH}<span>Smallmouth Bass</span></div><dl>${FACTS.map(([t, d]) => `<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl></div>`
+    + wrap(key, 0)
+    + '<div class="mapph">The catch\'s map</div>'
+    + '<p>Came on a tube dragged down the drop-off, just as the wind laid down. Fought deep, two jumps at the boat.</p>';
+}
+
+function sessionPage(key, items) {
+  const pics = items.filter(m => m.kind === 'photo'), vids = items.filter(m => m.kind === 'video');
+  const placed = pics[0], rest = pics.slice(1);
+  pageMedia = [...pics, ...vids];
+  sets = [{ items: rest, base: 1 }];
+  const link = key === 'T' ? 'data-file="0"' : 'data-open="0"';
+  return '<h1>Evening on the river</h1><p class="meta">Sep 14, 2026 · 6:10 to 8:40 pm · 3 catches</p>'
+    + '<p>Wind dropped around six, so I walked the bank down to the point and started with a tube along the weed edge.</p>'
+    + (placed ? `<figure class="placed"><a href="#" ${link}>${pic(placed)}</a><figcaption>First fish of the evening, right off the point.</figcaption></figure>` : '')
+    + '<p>After that it went quiet until the light went orange, then they turned on for half an hour.</p>'
+    + (rest.length ? (key === 'T' ? `<div class="pv vT">${VARIANTS.T.gallery(rest, 1)}</div>` : wrap(key, 0)) : '')
+    + '<p>Last cast, a good one on the drop-off, filmed for once:</p>'
+    + vids.map(m => `<div class="pv placedvid">${vid(m)}</div>`).join('')
+    + '<p>Back next week with the canoe.</p>';
+}
+
+// ---- State and drawing ----
+const st = { v: 'T', page: 'catch', count: '5', video: 'one', shapes: 'mixed', width: 'content', screen: 'computer' };
+if (BY_HASH[location.hash.slice(1)]) st.v = BY_HASH[location.hash.slice(1)];
+
+async function items() {
+  if (own) return own;
+  const seq = SEQ[st.shapes], out = await Promise.all(Array.from({ length: +st.count }, (_, i) => photo(i, seq[i % seq.length])));
+  if (st.video === 'one') out.splice(1, 0, await clip(st.shapes === 'landscape' ? 'W' : 'V'));
+  return out;
+}
+
+let drawing = 0, pending = false;
+async function draw() {
+  if (!viewer.hidden || !fileview.hidden) {
+    pending = true;
+    return;
+  }
+  pending = false;
+  const n = ++drawing, list = await items();
+  if (n !== drawing) return;
+  const key = st.v, v = VARIANTS[key];
+  document.body.classList.toggle('phone', st.screen === 'phone');
+  frame.classList.toggle('phone', st.screen === 'phone');
+  pg.innerHTML = st.page === 'catch' ? catchPage(key, list) : sessionPage(key, list);
+  pg.querySelectorAll('.track').forEach(wireTrack);
+  measure();
+  $('#vlabel').textContent = `${key} · ${v.name}`;
+  $('#vdesc').innerHTML = `<b>${key} · ${v.name}.</b> ${v.desc}`;
+  const { v: _, ...rest } = st;
+  $('#state').textContent = JSON.stringify({ layout: `${key} ${v.name}`, ...rest, count: own ? `yours (${own.length})` : st.count, order: pageMedia.map(m => (m.kind === 'video' ? 'video' : shape(m) < 1 ? 'tall' : 'wide')).join(' ') });
+}
+
+function measure() {
+  frame.style.setProperty('--sh', (st.screen === 'phone' ? scroller.clientHeight : innerHeight) + 'px');
+}
+const screenWatch = new ResizeObserver(measure);
+screenWatch.observe(scroller);
+const barWatch = new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'));
+barWatch.observe($('#bar'));
+
+function cycle(d) {
+  st.v = KEYS[(KEYS.indexOf(st.v) + d + KEYS.length) % KEYS.length];
+  location.replace('#' + VARIANTS[st.v].hash);
+  draw();
+}
+addEventListener('hashchange', () => {
+  const k = BY_HASH[location.hash.slice(1)];
+  if (k && k !== st.v) {
+    st.v = k;
+    draw();
+  }
+});
+
+// ---- Behaviour: what the block's small script would do ----
+pg.addEventListener('click', e => {
+  const open = e.target.closest('[data-open]'), file = e.target.closest('[data-file]'), pick = e.target.closest('[data-pick]'), nav = e.target.closest('.nav');
+  if (open) {
+    e.preventDefault();
+    openViewer(+open.dataset.open, open.hasAttribute('data-play'), open);
+  } else if (file) {
+    e.preventDefault();
+    openFile(+file.dataset.file, file);
+  } else if (pick) {
+    const root = pick.closest('.pv'), { items: list, base } = sets[+root.dataset.set], j = +pick.dataset.pick;
+    root.querySelector('.lead').innerHTML = leadInner(list, j, base);
+    root.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-current', String(b === pick)));
+  } else if (nav) {
+    const t = nav.parentElement.querySelector('.track');
+    t.scrollBy({ left: (nav.classList.contains('next') ? 1 : -1) * t.clientWidth, behavior });
+  }
+});
+
+function wireTrack(t) {
+  const car = t.closest('.car'), dots = car.nextElementSibling?.classList.contains('dots') ? [...car.nextElementSibling.children] : [];
+  let last = 0;
+  dragScroll(t);
+  t.addEventListener('scroll', () => {
+    const i = Math.round(t.scrollLeft / t.clientWidth);
+    if (i === last) return;
+    last = i;
+    car.querySelector('.n').textContent = `${i + 1} / ${t.children.length}`;
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+    car.querySelector('.prev').disabled = i === 0;
+    car.querySelector('.next').disabled = i === t.children.length - 1;
+    t.querySelectorAll('video').forEach(v => v.closest('.slide') !== t.children[i] && v.pause());
+  }, { passive: true });
+}
+
+// A mouse drags a sideways scroller as a finger would; touch and trackpads scroll it natively.
+let drag = null;
+function dragScroll(el) {
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button || e.target.closest('video')) return;
+    e.preventDefault();
+    drag = { el, x0: e.clientX, s0: el.scrollLeft, moved: false };
+  });
+  el.addEventListener('click', e => {
+    if (el.dataset.dragged) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+}
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x0;
+  if (!drag.moved && Math.abs(dx) < 6) return;
+  drag.moved = true;
+  drag.el.style.scrollSnapType = 'none';
+  drag.el.scrollLeft = drag.s0 - dx;
+});
+addEventListener('pointerup', e => {
+  if (!drag) return;
+  const { el, x0, s0, moved } = drag;
+  drag = null;
+  if (!moved) return;
+  el.dataset.dragged = '1';
+  setTimeout(() => delete el.dataset.dragged, 0);
+  const w = el.clientWidth, dx = e.clientX - x0, step = dx < -w * 0.12 ? 1 : dx > w * 0.12 ? -1 : 0;
+  const to = Math.max(0, Math.min(el.children.length - 1, Math.round(s0 / w) + step));
+  el.scrollTo({ left: to * w, behavior });
+  setTimeout(() => { el.style.scrollSnapType = ''; }, 450);
+});
+
+// ---- The viewer ----
+let vcur = 0, opener = null;
+function openViewer(i, play, from) {
+  opener = from;
+  vtrack.innerHTML = pageMedia.map(m => `<div>${m.kind === 'video' && m.src ? `<video src="${m.src}"${m.poster ? ` poster="${m.poster}"` : ''} preload="metadata" controls playsinline aria-label="${esc(m.alt)}"></video>` : pic(m)}</div>`).join('');
+  viewer.hidden = false;
+  document.body.classList.add('viewing');
+  vtrack.style.scrollSnapType = 'none';
+  vtrack.scrollLeft = i * vtrack.clientWidth;
+  vtrack.style.scrollSnapType = '';
+  vcur = -1;
+  vsync();
+  $('#vclose').focus({ preventScroll: true });
+  if (play) vtrack.children[i].querySelector('video')?.play().catch(() => {});
+}
+function vsync() {
+  const i = Math.round(vtrack.scrollLeft / vtrack.clientWidth);
+  if (i === vcur) return;
+  vcur = i;
+  $('#vcount').textContent = `${i + 1} / ${pageMedia.length}`;
+  $('#vprev').disabled = i === 0;
+  $('#vnext').disabled = i === pageMedia.length - 1;
+  vtrack.querySelectorAll('video').forEach(v => v.parentElement !== vtrack.children[i] && v.pause());
+}
+const vgo = d => vtrack.scrollTo({ left: Math.max(0, Math.min(pageMedia.length - 1, vcur + d)) * vtrack.clientWidth, behavior });
+function closeViewer() {
+  vtrack.querySelectorAll('video').forEach(v => v.pause());
+  viewer.hidden = true;
+  vtrack.innerHTML = '';
+  document.body.classList.remove('viewing');
+  opener?.focus({ preventScroll: true });
+  if (pending) draw();
+}
+vtrack.addEventListener('scroll', vsync, { passive: true });
+dragScroll(vtrack);
+$('#vclose').onclick = closeViewer;
+$('#vprev').onclick = () => vgo(-1);
+$('#vnext').onclick = () => vgo(1);
+
+// Today: the bare file.
+function openFile(i, from) {
+  opener = from;
+  $('#fimg').src = pageMedia[i].src;
+  fileview.hidden = false;
+  document.body.classList.add('viewing');
+  $('#fback').focus({ preventScroll: true });
+}
+function closeFile() {
+  fileview.hidden = true;
+  document.body.classList.remove('viewing');
+  opener?.focus({ preventScroll: true });
+  if (pending) draw();
+}
+$('#fback').onclick = closeFile;
+
+addEventListener('keydown', e => {
+  if (!viewer.hidden) {
+    if (e.key === 'Escape') closeViewer();
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      vgo(e.key === 'ArrowRight' ? 1 : -1);
+    }
+    return;
+  }
+  if (!fileview.hidden) {
+    if (e.key === 'Escape') closeFile();
+    return;
+  }
+  if (e.target.closest('input,select,textarea,[contenteditable],.track,video')) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') cycle(e.key === 'ArrowRight' ? 1 : -1);
+});
+
+// ---- The bar ----
+$('#prev').onclick = () => cycle(-1);
+$('#next').onclick = () => cycle(1);
+for (const sel of document.querySelectorAll('#bar select')) {
+  sel.value = st[sel.dataset.k];
+  sel.onchange = () => {
+    if (sel.dataset.k === 'count' && sel.value !== 'own') {
+      own = null;
+      sel.querySelector('[value=own]')?.remove();
+      $('#ownmsg').hidden = true;
+      $('#o-video').disabled = $('#o-shapes').disabled = false;
+    }
+    if (sel.value !== 'own') st[sel.dataset.k] = sel.value;
+    draw();
+  };
+}
+$('#ownbtn').onclick = () => $('#own').click();
+$('#own').onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  const out = [];
+  let skipped = 0;
+  for (const f of files) {
+    try {
+      out.push(await (f.type.startsWith('video') ? ownVideo(f, out.length + 1) : ownPhoto(f, out.length + 1)));
+    } catch {
+      skipped++;
+    }
+  }
+  const msg = $('#ownmsg');
+  msg.hidden = false;
+  msg.textContent = out.length
+    ? `Showing your ${out.length} photo${out.length > 1 ? 's' : ''} and videos, in the order picked.${skipped ? ` ${skipped} couldn't be opened by this browser.` : ''} Pick a number under Photos to go back to the samples.`
+    : 'This browser couldn\'t open any of those files.';
+  if (!out.length) return;
+  own = out;
+  const count = $('#o-count');
+  count.querySelector('[value=own]')?.remove();
+  count.append(new Option(`Yours (${out.length})`, 'own'));
+  count.value = 'own';
+  $('#o-video').disabled = $('#o-shapes').disabled = true;
+  draw();
+};
+const note = $('#note'), help = $('#help');
+const showNote = on => {
+  note.hidden = !on;
+  help.setAttribute('aria-expanded', String(on));
+};
+help.onclick = () => showNote(note.hidden);
+$('#more').onclick = () => $('#more').setAttribute('aria-expanded', String($('#bar').classList.toggle('open')));
+showNote(innerWidth > 1000);
+
+draw();
+}
+</script>
+</body>
+</html>
