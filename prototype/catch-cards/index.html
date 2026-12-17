@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel catch and session cards prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's catch and session cards: three layouts with the text over or above the photo, tried on the Catches, Sessions, home, session and species pages at PC, tablet and phone widths. A mock-up with made-up sample data and drawn photos.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #112, "Catch and session cards: how should the
+  lists lay them out?" (map #86).
+
+  Plan: three variants of the Catch list's and Session list's cards (A overlay, B caption plate,
+  C header card), plus today's layout for comparison, switchable from the bar at the bottom (or
+  ?variant=A|B|C|Now&page=…&width=…&cols=…; ← and → cycle). The same bar puts them on each page
+  the lists appear on, at PC, tablet and phone widths, with the column count, card shape, text size,
+  readability over light photos, card style, the Catch list's List display and the theme.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the Public look
+  prototype (#90), rather than the dev site: its photos are the owner's, and the repo is public.
+  Photos are drawn, names made up. Columns are worked out in script here; the real blocks would
+  use CSS container queries.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;overflow-x:clip}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{--pad:max(16px,4cqi);--gap:12px;--r:14px;margin:0 auto;max-width:var(--frame,none);background:var(--wp--preset--color--base);color:var(--wp--preset--color--contrast);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:20rem;container:site/inline-size;transition:background .2s}
+#site[data-width=tablet]{--frame:820px}
+#site[data-width=phone]{--frame:390px;--gap:10px;--r:12px}
+#site:not([data-width=pc]){box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#site a{color:inherit}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;padding:1.6rem var(--pad)}
+.hdr b{font-weight:500;font-size:1rem;text-decoration:underline;text-underline-offset:.2em}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.4rem;font-size:.95rem}
+#site .hdr nav a{text-decoration:none}
+main{padding:0 var(--pad)}
+main>*{max-width:640px;margin:0 auto}
+main>.wide{max-width:1280px}
+main>.full{max-width:none;margin-left:calc(-1 * var(--pad));margin-right:calc(-1 * var(--pad))}
+main>*+*{margin-top:1.5rem}
+.ttl{font-family:var(--hfont);font-weight:500;font-size:clamp(1.7rem,4.5cqi,2.3rem);line-height:1.15}
+main>.ttl{margin-top:2.25rem}
+.bh{font-family:var(--hfont);font-weight:500;font-size:1.45rem;line-height:1.2}
+main>.bh{margin-top:3rem}
+main p{margin-bottom:0}
+.meta{font-size:.95rem;opacity:.8}
+.stub{display:grid;place-items:center;aspect-ratio:16/8;border-radius:16px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.9rem;color:color-mix(in srgb,currentColor 75%,transparent)}
+.spec{border-radius:16px;background:color-mix(in srgb,currentColor 7%,transparent);padding:1rem 1.2rem;display:flex;flex-wrap:wrap;gap:.25rem 2rem;font-size:.95rem}
+.spec b{display:block;font-size:1.25rem;font-weight:600}
+.ftr{max-width:1280px;margin:4rem auto 0;padding:1.25rem var(--pad) 0;font-size:.85rem;opacity:.7}
+.filters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-size:1rem}
+.pill{display:inline-flex;align-items:center;gap:.35em;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:1.25em;padding:.3em .95em}
+.pill::after{content:"";width:.38em;height:.38em;margin:-.2em 0 0 .1em;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+@container site (max-width:599px){.filters .on-pc{display:none}}
+@container site (min-width:600px){.filters .on-phone{display:none}}
+.total{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1rem;font-size:.9rem}
+main>.total{margin-top:.75rem}
+.more{text-align:center}
+.more span{display:inline-block;padding:.5em 1.6em;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:1.5em}
+.links{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;font-size:1rem}
+.hero{position:relative;height:clamp(240px,34cqi,460px);overflow:hidden}
+.hero img{width:100%;height:100%;object-fit:cover;display:block}
+.hero div{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:var(--pad);color:#fff;background:linear-gradient(to top,rgb(0 0 0/.45),rgb(0 0 0/0) 60%)}
+.hero strong{font-family:var(--hfont);font-weight:500;font-size:clamp(2rem,6cqi,3.4rem);line-height:1.05}
+
+/* ---- Shared by every variant: what the Catch list and Session list bring ---- */
+.blk{container-type:inline-size;--tint:color-mix(in srgb,currentColor 7%,transparent);--line:color-mix(in srgb,currentColor 16%,transparent)}
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:var(--gap)}
+.card{position:relative;font-size:var(--fs,.875rem);line-height:1.35}
+#site .card .link{display:block;height:100%;color:inherit;text-decoration:none;border-radius:var(--r)}
+#site .card .link:focus-visible{outline:2px solid var(--wp--preset--color--accent-1);outline-offset:2px}
+.cover{position:relative;display:block;aspect-ratio:var(--shape,3/4);overflow:hidden;border-radius:var(--r);background:var(--tint)}
+.cover img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .4s}
+.link:hover .cover img{transform:scale(1.04)}
+.one{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.two{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
+.name{font-weight:650}
+
+/* ---- Variant A: text over the photo, like the owner's projects page ---- */
+.vA .over{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:space-between;gap:.5em;padding:.75em .8em .8em;color:#fff}
+.vA .top{display:flex;justify-content:space-between;align-items:flex-start;gap:.4em;font-size:.85em;font-weight:500}
+.vA .foot{display:flex;flex-direction:column}
+.vA .name{font-size:1.12em;line-height:1.2;margin-bottom:.1em}
+.vA .sub{font-size:.88em;opacity:.92}
+.vA .badge{flex:none;padding:.05em .55em;border-radius:1em;background:rgb(0 0 0/.4);backdrop-filter:blur(6px)}
+.vA .cover::after{content:"";position:absolute;inset:0;pointer-events:none;transition:background .3s}
+#site[data-scrim=gradient] .vA .cover::after{background:linear-gradient(to top,rgb(0 0 0/.74),rgb(0 0 0/.44) 30%,rgb(0 0 0/0) 56%),linear-gradient(to bottom,rgb(0 0 0/.4),rgb(0 0 0/0) 22%)}
+#site[data-scrim=dim] .vA .cover::after{background:rgb(0 0 0/.36)}
+#site[data-scrim=dim] .vA .link:hover .cover::after{background:rgb(0 0 0/.14)}
+#site[data-scrim=dim] .vA .over,#site[data-scrim=shadow] .vA .over{text-shadow:0 1px 2px rgb(0 0 0/.85),0 0 10px rgb(0 0 0/.45)}
+#site[data-scrim=shadow] .vA .badge{background:none;backdrop-filter:none;padding:0}
+
+/* ---- Variant B: a frosted plate in the page's colours across the photo's foot ---- */
+.vB .plate{position:absolute;left:.5em;right:.5em;bottom:.5em;padding:.5em .7em .55em;border-radius:calc(var(--r) - 5px);background:color-mix(in srgb,var(--wp--preset--color--base) 84%,transparent);backdrop-filter:blur(10px) saturate(1.3);color:var(--wp--preset--color--contrast);line-height:1.3}
+.vB .name{font-size:1.06em}
+.vB .sub{font-size:.85em;opacity:.78}
+.vB .badge,.vC .badge{position:absolute;z-index:1;top:.5em;right:.5em;padding:.05em .55em;border-radius:1em;font-size:.8em;background:color-mix(in srgb,var(--wp--preset--color--base) 84%,transparent);backdrop-filter:blur(8px);color:var(--wp--preset--color--contrast)}
+.vB .link:hover .name,.vC .link:hover .name{text-decoration:underline}
+
+/* ---- Variant C: a card with its text on top, above a clear photo ---- */
+#site .vC .link{display:flex;flex-direction:column;gap:.5em;padding:.5em;background:var(--tint)}
+#site[data-style=outline] .vC .link{background:transparent;box-shadow:inset 0 0 0 1px var(--line)}
+.vC .head{padding:.2em .35em 0;line-height:1.3}
+#site[data-style=accent] .vC .head{margin:-.5em -.5em 0;padding:.6em .85em .55em;border-radius:var(--r) var(--r) 0 0;background:var(--wp--preset--color--accent-1);color:var(--wp--preset--color--base)}
+.vC .name{font-size:1.06em}
+.vC .sub{font-size:.85em;opacity:.75}
+#site[data-style=accent] .vC .head .sub{opacity:.88}
+.vC .cover{border-radius:calc(var(--r) - 5px)}
+.vC .story{font-size:.85em;opacity:.8;padding:0 .35em .15em;min-height:calc(2 * 1.35em)}
+
+/* ---- Now: today's layout, for comparison ---- */
+.vNow .cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,9rem),1fr));gap:1.25em 1em}
+.vNow .cards.sessions{grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:1.5em 1.25em}
+.vNow .card{font-size:1.125rem;line-height:1.45}
+.vNow .cover{border-radius:4px;margin-bottom:.375em}
+.vNow .sessions .cover{aspect-ratio:3/2}
+.vNow .txt{display:flex;flex-direction:column;overflow-wrap:anywhere}
+.vNow .txt>span:not(.name),.vNow .txt>p:not(.name){font-size:.875em}
+.vNow .txt p{margin:0}
+.vNow .badge{position:absolute;top:.5em;left:.5em;padding:.125em .625em;border-radius:1em;background:rgb(0 0 0/.7);color:#fff;font-size:.75em;line-height:1.5}
+.vNow .story{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;margin-top:.25em}
+
+/* ---- The Catch list's List display: rows in a card, as gear is ---- */
+.rows{list-style:none;margin:0;padding:.3rem 0;border-radius:16px;background:var(--tint)}
+.rows li+li{border-top:1px solid var(--line)}
+#site .row{display:flex;align-items:center;gap:.85rem;padding:.55rem 1rem;color:inherit;text-decoration:none}
+.row .th{flex:none;width:3.5rem;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+.row .th img{display:block;width:100%;height:100%;object-fit:cover}
+.row .rt{display:flex;flex-direction:column;line-height:1.35;font-size:.95rem}
+.row .rt small{font-size:.86em;opacity:.75}
+#site .row:hover b{text-decoration:underline}
+@container (min-width:52rem){.rows{display:grid;grid-template-columns:1fr 1fr}.rows li:nth-child(2){border-top:0}}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+#bar button,#bar select{font:inherit;font-size:15px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:34px;padding:0 12px;cursor:pointer}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#bar .seg{display:inline-flex;background:#2b2b2b;border-radius:999px;padding:2px}
+#bar .seg button{min-height:30px;background:none}
+#bar .seg button[aria-pressed=true]{background:#fff;color:#111}
+#vlabel{min-width:10em;text-align:center;font-weight:600}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#bar [hidden]{display:none}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:49;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff3b8;border-radius:6px;padding:6px 8px}
+</style>
+</head>
+<body>
+<div id="site" data-width="pc">
+  <header class="hdr"><b>creel</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a></nav></header>
+  <main id="page"></main>
+  <footer class="ftr">Designed with WordPress</footer>
+</div>
+
+<aside id="note" aria-label="About this prototype">
+  <h2>Catch and session cards</h2>
+  <p>How should the Catch list and Session list lay out their cards, so the rows sit tight and the photos are bigger? Flip between the layouts with ← and →. The rest of the bar tries the same layout on each page the lists appear on, at other widths and with other settings.</p>
+  <p id="vdesc"></p>
+  <p><b>Look for:</b></p>
+  <ul>
+    <li><b>Light photos</b> (snow, docks, sand): can you read the text? On A, try "Over light photos".</li>
+    <li><b>Long names:</b> "Kettle Moraine State Forest, Northern Unit", "Northern Hog Sucker", the session "Night bite on Long Lake…".</li>
+    <li><b>Journal home:</b> its 6 featured catches and 3 latest sessions don't fill rows of 4.</li>
+    <li><b>Session and species pages:</b> their Catch list sits in the narrow text column, not the wide one.</li>
+  </ul>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button type="button" id="prev" aria-label="Previous layout">←</button><span id="vlabel"></span><button type="button" id="next" aria-label="Next layout">→</button>
+  <label>Page <select id="page-sel"></select></label>
+  <span class="seg" id="width" role="group" aria-label="Width"><button type="button" data-w="pc">PC</button><button type="button" data-w="tablet">Tablet</button><button type="button" data-w="phone">Phone</button></span>
+  <label>Columns <select id="cols"><option value="auto">Auto (230px+ each)</option><option value="3">3</option><option value="4">4</option><option value="5">5</option><option value="6">6</option></select></label>
+  <label>Shape <select id="shape"><option value="3/4">3:4 (catches today)</option><option value="4/5">4:5</option><option value="9/16">9:16 (your site)</option><option value="1/1">1:1</option><option value="4/3">4:3</option></select></label>
+  <label>Text <select id="text"><option value="S">Small (13px)</option><option value="M">Medium (14px)</option><option value="L">Large (16px)</option></select></label>
+  <label id="scrim-l">Over light photos <select id="scrim"><option value="gradient">Dark fade at top and foot</option><option value="dim">Dim the whole photo (your site)</option><option value="shadow">Text shadow only</option></select></label>
+  <label id="style-l">Card style <select id="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
+  <label>Catch lists <select id="display"><option value="cards">Cards</option><option value="list">List</option></select></label>
+  <label>Theme <select id="theme"></select></label>
+  <button type="button" id="help" aria-expanded="true" aria-controls="note" title="About this prototype">?</button>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+
+// ---- Themes: Ipsum (the dev site's) and two of its variations, as in the Public look prototype ----
+const FONTS = { Inter: '"Inter", system-ui, sans-serif', Besley: '"Besley", Georgia, serif' };
+const THEMES = {
+  ipsum:   { name: 'Ipsum (the dev site)', base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { name: 'Ipsum: Sunrise + Besley', base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { name: 'Ipsum: Evening (dark)', base: '#000000', contrast: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+
+// ---- Drawn photos: no real photo, place or person. Several are light on purpose. ----
+const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const FISH = {
+  brown:      { back: '#5a4a2e', side: '#c3a265', belly: '#f3e9d4', spot: '#33240f' },
+  rainbow:    { back: '#4b5a4a', side: '#c9b8b0', belly: '#f5f1ec', spot: '#2a2f26', stripe: '#d77b86' },
+  coho:       { back: '#4f6370', side: '#bfc9cf', belly: '#f5f7f8', spot: '#2a3640' },
+  perch:      { back: '#4e5a22', side: '#d2c65a', belly: '#f5efd2', spot: '#3b4219', bars: 1 },
+  rock:       { back: '#4a3c26', side: '#9b7b4e', belly: '#d9c6a0', spot: '#2a1e10' },
+  smallmouth: { back: '#46461f', side: '#8d8743', belly: '#d9d1a2', spot: '#36321a', bars: 1 },
+  pike:       { back: '#344624', side: '#7b8a4a', belly: '#e6e2c6', spot: '#e8e0b0' },
+  crappie:    { back: '#3d4436', side: '#b8bca6', belly: '#eef0e6', spot: '#26291f' },
+  walleye:    { back: '#3e3a1d', side: '#a48f4a', belly: '#ece3c4', spot: '#2a2611' },
+  catfish:    { back: '#2e2b27', side: '#6d6658', belly: '#d3cab8', spot: '#1c1a17' },
+};
+const SCENES = {
+  snow:     { sky: ['#eef1f3', '#e0e5e8'], far: '#aeb8bd', hz: .34, ground: ['#fbfcfd', '#eef2f4'], tex: 'snow', fish: 'brown', angle: -60, hand: '#7d848b', sleeve: '#34404c' },
+  snow2:    { sky: ['#f1f3f5', '#e4e8eb'], far: '#9aa59c', hz: .36, water: '#c9d4da', ground: ['#f6f8f9', '#e8edf0'], tex: 'snow', fish: 'rainbow', angle: -50, hand: '#e0b596', sleeve: '#7a2f2a' },
+  overcast: { sky: ['#f3f4f5', '#e9ebec'], far: '#c2c8c4', hz: .42, ground: ['#d8dfe2', '#c4ced3'], tex: 'ripple', fish: 'brown', angle: -62, hand: '#e2b99b', sleeve: '#a9845a' },
+  dock:     { sky: ['#f4f5f6', '#e8eaec'], hz: .28, water: '#cfd9df', ground: ['#e9dec8', '#f4eee2'], tex: 'boards', fish: 'coho', angle: -48, hand: '#e3b898', sleeve: '#5c6670' },
+  beach:    { sky: ['#d8e9f4', '#f2f7fa'], hz: .3, water: '#a9cbdc', ground: ['#efe3c8', '#f9f2e2'], tex: 'sand', fish: 'perch', angle: -40, scale: .75, hand: '#e6bb9b' },
+  beach2:   { sky: ['#e4eff6', '#f6f9fb'], hz: .33, water: '#b9d3df', ground: ['#f1e8d4', '#fbf7ee'], tex: 'sand', fish: 'rock', angle: -35, scale: .7, hand: '#ddb091' },
+  ice:      { sky: ['#eaf0f4', '#f6f9fb'], far: '#8d9a94', hz: .3, ground: ['#f4f8fa', '#ffffff'], tex: 'snow', fish: 'perch', angle: -30, scale: .8, hand: '#5a6b7d', sleeve: '#2e3d4f' },
+  river:    { sky: ['#86bde6', '#cfe5f4'], far: '#4d7838', hz: .38, ground: ['#5d8ca2', '#3d6a80'], tex: 'ripple', fish: 'smallmouth', angle: -62, hand: '#d9a985', sleeve: '#b9783a' },
+  river2:   { sky: ['#9cc8ea', '#d9ecf7'], far: '#3f6a30', hz: .42, ground: ['#6a96a6', '#46707f'], tex: 'ripple', fish: 'smallmouth', angle: -55, hand: '#d6a582', sleeve: '#8fb5d8' },
+  grass:    { sky: ['#a8cfe9', '#dcebf4'], far: '#3b6a2d', hz: .35, ground: ['#6e9b45', '#4b772d'], tex: 'grass', fish: 'pike', angle: -35, scale: 1.05, hand: '#dcab88', sleeve: '#41566b' },
+  grass2:   { sky: ['#b7d6ea', '#e3eef5'], far: '#46733a', hz: .4, ground: ['#7aa253', '#557f35'], tex: 'grass', fish: 'pike', angle: -70, scale: 1.1, hand: '#d4a37f', sleeve: '#6b4a32' },
+  autumn:   { sky: ['#c8d4da', '#e7e1d4'], far: '#b4612a', hz: .4, ground: ['#6b7d84', '#4b5c63'], tex: 'ripple', fish: 'brown', angle: -58, hand: '#d8aa8a', sleeve: '#8a5a2b' },
+  shade:    { sky: ['#6d8a5f', '#9bb08a'], far: '#2a3d25', hz: .45, ground: ['#3e4d33', '#26321f'], tex: 'grass', fish: 'crappie', angle: -45, scale: .8, hand: '#c99a7a', sleeve: '#2f3a44' },
+  dusk:     { sky: ['#2d3150', '#d47a4e'], far: '#1c221f', hz: .46, ground: ['#2c343b', '#151a1f'], tex: 'ripple', fish: 'walleye', angle: -55, hand: '#b98466', sleeve: '#222a33', glow: '#ffcf9a' },
+  night:    { sky: ['#0b101c', '#182033'], far: '#080b0a', hz: .4, ground: ['#131920', '#0a0e12'], tex: 'ripple', fish: 'catfish', angle: -40, hand: '#c08e6e', sleeve: '#1e252d', glow: '#fff3d6' },
+};
+const BODY = 'M-115 0C-95-30-40-40 20-36C60-33 80-20 90-10L122-36C116-14 116 14 122 36L90 10C80 20 60 33 20 36C-40 40-95 30-115 0Z';
+const grad = (id, [a, b]) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const NOISE = '<filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .16 0"/></filter>';
+
+function texture(kind, top, r) {
+  let s = '';
+  for (let i = 0; i < 26; i++) {
+    const x = r() * 300, y = top + 6 + r() * (400 - top);
+    if (kind === 'ripple') s += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}h${(20 + r() * 50).toFixed(0)}" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>`;
+    if (kind === 'grass') s += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l${(r() * 8 - 4).toFixed(1)} -14" stroke="#1f3313" stroke-opacity=".35" stroke-width="2"/>`;
+    if (kind === 'sand') s += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1 + r() * 2).toFixed(1)}" fill="#b89f6e" fill-opacity=".35"/>`;
+    if (kind === 'snow') s += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${(14 + r() * 30).toFixed(0)}" ry="${(3 + r() * 5).toFixed(0)}" fill="#c9d6de" fill-opacity=".35"/>`;
+  }
+  if (kind === 'boards') for (let x = 18; x < 300; x += 38) s += `<path d="M${x} ${top}V400" stroke="#9c8b6a" stroke-opacity=".35" stroke-width="2"/>`;
+  return s;
+}
+
+function fishSvg(o, r) {
+  const f = FISH[o.fish];
+  let spots = '';
+  for (let i = 0; i < 24; i++) spots += `<circle cx="${(-80 + r() * 170).toFixed(1)}" cy="${(-30 + r() * 32).toFixed(1)}" r="${(1.5 + r() * 2.5).toFixed(1)}"/>`;
+  let bars = '';
+  if (f.bars) for (let x = -66; x < 70; x += 22) bars += `<rect x="${x}" y="-40" width="9" height="62" rx="4"/>`;
+  const hand = o.hand ? `${o.sleeve ? `<rect x="-74" y="34" width="52" height="320" rx="20" fill="${o.sleeve}"/>` : ''}<rect x="-72" y="-6" width="46" height="56" rx="18" fill="${o.hand}"/><ellipse cx="-50" cy="-12" rx="9" ry="15" fill="${o.hand}"/>` : '';
+  return `<g transform="translate(150 ${o.fy || 220}) rotate(${o.angle}) scale(${o.scale || 1})">
+    <path d="M-30-30C-10-58 40-58 64-28Z" fill="${f.back}"/>
+    <path d="${BODY}" fill="url(#fb)"/>
+    <g clip-path="url(#fc)">${f.stripe ? `<rect x="-115" y="-6" width="240" height="11" fill="${f.stripe}" opacity=".7"/>` : ''}<g fill="${f.spot}" opacity=".35">${bars}</g><g fill="${f.spot}" opacity=".75">${spots}</g></g>
+    <path d="M-74-24C-64-8-64 10-74 24" fill="none" stroke="${f.spot}" stroke-opacity=".5" stroke-width="2"/>
+    <circle cx="-94" cy="-6" r="5" fill="#f3e6b8"/><circle cx="-94" cy="-6" r="3" fill="#111"/>
+    ${hand}</g>`;
+}
+
+const PHOTOS = {};
+function photo(key) {
+  if (PHOTOS[key]) return PHOTOS[key];
+  const o = SCENES[key], r = rng([...key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)), f = FISH[o.fish];
+  const hz = o.hz * 400, waterH = o.water ? 46 : 0;
+  let trees = '';
+  if (o.far) {
+    for (let i = 0; i < 28; i++) trees += `<circle cx="${(i * 11.5 + r() * 8 - 4).toFixed(0)}" cy="${(hz - 8 - r() * 24).toFixed(0)}" r="${(10 + r() * 14).toFixed(0)}"/>`;
+    trees = `<g fill="${o.far}">${trees}<rect y="${hz - 10}" width="300" height="12"/></g>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
+    <defs>${grad('s', o.sky)}${grad('g', o.ground)}<linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${f.back}"/><stop offset=".45" stop-color="${f.side}"/><stop offset="1" stop-color="${f.belly}"/></linearGradient>
+    <clipPath id="fc"><path d="${BODY}"/></clipPath>${o.glow ? `<radialGradient id="gl"><stop offset="0" stop-color="${o.glow}" stop-opacity=".55"/><stop offset="1" stop-color="${o.glow}" stop-opacity="0"/></radialGradient>` : ''}${NOISE}</defs>
+    <rect width="300" height="400" fill="url(#s)"/>${trees}
+    ${o.water ? `<rect y="${hz}" width="300" height="${waterH}" fill="${o.water}"/>` : ''}
+    <rect y="${hz + waterH}" width="300" height="${400 - hz - waterH}" fill="url(#g)"/>${texture(o.tex, hz + waterH, r)}
+    ${o.glow ? '<circle cx="150" cy="210" r="170" fill="url(#gl)"/>' : ''}
+    ${fishSvg(o, r)}
+    <rect width="300" height="400" filter="url(#n)"/></svg>`;
+  return (PHOTOS[key] = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg));
+}
+
+function heroPhoto() {
+  const r = rng(99);
+  let hills = '';
+  for (let i = 0; i < 60; i++) hills += `<circle cx="${(i * 21 + r() * 10).toFixed(0)}" cy="${(250 - r() * 40).toFixed(0)}" r="${(18 + r() * 26).toFixed(0)}"/>`;
+  let ripples = '';
+  for (let i = 0; i < 40; i++) ripples += `<path d="M${(r() * 1200).toFixed(0)} ${(275 + r() * 200).toFixed(0)}h${(30 + r() * 90).toFixed(0)}" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="480" viewBox="0 0 1200 480"><defs>${grad('s', ['#7fa6c8', '#f3c9a0'])}${grad('w', ['#d9b394', '#3d5a6e'])}${NOISE}</defs>
+    <rect width="1200" height="480" fill="url(#s)"/><circle cx="820" cy="250" r="46" fill="#ffe7c2"/>
+    <path d="M0 230C200 190 380 214 560 196S900 170 1200 214V270H0Z" fill="#6f7f8c"/><g fill="#2f4031">${hills}</g><rect y="262" width="1200" height="14" fill="#2f4031"/>
+    <rect y="270" width="1200" height="210" fill="url(#w)"/>${ripples}<rect width="1200" height="480" filter="url(#n)"/></svg>`;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
+
+// ---- Sample journal: made up. Today is 2026-12-17. ----
+const C = (species, len, wt, date, loc, kept, photo) => ({ species, len, wt, date, loc, kept, photo });
+const CATCHES = [
+  C('Brown Trout', 22.5, 4.1, '2026-12-05', 'Harbor breakwall', 'released', 'snow'),
+  C('Brown Trout', 19.75, null, '2026-11-28', 'North Branch at Mill Pond Road bridge', 'released', 'autumn'),
+  C('Smallmouth Bass', 17.25, 2.6, '2026-10-31', 'Cedar Creek', 'released', 'river'),
+  C('Coho Salmon', 24, 5.2, '2026-10-30', 'Harbor breakwall', 'kept', 'dock'),
+  C('Black Crappie', 11.5, null, '2026-09-27', 'Pine Lake', '', 'shade'),
+  C('Northern Hog Sucker', 13, null, '2026-09-26', 'Kettle Moraine State Forest, Northern Unit', 'released', 'grass'),
+  C('Walleye', 21, 3.4, '2026-08-16', 'Long Lake public boat launch', 'kept', 'dusk'),
+  C('Smallmouth Bass', 18.5, 3.1, '2026-08-15', 'Cedar Creek', 'released', 'river2'),
+  C('Channel Catfish', 26, 7.8, '2026-08-09', 'Riverside Park pier', 'released', 'night'),
+  C('Pumpkinseed Sunfish', 7.5, null, '2026-08-09', 'Riverside Park pier', 'released', 'beach'),
+  C('Largemouth Bass', 16, 2.2, '2026-08-08', 'Long Lake public boat launch', 'released', 'grass2'),
+  C('Rock Bass', 9, null, '2026-08-02', 'Stony Point', '', 'beach2'),
+  C('Smallmouth Bass', 15.25, null, '2026-07-21', 'Cedar Creek', 'released', 'river'),
+  C('Yellow Perch', 10.5, null, '2026-07-18', 'Stony Point', 'kept', 'beach'),
+  C('Northern Pike', 31, 8.5, '2026-07-07', 'Kettle Moraine State Forest, Northern Unit', 'released', 'grass2'),
+  C('Smallmouth Bass', 19, 3.6, '2026-07-03', 'Cedar Creek', 'released', 'river2'),
+  C('Bigmouth Buffalo', 28, 12.4, '2026-06-16', 'Riverside Park pier', 'released', 'dock'),
+  C('Bluegill', 8, null, '2026-06-16', 'Pine Lake', 'kept', 'beach2'),
+  C('Rock Bass', 8.5, null, '2026-06-07', 'Stony Point', 'released', 'shade'),
+  C('Smallmouth Bass', 14, null, '2026-05-30', 'Cedar Creek', 'released', 'river'),
+  C('Brown Trout', 16.5, null, '2026-04-23', 'Harbor breakwall', 'released', 'overcast'),
+  C('Rainbow Trout', 23, 4.4, '2026-04-04', 'North Branch at Mill Pond Road bridge', 'kept', 'snow2'),
+  C('Yellow Perch', 11, null, '2025-12-28', 'Pine Lake', 'kept', 'ice'),
+  C('Walleye', 18, null, '2025-11-15', 'Long Lake public boat launch', 'released', 'dusk'),
+];
+const FEATURED = [0, 3, 6, 8, 14, 21].map(i => CATCHES[i]);
+const SESSION_CATCHES = [
+  C('Smallmouth Bass', 16.75, 2.4, '2026-05-02', 'Cedar Creek', 'released', 'river'),
+  C('Rock Bass', 9.5, null, '2026-05-02', 'Cedar Creek', 'released', 'shade'),
+  C('Smallmouth Bass', 18, 3, '2026-05-02', 'Cedar Creek', 'released', 'river2'),
+  C('Northern Hog Sucker', 12.5, null, '2026-05-02', 'Cedar Creek', 'released', 'overcast'),
+  C('Smallmouth Bass', 14.5, null, '2026-05-02', 'Cedar Creek', 'kept', 'beach2'),
+];
+const SPECIES_CATCHES = [
+  C('Brown Trout', 22.5, 4.1, '2026-12-05', 'Harbor breakwall', 'released', 'snow'),
+  C('Brown Trout', 19.75, null, '2026-11-28', 'North Branch at Mill Pond Road bridge', 'released', 'autumn'),
+  C('Brown Trout', 16.5, null, '2026-04-23', 'Harbor breakwall', 'released', 'overcast'),
+  C('Brown Trout', 20, 3.2, '2026-03-14', 'Kettle Moraine State Forest, Northern Unit', 'kept', 'snow2'),
+  C('Brown Trout', 14.25, null, '2025-11-02', 'North Branch at Mill Pond Road bridge', 'released', 'autumn'),
+  C('Brown Trout', 18, null, '2025-10-19', 'Cedar Creek', 'released', 'river2'),
+  C('Brown Trout', 24.5, 5.6, '2025-04-11', 'Harbor breakwall', 'kept', 'dock'),
+];
+const S = (title, date, loc, count, species, photo, story) => ({ title, date, loc, count, species, photo, story });
+const SESSIONS = [
+  S(null, '2026-12-05', 'Harbor breakwall', 1, ['Brown Trout'], 'snow', 'Ice on the guides by nine. One fish all morning, and it was the one worth waiting for.'),
+  S('Last open water on the North Branch', '2026-11-28', 'North Branch at Mill Pond Road bridge', 1, ['Brown Trout'], 'autumn', 'The leaves were down and the river was low and clear. Swung streamers through the bend below the bridge.'),
+  S(null, '2026-10-31', 'Cedar Creek', 1, ['Smallmouth Bass'], 'river', ''),
+  S('Coho run at the breakwall', '2026-10-30', 'Harbor breakwall', 2, ['Coho Salmon'], 'dock', 'Fish were rolling at first light. Two to the net on spoons, one kept for the smoker.'),
+  S(null, '2026-09-27', 'Pine Lake', 1, ['Black Crappie'], 'shade', 'Slow evening off the weed edge.'),
+  S(null, '2026-09-26', 'Kettle Moraine State Forest, Northern Unit', 1, ['Northern Hog Sucker'], 'grass', 'Went for trout, found a hog sucker in the riffle instead.'),
+  S('Night bite on Long Lake with the whole family and the neighbours', '2026-08-16', 'Long Lake public boat launch', 1, ['Walleye'], 'dusk', 'Lanterns, a cooler of sandwiches and one walleye between eleven of us.'),
+  S(null, '2026-08-15', 'Cedar Creek', 1, ['Smallmouth Bass'], 'river2', ''),
+  S(null, '2026-08-09', 'Riverside Park pier', 3, ['Channel Catfish', 'Pumpkinseed Sunfish', 'Bluegill'], 'night', 'Cut bait on the bottom after dark. The catfish took the rod halfway down the pier.'),
+  S('Skunked', '2026-08-05', 'Stony Point', 0, [], 'beach2', 'Wind out of the east all day. Nothing.'),
+  S(null, '2026-08-02', 'Stony Point', 1, ['Rock Bass'], 'beach', ''),
+  S('Opening day on Cedar Creek', '2026-05-02', 'Cedar Creek', 5, ['Smallmouth Bass', 'Rock Bass', 'Northern Hog Sucker'], 'river', 'Water at 52 degrees and rising. The bass were stacked in the slow water behind the boulders.'),
+];
+
+// ---- Words on the cards ----
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ymd = d => d.split('-').map(Number);
+const shortDate = d => { const [y, m, day] = ymd(d); return `${MONTHS[m - 1]} ${day}${y !== 2026 ? `, ${y}` : ''}`; };
+const siteDate = d => { const [y, m, day] = ymd(d); return `${LONG_MONTHS[m - 1]} ${day}, ${y}`; };
+const madeTitleDate = d => { const [y, m, day] = ymd(d); return `${day} ${MONTHS[m - 1]} ${y}`; };
+const size = c => [c.len != null ? `${c.len} in` : '', c.wt != null ? `${c.wt} lb` : ''].filter(Boolean).join(' · ');
+const join = (...parts) => parts.filter(Boolean).join(' · ');
+const catchesLine = s => s.count ? `${s.count} ${s.count > 1 ? 'catches' : 'catch'} · ${s.species.join(', ')}` : 'No catches';
+const img = key => `<img src="${photo(key)}" alt="" loading="lazy">`;
+const badge = c => c.kept ? `<span class="badge">${c.kept === 'kept' ? 'Kept' : 'Released'}</span>` : '';
+// A made title is the location and date, so a card shows the location as its title and the date once.
+const sTitle = s => s.title || s.loc;
+const sPlace = s => s.title ? s.loc : '';
+
+const VARIANTS = {
+  A: {
+    name: 'Overlay',
+    desc: '<b>A · Overlay</b>, like your projects page. The photo fills the card. The date sits in its top corner, Kept or Released in the other, and species, size and location at its foot, in white. Long names wrap upward over the photo, two lines at most, so a row\'s cards are the same height whatever their text. Sessions take the same tall card: the location (or the title you gave), then how many catches and of which species. The start of the story isn\'t shown.',
+    catch: c => `<li class="card"><a class="link" href="#"><span class="cover">${img(c.photo)}<span class="over">
+        <span class="top"><time>${shortDate(c.date)}</time>${badge(c)}</span>
+        <span class="foot"><span class="name two">${c.species}</span>${size(c) ? `<span class="sub one">${size(c)}</span>` : ''}<span class="sub two">${c.loc}</span></span></span></span></a></li>`,
+    session: s => `<li class="card"><a class="link" href="#"><span class="cover">${img(s.photo)}<span class="over">
+        <span class="top"><time>${shortDate(s.date)}</time></span>
+        <span class="foot"><span class="name two">${sTitle(s)}</span>${sPlace(s) ? `<span class="sub one">${sPlace(s)}</span>` : ''}<span class="sub two">${catchesLine(s)}</span></span></span></span></a></li>`,
+  },
+  B: {
+    name: 'Caption plate',
+    desc: '<b>B · Caption plate.</b> The photo fills the card, and a frosted plate in the page\'s own colours floats across its foot with three lines: species, then size and date, then location. Each line is cut short with … rather than wrapping, so every plate is the same height. The plate reads on any photo and follows the theme (dark on a dark theme). Sessions: the location or given title, the date, then the catches.',
+    catch: c => `<li class="card"><a class="link" href="#"><span class="cover">${img(c.photo)}${badge(c)}
+        <span class="plate"><span class="name one">${c.species}</span><span class="sub one">${join(size(c), shortDate(c.date))}</span><span class="sub one">${c.loc}</span></span></span></a></li>`,
+    session: s => `<li class="card"><a class="link" href="#"><span class="cover">${img(s.photo)}
+        <span class="plate"><span class="name one">${sTitle(s)}</span><span class="sub one">${join(shortDate(s.date), sPlace(s))}</span><span class="sub one">${catchesLine(s)}</span></span></span></a></li>`,
+  },
+  C: {
+    name: 'Header card',
+    desc: '<b>C · Header card.</b> The text on top in the other sense: above the photo, inside a card in the Public look\'s card style (Tint, Outline or Accent). Three lines, each cut short with …, so every card is the same height, and the photo stays clear of text. Sessions keep two lines of the story under the photo.',
+    catch: c => `<li class="card"><a class="link" href="#"><span class="head"><span class="name one">${c.species}</span><span class="sub one">${join(size(c), shortDate(c.date))}</span><span class="sub one">${c.loc}</span></span>
+        <span class="cover">${img(c.photo)}${badge(c)}</span></a></li>`,
+    session: s => `<li class="card"><a class="link" href="#"><span class="head"><span class="name one">${sTitle(s)}</span><span class="sub one">${join(shortDate(s.date), sPlace(s))}</span><span class="sub one">${catchesLine(s)}</span></span>
+        <span class="cover">${img(s.photo)}</span><span class="story two">${s.story}</span></a></li>`,
+  },
+  Now: {
+    name: 'Today, to compare',
+    desc: '<b>Today\'s layout</b>, to compare: the text under the photo, catch cards at least 9rem wide (8 across on a PC), session cards 3:2 with the made title, the date and location again, and the start of the story.',
+    catch: c => `<li class="card"><a class="link" href="#"><span class="cover">${img(c.photo)}${badge(c)}</span>
+        <span class="txt"><span class="name">${c.species}</span>${size(c) ? `<span>${size(c)}</span>` : ''}<span>${siteDate(c.date)}</span><span>${c.loc}</span></span></a></li>`,
+    session: s => `<li class="card"><a class="link" href="#"><span class="cover">${img(s.photo)}</span>
+        <span class="txt"><p class="name">${s.title || `${s.loc} · ${madeTitleDate(s.date)}`}</p><p>${siteDate(s.date)} · ${s.loc}</p><p>${catchesLine(s)}</p>${s.story ? `<p class="story">${s.story}</p>` : ''}</span></a></li>`,
+  },
+};
+const KEYS = Object.keys(VARIANTS);
+
+const row = c => `<li><a class="row" href="#"><span class="th">${img(c.photo)}</span><span class="rt"><b>${c.species} · ${c.len ? `${c.len} in` : `${c.wt} lb`}</b><small>${join(shortDate(c.date), c.loc, c.kept === 'kept' ? 'Kept' : c.kept ? 'Released' : '')}</small></span></a></li>`;
+
+function list(kind, items, wide) {
+  const w = wide ? ' wide' : '';
+  if (kind === 'catch' && st.display === 'list') return `<div class="blk${w}"><ul class="rows">${items.map(row).join('')}</ul></div>`;
+  const v = VARIANTS[st.variant];
+  return `<div class="blk list v${st.variant}${w}"><ul class="cards ${kind === 'catch' ? 'catches' : 'sessions'}">${items.map(kind === 'catch' ? v.catch : v.session).join('')}</ul></div>`;
+}
+
+const PAGES = {
+  catches: { name: 'Catches page', html: () => `<h1 class="ttl">Catches</h1>
+      <div class="filters wide"><span class="pill on-pc">Species</span><span class="pill on-pc">Location</span><span class="pill on-pc">Year</span><span class="pill on-phone">Filters</span><span>Sort</span><span class="pill">Newest first</span></div>
+      <div class="total wide"><span>24 catches</span><a href="#">See these on the map →</a></div>
+      ${list('catch', CATCHES, true)}<div class="more wide"><span>Load more</span></div>` },
+  sessions: { name: 'Sessions page', html: () => `<h1 class="ttl">Fishing sessions</h1>${list('session', SESSIONS, true)}<div class="more wide"><span>Load more</span></div>` },
+  home: { name: 'Journal home', html: () => `<div class="hero full"><img src="${heroPhoto()}" alt=""><div><strong>Notes from the water</strong><span>A fishing journal</span></div></div>
+      <h2 class="bh">Featured catches</h2>${list('catch', FEATURED, true)}
+      <h2 class="bh">Latest fishing sessions</h2>${list('session', SESSIONS.slice(0, 3), true)}
+      <p class="links"><a href="#">All catches →</a><a href="#">All sessions →</a><a href="#">Map →</a></p>` },
+  session: { name: 'A session\'s page', html: () => `<h1 class="ttl">Opening day on Cedar Creek</h1>
+      <p class="meta">May 2, 2026 · 6:10 am to 11:30 am · Cedar Creek</p>
+      <p>Water at 52 degrees and rising. The bass were stacked in the slow water behind the boulders, and the first one came on the third cast.</p>
+      <div class="stub">Map</div>${list('catch', SESSION_CATCHES, false)}<p class="meta">♡ Like</p>` },
+  species: { name: 'A species\' page', html: () => `<h1 class="ttl">Brown Trout</h1>
+      <div class="spec"><span><b>7</b>catches</span><span><b>24.5 in</b>biggest</span><span><b>Apr 2025</b>first caught</span></div>
+      <div class="stub">Map</div>${list('catch', SPECIES_CATCHES, false)}` },
+};
+
+// ---- State, read from and kept in the address ----
+const st = { variant: 'A', page: 'catches', width: 'pc', cols: '4', shape: '3/4', text: 'M', scrim: 'gradient', style: 'tint', display: 'cards', theme: 'ipsum' };
+const q = new URLSearchParams(location.search);
+for (const k in st) if (q.get(k)) st[k] = q.get(k);
+if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!PAGES[st.page]) st.page = 'catches';
+if (!THEMES[st.theme]) st.theme = 'ipsum';
+const TEXT = { S: '.8125rem', M: '.875rem', L: '1rem' };
+
+$('#page-sel').innerHTML = Object.entries(PAGES).map(([k, p]) => `<option value="${k}">${p.name}</option>`).join('');
+$('#theme').innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+
+// Columns: fixed counts step down so no card is under 150px (two at least); Auto fits cards of 230px or more.
+function fitColumns() {
+  document.querySelectorAll('.blk.list').forEach(b => {
+    const w = b.clientWidth, gap = parseFloat(getComputedStyle(b.firstElementChild).columnGap) || 12;
+    const n = st.cols === 'auto' ? Math.floor((w + gap) / (230 + gap)) : Math.min(Number(st.cols), Math.floor((w + gap) / (150 + gap)));
+    b.style.setProperty('--cols', Math.max(2, n));
+    b.dataset.cols = Math.max(2, n);
+  });
+  showState();
+}
+
+function showState() {
+  const lists = [...document.querySelectorAll('.blk.list')].map(b => `${b.dataset.cols} across in ${b.clientWidth}px`);
+  const t = THEMES[st.theme];
+  $('#state').textContent = `layout ${st.variant} (${VARIANTS[st.variant].name}) · ${PAGES[st.page].name} · ${st.width} · columns ${st.cols === 'auto' ? 'auto' : 'up to ' + st.cols}`
+    + `${lists.length ? ` (here: ${lists.join('; ')})` : ''} · shape ${st.shape.replace('/', ':')} · text ${st.text} (${TEXT[st.text]})`
+    + `${st.variant === 'A' ? ` · light photos: ${st.scrim}` : ''}${st.variant === 'C' ? ` · card style ${st.style}` : ''} · catch lists as ${st.display} · ${t.name}`;
+}
+
+function draw() {
+  const t = THEMES[st.theme], site = $('#site'), v = VARIANTS[st.variant];
+  const vars = { base: t.base, contrast: t.contrast, 'accent-1': t.a1 };
+  for (const [k, c] of Object.entries(vars)) site.style.setProperty('--wp--preset--color--' + k, c);
+  site.style.setProperty('--bfont', FONTS[t.font]);
+  site.style.setProperty('--hfont', FONTS[t.font]);
+  site.style.setProperty('--shape', st.shape);
+  site.style.setProperty('--fs', TEXT[st.text]);
+  Object.assign(site.dataset, { width: st.width, scrim: st.scrim, style: st.style });
+  $('#page').innerHTML = PAGES[st.page].html();
+
+  $('#vlabel').textContent = `${st.variant} · ${v.name}`;
+  for (const k of ['cols', 'shape', 'text', 'scrim', 'style', 'display', 'theme']) $('#' + k).value = st[k];
+  $('#page-sel').value = st.page;
+  document.querySelectorAll('#width button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === st.width)));
+  $('#scrim-l').hidden = st.variant !== 'A';
+  $('#style-l').hidden = st.variant !== 'C';
+  $('#vdesc').innerHTML = v.desc;
+  try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact frame keeps no query string */ }
+  fitColumns();
+  if (q.has('scroll')) requestAnimationFrame(() => scrollTo(0, Number(q.get('scroll'))));
+}
+
+const step = n => { st.variant = KEYS[(KEYS.indexOf(st.variant) + n + KEYS.length) % KEYS.length]; draw(); };
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+$('#page-sel').addEventListener('change', e => { st.page = e.target.value; draw(); });
+for (const k of ['cols', 'shape', 'text', 'scrim', 'style', 'display', 'theme']) $('#' + k).addEventListener('change', e => { st[k] = e.target.value; draw(); });
+$('#width').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { st.width = b.dataset.w; draw(); } });
+$('#help').addEventListener('click', e => { const n = $('#note'); n.hidden = !n.hidden; e.currentTarget.setAttribute('aria-expanded', String(!n.hidden)); });
+document.addEventListener('click', e => { if (e.target.closest('a[href="#"]')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+new ResizeObserver(fitColumns).observe($('#site'));
+new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+if (innerWidth < 900 || q.has('nonote')) { $('#note').hidden = true; $('#help').setAttribute('aria-expanded', 'false'); }
+
+draw();
+}
+</script>
+</body>
+</html>
