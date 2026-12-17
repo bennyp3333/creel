@@ -1277,25 +1277,30 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * fresh site's own IDs are taken, as on a site that has had other content, so every record gets
 	 * a new ID.
 	 *
-	 * @param string $file       The export file.
-	 * @param bool   $with_files Whether file attachments are downloaded from the old site, as
-	 *                           Tools › Import's tick and `wp import` without --skip=attachment do.
+	 * @param string          $file       The export file.
+	 * @param bool            $with_files Whether file attachments are downloaded from the old site, as
+	 *                                    Tools › Import's tick and `wp import` without --skip=attachment do.
+	 * @param array<int, int> $ids_here   The IDs some records get here, by their IDs on the old site:
+	 *                                    free IDs that other records had there.
 	 * @return string What the importer says.
 	 */
-	protected function import_journal( string $file, bool $with_files = true ): string {
+	protected function import_journal( string $file, bool $with_files = true, array $ids_here = array() ): string {
 		$path = wp_tempnam( 'journal.xml' );
 		file_put_contents( $path, $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary file for the importer.
 
 		$importer                    = new WP_Import();
 		$importer->fetch_attachments = $with_files;
 		$fetch                       = array( $this, 'fetch_from_old_site' );
-		$new_ids                     = static function ( array $postdata ): array {
+		$new_ids                     = static function ( array $postdata, array $post ) use ( $ids_here ): array {
 			unset( $postdata['import_id'] );
+			if ( isset( $ids_here[ (int) $post['post_id'] ] ) ) {
+				$postdata['import_id'] = $ids_here[ (int) $post['post_id'] ];
+			}
 
 			return $postdata;
 		};
 		add_filter( 'pre_http_request', $fetch, 10, 3 );
-		add_filter( 'wp_import_post_data_processed', $new_ids );
+		add_filter( 'wp_import_post_data_processed', $new_ids, 10, 2 );
 		ob_start();
 		try {
 			$importer->import( $path );

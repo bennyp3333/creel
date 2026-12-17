@@ -89,6 +89,45 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertSame( array( 'Tidecaster Rod', 'Driftline 2500 Reel', '20 lb Braid', '12 lb Fluoro Leader' ), array_values( array_map( 'get_the_title', Gear::get( $moved->gear->combo )->parts() ) ), 'The combo keeps its parts.' );
 	}
 
+	public function test_importing_the_file_again_leaves_the_moved_records_as_the_first_import_left_them(): void {
+		$this->sign_in_as( 'administrator' );
+		$rod             = $this->gear( 'Tidecaster Rod', 'rod' );
+		$session_id      = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$catch_id        = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'session'    => $session_id,
+				'rod'        => $rod,
+				'tackle'     => array( $this->gear( '1/4 oz Jig Head', 'tackle' ), $this->gear( 'Duo Lock Snap', 'tackle' ) ),
+				'position'   => new Position( 12.3456789, -45.6789123 ),
+			)
+		);
+		$catch_address   = get_permalink( $catch_id );
+		$session_address = get_permalink( $session_id );
+		$file            = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		// The rod and the session swap IDs: each record's ID here was another's on the old site.
+		$this->import_journal(
+			$file,
+			true,
+			array(
+				$rod        => $session_id,
+				$session_id => $rod,
+			)
+		);
+
+		// As after an import that stopped partway and was started again.
+		$this->import_journal( $file );
+
+		$moved = Catches::get( url_to_postid( $catch_address ) );
+		$this->assertCount( 1, get_posts( array( 'post_type' => Catches::POST_TYPE ) ), 'The catch is there once.' );
+		$this->assertSame( url_to_postid( $session_address ), $moved->session, 'The catch is still in its moved session.' );
+		$this->assertSame( 'Tidecaster Rod', get_the_title( $moved->gear->rod ) );
+		$this->assertSame( array( '1/4 oz Jig Head', 'Duo Lock Snap' ), array_map( 'get_the_title', $moved->gear->tackle ), 'The tackle is there once each.' );
+		$this->assertEquals( new Position( 12.3456789, -45.6789123 ), Catches::position( url_to_postid( $catch_address ) ) );
+	}
+
 	public function test_moved_photos_keep_their_order_and_their_records_keep_their_covers(): void {
 		$this->sign_in_as( 'administrator' );
 		$catch_id = $this->publish_catch(

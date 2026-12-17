@@ -67,6 +67,14 @@ final class Journal_Import {
 	private static array $originals = array();
 
 	/**
+	 * The records the importer found here already, by their IDs, as an import started again after
+	 * it stopped partway finds those it added.
+	 *
+	 * @var array<int, true>
+	 */
+	private static array $existing = array();
+
+	/**
 	 * The file's journal item (see Journal_Export), once read: its data version, the release of
 	 * creel that made it and its settings. Null before it's read or when the file has none.
 	 *
@@ -143,6 +151,17 @@ final class Journal_Import {
 	public static function note_post( mixed $postmeta, mixed $post_id, array $post ): mixed {
 		$post_id  = (int) $post_id;
 		$postmeta = is_array( $postmeta ) ? $postmeta : array();
+		// The importer adds a record's meta again where it finds the record already. creel's is
+		// the file's again instead, as for a record the importer adds, and is fixed again at the end,
+		// with the covers of creel's records.
+		if ( isset( self::$existing[ $post_id ] ) ) {
+			$records = in_array( $post['post_type'] ?? '', array( Catches::POST_TYPE, Sessions::POST_TYPE, Gear::POST_TYPE ), true );
+			foreach ( array_unique( array_column( $postmeta, 'key' ) ) as $key ) {
+				if ( str_starts_with( (string) $key, '_creel_' ) || ( $records && '_thumbnail_id' === $key ) ) {
+					delete_post_meta( $post_id, (string) $key );
+				}
+			}
+		}
 		foreach ( $postmeta as $meta ) {
 			if ( Journal_Export::ORIGINAL_OF_KEY === ( $meta['key'] ?? '' ) && 'attachment' === ( $post['post_type'] ?? '' ) ) {
 				self::$originals[ $post_id ] = (int) $meta['value'];
@@ -163,6 +182,21 @@ final class Journal_Import {
 		}
 
 		return $postmeta;
+	}
+
+	/**
+	 * Notes a record of the file that the importer found here already. Hooked to
+	 * wp_import_existing_post.
+	 *
+	 * @param mixed $post_id The record's ID here, or 0 if the importer didn't find it.
+	 * @return mixed The ID, as it was.
+	 */
+	public static function note_existing( mixed $post_id ): mixed {
+		if ( is_numeric( $post_id ) && (int) $post_id > 0 ) {
+			self::$existing[ (int) $post_id ] = true;
+		}
+
+		return $post_id;
 	}
 
 	/**
@@ -325,6 +359,7 @@ final class Journal_Import {
 		self::$written      = array();
 		self::$thumbnails   = array();
 		self::$originals    = array();
+		self::$existing     = array();
 		self::$terms        = array();
 		self::$journal      = null;
 		self::$journal_read = false;

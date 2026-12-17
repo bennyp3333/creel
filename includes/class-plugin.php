@@ -281,6 +281,7 @@ final class Plugin {
 		add_action( 'import_start', array( Journal_Import::class, 'start' ) );
 		add_filter( 'wp_import_posts', array( Journal_Import::class, 'leave_out_journal' ) );
 		add_filter( 'wp_import_terms', array( Journal_Import::class, 'note_terms' ) );
+		add_filter( 'wp_import_existing_post', array( Journal_Import::class, 'note_existing' ) );
 		add_filter( 'wp_import_post_meta', array( Journal_Import::class, 'note_post' ), 10, 3 );
 		add_action( 'import_end', array( Journal_Import::class, 'finish' ) );
 		add_action( 'admin_notices', array( Settings::class, 'render_imported_notice' ) );
