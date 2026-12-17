@@ -240,6 +240,20 @@ _Avoid_: In use (that's gear a catch was made with, active or retired), current
 Gear items the angler picks to show in a post, such as a gear review or a season recap, each shown as on the Gear page with its shop links. A combo in it keeps the parts it had when it was picked, so the post stays as written after the angler re-rigs it, until they pick it again.
 _Avoid_: Product box, gear widget
 
+### Feed
+
+**Feed**:
+What the angler's site sends to readers who follow it, in a feed reader or later by email: its published fishing sessions, lone catches and posts, the latest first. A fishing session or catch takes its place in it when it's first published, and never again, so one published a few days after it was fished is still new to readers. A fishing session's item tells its story and lists its catches, so a catch in a fishing session goes out only inside it.
+_Avoid_: RSS, newsletter (one would be sent from the feed), catch list
+
+**Lone catch**:
+A published catch in no fishing session. It goes out in the feed on its own, and leaves it if it later joins a fishing session. A catch whose fishing session is still a draft isn't lone: it waits to go out with its session.
+_Avoid_: Single catch, standalone catch, orphan catch
+
+**Back-filled**:
+Said of a fishing session or catch first published more than 30 days after it was fished, such as last season's trips entered from old photos. It's on the site like any other, but it never goes out in the feed.
+_Avoid_: Old, archived, imported
+
 ### Look
 
 **Card style**:
