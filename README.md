@@ -146,6 +146,38 @@ Check that your server gives creel what the install script would:
 - **A timer for scheduled jobs:** `define( 'DISABLE_WP_CRON', true );` in `wp-config.php`, and a cron job or systemd timer running `wp cron event run --due-now` every minute as the web server's user. creel makes videos' web versions in scheduled jobs, which never run inside a page load, and which a quiet site would otherwise run hours late.
 - **`wp-content/uploads/creel-originals/` never served.** It holds videos as they were uploaded, with where they were filmed (nginx: `location ^~ /wp-content/uploads/creel-originals/ { deny all; }`).
 
+### Moving a journal to another site
+
+**To copy the whole site,** use WP-CLI. Everything comes across as it is, including users, creel's settings and kept video originals. On the old site, run `wp db export journal.sql`. Copy `journal.sql` and `wp-content/uploads/` (with `creel-originals/`) to the new site, then on the new site:
+
+```sh
+wp db import journal.sql
+wp search-replace 'https://old.example' 'https://new.example' --all-tables
+wp rewrite flush
+```
+
+On the install script's machine, follow [Backups, moving and restoring](#backups-moving-and-restoring) instead.
+
+**To move only the journal,** such as into a site with content of its own, export and import it:
+
+1. On the new site, install and activate creel first. creel fixes what WordPress's importer leaves: each catch's session and gear, photo order, covers and posters, mentions, and the catches, sessions and gear that posts' blocks show.
+2. On the old site, choose Tools › Export › All content. Only administrators can export. The file holds exact positions and private notes, so keep it private.
+3. Keep the old site online while you import. The importer downloads photos and videos from it. Kept video originals come as files at addresses that work only for 7 days after the export.
+4. On the new site, import the file. For a big journal, use WP-CLI, which doesn't time out as a page can:
+
+   ```sh
+   wp plugin install wordpress-importer --activate
+   wp import journal.xml --authors=create --rewrite_urls
+   ```
+
+   Or use Tools › Import › WordPress, and tick "Download and import file attachments". If an import stops partway, import the same file again: what came across already is left as it is.
+
+creel's settings come with the journal. If creel on the new site isn't set up yet, it takes them, and a notice says so. Otherwise, a notice lists the settings that differ, with **Use imported settings** and **Keep these**. Until you choose, each privacy setting uses whichever value is more private. "Delete all creel data when creel is deleted" never moves: each site keeps its own.
+
+If creel's Map and Gear pages on the new site are still as creel made them, the moved pages take their place at `/map/` and `/gear/`. If you've changed them, they stay, and the moved pages get other addresses, such as `/map-2/`.
+
+A file from a newer creel is refused before anything is imported: update creel on the new site to that release first. A file from an older creel is imported, then upgraded as after an update. WP-CLI's `wp export` leaves out creel's settings and kept originals, so export from Tools › Export.
+
 ### Updating
 
 creel updates like any plugin, from its GitHub releases. WordPress checks for a new release twice a day (Dashboard › Updates › Check again checks at once) and shows it on Plugins and Dashboard › Updates. Pre-releases are never offered. Before updating, open "View details" to read the release notes, which link to the release on GitHub: if they say **Back up first**, the release changes how your journal is stored, so back up your site before updating (on the install script's machine, `systemctl start creel-backup` takes a dump: see [Backups, moving and restoring](#backups-moving-and-restoring)). After an update, creel upgrades its stored data by itself, with a notice showing its progress.

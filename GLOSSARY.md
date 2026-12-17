@@ -8,6 +8,10 @@ A self-hosted fishing journal: one angler's record of when and where they fished
 The whole record an angler keeps on their site: their catches, fishing sessions, gear, species and locations, with their photos and videos, and their posts.
 _Avoid_: Log, logbook, database
 
+**Moving a journal**:
+Taking a journal to another site: either copying the whole site, or exporting it with Tools › Export and importing it with the WordPress Importer, with creel active on the new site first. A journal moved by export brings its settings. Where creel on the new site is already set up and its settings differ, the moved settings wait for the angler to use them or keep creel's own, and until then each privacy setting is whichever of the two is more private.
+_Avoid_: Migration, transfer, backup (a backup is a copy kept to restore from)
+
 **Fishing session**:
 One continuous stretch of fishing at one time. A three-day lake trip with fishing every morning and evening is six fishing sessions. A fishing session with no catches still counts. Its notes are where the angler tells the story of that day.
 _Avoid_: Trip, outing
