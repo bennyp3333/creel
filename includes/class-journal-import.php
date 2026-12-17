@@ -57,11 +57,48 @@ final class Journal_Import {
 	private static array $terms = array();
 
 	/**
-	 * Notes that an import has started. Hooked to import_start.
+	 * The file's journal item (see Journal_Export), once read: its data version, the release of
+	 * creel that made it and its settings. Null before it's read or when the file has none.
+	 *
+	 * @var array<string, mixed>|null
+	 */
+	private static ?array $journal = null;
+
+	/**
+	 * Whether the file's journal item has been looked for.
+	 */
+	private static bool $journal_read = false;
+
+	/**
+	 * Starts an import: its file, parsed, is checked before the importer adds anything. A file from
+	 * a newer creel's data is refused. Hooked to import_start.
 	 */
 	public static function start(): void {
 		self::$underway = true;
 		self::forget();
+
+		$importer = self::running_importer();
+		if ( $importer ) {
+			self::read_journal( (array) $importer->posts );
+		}
+	}
+
+	/**
+	 * Takes the journal item out of the posts the importer is about to add, having read it if it
+	 * couldn't be read as the import started. Hooked to wp_import_posts.
+	 *
+	 * @param mixed $posts The file's posts.
+	 * @return mixed Its posts but the journal item.
+	 */
+	public static function leave_out_journal( mixed $posts ): mixed {
+		if ( ! is_array( $posts ) ) {
+			return $posts;
+		}
+		if ( ! self::$journal_read ) {
+			self::read_journal( $posts );
+		}
+
+		return array_values( array_filter( $posts, static fn( mixed $post ): bool => Journal_Export::POST_TYPE !== ( $post['post_type'] ?? '' ) ) );
 	}
 
 	/**
@@ -125,8 +162,77 @@ final class Journal_Import {
 		}
 		self::fix_blocks( $ids );
 
+		$version = (int) ( self::$journal['data_version'] ?? 0 );
+		if ( $version ) {
+			Upgrades::take_older_records( $version );
+		}
+
 		self::$underway = false;
 		self::forget();
+	}
+
+	/**
+	 * Reads the journal item from the file's posts, and refuses the file if its data is in a newer
+	 * shape than this creel knows.
+	 *
+	 * @param array<int, mixed> $posts The file's posts.
+	 */
+	private static function read_journal( array $posts ): void {
+		self::$journal_read = true;
+		foreach ( $posts as $post ) {
+			if ( Journal_Export::POST_TYPE === ( $post['post_type'] ?? '' ) ) {
+				$journal       = json_decode( (string) ( $post['post_content'] ?? '' ), true );
+				self::$journal = is_array( $journal ) ? $journal : null;
+				break;
+			}
+		}
+
+		if ( (int) ( self::$journal['data_version'] ?? 0 ) > Upgrades::code_version() ) {
+			$release = (string) ( self::$journal['release'] ?? '' );
+			// The uploaded file goes, as the importer's own end would delete it (Tools › Import's).
+			$importer = self::running_importer();
+			if ( $importer && ! empty( $importer->id ) && function_exists( 'wp_import_cleanup' ) ) {
+				wp_import_cleanup( $importer->id );
+			}
+			self::$underway = false;
+			self::forget();
+			wp_die(
+				esc_html(
+					sprintf(
+						/* translators: %s: the release of creel that made the export file, such as 0.6.0. */
+						__( 'This file comes from creel %1$s. Update creel here to %1$s or later first.', 'creel' ),
+						$release
+					)
+				)
+			);
+		}
+	}
+
+	/**
+	 * The WordPress Importer's import underway. import_start passes nothing, and `wp import` makes
+	 * an importer of its own rather than Tools › Import's ($GLOBALS['wp_import']), so it's found as
+	 * WP_Import::import() hooked its own check of meta keys before it started. An importer that has
+	 * added its posts already has let go of them.
+	 *
+	 * @return \WP_Import|null The importer, or null if none is found.
+	 */
+	private static function running_importer(): ?\WP_Import {
+		global $wp_filter;
+
+		if ( ! class_exists( 'WP_Import' ) || ! isset( $wp_filter['import_post_meta_key'] ) ) {
+			return null;
+		}
+		$running = null;
+		foreach ( $wp_filter['import_post_meta_key']->callbacks as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				$importer = is_array( $callback['function'] ) ? $callback['function'][0] : null;
+				if ( $importer instanceof \WP_Import && isset( $importer->posts ) ) {
+					$running = $importer;
+				}
+			}
+		}
+
+		return $running;
 	}
 
 	/**
@@ -188,8 +294,10 @@ final class Journal_Import {
 	private static function forget(): void {
 		self::$posts      = array();
 		self::$written    = array();
-		self::$thumbnails = array();
-		self::$terms      = array();
+		self::$thumbnails   = array();
+		self::$terms        = array();
+		self::$journal      = null;
+		self::$journal_read = false;
 	}
 
 	/**

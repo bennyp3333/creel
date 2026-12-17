@@ -97,6 +97,24 @@ final class Upgrades {
 	}
 
 	/**
+	 * Takes records an import brought in an older shape than the journal's: the journal goes back to
+	 * their data version, and the steps since run by themselves, as after an update. Its other
+	 * records are in the newer shape already, which a step leaves as it is.
+	 *
+	 * @param int $version The imported records' data version.
+	 */
+	public static function take_older_records( int $version ): void {
+		if ( $version >= Settings::data_version() ) {
+			return;
+		}
+
+		// An upgrade underway starts again, from the older version.
+		delete_option( self::STATE );
+		Settings::set_data_version( max( 1, $version ) );
+		self::check();
+	}
+
+	/**
 	 * Carries the upgrade on in the background for a while, then leaves the rest to the next run.
 	 * Hooked to the creel_upgrade_journal job.
 	 */

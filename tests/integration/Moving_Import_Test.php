@@ -9,8 +9,10 @@
 use Creel\Catches;
 use Creel\Gear;
 use Creel\Mentions;
+use Creel\Plugin;
 use Creel\Position;
 use Creel\Sessions;
+use Creel\Settings;
 use Creel\Story_Files;
 use Creel\Videos;
 
@@ -245,6 +247,73 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$moved = get_post( url_to_postid( $address ) );
 		$this->assertSame( array( 'dock', 'sunrise', 'dock' ), array_map( 'get_the_title', Story_Files::photos( $moved->post_content ) ) );
 		$this->assertStringStartsWith( 'Calm at first light.', $moved->post_content );
+	}
+
+	public function test_a_file_from_a_newer_data_version_is_refused_before_anything_is_imported(): void {
+		$this->sign_in_as( 'administrator' );
+		$newer_creel = $this->creel_with_one_more_step();
+		$this->journal_at_data_version( 2 );
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'location'   => 'Mill Pond',
+			)
+		);
+		$file = $this->export_journal();
+		remove_filter( 'creel_upgrade_steps', $newer_creel );
+		$this->move_to_fresh_site( $file );
+
+		try {
+			$this->import_journal( $file );
+			$this->fail( 'The file should be refused.' );
+		} catch ( WPDieException $refused ) {
+			$this->assertSame( sprintf( 'This file comes from creel %1$s. Update creel here to %1$s or later first.', Plugin::release() ), $refused->getMessage() );
+		}
+		$this->assertSame( 0, Catches::count_all() );
+		$this->assertSame( array(), get_terms( array( 'taxonomy' => array( 'creel_species', 'creel_location' ), 'hide_empty' => false ) ), 'No species or location is added either.' );
+	}
+
+	public function test_a_file_from_an_older_data_version_is_imported_and_upgraded_by_the_normal_steps(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$file = $this->export_journal();
+		$step = new Test_Upgrade_Step();
+		$this->creel_with_one_more_step( $step );
+		$this->move_to_fresh_site( $file );
+		$this->assertSame( 2, Settings::data_version(), 'The fresh site starts at its creel\'s data version.' );
+
+		$this->import_journal( $file );
+		$this->run_background_jobs();
+
+		$moved = get_posts(
+			array(
+				'post_type' => Catches::POST_TYPE,
+				'fields'    => 'ids',
+			)
+		);
+		$this->assertSame( array( $moved[0] => 1 ), $step->upgrades(), 'The imported catch is upgraded once.' );
+		$this->assertSame( 2, Settings::data_version() );
+	}
+
+	/**
+	 * Has creel's code expect a data version one higher than now, with a step to bring a journal
+	 * there, as an update does.
+	 *
+	 * @param Test_Upgrade_Step|null $step The step, or a new one.
+	 * @return callable The filter that adds it.
+	 */
+	private function creel_with_one_more_step( ?Test_Upgrade_Step $step = null ): callable {
+		$step   = $step ?? new Test_Upgrade_Step();
+		$filter = static fn( array $steps ): array => $steps + array( 2 => $step );
+		add_filter( 'creel_upgrade_steps', $filter );
+
+		return $filter;
 	}
 
 	/**

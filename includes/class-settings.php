@@ -58,6 +58,11 @@ final class Settings {
 	private const BIGGEST_VIDEO_SIZE_LIMIT = 100000;
 
 	/**
+	 * What the option holds that a move to another site leaves behind (see to_move()).
+	 */
+	private const NOT_MOVED = array( 'data_version', 'data_version_release', 'delete_data' );
+
+	/**
 	 * Adds Settings › creel to wp-admin's menu. Hooked to admin_menu.
 	 */
 	public static function add_page(): void {
@@ -726,6 +731,17 @@ final class Settings {
 	 */
 	public static function set_data_version( int $version ): void {
 		update_option( self::OPTION, self::data_version_set( $version ) + self::saved() );
+	}
+
+	/**
+	 * The settings an export carries to another site (see Journal_Export): all the angler set, but
+	 * the data version, which the export carries on its own, and whether deleting creel deletes its
+	 * data, which is each site's own choice.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function to_move(): array {
+		return array_diff_key( self::saved(), array_flip( self::NOT_MOVED ) );
 	}
 
 	/**
