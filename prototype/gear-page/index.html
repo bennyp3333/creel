@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel Gear page prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's Gear page: three layouts (grouped cards, rigs and a tackle box, a catalog of tiles) plus today's, at computer and phone widths, with a little gear or a lot, and the same gear in a catch's Gear used block and a post's Gear card. A mock-up with made-up sample gear and drawn photos.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #113, "Gear page: how should it be reworked?"
+  (map #86).
+
+  Plan: three variants of the Gear page (A grouped cards, B rigs and tackle box, C catalog), plus
+  today's for comparison, switchable from the bar at the bottom (or ?variant=Now|A|B|C&page=…&width=…
+  &gear=…&photos=…&counts=…&style=…&icons=…&theme=…; ← and → cycle). The same bar shows each variant's
+  piece of gear in Gear used on a catch page and in a Gear card in a post, since Gear_Html::item()
+  draws all three.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the Public look (#90) and
+  cards (#112) prototypes, in the look #90 settled: rows in a card, the Tint, Outline and Accent
+  styles, Two-tone icons by default, every tint and line mixed from the text colour. Gear names and
+  shops are made up; the photos are drawn. Layout is in container queries, as the real blocks would be.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;overflow-x:clip}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{--pad:32px;margin:0 auto;max-width:var(--frame,none);background:var(--wp--preset--color--base);color:var(--wp--preset--color--contrast);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:16rem;container:site/inline-size}
+#site[data-width=phone]{--frame:390px;--pad:16px;box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#site a{color:inherit;text-decoration:underline;text-underline-offset:.15em}
+#site a:hover{text-decoration:none}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:1.25rem var(--pad)}
+.hdr b{font-weight:500}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:1rem}
+#site .hdr a{text-decoration:none}
+#site .hdr a[aria-current]{text-decoration:underline}
+main{padding:0 var(--pad);margin-top:2.5rem}
+main>*{max-width:640px;margin:0 auto}
+main>*+*{margin-top:1.6rem}
+main>.wide{max-width:1280px}
+main h1{font-family:var(--hfont);font-weight:500;font-size:clamp(1.75rem,5cqi,2.4rem);line-height:1.1}
+.photo{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+.ftr{max-width:1280px;margin:4rem auto 0;padding:1.25rem var(--pad) 0;font-size:.85rem;opacity:.7}
+
+/* ---- Shared by every variant: what a creel block brings (#90) ---- */
+.blk{container-type:inline-size;--creel-accent:var(--wp--preset--color--accent-1,currentColor);--line:color-mix(in srgb,currentColor 16%,transparent);--tint:color-mix(in srgb,currentColor 6%,transparent);--well:color-mix(in srgb,currentColor 6%,transparent)}
+.blk p,.blk h2,.blk h3,.blk dl,.blk dd{margin:0}
+.blk ul{list-style:none;margin:0;padding:0}
+.blk .paid{font-size:.75rem;opacity:.72;white-space:nowrap}
+.blk .disc{font-size:.8rem;opacity:.72}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.ic .d{fill:currentColor;stroke:none}
+[data-icons=duo] .blk .ic{color:var(--creel-accent)}
+[data-icons=duo] .blk .ic :is(.f,.f2){fill:color-mix(in srgb,var(--creel-accent) 24%,transparent)}
+[data-icons=colour] .blk .ic{stroke:#263238;stroke-width:1.4}
+[data-icons=colour] .blk .ic .f{fill:var(--c1)}
+[data-icons=colour] .blk .ic .f2{fill:var(--c2)}
+[data-icons=colour] .blk .ic .d{fill:#263238}
+.cnt{font-size:.8em;font-weight:400;opacity:.6}
+
+/* Card styles: Tint (default), Outline, Accent (its header filled with the accent colour) */
+.card{border-radius:16px;overflow:hidden}
+[data-style=tint] .card{background:var(--tint)}
+[data-style=outline] .card,[data-style=accent] .card{border:1px solid var(--line)}
+.ch{display:flex;align-items:center;gap:.6rem}
+.card>.ch{padding:.85rem 1.1rem;border-bottom:1px solid var(--line)}
+[data-style=accent] .card>.ch{background:var(--creel-accent);color:var(--wp--preset--color--base);border-bottom:0}
+[data-style=accent] .card>.ch :is(.ic,.peek){--creel-accent:currentColor}
+.bh{font-family:var(--hfont);font-weight:500;font-size:1.4375rem;line-height:1.2;margin:0 0 .9rem}
+.card>h2.ch{font-family:var(--hfont);font-weight:500;font-size:1.3rem;line-height:1.2}
+.card>.disc{padding:.75rem 1.1rem;border-top:1px solid var(--line)}
+
+/* A piece of gear as a row (#90): a small square photo or icon, the part label, name, note, shop links */
+.items>li{padding:.9rem 1.1rem}
+.items>li+li{border-top:1px solid var(--line)}
+.item{display:flex;gap:.9rem;align-items:flex-start}
+.thumb{width:4.25rem;height:4.25rem;border-radius:12px;flex:none;display:grid;place-items:center;background:var(--well);overflow:hidden}
+:is(.thumb,.tp,.rp,.peek) img{display:block;width:100%;height:100%;object-fit:contain}
+[data-photos=crop] :is(.thumb,.tp,.rp,.peek) img{object-fit:cover}
+.thumb .ic{font-size:1.7rem}
+.bd{flex:1}
+.part{display:block;font-size:.78rem;opacity:.72;line-height:1.3}
+.name{font-weight:600;line-height:1.3}
+.cc{display:flex;align-items:center;gap:.3rem;font-size:.8rem;opacity:.75;margin-top:.1rem}
+.cc .ic{font-size:1rem}
+.note{font-size:.9rem;opacity:.8;margin-top:.15rem;line-height:1.45}
+.shops{display:flex;flex-wrap:wrap;gap:.2rem 1.1rem;margin-top:.35rem;font-size:.9rem}
+.subs{margin:.8rem 0 0 2.1rem;border-left:2px solid var(--line);padding-left:1rem;display:grid;gap:.7rem}
+.subs .thumb{width:2.5rem;height:2.5rem;border-radius:9px}
+.subs .thumb .ic{font-size:1.15rem}
+
+/* ---- Now: today's Gear list, Gear used and Gear card ---- */
+.now h2{font-family:var(--hfont);font-weight:500;font-size:1.75rem;line-height:1.2;margin:1.5em 0 .6em}
+.now h3{font-size:1.2rem;font-weight:500;margin:1em 0 .5em}
+.now ul{list-style:none;padding-left:0;margin:0}
+.now .it{display:flow-root;margin-bottom:1.5em}
+.now .parts{margin-left:1.5em;margin-top:1em}
+.now .ph{float:left;max-width:min(12rem,35%);height:auto;margin:0 1em .5em 0}
+.now .nm{font-weight:600;margin:0 0 .25em}
+.now p{margin:0 0 1em}
+.now .sl li{display:inline;margin-right:1em}
+.now .paid{font-size:.8em;opacity:.75}
+.now.gu .ph{max-width:min(8rem,30%)}
+.now.gu .it{margin-bottom:1em}
+.now.gu .nm{font-weight:400}
+.now .pl{font-weight:600}
+.now.gu .pl{font-weight:600}
+.now:not(.gu) .pl{font-weight:inherit}
+
+/* ---- A: grouped cards, in the content column ---- */
+.vA>*+*{margin-top:1.75rem}
+.vA>.disc+*{margin-top:1rem}
+.vA .jump{display:flex;flex-wrap:wrap;gap:.45rem}
+#site .vA .jump a{display:inline-flex;align-items:center;gap:.4rem;padding:.3rem .8rem .3rem .55rem;border-radius:999px;border:1px solid var(--line);font-size:.9rem;text-decoration:none}
+#site .vA .jump a:hover{background:var(--tint)}
+.vA .jump .ic{font-size:1.1rem}
+.vA .gh{display:flex;align-items:center;gap:.6rem;font-family:var(--hfont);font-weight:500;font-size:1.4375rem;line-height:1.2;margin:0 0 .8rem}
+.vA .gh .ic,.vA .card>.ch .ic{font-size:1.5rem}
+.vA .grp{scroll-margin-top:1rem}
+.tdiv{display:flex;align-items:baseline;gap:.45rem;font-size:.75rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;background:var(--well);padding:.45rem 1.1rem!important}
+.tdiv .cnt{letter-spacing:0}
+
+/* ---- B: rigs and tackle box, wide on a computer ---- */
+.vB>*+*{margin-top:2.25rem}
+.vB>.disc+*{margin-top:1rem}
+.vB .sh{font-family:var(--hfont);font-weight:500;font-size:1.4375rem;line-height:1.2;margin:0 0 .9rem}
+.vB .rigs{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,28rem),1fr));align-items:start}
+.vB .rig{container-type:inline-size}
+.vB .rp{aspect-ratio:2/1;background:var(--well)}
+.vB .rb{padding:1rem 1.1rem 1.1rem}
+.vB .rh{display:flex;gap:.8rem;align-items:center}
+.vB .rh .thumb{width:3rem;height:3rem}
+.vB .rn{font-family:var(--hfont);font-weight:500;font-size:1.3rem;line-height:1.2}
+.vB .pgrid{display:grid;gap:.8rem 1.2rem;margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--line)}
+.vB .pgrid .thumb{width:2.75rem;height:2.75rem;border-radius:9px}
+.vB .pgrid .thumb .ic{font-size:1.25rem}
+.vB :is(.pgrid,.compact) .shops{font-size:.85rem}
+@container (min-width:26rem){.vB .pgrid{grid-template-columns:1fr 1fr}}
+.vB .comps{columns:3 17rem;column-gap:1rem}
+.vB .comp{display:block;break-inside:avoid;margin:0 0 1rem}
+.vB .comp>summary{list-style:none;cursor:pointer;padding:.7rem 1rem;font-weight:600;line-height:1.3}
+.vB .comp>summary::-webkit-details-marker{display:none}
+.vB .comp>summary::after{content:"";flex:none;width:.45em;height:.45em;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg);margin:-.25em .2rem 0 auto;opacity:.6}
+.vB .comp[open]>summary::after{transform:rotate(-135deg);margin-top:.25em}
+.vB .comp:not([open])>summary{border-bottom:0}
+.vB .comp .ic{font-size:1.35rem}
+.vB .peek{display:flex;gap:.25rem;margin-left:auto}
+.vB .peek img{width:1.9rem;height:1.9rem;border-radius:6px;background:var(--well)}
+.vB .peek+*{margin-left:.5rem}
+.vB .comp[open] .peek{display:none}
+.vB .compact>li{padding:.7rem 1rem}
+.vB .compact .thumb{width:3rem;height:3rem;border-radius:10px}
+.vB .compact .thumb .ic{font-size:1.3rem}
+.vB .compact .note{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.85rem}
+.vB .bag .cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))}
+.vB .bag .cols>li+li{border-top:0}
+.vB .items .pgrid{margin-left:5.15rem}
+@container (max-width:30rem){.vB .items .pgrid{margin-left:0}}
+
+/* ---- C: a catalog of tiles, wide on a computer, with tabs ---- */
+.vC>*+*{margin-top:1.5rem}
+.vC>.disc+*{margin-top:1rem}
+.vC>.types{margin-top:.6rem}
+.vC .tabs{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:none;padding:.1rem 0}
+.vC .tabs button{flex:none;display:inline-flex;align-items:center;gap:.4rem;font:inherit;font-size:.92rem;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:.35rem .9rem .35rem .6rem;cursor:pointer}
+.vC .tabs button:first-child{padding-left:.9rem}
+.vC .tabs button[aria-pressed=true]{background:var(--wp--preset--color--contrast);color:var(--wp--preset--color--base);border-color:transparent;--creel-accent:currentColor}
+.vC .tabs .ic{font-size:1.15rem}
+.vC .types{display:flex;flex-wrap:wrap;gap:.35rem}
+.vC .types button{font:inherit;font-size:.85rem;color:inherit;background:var(--tint);border:0;border-radius:999px;padding:.25rem .8rem;cursor:pointer}
+.vC .types button[aria-pressed=true]{background:var(--creel-accent);color:var(--wp--preset--color--base)}
+.vC .gh{display:flex;align-items:center;gap:.6rem;font-family:var(--hfont);font-weight:500;font-size:1.4375rem;line-height:1.2;margin:0 0 .9rem}
+.vC .gh .ic{font-size:1.5rem}
+.vC .th{font-size:1rem;font-weight:600;margin:0 0 .6rem;opacity:.85}
+.vC section+section{margin-top:2.25rem}
+.tiles{display:grid;gap:.75rem;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))}
+@container (min-width:40rem){.tiles{grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr));gap:1rem}}
+.tile{display:flex;flex-direction:column}
+.tp{aspect-ratio:1;display:grid;place-items:center;background:var(--well)}
+.tp .ic{font-size:3rem}
+.tb{padding:.7rem .85rem .9rem;display:flex;flex-direction:column;gap:.1rem;flex:1}
+.tile>.tb>.note{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.85rem}
+.tile>.tb>.shops{flex-direction:column;gap:.1rem;margin-top:auto;padding-top:.45rem;font-size:.85rem}
+.tile.combo{grid-column:span 2}
+@container (min-width:60rem){.tile.combo{grid-column:span 3}.tile.combo .tp{aspect-ratio:5/2}}
+.tile.combo .tp{aspect-ratio:2/1}
+.tile.combo.noimg .tp{aspect-ratio:auto;height:5rem}
+[data-style=accent] .tile .part{color:var(--creel-accent);opacity:1;font-weight:600}
+.minis{display:grid;gap:.55rem 1rem;margin:.6rem 0 .2rem;padding-top:.8rem;border-top:1px solid var(--line)}
+@container (min-width:28rem){.minis{grid-template-columns:1fr 1fr}}
+.minis .item{gap:.6rem}
+.minis .thumb{width:2.25rem;height:2.25rem;border-radius:8px}
+.minis .thumb .ic{font-size:1.1rem}
+.minis .name{font-size:.88rem}
+.minis .shops{font-size:.8rem;margin-top:.1rem;gap:.1rem .8rem}
+
+/* ---- Catch facts, as #90 settled it: the page's context, not the question ---- */
+.facts>.ch{padding:1rem 1.2rem}
+.facts>.ch .ic{font-size:2rem}
+.facts>.ch dd{font-family:var(--hfont);font-weight:500;font-size:1.4rem;line-height:1.2}
+.facts .rows{display:grid;padding:.2rem 1.2rem .5rem}
+@container (min-width:30rem){.facts .rows{grid-template-columns:1fr 1fr;column-gap:2rem}}
+.facts .row{display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.facts .row dt{flex:1;display:flex;align-items:center;gap:.65rem;font-size:.92rem}
+.facts .row dt span{opacity:.72}
+.facts .row .ic{font-size:1.25rem}
+.facts .row dd{font-weight:600;text-align:right}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+#bar button,#bar select{font:inherit;font-size:15px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:34px;padding:0 12px;cursor:pointer}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#bar .seg{display:inline-flex;background:#2b2b2b;border-radius:999px;padding:2px}
+#bar .seg button{min-height:30px;background:none}
+#bar .seg button[aria-pressed=true]{background:#fff;color:#111}
+#vlabel{min-width:11em;text-align:center;font-weight:600}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:49;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff;border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="site" data-width="pc">
+  <header class="hdr"><b>My fishing journal</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#" id="nav-gear">Gear</a></nav></header>
+  <main id="page"></main>
+  <footer class="ftr">Sample gear and shops, made up for this prototype. The photos are drawn.</footer>
+</div>
+
+<aside id="note">
+  <h2>Prototype: the Gear page</h2>
+  <p>How should the Gear page be reworked? Flip between the layouts with ← and →. Each one also redraws a piece of gear in <b>Gear used</b> on a catch page and in a <b>Gear card</b> in a post, since one piece of code draws all three: pick them under Page.</p>
+  <p id="vdesc"></p>
+  <ul>
+    <li>Built in the Public look (#90): rows in a card, the Tint, Outline and Accent card styles, Two-tone icons. Only the page around them, and where noted the piece itself, changes.</li>
+    <li><b>Gear:</b> try "A lot" (42 pieces) and "A little" (6). With little gear, the jump links, tabs and type headings step aside.</li>
+    <li><b>Photos:</b> "Whole" fits each photo inside its square, so a rod's long photo isn't cut to a stripe. "Cropped square" fills the square, as #90's prototype did.</li>
+    <li><b>Catch counts</b> are new: how many published catches were made with each piece. Try them on.</li>
+    <li>Mix and match freely: "B's combos with A's groups" is a fine answer.</li>
+  </ul>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button type="button" id="prev" aria-label="Previous layout">←</button><span id="vlabel" aria-live="polite"></span><button type="button" id="next" aria-label="Next layout">→</button>
+  <label>Page <select data-k="page"><option value="gear">Gear page</option><option value="catch">Catch page (Gear used)</option><option value="post">Post (Gear card)</option></select></label>
+  <span class="seg" id="width" role="group" aria-label="Width"><button type="button" data-w="pc">PC</button><button type="button" data-w="phone">Phone</button></span>
+  <label>Gear <select data-k="gear"><option value="lot">A lot (42)</option><option value="little">A little (6)</option></select></label>
+  <label>Photos <select data-k="photos"><option value="whole">Whole</option><option value="crop">Cropped square</option></select></label>
+  <label>Catch counts <select data-k="counts"><option value="off">Off</option><option value="on">On</option></select></label>
+  <label>Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
+  <label>Icons <select data-k="icons"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour</option></select></label>
+  <label>Theme <select data-k="theme" id="theme"></select></label>
+  <button type="button" id="help" aria-controls="note" aria-expanded="true" title="About this prototype">?</button>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+
+const FONTS = { Inter: '"Inter", system-ui, sans-serif', Besley: '"Besley", Georgia, serif' };
+// Ipsum's palette and two of its own style variations.
+const THEMES = {
+  ipsum:   { name: 'Ipsum (the dev site)', base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { name: 'Ipsum: Sunrise + Besley', base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { name: 'Ipsum: Evening (dark)', base: '#000000', contrast: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+
+// Icons on a 24 grid, as drafted for #90. "f" and "f2" are what filled styles fill, "d" a dot always solid.
+const ICONS = {
+  fish: '<path class="f" d="M2.5 12c2.3-3.7 5.6-5.6 9.2-5.6 3.1 0 5.6 1.8 7 4.1L22 8.2v7.6l-3.3-2.3c-1.4 2.3-3.9 4.1-7 4.1-3.6 0-6.9-1.9-9.2-5.6z"/><path class="f2" d="M10.5 6.6 12.6 3.6l2.2 3.4"/><path d="M9.6 9.3c.9 1.8.9 3.6 0 5.4"/><circle class="d" cx="6.2" cy="11.2" r="1.1"/>',
+  ruler: '<rect class="f" x="2" y="8" width="20" height="8" rx="1.6"/><path d="M6 8v3.2M10 8v4.6M14 8v3.2M18 8v4.6"/>',
+  released: '<path class="f" d="M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0V21H2z"/><path d="M12 3v9.5M8.5 9 12 12.5 15.5 9"/>',
+  calendar: '<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>',
+  pin: '<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>',
+  rod: '<path d="M5.6 18.4 20.5 3.5M20.5 3.5c.9 4.6.7 8.7-.4 12.4"/><path class="f" d="M2.2 19.6 4.8 17l2.2 2.2-2.6 2.6a1.5 1.5 0 0 1-2.2-2.2z"/><path d="M20.1 15.9v1.4a1.5 1.5 0 0 1-3 0"/>',
+  reel: '<circle class="f" cx="10.5" cy="13.5" r="6.5"/><circle cx="10.5" cy="13.5" r="2.2"/><path d="M17 13.5h3.5v3M7 5h7M10.5 5v2"/>',
+  line: '<rect class="f" x="4.5" y="4" width="11" height="16" rx="2"/><path class="f2" d="M7.5 8h5v8h-5z"/><path d="M15.5 12h3a2 2 0 0 1 2 2v6.5"/>',
+  lure: '<path class="f" d="M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z"/><path d="M16.5 8.9 19.3 7.6M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0"/><circle cx="20.5" cy="7" r="1.2"/><circle class="d" cx="13.4" cy="10.1" r=".9"/>',
+  hook: '<circle cx="11" cy="3.9" r="1.6"/><path d="M11 5.5v10a4.3 4.3 0 0 1-8.6 0v-2l2.6 2.6"/><path class="f" d="M18.2 9.5c1.8 2.1 2.8 3.8 2.8 5.4a2.8 2.8 0 0 1-5.6 0c0-1.6 1-3.3 2.8-5.4z"/>',
+  combo: '<path d="M3.2 20.8 20.6 3.4"/><path d="M9.3 14.7l1.6 1.6"/><circle class="f" cx="12.8" cy="18" r="3.2"/><circle class="d" cx="12.8" cy="18" r="1"/>',
+  other: '<rect class="f" x="3" y="9" width="18" height="11" rx="2"/><path class="f2" d="M3 13h18v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9M3 13h18M10.5 13v2h3v-2"/>',
+};
+const ICOL = { fish: ['#4fb3bf', '#2f8f9b'], ruler: ['#f6c344'], released: ['#4aa3df'], calendar: ['#ffffff', '#ef5350'], pin: ['#ef5350'], rod: ['#8d6e63'], reel: ['#b0bec5'], line: ['#66bb6a', '#a5d6a7'], lure: ['#ffa726'], hook: ['#b0bec5'], combo: ['#90a4ae'], other: ['#8d6e63', '#bcaaa4'] };
+const ic = n => { const [c1, c2 = c1] = ICOL[n]; return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${ICONS[n]}</svg>`; };
+const KIND_ICON = { combo: 'combo', rod: 'rod', reel: 'reel', line: 'line', bait: 'lure', tackle: 'hook', other: 'other' };
+
+// Drawn "photos". Product shots on a pale ground at their own shape; a rod's is long and thin.
+const uri = s => 'data:image/svg+xml;utf8,' + encodeURIComponent(s);
+const art = (n, c1, c2, w = 1, h = 1) => {
+  const [d1, d2] = ICOL[n]; c1 = c1 || d1; c2 = c2 || d2 || c1;
+  const H = 32, W = H * w / h, x = 12 - W / 2, y = -4;
+  const g = ICONS[n].replaceAll('class="f2"', `fill="${c2}"`).replaceAll('class="f"', `fill="${c1}"`).replaceAll('class="d"', 'fill="#263238" stroke="none"');
+  return uri(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * 10}" height="${H * 10}" viewBox="${x} ${y} ${W} ${H}"><rect x="${x}" y="${y}" width="${W}" height="${H}" fill="#f4f4f1"/><g fill="none" stroke="#263238" stroke-width=".7" stroke-linecap="round" stroke-linejoin="round">${g}</g></svg>`);
+};
+const guides = (x0, y, n) => [...Array(n)].map((_, i) => { const x = x0 + i * (i < 3 ? 40 : 32), r = 3.6 - i * .35; return `<circle cx="${x}" cy="${y + r + .5}" r="${r}" fill="none" stroke="#90a4ae" stroke-width="1.2"/>`; }).join('');
+const rodParts = blank => `<rect x="18" y="45" width="70" height="12" rx="6" fill="#c8a27a"/><rect x="88" y="46" width="26" height="10" rx="2" fill="#455a64"/><rect x="114" y="47" width="22" height="8" rx="4" fill="#c8a27a"/><path d="M136 47.5 L392 50.4 L392 51.4 L136 54.5 Z" fill="${blank}"/>${guides(160, 52, 7)}`;
+const rodArt = blank => uri(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="200" viewBox="0 0 400 100"><rect width="400" height="100" fill="#f4f4f1"/><g transform="rotate(-3 200 50)">${rodParts(blank)}</g></svg>`);
+const comboArt = (blank, a, b) => uri(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400" viewBox="0 0 400 200"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="400" height="200" fill="url(#g)"/>${[24, 64, 104, 144, 184].map(y => `<path d="M0 ${y}h400" stroke="#000" stroke-opacity=".06" stroke-width="3"/>`).join('')}<g transform="translate(0 40) rotate(-12 200 50)">${rodParts(blank)}<g transform="translate(100 70)"><rect x="-3" y="-12" width="6" height="10" fill="#546e7a"/><circle r="15" fill="#b0bec5" stroke="#455a64" stroke-width="2"/><circle r="6" fill="#eceff1"/><path d="M15 0h12v9" stroke="#455a64" stroke-width="3" fill="none" stroke-linecap="round"/></g></g></svg>`);
+const lure = (c1, c2) => art('lure', c1, c2, 4, 3);
+const FISH_PHOTO = uri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 107" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7e8ef"/><stop offset="1" stop-color="#7fa9bb"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6f8f5a"/><stop offset=".55" stop-color="#d98a8a"/><stop offset="1" stop-color="#eef0e6"/></linearGradient></defs><rect width="160" height="107" fill="url(#g)"/><g transform="rotate(-6 80 54) translate(0 -6)"><path d="M28 60 C52 32 102 34 122 58 C102 86 52 88 28 60 Z" fill="url(#b)"/><path d="M120 58 L148 38 L141 60 L148 82 Z" fill="#6f8f5a"/><path d="M70 40 L86 26 L96 42 Z" fill="#6f8f5a" opacity=".85"/><circle cx="44" cy="55" r="4.5" fill="#fff"/><circle cx="44" cy="55" r="2.2" fill="#222"/></g></svg>`);
+
+// ---- Sample gear: made up. n is how many published catches were made with it. ----
+let ID = 0;
+const it = (kind, name, o = {}) => { ID++; return { id: ID, kind, name, n: (ID * 37 + 11) % 31, ...o }; };
+const S = { a: [['Tackle Shop', 1]], b: [['Tackle Shop', 1], ['Outdoor Store', 0]], c: [['Big River Outfitters', 0]], d: [['Outdoor Store', 0]] };
+
+const rod1 = it('rod', '7′ medium-light spinning rod', { photo: rodArt('#37474f'), shops: S.b });
+const reel1 = it('reel', '2500 spinning reel', { photo: art('reel', '#b0bec5'), shops: S.a });
+const braid10 = it('line', '10 lb braid, moss green', { photo: art('line', '#7cb342', '#c5e1a5'), shops: S.a });
+const fluoro8 = it('line', '8 lb fluorocarbon', { shops: S.c });
+const rod2 = it('rod', '7′3″ medium-heavy casting rod', { photo: rodArt('#1a237e'), shops: S.a });
+const reel2 = it('reel', 'Low-profile baitcaster, 7.1:1', { photo: art('reel', '#90a4ae', '#546e7a'), shops: S.b });
+const braid30 = it('line', '30 lb braid', { shops: S.a });
+const fluoro15 = it('line', '15 lb fluorocarbon', { shops: S.c });
+const rod3 = it('rod', '5′6″ ultralight spinning rod', { photo: rodArt('#6d4c41'), shops: S.d });
+const reel3 = it('reel', '1000 spinning reel', { photo: art('reel', '#cfd8dc'), shops: S.d });
+const mono4 = it('line', '4 lb monofilament');
+const rod4 = it('rod', '10′6″ float rod', { photo: rodArt('#263238'), shops: S.b });
+const reel4 = it('reel', 'Centrepin reel', { photo: art('reel', '#bcaaa4', '#8d6e63'), shops: S.c });
+const mono12 = it('line', '12 lb monofilament', { photo: art('line', '#4fc3f7', '#b3e5fc'), shops: S.a });
+
+const combo1 = it('combo', 'Combo 1 · River spinning', { note: 'Small rivers and creeks.', photo: comboArt('#37474f', '#dfe9dc', '#b8cdb3'), parts: { rod: rod1, reel: reel1, main: braid10, leader: fluoro8 } });
+const combo2 = it('combo', 'Combo 2 · Bass casting', { note: 'Jigs and big soft plastics.', photo: comboArt('#1a237e', '#d9d2c3', '#b5a98f'), parts: { rod: rod2, reel: reel2, main: braid30, leader: fluoro15 } });
+const combo3 = it('combo', 'Combo 3 · Ultralight', { parts: { rod: rod3, reel: reel3, main: mono4 } });
+const combo4 = it('combo', 'Combo 4 · Float fishing', { note: 'Steelhead in the spring.', photo: comboArt('#263238', '#d6e2e8', '#a9bfca'), parts: { rod: rod4, reel: reel4, main: mono12, leader: fluoro8 } });
+
+const B = (type, name, o) => it('bait', name, { type, ...o });
+const spinGold = B('Spinners', 'Inline spinner, gold, size 3', { note: 'Slow retrieve along the seam.', photo: lure('#f2c14e', '#fff3c4'), shops: S.b });
+const baits = [
+  spinGold,
+  B('Spinners', 'Inline spinner, silver, size 2', { photo: lure('#cfd8dc', '#eceff1'), shops: S.a }),
+  B('Spinners', 'Spinnerbait, 1/2 oz, white', { shops: S.a }),
+  B('Crankbaits', 'Square-bill crankbait, chartreuse shad', { photo: lure('#d4e157', '#f0f4c3'), shops: S.b }),
+  B('Crankbaits', 'Deep-diving crankbait, craw', { photo: lure('#a1662f', '#e0b88a'), shops: S.a }),
+  B('Crankbaits', 'Lipless rattle bait, red', { photo: lure('#e53935', '#ffcdd2'), shops: S.a }),
+  B('Jigs', 'Swim jig, 3/8 oz, white', { photo: lure('#eeeeee', '#bdbdbd'), shops: S.a }),
+  B('Jigs', 'Football jig, 1/2 oz, green pumpkin', { shops: S.b }),
+  B('Soft plastics', '5″ stick worm, watermelon', { photo: lure('#689f38', '#aed581'), shops: S.a }),
+  B('Soft plastics', 'Paddle-tail swimbait, 3.8″', { photo: lure('#90a4ae', '#e0e0e0'), shops: S.a }),
+  B('Soft plastics', 'Creature bait, black and blue', { shops: S.a }),
+  B('Soft plastics', 'Tube, 3.5″, smoke'),
+  B('Topwater', 'Walking bait, bone', { photo: lure('#efe6d0', '#fffaf0'), shops: S.b }),
+  B('Topwater', 'Hollow-body frog', { photo: lure('#43a047', '#c8e6c9'), shops: S.a }),
+  B('Natural bait', 'Nightcrawlers'),
+  B('', 'Casting spoon, 2/3 oz, silver', { photo: lure('#b0bec5', '#eceff1'), shops: S.c }),
+];
+const marabou = B('Jigs', 'Marabou jig, 1/8 oz, pink', { note: 'Under a float for steelhead.', photo: lure('#f48fb1', '#fce4ec'), shops: S.c });
+const ned = B('Soft plastics', 'Ned rig worm, green pumpkin', { note: 'Best on slow days.', photo: lure('#7b8a3a', '#b5c27a'), shops: S.b });
+const crawlers = baits.find(b => b.name === 'Nightcrawlers');
+const roe = B('Natural bait', 'Salmon roe, cured', { note: 'Tied in spawn sacs.' });
+baits.push(marabou, ned, roe);
+
+const T = (type, name, o) => it('tackle', name, { type, ...o });
+const nedHead = T('Jig heads', 'Ned rig jig head, 1/10 oz', { photo: art('hook', '#ff7043'), shops: S.b });
+const swivel = T('Swivels and snaps', 'Barrel swivel, size 10');
+const float6 = T('Floats', 'Balsa float, 6 g', { note: 'Pairs with the float rod.', shops: S.c });
+const tackle = [
+  T('Hooks', 'Offset worm hook, 3/0', { photo: art('hook'), shops: S.a }),
+  T('Hooks', 'Octopus hook, size 6', { shops: S.a }),
+  T('Hooks', 'Treble hook, size 8'),
+  nedHead,
+  T('Jig heads', 'Ball jig head, 1/8 oz', { shops: S.a }),
+  T('Sinkers', 'Bullet weight, 3/16 oz', { shops: S.a }),
+  T('Sinkers', 'Split shot assortment'),
+  swivel,
+  T('Swivels and snaps', 'Snap swivel, size 7', { shops: S.a }),
+  float6,
+];
+const pliers = it('other', 'Fishing pliers');
+const loose = [
+  it('rod', '9′ 5-weight fly rod', { photo: rodArt('#33691e'), shops: S.b }),
+  it('reel', '5/6 fly reel', { photo: art('reel', '#424242', '#757575'), shops: S.a }),
+  it('line', 'WF5F fly line', { photo: art('line', '#ffb300', '#ffe082'), shops: S.a }),
+  it('line', '5X fluorocarbon tippet', { shops: S.a }),
+  it('other', 'Rubber landing net', { photo: art('other', '#8d6e63'), shops: S.b }),
+  it('other', 'Polarized sunglasses', { shops: S.a }),
+  pliers,
+  it('other', 'Chest waders', { note: 'Breathable, with a wading belt.', shops: S.c }),
+  it('other', 'Sling tackle pack', { photo: art('other', '#546e7a', '#90a4ae'), shops: S.a }),
+];
+
+const SETS = {
+  lot: [combo1, combo2, combo3, combo4, ...baits, ...tackle, ...loose],
+  little: [combo1, spinGold, ned, crawlers, nedHead, pliers],
+};
+const USED = [[combo1, 'Combo'], [spinGold, 'Bait'], [swivel, 'Terminal tackle']];
+const CARD = [combo4, roe, marabou, float6];
+
+const PART = { rod: 'Rod', reel: 'Reel', main: 'Main line', leader: 'Leader' };
+const KINDNAME = { rod: 'Rod', reel: 'Reel', line: 'Line' };
+const PAID = '(paid link)';
+const DISC = 'I earn a commission on purchases made through paid links here.';
+const partList = g => Object.entries(g.parts || {});
+const shown = set => set.flatMap(g => [g, ...Object.values(g.parts || {})]);
+const hasPaid = items => items.some(g => (g.shops || []).some(([, p]) => p));
+const az = (a, b) => a.name.localeCompare(b.name);
+
+// The Gear list's read model, as Public_View::gear_list() builds it today.
+function build(set) {
+  const by = k => set.filter(g => g.kind === k).sort(az);
+  const typed = k => {
+    const m = new Map();
+    for (const g of by(k)) { if (!m.has(g.type)) m.set(g.type, []); m.get(g.type).push(g); }
+    return [...m].sort(([a], [b]) => (a === '') - (b === '') || a.localeCompare(b));
+  };
+  return { combos: by('combo'), baits: typed('bait'), tackle: typed('tackle'), rods: by('rod'), reels: by('reel'), lines: by('line'), other: by('other') };
+}
+const rrlName = d => {
+  const ks = [['Rods', d.rods], ['Reels', d.reels], ['Lines', d.lines]].filter(([, x]) => x.length).map(([n], i) => i ? n.toLowerCase() : n);
+  return ks.length < 2 ? ks[0] || '' : ks.slice(0, -1).join(', ') + ' and ' + ks.at(-1);
+};
+// A, B and C list rods, reels and lines not in a combo as one group, each labelled with its kind.
+function groups(d) {
+  return [
+    { k: 'combo', name: 'Combos', icon: 'combo', items: d.combos },
+    { k: 'bait', name: 'Baits', icon: 'lure', typed: d.baits, other: 'Other baits' },
+    { k: 'tackle', name: 'Terminal tackle', icon: 'hook', typed: d.tackle, other: 'Other tackle' },
+    { k: 'rrl', name: rrlName(d), icon: 'rod', items: [...d.rods, ...d.reels, ...d.lines], labels: true },
+    { k: 'other', name: 'Other gear', icon: 'other', items: d.other },
+  ].map(g => ({ ...g, items: g.items || g.typed.flatMap(([, xs]) => xs) })).filter(g => g.items.length);
+}
+
+// ---- Pieces every variant draws with ----
+const shops = s => s ? `<ul class="shops">${s.map(([n, p]) => `<li><a href="#">${n} ↗<span class="sr"> (opens in a new tab)</span></a>${p ? ` <span class="paid">${PAID}</span>` : ''}</li>`).join('')}</ul>` : '';
+const note = g => g.note ? `<p class="note">${g.note}</p>` : '';
+const count = g => st.counts === 'on' && st.page !== 'catch' && g.n ? `<span class="cc">${ic('fish')}${g.n} ${g.n === 1 ? 'catch' : 'catches'}</span>` : '';
+const thumb = g => `<span class="thumb">${g.photo ? `<img src="${g.photo}" alt="">` : ic(KIND_ICON[g.kind])}</span>`;
+const row = (g, label = '') => `<div class="item">${thumb(g)}<div class="bd">${label ? `<span class="part">${label}</span>` : ''}<p class="name">${g.name}</p>${count(g)}${note(g)}${shops(g.shops)}</div></div>`;
+const rowLi = (g, label = '') => `<li>${row(g, label)}${g.parts ? `<div class="subs">${partList(g).map(([p, x]) => row(x, PART[p])).join('')}</div>` : ''}</li>`;
+const discP = set => hasPaid(shown(set)) ? `<p class="disc">${DISC}</p>` : '';
+// A block's card, its heading above it or, in the Accent style, inside it (#90).
+const cardBlock = (title, inner, set) => {
+  const foot = discP(set);
+  if (title && st.style === 'accent') return `<div class="card"><h2 class="ch">${title}</h2>${inner}${foot}</div>`;
+  return `${title ? `<h2 class="bh">${title}</h2>` : ''}<div class="card">${inner}${foot}</div>`;
+};
+const usedSet = USED.map(([g]) => g);
+
+// ---- Today's markup, as blocks/gear-list, gear-used and gear-card print it ----
+const nowItem = (g, label = '') => `<li class="it">${g.photo ? `<img class="ph" src="${g.photo}" alt="">` : ''}<p class="nm">${label ? `<span class="pl">${label}:</span> ` : ''}${g.name}</p>${g.note ? `<p>${g.note}</p>` : ''}${g.shops ? `<ul class="sl">${g.shops.map(([n, p]) => `<li><a href="#">${n}</a>${p ? ` <span class="paid">${PAID}</span>` : ''}</li>`).join('')}</ul>` : ''}${g.parts ? `<ul class="parts">${partList(g).map(([p, x]) => nowItem(x, PART[p])).join('')}</ul>` : ''}</li>`;
+
+// ---- B's rig: a combo with its photo across the top and its parts in a grid ----
+const rig = g => `<article class="card rig">${g.photo ? `<div class="rp"><img src="${g.photo}" alt=""></div>` : ''}<div class="rb"><div class="rh">${g.photo ? '' : thumb(g)}<div><h3 class="rn">${g.name}</h3>${count(g)}</div></div>${note(g)}${shops(g.shops)}<ul class="pgrid">${partList(g).map(([p, x]) => `<li>${row(x, PART[p])}</li>`).join('')}</ul></div></article>`;
+const rowB = (g, label = '') => `<li>${row(g, label)}${g.parts ? `<ul class="pgrid">${partList(g).map(([p, x]) => `<li>${row(x, PART[p])}</li>`).join('')}</ul>` : ''}</li>`;
+const comp = (title, icon, xs) => `<details class="card comp"${st.width === 'pc' ? ' open' : ''}><summary class="ch">${ic(icon)}<span>${title}</span><span class="cnt">${xs.length}</span><span class="peek">${xs.filter(([x]) => x.photo).slice(0, 3).map(([x]) => `<img src="${x.photo}" alt="">`).join('')}</span></summary><ul class="items compact">${xs.map(([x, t]) => `<li>${row(x, t)}</li>`).join('')}</ul></details>`;
+
+// ---- C's tile: the photo on top, whole, then the label, name, note and shop links ----
+const tile = (g, label = '') => `<li class="card tile${g.parts ? ' combo' : ''}${g.photo ? '' : ' noimg'}"><div class="tp">${g.photo ? `<img src="${g.photo}" alt="">` : ic(KIND_ICON[g.kind])}</div><div class="tb">${label ? `<span class="part">${label}</span>` : ''}<p class="name">${g.name}</p>${count(g)}${note(g)}${g.parts ? `<ul class="minis">${partList(g).map(([p, x]) => `<li>${row(x, PART[p])}</li>`).join('')}</ul>` : ''}${shops(g.shops)}</div></li>`;
+const tileItems = g => g.typed ? g.typed.flatMap(([t, xs]) => xs.map(x => tile(x, t || g.other))).join('') : g.items.map(x => tile(x, g.labels ? KINDNAME[x.kind] : '')).join('');
+
+const VARIANTS = {
+  Now: {
+    name: 'Today',
+    desc: '<b>Today.</b> Headed sections (Combos, Baits and Terminal tackle by type, Rods, Reels, Lines, Other gear), each photo floated beside its text at its own shape and size, so nothing lines up and a rod\'s photo is a thin stripe.',
+    wide: false,
+    page(set) {
+      const d = build(set);
+      const secs = [['Combos', [['', d.combos]], ''], ['Baits', d.baits, 'Other baits'], ['Terminal tackle', d.tackle, 'Other tackle'], ['Rods', [['', d.rods]], ''], ['Reels', [['', d.reels]], ''], ['Lines', [['', d.lines]], ''], ['Other gear', [['', d.other]], '']]
+        .map(([h, typed, other]) => { typed = typed.filter(([, xs]) => xs.length); if (!typed.length) return ''; const has = typed.some(([t]) => t);
+          return `<section><h2>${h}</h2>${typed.map(([t, xs]) => `${has ? `<h3>${t || other}</h3>` : ''}<ul>${xs.map(x => nowItem(x)).join('')}</ul>`).join('')}</section>`; }).join('');
+      return `<div class="now">${hasPaid(shown(set)) ? `<p>${DISC}</p>` : ''}${secs}</div>`;
+    },
+    used: () => `<div class="now gu"><h2>Gear used</h2><ul>${USED.map(([g, l]) => nowItem(g, l)).join('')}</ul><p>${DISC}</p></div>`,
+    card: () => `<div class="now"><ul>${CARD.map(g => nowItem(g)).join('')}</ul><p>${DISC}</p></div>`,
+  },
+  A: {
+    name: 'Grouped cards',
+    desc: '<b>A · Grouped cards.</b> Today\'s order in the content column, each group one card of rows: Combos (parts indented under each), Baits, Terminal tackle, then rods, reels and lines not in a combo as one group, then Other gear. A group of 6 or more splits by type with a divider row; a smaller one puts the type above each name. With a lot of gear, links at the top jump to each group. Gear used and the Gear card are #90\'s rows, unchanged.',
+    wide: false,
+    page(set) {
+      const gs = groups(build(set));
+      const head = g => `${ic(g.icon)}<span>${g.name}</span><span class="cnt">${g.items.length}</span>`;
+      const rows = g => {
+        if (g.typed) {
+          if (g.typed.some(([t]) => t) && g.items.length >= 6) return g.typed.flatMap(([t, xs]) => [`<li class="tdiv">${t || g.other}<span class="cnt">${xs.length}</span></li>`, ...xs.map(x => rowLi(x))]);
+          return g.typed.flatMap(([t, xs]) => xs.map(x => rowLi(x, t)));
+        }
+        return g.items.map(x => rowLi(x, g.labels ? KINDNAME[x.kind] : ''));
+      };
+      const jump = gs.length >= 3 && set.length >= 12 ? `<nav class="jump" aria-label="Kinds of gear">${gs.map(g => `<a href="#a-${g.k}">${head(g)}</a>`).join('')}</nav>` : '';
+      const secs = gs.map(g => {
+        const list = `<ul class="items">${rows(g).join('')}</ul>`;
+        return st.style === 'accent'
+          ? `<section class="grp" id="a-${g.k}"><div class="card"><h2 class="ch">${head(g)}</h2>${list}</div></section>`
+          : `<section class="grp" id="a-${g.k}"><h2 class="gh">${head(g)}</h2><div class="card">${list}</div></section>`;
+      }).join('');
+      return `<div class="blk vA">${discP(set)}${jump}${secs}</div>`;
+    },
+    used: () => `<div class="blk vA">${cardBlock('Gear used', `<ul class="items">${USED.map(([g, l]) => rowLi(g, l)).join('')}</ul>`, usedSet)}</div>`,
+    card: () => `<div class="blk vA">${cardBlock('', `<ul class="items">${CARD.map(g => rowLi(g, g.type || '')).join('')}</ul>`, CARD)}</div>`,
+  },
+  B: {
+    name: 'Rigs and tackle box',
+    desc: '<b>B · Rigs and tackle box.</b> Wide on a computer. The combos lead as big cards, the photo across the top and the four parts in a grid. Then baits and terminal tackle as compartments, one per type, side by side; on a phone each compartment starts folded, showing its count and a few photos. Rods, reels and lines not in a combo and other gear close the page as "Also in the bag". Gear used and the Gear card show a combo\'s parts as the same grid.',
+    wide: true,
+    page(set) {
+      const d = build(set);
+      const rigs = d.combos.length ? `<section><h2 class="sh">Combos</h2><div class="rigs">${d.combos.map(rig).join('')}</div></section>` : '';
+      // Each type a compartment; a kind with under 6 pieces, or no types, is one compartment named
+      // for the kind. When every kind is one compartment, they sit side by side with no heading.
+      const kinds = [];
+      for (const [typed, icon, name, other] of [[d.baits, 'lure', 'Baits', 'Other baits'], [d.tackle, 'hook', 'Terminal tackle', 'Other tackle']]) {
+        const all = typed.flatMap(([, xs]) => xs);
+        if (!all.length) continue;
+        kinds.push([name, all.length < 6 || !typed.some(([t]) => t)
+          ? [comp(name, icon, typed.flatMap(([t, xs]) => xs.map(x => [x, t])))]
+          : typed.map(([t, xs]) => comp(t || other, icon, xs.map(x => [x, ''])))]);
+      }
+      const box = kinds.every(([, c]) => c.length === 1)
+        ? (kinds.length ? `<section><div class="comps">${kinds.map(([, c]) => c[0]).join('')}</div></section>` : '')
+        : kinds.map(([name, c]) => `<section><h2 class="sh">${name}</h2><div class="comps">${c.join('')}</div></section>`).join('');
+      const bag = [...d.rods, ...d.reels, ...d.lines, ...d.other];
+      const bagH = bag.length ? `<section><h2 class="sh">Also in the bag</h2><div class="card bag"><ul class="items compact cols">${bag.map(x => `<li>${row(x, KINDNAME[x.kind] || '')}</li>`).join('')}</ul></div></section>` : '';
+      return `<div class="blk vB wide">${discP(set)}${rigs}${box}${bagH}</div>`;
+    },
+    used: () => `<div class="blk vB">${cardBlock('Gear used', `<ul class="items">${USED.map(([g, l]) => rowB(g, l)).join('')}</ul>`, usedSet)}</div>`,
+    card: () => `<div class="blk vB">${cardBlock('', `<ul class="items">${CARD.map(g => rowB(g, g.type || '')).join('')}</ul>`, CARD)}</div>`,
+  },
+  C: {
+    name: 'Catalog',
+    desc: '<b>C · Catalog.</b> Wide on a computer, like a shop: each piece a tile with its photo on top, a combo two tiles wide with its parts inside. With 12 or more pieces, tabs at the top show one kind at a time (scroll them sideways on a phone), and type chips for baits and tackle. The Gear card gets the tiles too; Gear used on a catch page keeps #90\'s rows.',
+    wide: true,
+    page(set) {
+      const gs = groups(build(set));
+      const filters = gs.length > 1 && set.length >= 12;
+      let k = filters ? st.kind : 'all';
+      if (k !== 'all' && !gs.some(g => g.k === k)) k = 'all';
+      const cur = gs.find(g => g.k === k);
+      const types = cur && cur.typed && cur.typed.length > 1 ? cur.typed : null;
+      const tsel = types && types.some(([x]) => x === st.type) ? st.type : '*';
+      const tabs = filters ? `<div class="tabs" role="group" aria-label="Show">${[{ k: 'all', name: 'All', n: set.length }, ...gs].map(g => `<button type="button" data-kind="${g.k}" aria-pressed="${g.k === k}">${g.icon ? ic(g.icon) : ''}<span>${g.name}</span><span class="cnt">${g.n ?? g.items.length}</span></button>`).join('')}</div>` : '';
+      const chips = types ? `<div class="types" role="group" aria-label="Type">${[['*', 'All types'], ...types.map(([x]) => [x, x || cur.other])].map(([v, l]) => `<button type="button" data-type="${v}" aria-pressed="${v === tsel}">${l}</button>`).join('')}</div>` : '';
+      let body;
+      if (k === 'all') body = gs.map(g => `<section><h2 class="gh">${ic(g.icon)}<span>${g.name}</span><span class="cnt">${g.items.length}</span></h2><ul class="tiles">${tileItems(g)}</ul></section>`).join('');
+      else if (types && tsel === '*') body = types.map(([t, xs]) => `<section><h3 class="th">${t || cur.other}</h3><ul class="tiles">${xs.map(x => tile(x)).join('')}</ul></section>`).join('');
+      else if (types) body = `<ul class="tiles">${types.find(([t]) => t === tsel)[1].map(x => tile(x)).join('')}</ul>`;
+      else body = `<ul class="tiles">${tileItems(cur)}</ul>`;
+      st._shown = k === 'all' ? 'All' : cur.name + (tsel !== '*' ? ' › ' + (tsel || cur.other) : '');
+      return `<div class="blk vC wide">${discP(set)}${tabs}${chips}${body}</div>`;
+    },
+    used: () => VARIANTS.A.used().replace('blk vA', 'blk vC'),
+    card: () => `<div class="blk vC"><ul class="tiles">${CARD.map(g => tile(g, g.type || '')).join('')}</ul>${discP(CARD).replace('class="disc"', 'class="disc" style="margin-top:.9rem"')}</div>`,
+  },
+};
+const KEYS = Object.keys(VARIANTS);
+
+const FACTS = [['ruler', 'Length', '22 in'], ['released', 'Kept or released', 'Released'], ['calendar', 'Date', 'October 12, 2026'], ['pin', 'Location', '<a href="#">Upper river</a>']];
+const facts = () => `<div class="blk"><dl class="card facts"><div class="ch">${ic('fish')}<dt class="sr">Species</dt><dd><a href="#">Rainbow trout</a></dd></div><div class="rows">${FACTS.map(([i, l, v]) => `<div class="row"><dt>${ic(i)}<span>${l}</span></dt><dd>${v}</dd></div>`).join('')}</div></dl></div>`;
+
+const st = { variant: 'A', page: 'gear', width: 'pc', gear: 'lot', photos: 'whole', counts: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', kind: 'all', type: '*' };
+const q = new URLSearchParams(location.search);
+for (const k in st) if (q.get(k)) st[k] = q.get(k);
+if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!THEMES[st.theme]) st.theme = 'ipsum';
+if (!SETS[st.gear]) st.gear = 'lot';
+
+$('#theme').innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+
+function draw() {
+  const t = THEMES[st.theme], site = $('#site'), v = VARIANTS[st.variant], set = SETS[st.gear];
+  for (const [k, c] of Object.entries({ base: t.base, contrast: t.contrast, 'accent-1': t.a1 })) site.style.setProperty('--wp--preset--color--' + k, c);
+  site.style.setProperty('--bfont', FONTS[t.font]);
+  site.style.setProperty('--hfont', FONTS[t.font]);
+  Object.assign(site.dataset, { width: st.width, icons: st.icons, style: st.style, photos: st.photos });
+  document.body.style.background = st.width === 'pc' ? t.base : '#cfd3d7';
+  st._shown = '';
+
+  let html;
+  if (st.page === 'gear') {
+    html = `<h1${v.wide ? ' class="wide"' : ''}>Gear</h1>${v.page(set)}`;
+  } else if (st.page === 'catch') {
+    html = `<h1>Rainbow trout · 22 in</h1><img class="photo" src="${FISH_PHOTO}" alt="A rainbow trout">${facts()}
+      <p>Swung the gold spinner through the tail-out just after first light. It took on the second cast and ran for the riffle twice before it came to the net.</p>${v.used()}`;
+  } else {
+    html = `<h1>Spring steelhead: what worked</h1><p>Three weekends on the river, and the same rig every time. Here's what was on it.</p>${v.card()}
+      <p>The roe outfished the jig two to one, but the jig kept working once the water cleared.</p>`;
+  }
+  $('#page').innerHTML = html;
+  $('#nav-gear').toggleAttribute('aria-current', st.page === 'gear');
+
+  $('#vlabel').textContent = `${st.variant === 'Now' ? '' : st.variant + ' · '}${v.name}`;
+  for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
+  for (const b of document.querySelectorAll('#width button')) b.setAttribute('aria-pressed', String(b.dataset.w === st.width));
+  $('#vdesc').innerHTML = v.desc;
+  const d = build(set);
+  const pageName = { gear: 'Gear page', catch: 'catch page (Gear used)', post: 'post (Gear card)' }[st.page];
+  $('#state').textContent = `variant ${st.variant} (${v.name}) · ${pageName} · ${st.width === 'pc' ? 'PC' : 'phone (390px)'}${st.page === 'gear' ? ` · ${v.wide ? 'wide (1280px)' : 'content column (640px)'}` : ''} · gear: ${st.gear === 'lot' ? 'a lot' : 'a little'}, ${set.length} pieces + ${shown(set).length - set.length} combo parts, ${groups(d).length} groups${st._shown ? ' · showing ' + st._shown : ''} · photos ${st.photos} · catch counts ${st.counts} · style ${st.style} · icons ${st.icons} · theme ${t.name}`;
+  const keep = Object.fromEntries(Object.entries(st).filter(([k]) => !k.startsWith('_')));
+  try { history.replaceState(null, '', '?' + new URLSearchParams(keep)); } catch (e) { /* the artifact frame keeps no query string */ }
+}
+
+const step = n => { st.variant = KEYS[(KEYS.indexOf(st.variant) + n + KEYS.length) % KEYS.length]; draw(); };
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+for (const s of document.querySelectorAll('#bar select[data-k]')) s.addEventListener('change', e => { st[e.target.dataset.k] = e.target.value; draw(); });
+$('#width').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { st.width = b.dataset.w; draw(); } });
+$('#help').addEventListener('click', e => { const n = $('#note'); n.hidden = !n.hidden; e.currentTarget.setAttribute('aria-expanded', String(!n.hidden)); });
+$('#page').addEventListener('click', e => {
+  const k = e.target.closest('[data-kind]'), t = e.target.closest('[data-type]');
+  if (k) { st.kind = k.dataset.kind; st.type = '*'; draw(); }
+  if (t) { st.type = t.dataset.type; draw(); }
+});
+document.addEventListener('click', e => { if (e.target.closest('a[href="#"]')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+if (innerWidth < 900 || q.get('help') === '0') { $('#note').hidden = true; $('#help').setAttribute('aria-expanded', 'false'); }
+
+draw();
+// Test only: ?cut=<px> pulls the page up, to screenshot its foot in a headless browser.
+if (q.get('cut')) $('#site').style.marginTop = -Number(q.get('cut')) + 'px';
+}
+</script>
+</body>
+</html>
