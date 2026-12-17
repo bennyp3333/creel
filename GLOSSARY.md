@@ -235,3 +235,13 @@ _Avoid_: Deleted, archived
 **Gear card**:
 Gear items the angler picks to show in a post, such as a gear review or a season recap, each shown as on the Gear page with its shop links. A combo in it keeps the parts it had when it was picked, so the post stays as written after the angler re-rigs it, until they pick it again.
 _Avoid_: Product box, gear widget
+
+### Look
+
+**Card style**:
+How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour). It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
+_Avoid_: Theme, skin
+
+**Icon style**:
+How creel's blocks draw their icons, the same on every block of the site: Line, Two-tone (the default) or Colour. Settings › creel sets it, with the icon colour that Line and Two-tone take, which starts as the theme's accent colour. Colour icons keep their own colours on every site.
+_Avoid_: Icon theme, icon set (that's the drawings themselves)
