@@ -16,6 +16,8 @@
     Catch editor  A conditions box · B under the when line · C in More, row by row
   The owner's picks (round 1): catch page C, made smaller and moved to the foot of the page;
   the same panel on the session page (D, added); editor A. It opens on those.
+  Round 2: the moon shows its phase name only; tiles never wrap their text; a session's panel takes
+  its values from its first catch, except air temperature, which is the range over its catches.
   Options: six sample catches (full, partial and no data), units, and the public look's theme,
   card style and icon style (#90). Corrections typed in the editor carry to the public pages.
 
@@ -98,7 +100,7 @@ main h1{font-family:var(--hfont);font-weight:500;font-size:clamp(1.75rem,5vw,2.4
 /* Catch page C and session page D: weather panel */
 .wx{display:flex;flex-wrap:wrap;gap:.5rem}
 .wx .line{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.5rem}
-.wx .tile{flex:1 1 9rem;border-radius:14px;padding:.6rem .8rem;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.65rem;align-items:center}
+.wx .tile{flex:1 1 auto;border-radius:14px;padding:.6rem .8rem;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.65rem;align-items:center}
 [data-card=tint] .wx .tile{background:var(--tint)}
 [data-card=outline] .wx .tile,[data-card=accent] .wx .tile{border:1px solid var(--line)}
 [data-card=accent] .wx .hero{background:var(--acc);color:var(--base);border-color:transparent}
@@ -109,10 +111,10 @@ main h1{font-family:var(--hfont);font-weight:500;font-size:clamp(1.75rem,5vw,2.4
 .wx .big{font-size:2rem;font-weight:600;line-height:1.05}
 .wx .sky{font-family:var(--hfont);font-size:1.1rem;line-height:1.25}
 .wx .sub{font-size:.88rem;opacity:.85;display:flex;flex-wrap:wrap;gap:.05rem 1rem;margin-top:.15rem}
-.wx .sub span{display:inline-flex;align-items:center;gap:.3rem}
+.wx .sub span{display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap}
 .wx .tile>.ic{font-size:1.6rem;grid-row:span 2}
-.wx .lbl{font-size:.75rem;opacity:.72;line-height:1.2}
-.wx .val{font-weight:600;font-size:1rem;line-height:1.25}
+.wx .lbl{font-size:.75rem;opacity:.72;line-height:1.2;white-space:nowrap}
+.wx .val{font-weight:600;font-size:1rem;line-height:1.25;white-space:nowrap}
 .wx .val small{font-weight:400;opacity:.75;font-size:.8rem;margin-left:.3rem;white-space:nowrap}
 .bh .bw{font-family:var(--bfont);font-size:.85rem;font-weight:400;opacity:.72;margin-left:.35rem}
 .wx .cred{flex-basis:100%;padding:.1rem 0 0}
@@ -385,7 +387,7 @@ function fmtv(k, v, sun, short) {
       return [h, t].filter(Boolean).join(short ? ' ' : ', ');
     }
     case 'sun': return SUN[v];
-    case 'moon': return short ? v.name : `${v.name}, ${v.lit}% lit`;
+    case 'moon': return v.name;
     case 'flow': case 'level': return qv(k, v);
   }
   return '';
@@ -580,7 +582,7 @@ const CV = {
     bottom: c => {
       const ks = shown(c, true), has = k => ks.includes(k), w = val(c, 'wind');
       if (!ks.length) return '';
-      const T = k => [icOf(c, k), LABEL[k], k === 'moon' ? `${val(c, k).name}<small>${val(c, k).lit}% lit</small>` : fmt(c, k)];
+      const T = k => [icOf(c, k), LABEL[k], fmt(c, k)];
       return wxPanel({ when: atWhen(c), lead: icOf(c, has('sky') ? 'sky' : 'air'), big: has('air') && fmt(c, 'air'), line: has('sky') && fmt(c, 'sky'),
         sub: [has('wind') && `${w.d !== undefined ? windArr(w.d) : ''}Wind ${fmt(c, 'wind', true)}`, has('pres') && `Pressure ${fmt(c, 'pres')}`],
         lines: [['sun', 'moon'].filter(has).map(T), ['flow', 'level', 'water'].filter(has).map(T)], keys: ks });
@@ -663,16 +665,18 @@ const SV = {
   },
   D: {
     name: 'Weather panel',
-    desc: '<b>Session page D · Weather panel.</b> The catch page’s panel, worked out from the session’s catches and placed under its catch list: the air temperature as a range, the sky in the order it came, wind as a range, pressure, flow and level first → last, water temperature as a range. A catch with no time adds only its moon. Water from Hidden catches is left out.',
+    desc: '<b>Session page D · Weather panel.</b> The catch page’s panel, under the session’s catch list. Air temperature is the range over its catches; everything else is from its first catch, since flow, pressure and water temperature change slowly. A catch with no time adds only its moon. Water from Hidden catches is left out.',
     bottom: list => {
-      const r = Object.fromEntries(sumRows(list).map(x => [x[0], x]));
-      if (!Object.keys(r).length) return '';
-      const t = timed(list), m = val(list[0], 'moon');
-      const when = t.length > 1 ? `from its catches, ${tm(t[0].time)} to ${tm(t.at(-1).time)}` : t.length ? `at its catch, ${tm(t[0].time)}` : '';
-      const T = k => r[k] && [r[k][1], LABEL[k], r[k][2]];
-      return wxPanel({ when, lead: r.sky ? r.sky[1] : ic('air'), big: r.air && r.air[2], line: r.sky && r.sky[2],
-        sub: [r.wind && `Wind ${r.wind[2]}`, r.pres && `Pressure ${r.pres[2]}`],
-        lines: [[T('sun'), r.moon && [r.moon[1], 'Moon', `${m.name}<small>${m.lit}% lit</small>`]].filter(Boolean), ['flow', 'level', 'water'].map(T).filter(Boolean)], keys: Object.keys(r) });
+      const first = k => list.find(c => shown(c, true).includes(k));
+      const keys = KEYS.filter(first);
+      if (!keys.length) return '';
+      const air = list.filter(c => shown(c, true).includes('air')).map(c => val(c, 'air'));
+      const start = timed(list)[0], w = first('wind');
+      const T = k => first(k) && [icOf(first(k), k), LABEL[k], fmt(first(k), k)];
+      return wxPanel({ when: start ? `from ${tm(start.time)}` : '', lead: first('sky') ? icOf(first('sky'), 'sky') : ic('air'),
+        big: air.length && range('temp', Math.min(...air), Math.max(...air)), line: first('sky') && fmt(first('sky'), 'sky'),
+        sub: [w && `${val(w, 'wind').d !== undefined ? windArr(val(w, 'wind').d) : ''}Wind ${fmt(w, 'wind', true)}`, first('pres') && `Pressure ${fmt(first('pres'), 'pres')}`],
+        lines: [['sun', 'moon'].map(T).filter(Boolean), ['flow', 'level', 'water'].map(T).filter(Boolean)], keys });
     },
   },
   C: {
@@ -821,7 +825,7 @@ function optionsHtml() {
       + group('icons', 'Icon style', [['line', 'Line'], ['duo', 'Two-tone'], ['colour', 'Colour']], st.icons));
 }
 function stored() {
-  const c = mainCatch(), cs = caseOf(c), m = val(c, 'moon'), got = { ...c.got, moon: { name: m.name, lit: m.lit } };
+  const c = mainCatch(), cs = caseOf(c), m = val(c, 'moon'), got = { ...c.got, moon: m.name };
   return { catch: `${c.sp}, ${c.date}${c.time ? ' ' + c.time : ''}`, found_metric: got, typed_metric: c.typed || {},
     weather: { source: c.got.sky ? 'open-meteo' : null, failed: cs.fail || null, looked_up: c.got.sky ? cs.at : null },
     water: { gauge_on_location: cs.gauge ? cs.gauge.id : null, failed: cs.gauge && cs.fail ? cs.fail : null },
@@ -903,6 +907,7 @@ function start(d) {
   readHash();
   if (q.get('panel') === '0' || innerWidth < 900) { $('#panel').hidden = true; $('#optbtn').setAttribute('aria-expanded', 'false'); }
   render();
+  if (q.get('scroll')) setTimeout(() => { $('#view').scrollTop = 1e6; }, 300);
 }
 const hot = window.claude?.hot;
 if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
