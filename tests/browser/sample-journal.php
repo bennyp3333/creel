@@ -303,6 +303,11 @@ foreach ( $import_days as $device => $day ) {
 		->as_samsung( '-0500' )
 		->at( sprintf( '%+.7f%+012.7f/', $import_catches[2]['position'][0] + $north, $import_catches[2]['position'][1] ) )
 		->save_in( $folder, 'creel-import-clip.mp4' );
+	// Each folder's files were last changed on its day too: a file's name, size and time are what
+	// an upload resumes by, so two tests sending the same name and size at once never meet.
+	foreach ( glob( "{$folder}/*" ) as $sample_file ) {
+		touch( $sample_file, (int) strtotime( "{$day} 12:00:00 UTC" ) );
+	}
 }
 
 // The Groups test's day already holds a fishing session, which its session switch offers.
