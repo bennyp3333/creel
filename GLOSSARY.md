@@ -232,6 +232,10 @@ _Avoid_: Preset, loadout
 Gear the angler no longer uses. It's gone from the pick lists and the public gear page but still shows on the catches made with it, and in the Gear cards that held it before.
 _Avoid_: Deleted, archived
 
+**Active gear**:
+Gear that isn't retired: what the angler fishes with now. Whether a catch was made with it doesn't matter.
+_Avoid_: In use (that's gear a catch was made with, active or retired), current
+
 **Gear card**:
 Gear items the angler picks to show in a post, such as a gear review or a season recap, each shown as on the Gear page with its shop links. A combo in it keeps the parts it had when it was picked, so the post stays as written after the angler re-rigs it, until they pick it again.
 _Avoid_: Product box, gear widget
