@@ -6,6 +6,7 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Imported_Ids;
 use Creel\Story_Files;
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 
@@ -28,6 +29,16 @@ final class Story_Files_Test extends TestCase {
 		$story = "Fog.\n\n[gallery columns=\"2\" ids=\"21, 22\" size=\"medium\"]\n\n" . self::image( 7, 'after' ) . "\n\n[gallery link=\"file\"]\n\n[gallery ids='23']";
 
 		$this->assertSame( array( 21, 22, 7, 23 ), Story_Files::photos( $story ) );
+	}
+
+	public function test_an_imported_storys_photos_are_named_by_their_ids_here_and_those_left_behind_by_none(): void {
+		$story = "Fog.\n\n" . self::captioned( 7, 'first', 'At first light' ) . "\n\n" . self::image( 12, 'second' ) . "\n\n[gallery columns=\"2\" ids=\"12, 7\"]";
+		$ids   = new Imported_Ids( array( 7 => 107 ) );
+
+		$moved = Story_Files::after_import( $story, $ids );
+
+		$this->assertSame( array( 107, 107 ), Story_Files::photos( $moved ), 'A photo that didn\'t come across is no longer named.' );
+		$this->assertSame( "Fog.\n\n" . self::captioned( 107, 'first', 'At first light' ) . "\n\n" . str_replace( 'wp-image-12', '', self::image( 12, 'second' ) ) . "\n\n[gallery columns=\"2\" ids=\"107\"]", $moved, 'The rest stays as written.' );
 	}
 
 	public function test_a_storys_videos_are_its_video_shortcodes_addresses_in_order(): void {

@@ -274,6 +274,7 @@ final class Plugin {
 		// Moving a journal: what creel adds to WordPress's export file, and its fixes after the
 		// WordPress Importer has run (Tools › Import or `wp import`).
 		add_action( 'import_start', array( Journal_Import::class, 'start' ) );
+		add_filter( 'wp_import_terms', array( Journal_Import::class, 'note_terms' ) );
 		add_filter( 'wp_import_post_meta', array( Journal_Import::class, 'note_post' ), 10, 3 );
 		add_action( 'import_end', array( Journal_Import::class, 'finish' ) );
 

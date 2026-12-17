@@ -8,8 +8,10 @@
 
 use Creel\Catches;
 use Creel\Gear;
+use Creel\Mentions;
 use Creel\Position;
 use Creel\Sessions;
+use Creel\Story_Files;
 use Creel\Videos;
 
 /**
@@ -164,6 +166,85 @@ final class Moving_Import_Test extends Journal_Test_Case {
 
 		$this->assertSame( 0, Sessions::get( url_to_postid( $address ) )->cover );
 		$this->assertSame( 0, Gear::get( Gear::named( 'Tidecaster Rod', 'rod' ) )->photo );
+	}
+
+	public function test_a_moved_posts_blocks_keep_what_they_chose_and_the_post_its_mentions(): void {
+		$this->sign_in_as( 'administrator' );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$walleye    = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'session'    => $session_id,
+			)
+		);
+		$pike       = $this->publish_catch(
+			array(
+				'species'    => 'Northern Pike',
+				'local_date' => '2026-06-15',
+				'location'   => 'Mill Pond',
+			)
+		);
+		$rod        = $this->gear( 'Tidecaster Rod', 'rod' );
+		$combo      = $this->gear( 'Combo 4', 'combo', array( 'rod' => $rod ) );
+		$spare_rod  = $this->gear( 'Spare Rod', 'rod' );
+		$species    = Catches::get( $walleye )->species->term_id;
+		$location   = Catches::get( $pike )->location->term_id;
+		$post_id    = self::factory()->post->create(
+			array(
+				'post_name'    => 'opening-weekend',
+				'post_content' => implode(
+					"\n\n",
+					array(
+						'<!-- wp:creel/catch-list {"source":"chosen","catchIds":[' . $pike . ',' . $walleye . ']} /-->',
+						'<!-- wp:creel/catch-list {"source":"session","sessionId":' . $session_id . '} /-->',
+						'<!-- wp:creel/map {"source":"species","speciesId":' . $species . '} /-->',
+						'<!-- wp:creel/map {"source":"location","locationId":' . $location . '} /-->',
+						'<!-- wp:creel/session-list {"source":"chosen","sessionIds":[' . $session_id . ']} /-->',
+						'<!-- wp:creel/gear-card {"items":[{"id":' . $combo . ',"parts":{"rod":' . $spare_rod . '}}]} /-->',
+					)
+				),
+			)
+		);
+		$this->assertCount( 3, Mentions::of_post( $post_id ) );
+		$addresses = array_map( 'get_permalink', array( 'pike' => $pike, 'walleye' => $walleye, 'session' => $session_id ) );
+
+		$this->move_journal();
+
+		$moved  = array_map( 'url_to_postid', $addresses );
+		$post   = get_page_by_path( 'opening-weekend', OBJECT, 'post' );
+		$blocks = array_values( array_filter( parse_blocks( $post->post_content ), static fn( array $block ): bool => null !== $block['blockName'] ) );
+		$this->assertSame( array( $moved['pike'], $moved['walleye'] ), $blocks[0]['attrs']['catchIds'] );
+		$this->assertSame( $moved['session'], $blocks[1]['attrs']['sessionId'] );
+		$this->assertSame( get_term_by( 'slug', 'walleye', 'creel_species' )->term_id, $blocks[2]['attrs']['speciesId'] );
+		$this->assertSame( get_term_by( 'slug', 'mill-pond', 'creel_location' )->term_id, $blocks[3]['attrs']['locationId'] );
+		$this->assertSame( array( $moved['session'] ), $blocks[4]['attrs']['sessionIds'] );
+		$this->assertSame(
+			array(
+				array(
+					'id'    => Gear::named( 'Combo 4', 'combo' ),
+					'parts' => array( 'rod' => Gear::named( 'Spare Rod', 'rod' ) ),
+				),
+			),
+			$blocks[5]['attrs']['items']
+		);
+		$this->assertEqualsCanonicalizing( array_values( $moved ), Mentions::of_post( $post->ID ), 'The post mentions the moved catches and session, once each.' );
+	}
+
+	public function test_a_moved_sessions_story_places_its_moved_photos(): void {
+		$this->sign_in_as( 'administrator' );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$dock       = $this->add_file_to( $this->catch_photo( '2026:06:14 05:50:10', 12.3456, -45.6789, 'C3' ), 'dock.jpg', $session_id );
+		$sunrise    = $this->add_file_to( $this->catch_photo( '2026:06:14 05:55:10', 12.3456, -45.6789, 'E5' ), 'sunrise.jpg', $session_id );
+		$story      = "Calm at first light.\n\n" . $this->placed_in_story( $session_id, $dock ) . "\n\n[gallery ids=\"{$sunrise},{$dock}\"]";
+		$this->assertTrue( Sessions::update( $session_id, array( 'story' => $story ) ) );
+		$address = get_permalink( $session_id );
+
+		$this->move_journal();
+
+		$moved = get_post( url_to_postid( $address ) );
+		$this->assertSame( array( 'dock', 'sunrise', 'dock' ), array_map( 'get_the_title', Story_Files::photos( $moved->post_content ) ) );
+		$this->assertStringStartsWith( 'Calm at first light.', $moved->post_content );
 	}
 
 	/**

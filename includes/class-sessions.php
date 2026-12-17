@@ -468,13 +468,23 @@ final class Sessions {
 
 	/**
 	 * Links a session an import has just written to the files it was linked to on the old site, by
-	 * their IDs here: its files, in the order they arrived, and the cover picked. One that didn't
-	 * come across is let go.
+	 * their IDs here: its files, in the order they arrived, the cover picked and the photos placed
+	 * in its story. One that didn't come across is let go.
 	 *
 	 * @param int          $session_id The session's ID.
 	 * @param Imported_Ids $ids        Where the import put the old site's records.
 	 */
 	public static function after_import( int $session_id, Imported_Ids $ids ): void {
+		global $wpdb;
+
+		$story = (string) get_post_field( 'post_content', $session_id, 'raw' );
+		$fixed = Story_Files::after_import( $story, $ids );
+		if ( $fixed !== $story ) {
+			// Straight to the database, as the importer's own fixes are: the session isn't edited.
+			$wpdb->update( $wpdb->posts, array( 'post_content' => $fixed ), array( 'ID' => $session_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Cleared from the cache next.
+			clean_post_cache( $session_id );
+		}
+
 		$media = $ids->posts( array_map( 'intval', explode( ',', (string) get_post_meta( $session_id, self::MEDIA_KEY, true ) ) ) );
 		if ( $media ) {
 			update_post_meta( $session_id, self::MEDIA_KEY, implode( ',', $media ) );

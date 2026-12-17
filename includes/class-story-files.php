@@ -95,6 +95,33 @@ final class Story_Files {
 	}
 
 	/**
+	 * A story an import has just written, with the photos placed in it on the old site named by
+	 * their IDs here: each image's wp-image-N class and caption, and each [gallery]'s ids. A photo
+	 * that didn't come across is no longer named, and stays as written otherwise.
+	 *
+	 * @param string       $story The story.
+	 * @param Imported_Ids $ids   Where the import put the old site's records.
+	 */
+	public static function after_import( string $story, Imported_Ids $ids ): string {
+		$story = (string) preg_replace_callback(
+			'#(<img\b[^>]*?)\bwp-image-([0-9]+)\b#i',
+			static fn( array $image ): string => $image[1] . ( $ids->post( (int) $image[2] ) ? 'wp-image-' . $ids->post( (int) $image[2] ) : '' ),
+			$story
+		);
+		$story = (string) preg_replace_callback(
+			'#(\[caption\b[^\]]*?\bid=(["\']?))attachment_([0-9]+)#i',
+			static fn( array $caption ): string => $caption[1] . 'attachment_' . $ids->post( (int) $caption[3] ),
+			$story
+		);
+
+		return (string) preg_replace_callback(
+			'#(\[gallery\b[^\]]*?\bids=(["\']))([0-9,\s]*)\2#i',
+			static fn( array $gallery ): string => $gallery[1] . implode( ',', $ids->posts( array_map( 'intval', preg_split( '#[\s,]+#', $gallery[3], -1, PREG_SPLIT_NO_EMPTY ) ) ) ) . $gallery[2],
+			$story
+		);
+	}
+
+	/**
 	 * A story without a video, wherever a [video] shortcode plays its address (over http or https,
 	 * whatever its query), and the rest as written.
 	 *

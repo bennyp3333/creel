@@ -49,11 +49,37 @@ final class Journal_Import {
 	private static array $thumbnails = array();
 
 	/**
+	 * The file's terms of creel's taxonomies, by their IDs on the old site: each one's taxonomy
+	 * and slug, which find it here once the importer has added it or found it already here.
+	 *
+	 * @var array<int, array{0: string, 1: string}>
+	 */
+	private static array $terms = array();
+
+	/**
 	 * Notes that an import has started. Hooked to import_start.
 	 */
 	public static function start(): void {
 		self::$underway = true;
 		self::forget();
+	}
+
+	/**
+	 * Notes the file's species and locations, which blocks may choose by ID, before the importer
+	 * adds them. Hooked to wp_import_terms.
+	 *
+	 * @param mixed $terms The file's terms of taxonomies other than categories and tags.
+	 * @return mixed The terms, as they were.
+	 */
+	public static function note_terms( mixed $terms ): mixed {
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+			$taxonomy = (string) ( $term['term_taxonomy'] ?? '' );
+			if ( in_array( $taxonomy, array( Species::TAXONOMY, Locations::TAXONOMY ), true ) && ! empty( $term['term_id'] ) ) {
+				self::$terms[ (int) $term['term_id'] ] = array( $taxonomy, (string) ( $term['slug'] ?? '' ) );
+			}
+		}
+
+		return $terms;
 	}
 
 	/**
@@ -87,7 +113,7 @@ final class Journal_Import {
 	 * records it was linked to on the old site. Hooked to import_end.
 	 */
 	public static function finish(): void {
-		$ids = new Imported_Ids( self::$posts, array(), self::$thumbnails );
+		$ids = new Imported_Ids( self::$posts, self::terms_here(), self::$thumbnails );
 		foreach ( self::written( Catches::POST_TYPE ) as $catch_id ) {
 			Catches::after_import( $catch_id, $ids );
 		}
@@ -97,9 +123,53 @@ final class Journal_Import {
 		foreach ( self::written( Gear::POST_TYPE ) as $gear_id ) {
 			Gear::after_import( $gear_id, $ids );
 		}
+		self::fix_blocks( $ids );
 
 		self::$underway = false;
 		self::forget();
+	}
+
+	/**
+	 * Has the blocks in each post, page, layout or pattern the import wrote choose their records by
+	 * their IDs here, and works out again which catches and sessions each post mentions.
+	 *
+	 * @param Imported_Ids $ids Where the import put the old site's records.
+	 */
+	private static function fix_blocks( Imported_Ids $ids ): void {
+		global $wpdb;
+
+		$records = array( Catches::POST_TYPE, Sessions::POST_TYPE, Gear::POST_TYPE, 'attachment' );
+		foreach ( array_diff_key( self::$written, array_flip( $records ) ) as $post_type => $post_ids ) {
+			foreach ( $post_ids as $post_id ) {
+				$content = (string) get_post_field( 'post_content', $post_id, 'raw' );
+				$fixed   = Block_Choices::after_import( $content, $ids );
+				if ( $fixed !== $content ) {
+					// Straight to the database, as the importer's own fixes are: the post isn't edited.
+					$wpdb->update( $wpdb->posts, array( 'post_content' => $fixed ), array( 'ID' => $post_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Cleared from the cache next.
+					clean_post_cache( $post_id );
+				}
+				if ( Mentions::POST_TYPE === $post_type ) {
+					Mentions::work_out( $post_id, get_post( $post_id ) );
+				}
+			}
+		}
+	}
+
+	/**
+	 * The file's species and locations' IDs here, by their IDs on the old site.
+	 *
+	 * @return array<int, int>
+	 */
+	private static function terms_here(): array {
+		$here = array();
+		foreach ( self::$terms as $old => list( $taxonomy, $slug ) ) {
+			$term = get_term_by( 'slug', $slug, $taxonomy );
+			if ( $term instanceof \WP_Term ) {
+				$here[ $old ] = $term->term_id;
+			}
+		}
+
+		return $here;
 	}
 
 	/**
@@ -119,6 +189,7 @@ final class Journal_Import {
 		self::$posts      = array();
 		self::$written    = array();
 		self::$thumbnails = array();
+		self::$terms      = array();
 	}
 
 	/**
