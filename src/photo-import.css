@@ -678,7 +678,7 @@
 	background: #fff;
 }
 
-/* The strip: drag to change the order. */
+/* The strip: hold and drag to change the order. */
 .creel-import-strip {
 	display: flex;
 	gap: 8px;
@@ -702,10 +702,6 @@
 	color: #fff;
 	cursor: grab;
 	-webkit-touch-callout: none;
-
-	/* A finger across a thumbnail drags it (fill-in-photos.js); up or down
-	   scrolls the page. */
-	touch-action: pan-y pinch-zoom;
 }
 
 .creel-import-thumb img {

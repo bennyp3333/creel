@@ -1,7 +1,7 @@
 /**
  * Fill in's photos and videos: each whole, never cropped, in a portrait 3:4 box the angler swipes
- * through, with a strip of thumbnails under it whose order is changed by dragging (or the arrow
- * keys): the first photo is the catch's cover, or the first video's poster when it has no
+ * through, with a strip of thumbnails under it whose order is changed by hold and drag (or the
+ * arrow keys): the first photo is the catch's cover, or the first video's poster when it has no
  * photo. A video's slide carries its own controls: where its
  * web version stands (Try again and Remove if creel couldn't make it), play and a scrubber, and
  * its poster with Use this frame. WordPress's Heartbeat brings word of web versions being made.
@@ -26,24 +26,16 @@ import {
 import { moved } from './fill-in';
 
 /**
- * How long a finger held still on a thumbnail takes to lift it, to be dragged any way, in
- * milliseconds.
+ * How long a finger holds a thumbnail before it can be dragged, in milliseconds.
  */
 const HOLD = 300;
 
 /**
- * How far a finger moves before it drags a thumbnail across the strip or scrolls the page, and how
- * far the mouse moves before it drags, in pixels.
+ * How far a finger may move while holding before it scrolls the strip instead, and how far the
+ * mouse moves before it drags, in pixels.
  */
 const FINGER_SLIP = 8;
 const MOUSE_SLIP = 4;
-
-/**
- * How near an end of the strip a thumbnail dragged scrolls the strip along, and how far each move
- * there scrolls it, in pixels.
- */
-const EDGE = 24;
-const EDGE_STEP = 8;
 
 /**
  * The photos and videos.
@@ -174,7 +166,7 @@ export function Photos( {
 }
 
 /**
- * The strip of thumbnails: a press shows its file, and a drag, or the arrow keys, move it.
+ * The strip of thumbnails: a press shows its file, and hold and drag, or the arrow keys, move it.
  *
  * @param {Object}                             props
  * @param {Object[]}                           props.files     The files, in order.
@@ -199,23 +191,6 @@ function Strip( { files, at, goTo, onReorder } ) {
 			setFocusAt( -1 );
 		}
 	}, [ focusAt ] );
-
-	// The file shown, as the photos are swiped through, has its thumbnail in view: a finger across
-	// the strip drags a thumbnail rather than scrolling it.
-	useEffect( () => {
-		const element = strip.current;
-		const thumb = element?.querySelector( '.creel-import-thumb.is-shown' );
-		if ( ! thumb ) {
-			return;
-		}
-		const box = element.getBoundingClientRect();
-		const { left, right } = thumb.getBoundingClientRect();
-		if ( left < box.left ) {
-			element.scrollLeft -= box.left - left;
-		} else if ( right > box.right ) {
-			element.scrollLeft += right - box.right;
-		}
-	}, [ at ] );
 
 	useEffect( () => {
 		const element = strip.current;
@@ -246,16 +221,8 @@ function Strip( { files, at, goTo, onReorder } ) {
 			dragged = true;
 			setDrag( { from, to: from } );
 		};
-		const follow = ( x ) => {
-			// Near an end of a strip wider than the screen, the strip scrolls along.
-			const { left, right } = element.getBoundingClientRect();
-			if ( x < left + EDGE ) {
-				element.scrollLeft -= EDGE_STEP;
-			} else if ( x > right - EDGE ) {
-				element.scrollLeft += EDGE_STEP;
-			}
+		const follow = ( x ) =>
 			setDrag( ( now ) => now && { ...now, to: placeAt( x ) } );
-		};
 		const drop = () => {
 			const done = dragRef.current;
 			setDrag( null );
@@ -269,18 +236,14 @@ function Strip( { files, at, goTo, onReorder } ) {
 			return thumb ? [ ...element.children ].indexOf( thumb ) : -1;
 		};
 
-		// A finger going across the strip takes the thumbnail along at once (its touch-action
-		// leaves only up and down to the browser), and one held still lifts it, to drag it any
-		// way. A finger going up or down first scrolls the page, as does a second finger.
+		// A finger holds, then drags: until the hold, a move scrolls the strip.
 		const onTouchStart = ( event ) => {
-			window.clearTimeout( timer );
-			start = null;
 			const from = thumbOf( event.target );
 			if ( from < 0 || event.touches.length > 1 ) {
 				return;
 			}
 			const touch = event.touches[ 0 ];
-			start = { x: touch.clientX, y: touch.clientY, from };
+			start = { x: touch.clientX, y: touch.clientY };
 			timer = window.setTimeout( () => begin( from ), HOLD );
 		};
 		const onTouchMove = ( event ) => {
@@ -288,23 +251,14 @@ function Strip( { files, at, goTo, onReorder } ) {
 			if ( dragRef.current || dragged ) {
 				event.preventDefault();
 				follow( touch.clientX );
-				return;
+			} else if (
+				start &&
+				Math.hypot( touch.clientX - start.x, touch.clientY - start.y ) >
+					FINGER_SLIP
+			) {
+				window.clearTimeout( timer );
+				start = null;
 			}
-			if ( ! start ) {
-				return;
-			}
-			const across = Math.abs( touch.clientX - start.x );
-			const down = Math.abs( touch.clientY - start.y );
-			if ( Math.max( across, down ) <= FINGER_SLIP ) {
-				return;
-			}
-			window.clearTimeout( timer );
-			if ( across > down && 1 === event.touches.length ) {
-				event.preventDefault();
-				begin( start.from );
-				follow( touch.clientX );
-			}
-			start = null;
 		};
 		const onTouchEnd = ( event ) => {
 			window.clearTimeout( timer );
@@ -451,7 +405,7 @@ function Strip( { files, at, goTo, onReorder } ) {
 			</div>
 			<p id="creel-import-strip-help" className="creel-import-hint">
 				{ __(
-					'Drag to change the order, or use the arrow keys. The first photo is the cover, or the first video’s poster when there’s no photo.',
+					'Hold and drag to change the order, or use the arrow keys. The first photo is the cover, or the first video’s poster when there’s no photo.',
 					'creel'
 				) }
 			</p>

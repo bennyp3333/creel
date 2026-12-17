@@ -38,7 +38,7 @@ async function dragPoints( strip, from, to ) {
 
 /**
  * Moves the strip's second file to the front: dragged by mouse, or on a touch screen by a finger
- * pressed on it and moved across at once.
+ * held still until the thumbnail lifts, then dragged.
  *
  * @param {import('@playwright/test').Page}    page     The page.
  * @param {import('@playwright/test').Locator} strip    The strip.
@@ -47,7 +47,7 @@ async function dragPoints( strip, from, to ) {
 async function moveSecondFirst( page, strip, hasTouch ) {
 	const { start, end } = await dragPoints( strip, 1, 0 );
 	if ( hasTouch ) {
-		await dragFinger( page, start, end );
+		await dragFinger( page, start, end, strip.locator( '.is-held' ) );
 		return;
 	}
 	await page.mouse.move( start.x, start.y );
@@ -57,31 +57,14 @@ async function moveSecondFirst( page, strip, hasTouch ) {
 }
 
 /**
- * Moves the strip's second file back to the front, where the focus is: on a touch screen by a
- * finger held still until the thumbnail lifts, then dragged, and on a PC by the left arrow.
+ * On a touch screen, checks that a finger that moves without holding first moves no file: going up
+ * from a thumbnail scrolls the page, and going across doesn't drag it. A mouse has no such moves.
  *
  * @param {import('@playwright/test').Page}    page     The page.
  * @param {import('@playwright/test').Locator} strip    The strip.
  * @param {boolean}                            hasTouch Whether the device has a touch screen.
  */
-async function moveSecondBackFirst( page, strip, hasTouch ) {
-	if ( ! hasTouch ) {
-		await page.keyboard.press( 'ArrowLeft' );
-		return;
-	}
-	const { start, end } = await dragPoints( strip, 1, 0 );
-	await dragFinger( page, start, end, strip.locator( '.is-held' ) );
-}
-
-/**
- * On a touch screen, checks that a finger going up from a thumbnail scrolls the page and moves no
- * file. A mouse has no such move.
- *
- * @param {import('@playwright/test').Page}    page     The page.
- * @param {import('@playwright/test').Locator} strip    The strip.
- * @param {boolean}                            hasTouch Whether the device has a touch screen.
- */
-async function swipeUpFromStrip( page, strip, hasTouch ) {
+async function swipeFromStrip( page, strip, hasTouch ) {
 	if ( ! hasTouch ) {
 		return;
 	}
@@ -92,6 +75,11 @@ async function swipeUpFromStrip( page, strip, hasTouch ) {
 	const before = await scrolled();
 	await dragFinger( page, start, { x: start.x, y: start.y - 120 } );
 	await expect.poll( scrolled ).toBeGreaterThan( before );
+	await expect( first ).toHaveAttribute( 'aria-label', name );
+
+	const across = await dragPoints( strip, 1, 0 );
+	await dragFinger( page, across.start, across.end );
+	await expect( strip.locator( '.is-held' ) ).toHaveCount( 0 );
 	await expect( first ).toHaveAttribute( 'aria-label', name );
 }
 
@@ -290,7 +278,7 @@ test.describe( 'Photo import: Fill in', () => {
 			const label = ( file, place ) => `${ kinds[ file.kind ] } ${ place } of 2`;
 			await expect( strip.getByRole( 'button' ).first() ).toHaveAccessibleName( label( first, 1 ) );
 
-			await swipeUpFromStrip( page, strip, hasTouch );
+			await swipeFromStrip( page, strip, hasTouch );
 			await moveSecondFirst( page, strip, hasTouch );
 			await expect( strip.getByRole( 'button' ).first() ).toHaveAccessibleName( label( second, 1 ) );
 
@@ -299,7 +287,7 @@ test.describe( 'Photo import: Fill in', () => {
 			await page.keyboard.press( 'ArrowRight' );
 			await expect( strip.getByRole( 'button' ).nth( 1 ) ).toHaveAccessibleName( label( second, 2 ) );
 			await expect( strip.getByRole( 'button' ).nth( 1 ) ).toBeFocused();
-			await moveSecondBackFirst( page, strip, hasTouch );
+			await page.keyboard.press( 'ArrowLeft' );
 			await expect( strip.getByRole( 'button' ).first() ).toHaveAccessibleName( label( second, 1 ) );
 			await expect( strip.getByRole( 'button', { name: /^Photo/ } ) ).toContainText( 'Cover' );
 			await expect( strip.getByRole( 'button', { name: /^Video/ } ) ).not.toContainText( 'Cover' );
