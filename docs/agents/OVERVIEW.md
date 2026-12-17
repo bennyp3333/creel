@@ -7,7 +7,7 @@ A map, not documentation: where things are, not how features behave. Under 25 KB
 creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's fishing sessions, catches, gear and catch maps, on their own site. Not multi-user or social.
 
 ## Where the truth lives
-- **What to build:** issue #36, the first-release spec (it supersedes [`project-plan.md`](../../project-plan.md)), split into build tickets #37 to #77.
+- **What to build:** issue #36, the first-release spec, split into build tickets #37 to #77. The map #86 (first release, round 2) charts the next spec.
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not the words it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour and history:** the code and its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
@@ -170,7 +170,7 @@ install/install.sh     the install script (/srv/creel/): `wp`, CREEL_FFMPEG's ff
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, *.config.mjs, .nvmrc   tools and settings
 readme.txt             WordPress-format readme, shipped (its Stable tag matches the plugin Version)
-README.md, LICENSE, project-plan.md, next-steps.md, CLAUDE.md, GLOSSARY.md
+README.md, LICENSE, next-steps.md, CLAUDE.md, GLOSSARY.md
 docs/agents/           this overview, OVERVIEW-ARCHIVE.md, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
 docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 0003 cell grid
 ```

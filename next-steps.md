@@ -1,80 +1,67 @@
-# Creel: next steps
+# creel: next steps
 
-How to get from `project-plan.md` to working code using Matt Pocock's skills (the `mattpocock-skills` Claude Code plugin). Written 2026-12-10.
+What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Code plugin). Updated 2026-12-16.
 
-## Before you start
+## Where things stand
 
-- **Typing the commands.** The skills come from a plugin, so their full names have a prefix: `/wayfinder` is typed as `/mattpocock-skills:wayfinder`. Type `/` and part of the name and let autocomplete fill in the rest.
-- **You have to start them.** Most of these skills can only be started by you. Claude can't start them for you.
-- **If you get lost**, run `/mattpocock-skills:ask-matt` and say where you are.
+- The first release is built (the spec, #36, and its build tickets #37 to #78), but it isn't released: no zip goes onto the server until your first-release notes are dealt with.
+- Your notes became:
+  - **four bug tickets**, #82 to #85, ready to build now;
+  - **the map "Map: creel first release, round 2"** (#86), whose tickets settle everything else in the notes, plus conditions, statistics, catches in the feed and the roadmap.
+- `project-plan.md` is gone. The spec (#36) replaced it, and git history still has it.
 
-## Why this route
+## Before every session
 
-The plan is too big to settle in one session. It covers six entities, mapping, a REST API, migrations, CSV import/export and weather data. Its own "Development approach" section lists 9 things to investigate before writing any code.
+- **Open Claude Code in the `creel` folder.**
+- **Type the full name.** These skills come from a plugin, so `/wayfinder` is typed as `/mattpocock-skills:wayfinder`. Type `/` and part of the name and let autocomplete do the rest.
+- **You start them.** Claude can't start these skills for you.
+- **If creating or reading issues fails** with "not found" or a permission error, the wrong GitHub account is active: run `gh auth switch --user bennyp3333`.
+- **If you get lost,** run `/mattpocock-skills:ask-matt` and say where you are.
 
-`/wayfinder` turns those open questions into decision tickets on GitHub Issues and works through them one per session. Only after the decisions are made does it become a spec and build tickets.
+## 1. Fix the bugs (any time)
 
-## Steps
+The bugs don't wait on the map. Fit them in between map sessions.
 
-### 1. Put the plan in the repo
+- [ ] `/mattpocock-skills:implement 82`, then `/clear`.
+- [ ] `/mattpocock-skills:implement 83`, then `/clear`.
+- [ ] `/mattpocock-skills:implement 84`, then `/clear`.
+- [ ] `/mattpocock-skills:implement 85`, then `/clear`.
 
-- [ ] Move `project-plan.md` into the `creel` folder and commit it.
-- [ ] From now on, open Claude Code in the `creel` folder, not in `Fishing Journal`. The skills work against the git repo and its GitHub remote (`bennyp3333/creel`).
+Claude builds each one on its own branch, waits for CI to pass, then puts it on `main` and closes the ticket.
 
-### 2. Set up the skills (once)
+## 2. Work the map (one ticket per session)
 
-- [ ] **Check your GitHub login first.** On 2026-12-10 the GitHub CLI was logged in as `benjamin-subtropic`, but the repo belongs to `bennyp3333`. Run `gh auth login` to add the `bennyp3333` account (or give `benjamin-subtropic` access to the repo). Otherwise creating issues will fail.
-  - The CLI can hold both accounts, but only one is active at a time and it doesn't switch on its own. Before working on creel, run `gh auth switch --user bennyp3333`. Check which one is active with `gh auth status`.
-  - If issue creation fails with a permission or "not found" error, the wrong account is probably active.
-- [ ] Run `/setup-matt-pocock-skills`.
-  - Issue tracker: **GitHub Issues** (it will suggest this).
-  - Triage labels: keep the defaults.
-  - Domain docs: the default (single glossary plus `docs/adr/`).
-  - It writes its config to `docs/agents/` and adds an "Agent skills" section to `CLAUDE.md` or `AGENTS.md`. If neither file exists, it asks which one to create.
+- [ ] Run `/mattpocock-skills:wayfinder 86`. It takes the next ticket that isn't waiting on another one, works it with you, records the decision on the map and closes the ticket.
+- [ ] Run `/clear` and repeat, until the map has no open tickets and nothing under "Not yet specified".
 
-### 3. Chart the map (one session)
+To work a particular ticket instead, name it: `/mattpocock-skills:wayfinder 86, ticket 93`. Tickets that aren't waiting on another can run in separate sessions at the same time.
 
-- [ ] Run `/wayfinder` and point it at `project-plan.md`.
-- [ ] When it asks for the destination, say: **a spec for the first release** (sessions, catches, the map and the public pages, as the plan describes).
+What each kind of ticket asks of you:
 
-It interviews you, then creates a map issue (labelled `wayfinder:map`) with decision tickets under it, and starts the research tickets in the background. That's the whole session. It doesn't resolve any tickets yet.
+- **Research:** nothing. Claude reads the sources in the background and closes it. The Media Library and conditions research started when the map was made.
+- **Task:** hands-on work. The code review (#87, first on the map) Claude does alone. "Review the public journal pages on the dev site" (#89) is yours: go through its checklist on `creel.local` first, then run wayfinder on that ticket and give Claude your notes.
+- **Grilling:** Claude asks you questions in dialogs, with its recommended answer first.
+- **Prototype:** Claude builds a rough version to react to. It's thrown away afterwards, never merged.
 
-### 4. Work the map (one session per ticket)
+## 3. Write the spec and the build tickets (one session, no `/clear` in between)
 
-- [ ] Run `/wayfinder <map issue number or URL>`. It picks the next ticket that isn't waiting on another one, works it, records the decision on the ticket and closes it.
-- [ ] Run `/clear` and do the next one. Repeat until there are no open tickets left.
+- [ ] Run `/mattpocock-skills:to-spec` and point it at the map (#86). It posts the spec as a GitHub issue.
+- [ ] Run `/mattpocock-skills:to-tickets` in the **same session**. It splits the spec into small build tickets, notes which wait on which, and shows you the list to adjust before it posts anything.
 
-The ticket types are:
+## 4. Build (one ticket per session)
 
-- **Research:** the agent reads docs on its own (for example WordPress plugin APIs, Leaflet, Open-Meteo).
-- **Grilling:** a conversation with you (for example custom post types vs. their own database tables, the schema, the migration strategy).
-- **Prototype:** a rough version for you to react to (for example the map and its filters, or catch entry).
-- **Task:** hands-on work needed before a decision can be made (for example signing up for a service so its API can be judged).
+- [ ] Run `/mattpocock-skills:implement <ticket>`, taking the lowest-numbered open `ready-for-agent` ticket that isn't waiting on another. Run `/clear` between tickets.
+- [ ] Optionally, at the end of a build session, run `/mattpocock-skills:retro` **before** clearing. It suggests changes to the setup so the next build goes better.
 
-### 5. Write the spec and the build tickets (one session, don't clear in between)
+## 5. Try it, then release
 
-- [ ] Run `/to-spec` and point it at the map. It checks with you where the tests will go, then posts the spec as a GitHub issue.
-- [ ] Run `/to-tickets` in the **same session**. It splits the spec into small tickets that each build one thin piece end to end (for example a catch that is saved, shown on its own page and placed on the map), and notes which tickets have to wait for which. It shows you the list to adjust before it posts anything.
-
-### 6. Build
-
-Pick one way:
-
-- [ ] **One ticket at a time:** run `/implement <ticket>`, starting with a ticket that isn't waiting on another. It builds the ticket test-first, reviews the result and commits. Run `/clear` between tickets.
-- [ ] **All at once:** run `/implement-spec <spec issue>`. Claude builds the tickets in parallel on separate branches and merges them into one integration branch, then reviews the whole thing.
-
-### 7. Look back
-
-- [ ] At the end of a build session, run `/retro` **before** you clear. It suggests changes to the setup (automated checks, coding standards, `CLAUDE.md`) so the next build goes better.
+- [ ] Try the build on the dev site. If you have more notes, start another round the same way: run `/mattpocock-skills:wayfinder` with the notes, and it charts "round 3".
+- [ ] When you're happy, make the release zip (Actions › Release, see the README) and set up the server with the install script.
 
 ## Rules of thumb
 
-- Do one wayfinder ticket per session (research tickets are the exception).
-- Run `/to-spec` and `/to-tickets` in the same session.
-- Run `/clear` between `/implement` tickets.
-- If a session gets very long before you finish a step, run `/compact` at the next natural break rather than pushing on.
-- For a hard bug, run `/diagnosing-bugs`, then `/retro` in the same session.
-
-## Shortcut
-
-If you cut the first release down hard (say, sessions, catches and the map only), you may be able to skip wayfinder. Instead, run `/grill-with-docs` in one session, then `/to-spec` and `/to-tickets` in that same session, then go to step 6.
+- One wayfinder ticket per session (research tickets are the exception).
+- Run `to-spec` and `to-tickets` in the same session.
+- Run `/clear` between `implement` tickets.
+- If a session gets very long before a step is done, run `/compact` at the next natural break.
+- For a hard bug, run `/mattpocock-skills:diagnosing-bugs`.
