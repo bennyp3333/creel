@@ -81,6 +81,39 @@ export function afterPinMoved( value, filled, suggestion ) {
 }
 
 /**
+ * The locations to offer under the field for what's typed in it: those whose name holds it, in
+ * the order they came (nearest first, when there's a pin), whatever the case and accents. With
+ * nothing typed, every location.
+ *
+ * @template {{name: string}} T
+ * @param {T[]}    listed The locations listed.
+ * @param {string} typed  What the field holds.
+ * @return {T[]} The locations to offer.
+ */
+export function matching( listed, typed ) {
+	const wanted = folded( typed.trim() );
+
+	return '' === wanted
+		? listed
+		: listed.filter( ( located ) =>
+				folded( located.name ).includes( wanted )
+			);
+}
+
+/**
+ * Text as it's matched: lower case, with no accents.
+ *
+ * @param {string} text The text.
+ * @return {string} It folded.
+ */
+function folded( text ) {
+	return text
+		.normalize( 'NFD' )
+		.replace( /\p{Diacritic}/gu, '' )
+		.toLocaleLowerCase();
+}
+
+/**
  * The note under the field for the location suggested: how far from the pin one of its catches
  * was made, or that it's the fishing session's location.
  *

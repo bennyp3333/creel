@@ -39,7 +39,8 @@ final class Assets {
 	public const CATCH_PHOTOS = 'creel-catch-photos';
 
 	/**
-	 * The location field in a catch's Where box, which lists locations nearest the pin as it moves.
+	 * The location field in a catch's Where box, which lists locations under it as they're typed,
+	 * and those nearest the pin as it moves.
 	 */
 	public const LOCATION_PICKER = 'creel-location-picker';
 

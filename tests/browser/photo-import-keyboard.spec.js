@@ -1,8 +1,9 @@
 /**
  * Photo import's Fill in from the keyboard on a PC, signed in as the site's admin: Tab moves
  * between fields and skips the species chips, Enter in the species box picks the top match and
- * moves to Length, and Enter in another field means Next. The files are made up, with fake GPS, by
- * tests/browser/sample-journal.php, on a day of their own.
+ * moves to Length, Enter picks a location chosen with the arrow keys, and Enter in another field
+ * means Next. The files are made up, with fake GPS, by tests/browser/sample-journal.php, on a day
+ * of their own.
  *
  * License: GPL-2.0-or-later
  */
@@ -73,6 +74,14 @@ test.describe( 'Photo import: Fill in from the keyboard', () => {
 			await page.keyboard.press( 'Tab' );
 			await page.keyboard.press( 'Tab' );
 			await expect( app.getByLabel( 'Location' ) ).toBeFocused();
+			// The arrow keys choose a location in the list, and Enter picks it rather than meaning Next.
+			await page.keyboard.press( 'ControlOrMeta+A' );
+			await page.keyboard.type( 'breakw' );
+			await page.keyboard.press( 'ArrowDown' );
+			await page.keyboard.press( 'Enter' );
+			await expect( app.getByLabel( 'Location' ) ).toHaveValue( 'Sample Breakwater' );
+			await expect( app.getByRole( 'listbox', { name: 'Suggestions' } ) ).toBeHidden();
+			await expect( current ).toHaveText( /Fill in: catch 2 of 3/ );
 			await page.keyboard.press( 'Tab' );
 			await expect( app.getByLabel( 'Combo' ) ).toBeFocused();
 			await page.keyboard.press( 'Enter' );

@@ -27,6 +27,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, _x, sprintf } from '@wordpress/i18n';
+import { listUnder } from '../location-picker/dropdown';
 import { suggestionNote } from '../location-picker/listing';
 import { fetchMine, markedUsed } from '../species-picker/sources';
 import {
@@ -863,8 +864,8 @@ function NumberField( {
 }
 
 /**
- * The location: one of the angler's as they type, or a new name, which adds a location. A location
- * filled in for the catch says why.
+ * The location: one of the angler's, listed under the field as they type (dropdown.js), or a new
+ * name, which adds a location. A location filled in for the catch says why.
  *
  * @param {Object}                                            props
  * @param {string}                                            props.value     The location's name, or ''.
@@ -875,25 +876,38 @@ function NumberField( {
  */
 function LocationField( { value, locations, onChange, suggested } ) {
 	const id = useId();
+	const field = useRef();
+	const holder = useRef();
+	// The list asks for these as it opens, so it always has the latest.
+	const latest = useRef();
+	latest.current = { locations, onChange };
+
+	useEffect(
+		() =>
+			listUnder( field.current, holder.current, {
+				listed: () => latest.current.locations,
+				onPick: ( name ) => latest.current.onChange( name ),
+			} ),
+		[]
+	);
 
 	return (
 		<div className="creel-import-field">
 			<label htmlFor={ id }>{ __( 'Location', 'creel' ) }</label>
-			<input
-				id={ id }
-				type="text"
-				list={ `${ id }-list` }
-				autoComplete="off"
-				enterKeyHint="next"
-				value={ value }
-				aria-describedby={ `${ id }-help ${ id }-suggestion` }
-				onChange={ ( event ) => onChange( event.target.value ) }
-			/>
-			<datalist id={ `${ id }-list` }>
-				{ locations.map( ( location ) => (
-					<option key={ location.id } value={ location.name } />
-				) ) }
-			</datalist>
+			<div className="creel-dropdown">
+				<input
+					ref={ field }
+					id={ id }
+					type="text"
+					autoComplete="off"
+					enterKeyHint="next"
+					value={ value }
+					aria-describedby={ `${ id }-help ${ id }-suggestion` }
+					onChange={ ( event ) => onChange( event.target.value ) }
+				/>
+				{ /* The list of locations, which dropdown.js draws. */ }
+				<div ref={ holder } />
+			</div>
 			<p id={ `${ id }-help` } className="creel-import-hint">
 				{ __(
 					'Pick one as you type, or type a new name to add it.',

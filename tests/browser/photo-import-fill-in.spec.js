@@ -127,7 +127,16 @@ test.describe( 'Photo import: Fill in', () => {
 			const released = app.getByRole( 'button', { name: 'Released' } );
 			await press( released );
 			await expect( released ).toHaveAttribute( 'aria-pressed', 'true' );
-			await app.getByLabel( 'Location' ).fill( 'Sample Breakwater' );
+			// The locations are listed under the field as it's typed in, not as autofill hints.
+			const location = app.getByRole( 'combobox', { name: 'Location' } );
+			const suggestions = app.getByRole( 'listbox', { name: 'Suggestions' } );
+			await location.fill( 'breakw' );
+			await expect( suggestions ).toBeVisible();
+			const field = await location.boundingBox();
+			expect( ( await suggestions.boundingBox() ).y ).toBeGreaterThanOrEqual( field.y + field.height );
+			await press( suggestions.getByRole( 'option', { name: 'Sample Breakwater' } ) );
+			await expect( location ).toHaveValue( 'Sample Breakwater' );
+			await expect( suggestions ).toBeHidden();
 			await app.getByLabel( 'Combo' ).selectOption( { label: 'Sample Surf Combo' } );
 			await app.getByLabel( 'Bait' ).selectOption( { label: 'Sample Paddle Tail' } );
 			await app.getByLabel( 'Add terminal tackle' ).selectOption( { label: 'Sample Jig Head' } );

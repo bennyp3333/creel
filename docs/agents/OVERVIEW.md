@@ -133,7 +133,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          (squares.js merges cells), popup.js a popup's catch; catch-map.js draws the Map block, map-block.js its sidebar
   map-settings.js        Settings › creel › Maps' preview (preview-look.js: Map_Look in JS)
   private-map.js         the private map's pins in numbered bubbles (Leaflet.markercluster)
-  catch-position.js, location-picker.js   the Where box's pin map; its location field and suggestions
+  catch-position.js, location-picker.js   the Where box's pin map; its location field (dropdown.js, Fill in's too)
   species-picker.js, species-screen.js   the Details box's species picker (photo import's too); Catches › Species
   catch-photos.js        the Photos & videos box, on creel's uploader (uploader/; photo import reuses it)
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)

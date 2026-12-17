@@ -570,7 +570,8 @@ final class Catch_Edit_Screen {
 	 * takes a new name for a new location. To those who may see exact positions, locations are
 	 * listed nearest the pin first. An empty field is filled in with the location suggested for the
 	 * pin, or else the catch's fishing session's (see Locations::suggestion()). Its script lists
-	 * them again as the pin moves.
+	 * them under the field as the angler types (the datalist is for pages without it), and again
+	 * as the pin moves.
 	 *
 	 * @param int           $catch_id   The catch's ID.
 	 * @param \WP_Term|null $stored     The catch's location, or null for none.
@@ -794,9 +795,9 @@ final class Catch_Edit_Screen {
 	}
 
 	/**
-	 * Loads the Photos & videos box's script, the species picker and the Gear box's script on a
-	 * catch's edit screen, and the Where box's map and the script that lists locations nearest its
-	 * pin for those who may see exact positions.
+	 * Loads the Photos & videos box's script, the species picker, the Gear box's script and the
+	 * location field's on a catch's edit screen, and the Where box's map for those who may see
+	 * exact positions.
 	 * Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The wp-admin screen being loaded, such as post.php.
@@ -812,11 +813,12 @@ final class Catch_Edit_Screen {
 		wp_enqueue_script( Assets::SPECIES_PICKER );
 		wp_enqueue_style( Assets::SPECIES_PICKER );
 		wp_enqueue_script( Assets::GEAR_PICKER );
+		wp_enqueue_script( Assets::LOCATION_PICKER );
+		wp_enqueue_style( Assets::LOCATION_PICKER );
 
 		if ( current_user_can( Permissions::SEE_EXACT_POSITIONS ) ) {
 			wp_enqueue_script( Assets::CATCH_POSITION );
 			wp_enqueue_style( Assets::CATCH_POSITION );
-			wp_enqueue_script( Assets::LOCATION_PICKER );
 		}
 	}
 

@@ -1,16 +1,17 @@
 /**
- * The location field in a catch's Where box, for those who may see exact positions. When the pin
- * moves or the catch's fishing session changes, it asks creel which locations are nearest the new
- * place (Location_Routes), lists them nearest first, and fills an empty field with the one
- * suggested, or the session's location when none is near. Without this script the field still
- * offers every location, as the server drew it.
+ * The location field in a catch's Where box: it lists the locations under it as they're typed
+ * (location-picker/dropdown.js). For those who may see exact positions, when the pin moves or the
+ * catch's fishing session changes, it also asks creel which locations are nearest the new place
+ * (Location_Routes), lists them nearest first, and fills an empty field with the one suggested, or
+ * the session's location when none is near. Without this script the field still offers every
+ * location, as the server drew it, as the browser's own suggestions.
  *
  * License: GPL-2.0-or-later
  */
 import apiFetch from '@wordpress/api-fetch';
+import { listUnder } from './location-picker/dropdown';
 import {
 	afterPinMoved,
-	listedLabel,
 	suggestionNote,
 	suggestPath,
 } from './location-picker/listing';
@@ -22,15 +23,28 @@ import {
 const WAIT = 250;
 
 const field = document.getElementById( 'creel-location' );
-const list = document.getElementById( 'creel-location-list' );
 const note = document.getElementById( 'creel-location-suggestion' );
 const latitude = document.getElementById( 'creel-latitude' );
 const longitude = document.getElementById( 'creel-longitude' );
 const session = document.getElementById( 'creel-session' );
+let locations = JSON.parse( field?.dataset.locations || '[]' );
 
-if ( field && list && note && latitude && longitude ) {
+if ( field ) {
+	const around = document.createElement( 'span' );
+	around.className = 'creel-dropdown';
+	field.before( around );
+	around.append( field );
+	listUnder( field, around, {
+		listed: () => locations,
+		onPick: ( name ) => {
+			field.value = name;
+			field.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+		},
+	} );
+}
+
+if ( field && note && latitude && longitude ) {
 	const locale = document.documentElement.lang || undefined;
-	let locations = JSON.parse( field.dataset.locations || '[]' );
 	// The location filled in for the pin, while the field still holds it.
 	let filled = field.dataset.suggested ? field.value : null;
 	let asked = 0;
@@ -51,24 +65,6 @@ if ( field && list && note && latitude && longitude ) {
 			Math.abs( lng ) <= 180
 			? { latitude: lat, longitude: lng }
 			: null;
-	};
-
-	/**
-	 * Lists the locations in the field's list, in order.
-	 *
-	 * @param {Array<{id: number, name: string, distance: number|null}>} listed The locations.
-	 */
-	const show = ( listed ) => {
-		list.replaceChildren(
-			...listed.map( ( located ) => {
-				const option = document.createElement( 'option' );
-				option.value = located.name;
-				if ( null !== located.distance ) {
-					option.label = listedLabel( located, locale );
-				}
-				return option;
-			} )
-		);
 	};
 
 	/**
@@ -98,7 +94,6 @@ if ( field && list && note && latitude && longitude ) {
 		}
 
 		locations = answer.locations;
-		show( locations );
 
 		const next = afterPinMoved( field.value, filled, answer.suggestion );
 		field.value = next.value;

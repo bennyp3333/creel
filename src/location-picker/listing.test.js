@@ -10,6 +10,7 @@ import {
 	afterPinMoved,
 	distanceLabel,
 	listedLabel,
+	matching,
 	suggestionNote,
 	suggestPath,
 } from './listing';
@@ -132,5 +133,41 @@ describe( 'suggestPath', () => {
 
 	it( 'has nothing to ask with neither', () => {
 		expect( suggestPath( null, 0 ) ).toBeNull();
+	} );
+} );
+
+describe( 'matching', () => {
+	const listed = [
+		{ id: 1, name: 'North Pier', distance: 200 },
+		{ id: 2, name: 'Lac Édouard', distance: 900 },
+		{ id: 3, name: 'The Reef', distance: 1600 },
+		{ id: 4, name: 'Pier 9', distance: 2500 },
+	];
+	const names = ( found ) => found.map( ( located ) => located.name );
+
+	it( 'lists every location, in order, when nothing is typed', () => {
+		expect( matching( listed, '' ) ).toEqual( listed );
+		expect( matching( listed, '   ' ) ).toEqual( listed );
+	} );
+
+	it( 'lists those whose name holds what is typed, nearest first as they came', () => {
+		expect( names( matching( listed, 'pier' ) ) ).toEqual( [
+			'North Pier',
+			'Pier 9',
+		] );
+		expect( names( matching( listed, 'ree' ) ) ).toEqual( [ 'The Reef' ] );
+	} );
+
+	it( 'ignores case, accents and spaces around what is typed', () => {
+		expect( names( matching( listed, ' EDOUARD ' ) ) ).toEqual( [
+			'Lac Édouard',
+		] );
+		expect( names( matching( listed, 'lac éd' ) ) ).toEqual( [
+			'Lac Édouard',
+		] );
+	} );
+
+	it( 'lists nothing when no name holds it', () => {
+		expect( matching( listed, 'Jetty' ) ).toEqual( [] );
 	} );
 } );
