@@ -86,6 +86,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
   class-public-{catch,session,species,post}.php   its read models
   class-privacy-{rules,settings}.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, squares (pure; ADR 0003)
+  class-visibility{,-upgrade-step}.php   catches and sessions: a draft or published, never password or Private; data v2
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
   class-media-pipeline.php  every upload refused or stripped before it's moved; Site Health
@@ -241,7 +242,6 @@ Run these from the repo root after `composer install` and `npm install`.
 - **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Locations` and `Species_Visibility` refuse unseen terms in `request` and `terms_clauses`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
-- **A password-protected or Private catch isn't kept private yet** (#78). Sessions share the gap except for the story.
 - **Browser tests:** Finish catches' run last (Publish all ready publishes every test's drafts); all sign in once (two at once can drop one); `@phone`/`@pc` tags or `testIgnore` pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
 - **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT iPhone HEIC with no position and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).

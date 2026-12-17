@@ -151,7 +151,7 @@ _Avoid_: Combining, joining
 ### Location privacy
 
 **Privacy level**:
-How much the public sees of where a catch was made: Exact, Approximate, Location name only or Hidden. The site, each location and each catch can set one, and the most private applies.
+How much the public sees of where a catch was made: Exact, Approximate, Location name only or Hidden. The site, each location and each catch can set one, and the most private applies. A catch or fishing session is a draft or published, never password-protected or Private as WordPress's posts can be: its privacy level keeps where it was made to itself.
 _Avoid_: Precision, visibility (whether a catch is published at all)
 
 **Cell**:
