@@ -432,6 +432,30 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			),
 			'trash'
 		);
+		// Catches WordPress's Visibility hides, as a site can hold them from before creel kept such
+		// a catch a draft, until its upgrade makes them drafts: nothing of them is public either.
+		$this->seed_catch(
+			'Password protected',
+			array(
+				'featured' => true,
+				'species'  => 'Moonscale Sculpin',
+				'title'    => 'Under lock and key',
+				'position' => new Position( 27.5371357, -32.4191357 ),
+				'location' => $this->locations['Driftwood Cove'],
+			),
+			'password'
+		);
+		$this->seed_catch(
+			'Private',
+			array(
+				'featured' => true,
+				'species'  => 'Moonscale Sculpin',
+				'title'    => 'Kept to myself',
+				'position' => new Position( 28.6831357, -31.8261357 ),
+				'location' => $this->locations['Driftwood Cove'],
+			),
+			'private'
+		);
 
 		// Fishing sessions: one with catches at the location the public sees (the Hidden catch among
 		// them, which it leaves out), one at a Hidden location, and ones that aren't published, at
@@ -474,6 +498,28 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array(),
 			new Position( 24.1931357, -35.6721357 ),
 			'trash'
+		);
+		// And sessions WordPress's Visibility hides, as such catches, each holding a published catch,
+		// whose page never names it.
+		$this->seed_session(
+			'Password protected',
+			array(
+				'title'    => 'Locked away session',
+				'location' => $this->locations['Driftwood Cove'],
+			),
+			array( $this->published['Approximate'] ),
+			new Position( 29.2741357, -30.5971357 ),
+			'password'
+		);
+		$this->seed_session(
+			'Private',
+			array(
+				'title'    => 'Session kept to myself',
+				'location' => $this->locations['Driftwood Cove'],
+			),
+			array( $this->published['Location name only'] ),
+			new Position( 30.8151357, -29.3631357 ),
+			'private'
 		);
 
 		// The only list of catches so far: a page the owner builds with a query loop and creel's blocks.
@@ -1452,7 +1498,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 *
 	 * @param string               $name   What the catch is, such as Exact.
 	 * @param array<string, mixed> $fields Its fields, as Catches::create() takes them.
-	 * @param string               $status publish, draft or trash.
+	 * @param string               $status publish, draft, trash, password (published with a
+	 *                                     password) or private.
 	 */
 	private function seed_catch( string $name, array $fields, string $status = 'publish' ): void {
 		$fields  += array(
@@ -1494,6 +1541,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		if ( 'trash' === $status ) {
 			wp_trash_post( $catch_id );
 		}
+		$this->hide_as_wordpress_does( $catch_id, $status );
 
 		$this->secrets['a private note']                  = $this->pattern_for( 'behind the old mill' );
 		$this->secrets[ "the {$name} catch's latitude" ]  = $this->pattern_for( $this->degrees_as_written( $fields['position']->latitude ) );
@@ -1522,7 +1570,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @param array<string, mixed> $fields   Its fields, as Sessions::create() takes them.
 	 * @param int[]                $catches  The catches it holds.
 	 * @param Position             $photo_at Where its photo says it was taken.
-	 * @param string               $status   publish, draft or trash.
+	 * @param string               $status   publish, draft, trash, password (published with a
+	 *                                       password) or private.
 	 */
 	private function seed_session( string $name, array $fields, array $catches, Position $photo_at, string $status = 'publish' ): void {
 		$fields    += array(
@@ -1555,6 +1604,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		if ( 'trash' === $status ) {
 			wp_trash_post( $session_id );
 		}
+		$this->hide_as_wordpress_does( $session_id, $status );
 
 		$this->secrets['a session\'s private note'] = $this->pattern_for( 'spare reel' );
 		if ( 'publish' === $status ) {
@@ -1567,6 +1617,28 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// Its address, such as ?p=12 or ?post_type=creel_session&p=12, and its REST route.
 		$this->secrets[ "the {$name} session's address" ] = "@[?&]p={$session_id}(?!\\d)@";
 		$this->secrets[ "the {$name} session's route" ]   = "@/sessions/{$session_id}(?!\\d)@";
+	}
+
+	/**
+	 * Gives a published record WordPress's Password protected or Private, straight into the
+	 * database: creel keeps a record given either a draft as it saves it, but a site can hold one
+	 * from before, until its upgrade makes it a draft.
+	 *
+	 * @param int    $record_id The record's ID.
+	 * @param string $status    password, private, or another status, which changes nothing.
+	 */
+	private function hide_as_wordpress_does( int $record_id, string $status ): void {
+		global $wpdb;
+
+		$hidden = match ( $status ) {
+			'password' => array( 'post_password' => 'trout' ),
+			'private'  => array( 'post_status' => 'private' ),
+			default    => array(),
+		};
+		if ( $hidden ) {
+			$wpdb->update( $wpdb->posts, $hidden, array( 'ID' => $record_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As an older creel left it.
+			clean_post_cache( $record_id );
+		}
 	}
 
 	/**

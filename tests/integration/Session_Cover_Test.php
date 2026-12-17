@@ -86,21 +86,6 @@ final class Session_Cover_Test extends Journal_Test_Case {
 		$this->assertSame( Videos::poster_of( $video_id ), Public_View::session( $session_id )->cover );
 	}
 
-	public function test_a_password_protected_sessions_story_gives_no_cover(): void {
-		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
-		$photo_id   = $this->add_file_to( $this->catch_photo(), 'secret-weed-bed.jpg', $session_id );
-		$this->assertTrue( Sessions::update( $session_id, array( 'story' => $this->placed_in_story( $session_id, $photo_id ) ) ) );
-
-		wp_update_post(
-			array(
-				'ID'            => $session_id,
-				'post_password' => 'walleye',
-			)
-		);
-
-		$this->assertSame( 0, Public_View::session_cover( $session_id ) );
-	}
-
 	public function test_a_picked_cover_deleted_for_good_falls_back(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
 		$picked     = $this->add_file_to( $this->catch_photo( image_id: 'S1' ), 'misty-dawn.jpg', $session_id );

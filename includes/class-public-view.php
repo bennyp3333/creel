@@ -449,7 +449,7 @@ final class Public_View {
 			return null;
 		}
 
-		$story   = self::seen_story( $session_id, $fields );
+		$story   = $fields->story;
 		$catches = self::seen_catches( $fields );
 
 		return new Public_Session(
@@ -478,7 +478,7 @@ final class Public_View {
 	public static function session_cover( int $session_id ): int {
 		$fields = Sessions::get( $session_id );
 
-		return $fields ? self::cover_of( $fields, self::seen_story( $session_id, $fields ), self::seen_catches( $fields ) ) : 0;
+		return $fields ? self::cover_of( $fields, $fields->story, self::seen_catches( $fields ) ) : 0;
 	}
 
 	/**
@@ -526,18 +526,6 @@ final class Public_View {
 		}
 
 		return 0;
-	}
-
-	/**
-	 * A session's story as the public sees it.
-	 *
-	 * @param int            $session_id The session's ID.
-	 * @param Session_Fields $fields     Its fields.
-	 * @return string The story, or '' while the session has a password: WordPress asks for one in
-	 *                the post content block, which the session layout hasn't.
-	 */
-	private static function seen_story( int $session_id, Session_Fields $fields ): string {
-		return '' === get_post_field( 'post_password', $session_id, 'raw' ) ? $fields->story : '';
 	}
 
 	/**

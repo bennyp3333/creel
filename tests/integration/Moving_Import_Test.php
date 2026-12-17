@@ -15,6 +15,7 @@ use Creel\Sessions;
 use Creel\Settings;
 use Creel\Starting_Content;
 use Creel\Story_Files;
+use Creel\Upgrades;
 use Creel\Videos;
 use Creel\Web_Versions;
 
@@ -496,7 +497,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 	public function test_a_file_from_a_newer_data_version_is_refused_before_anything_is_imported(): void {
 		$this->sign_in_as( 'administrator' );
 		$newer_creel = $this->creel_with_one_more_step();
-		$this->journal_at_data_version( 2 );
+		$this->journal_at_data_version( Upgrades::code_version() );
 		$this->publish_catch(
 			array(
 				'species'    => 'Walleye',
@@ -539,7 +540,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$step = new Test_Upgrade_Step();
 		$this->creel_with_one_more_step( $step );
 		$this->move_to_fresh_site( $file );
-		$this->assertSame( 2, Settings::data_version(), 'The fresh site starts at its creel\'s data version.' );
+		$this->assertSame( Upgrades::code_version(), Settings::data_version(), 'The fresh site starts at its creel\'s data version.' );
 
 		$this->import_journal( $file );
 		$this->run_background_jobs();
@@ -551,7 +552,42 @@ final class Moving_Import_Test extends Journal_Test_Case {
 			)
 		);
 		$this->assertSame( array( $moved[0] => 1 ), $step->upgrades(), 'The imported catch is upgraded once.' );
-		$this->assertSame( 2, Settings::data_version() );
+		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
+	}
+
+	public function test_a_record_an_older_creel_let_wordpress_give_a_password_or_private_is_imported_as_a_draft_with_none(): void {
+		global $wpdb;
+
+		$this->sign_in_as( 'administrator' );
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'notes'      => 'Under the old bridge.',
+			)
+		);
+		$this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		// As an older creel let WordPress save them.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->posts} SET post_password = 'trout' WHERE post_type = %s", Catches::POST_TYPE ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As an older creel left it.
+		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->posts} SET post_status = 'private' WHERE post_type = %s", Sessions::POST_TYPE ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As above.
+		$file = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+
+		$this->import_journal( $file );
+
+		$moved = get_posts(
+			array(
+				'post_type'   => array( Catches::POST_TYPE, Sessions::POST_TYPE ),
+				'post_status' => 'any',
+			)
+		);
+		$this->assertCount( 2, $moved );
+		foreach ( $moved as $record ) {
+			$this->assertSame( 'draft', $record->post_status, "The moved {$record->post_type} is a draft." );
+			$this->assertSame( '', $record->post_password );
+		}
+		$moved_catch = Catches::POST_TYPE === $moved[0]->post_type ? $moved[0] : $moved[1];
+		$this->assertSame( 'Under the old bridge.', Catches::get( $moved_catch->ID )->notes, 'The catch is otherwise as it was.' );
 	}
 
 	public function test_where_creel_isnt_set_up_yet_the_moved_settings_are_used_and_a_notice_says_so(): void {
@@ -784,8 +820,9 @@ final class Moving_Import_Test extends Journal_Test_Case {
 	 * @return callable The filter that adds it.
 	 */
 	private function creel_with_one_more_step( ?Test_Upgrade_Step $step = null ): callable {
-		$step   = $step ?? new Test_Upgrade_Step();
-		$filter = static fn( array $steps ): array => $steps + array( 2 => $step );
+		$step    = $step ?? new Test_Upgrade_Step();
+		$version = Upgrades::code_version() + 1;
+		$filter  = static fn( array $steps ): array => $steps + array( $version => $step );
 		add_filter( 'creel_upgrade_steps', $filter );
 
 		return $filter;

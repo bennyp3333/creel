@@ -386,9 +386,14 @@ final class Catch_Rest {
 	 *
 	 * @param \stdClass        $prepared_post The post WordPress is about to save.
 	 * @param \WP_REST_Request $request       The request.
-	 * @return \stdClass|\WP_Error The post to save, or why it can't be published.
+	 * @return \stdClass|\WP_Error The post to save, or why it can't be saved or published.
 	 */
 	public static function check_and_declare_save( \stdClass $prepared_post, \WP_REST_Request $request ): \stdClass|\WP_Error {
+		$refused = Visibility::rest_refusal( $request, Catches::POST_TYPE );
+		if ( $refused ) {
+			return $refused;
+		}
+
 		$catch_id = (int) ( $prepared_post->ID ?? 0 );
 		$changes  = array();
 
