@@ -163,14 +163,14 @@ On the install script's machine, follow [Backups, moving and restoring](#backups
 1. On the new site, install and activate creel first. creel fixes what WordPress's importer leaves: each catch's session and gear, photo order, covers and posters, mentions, and the catches, sessions and gear that posts' blocks show.
 2. On the old site, choose Tools › Export › All content. Only administrators can export. The file holds exact positions and private notes, so keep it private.
 3. Keep the old site online while you import. The importer downloads photos and videos from it. Kept video originals come as files at addresses that work only for 7 days after the export.
-4. On the new site, import the file. For a big journal, use WP-CLI, which doesn't time out as a page can:
+4. On the new site, import the file. For a big journal, use WP-CLI, which doesn't time out as a page can. With `--authors=skip`, everything is yours, as the user you name:
 
    ```sh
    wp plugin install wordpress-importer --activate
-   wp import journal.xml --authors=create --rewrite_urls
+   wp import journal.xml --authors=skip --user=<your username> --rewrite_urls
    ```
 
-   Or use Tools › Import › WordPress, and tick "Download and import file attachments". If an import stops partway, import the same file again: what came across already is left as it is.
+   Or use Tools › Import › WordPress, and tick "Download and import file attachments". If an import stops partway, import the same file again: creel finishes what the first one left, and leaves what's done as it is.
 
 creel's settings come with the journal. If creel on the new site isn't set up yet, it takes them, and a notice says so. Otherwise, a notice lists the settings that differ, with **Use imported settings** and **Keep these**. Until you choose, each privacy setting uses whichever value is more private. "Delete all creel data when creel is deleted" never moves: each site keeps its own.
 

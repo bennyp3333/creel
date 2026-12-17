@@ -103,8 +103,15 @@ final class Moving_Import_Test extends Journal_Test_Case {
 				'position'   => new Position( 12.3456789, -45.6789123 ),
 			)
 		);
+		$post_id         = self::factory()->post->create(
+			array(
+				'post_title'   => 'June on the pier',
+				'post_content' => sprintf( '<!-- wp:creel/catch-list {"catchIds":[%d]} /-->', $catch_id ),
+			)
+		);
 		$catch_address   = get_permalink( $catch_id );
 		$session_address = get_permalink( $session_id );
+		$post_address    = get_permalink( $post_id );
 		$file            = $this->export_journal();
 		$this->move_to_fresh_site( $file );
 		// The rod and the session swap IDs: each record's ID here was another's on the old site.
@@ -126,6 +133,55 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertSame( 'Tidecaster Rod', get_the_title( $moved->gear->rod ) );
 		$this->assertSame( array( '1/4 oz Jig Head', 'Duo Lock Snap' ), array_map( 'get_the_title', $moved->gear->tackle ), 'The tackle is there once each.' );
 		$this->assertEquals( new Position( 12.3456789, -45.6789123 ), Catches::position( url_to_postid( $catch_address ) ) );
+		$this->assertStringContainsString( sprintf( '{"catchIds":[%d]}', url_to_postid( $catch_address ) ), get_post_field( 'post_content', url_to_postid( $post_address ) ), 'The post\'s Catch list still shows the catch.' );
+	}
+
+	public function test_importing_the_file_again_after_an_import_stopped_partway_fixes_what_that_one_left(): void {
+		$this->sign_in_as( 'administrator' );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$catch_id   = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'session'    => $session_id,
+				'tackle'     => array( $this->gear( '1/4 oz Jig Head', 'tackle' ) ),
+			)
+		);
+		$post_id    = self::factory()->post->create(
+			array(
+				'post_title'   => 'June on the pier',
+				'post_content' => sprintf( '<!-- wp:creel/catch-list {"catchIds":[%d]} /-->', $catch_id ),
+			)
+		);
+		$addresses  = array_map( 'get_permalink', array( $catch_id, $session_id, $post_id ) );
+		$file       = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		$this->import_stopping_before_its_end( $file );
+
+		$this->import_journal( $file );
+
+		list( $catch, $session, $post ) = array_map( 'url_to_postid', $addresses );
+		$this->assertSame( $session, Catches::get( $catch )->session );
+		$this->assertSame( array( '1/4 oz Jig Head' ), array_map( 'get_the_title', Catches::get( $catch )->gear->tackle ) );
+		$this->assertStringContainsString( sprintf( '{"catchIds":[%d]}', $catch ), get_post_field( 'post_content', $post ) );
+	}
+
+	public function test_a_site_with_a_journal_of_its_own_is_asked_even_while_creels_settings_there_are_as_it_started(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->set_privacy( array( 'default_level' => 'exact' ) );
+		$file = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		$this->publish_catch(
+			array(
+				'species'    => 'Northern Pike',
+				'local_date' => '2026-07-01',
+			)
+		);
+
+		$this->import_journal( $file );
+
+		$this->assertSame( 'approximate', Settings::privacy()->default_level, 'The catches here are kept as private as they were.' );
+		$this->assertStringContainsString( 'differ from creel\'s here: Default privacy level.', $this->notices() );
 	}
 
 	public function test_moved_photos_keep_their_order_and_their_records_keep_their_covers(): void {
@@ -218,6 +274,68 @@ final class Moving_Import_Test extends Journal_Test_Case {
 			),
 			'The original isn\'t a file of the Media Library.'
 		);
+	}
+
+	public function test_a_kept_original_is_never_a_public_file_even_while_an_import_stops_partway(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		update_option( Settings::OPTION, array( 'keep_video_originals' => true ) + (array) get_option( Settings::OPTION, array() ) );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$this->add_file_to( Sample_Video::clip()->bytes(), 'clip.mp4', $catch_id );
+		$this->run_background_jobs();
+		$address = get_permalink( $catch_id );
+		$file    = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+
+		$this->import_stopping_before_its_end( $file );
+
+		$library = array_map( 'get_attached_file', get_posts( array( 'post_type' => 'attachment', 'post_status' => 'any', 'fields' => 'ids' ) ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound -- A test's query.
+		$this->assertCount( 2, $library, 'The Media Library holds the video and its poster.' );
+		$this->assertSame( array(), preg_grep( '/-original\.mp4$/', $library ), 'No file of the Media Library is an original.' );
+		$this->assertSame( array(), $this->public_files_named( '-original.mp4' ) );
+		$this->import_journal( $file );
+		$video = Catches::get( url_to_postid( $address ) )->media[0] ?? 0;
+		$this->assertNotSame( '', Web_Versions::kept_original( $video ), 'Imported again, the video has its original kept.' );
+		$this->assertSame( array(), $this->public_files_named( '-original.mp4' ) );
+	}
+
+	public function test_a_moved_videos_poster_that_didnt_come_across_is_none_of_the_new_sites_files(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$this->add_file_to( Sample_Video::clip()->bytes(), 'clip.mp4', $catch_id );
+		$this->run_background_jobs();
+		$poster  = Videos::poster_of( Catches::get( $catch_id )->media[0] ?? 0 );
+		$gone    = wp_get_attachment_url( $poster );
+		$address = get_permalink( $catch_id );
+		$file    = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		// The new site's own photo happens to have the ID the poster had.
+		self::factory()->attachment->create_object(
+			array(
+				'import_id'      => $poster,
+				'file'           => 'someone-elses.jpg',
+				'post_mime_type' => 'image/jpeg',
+			)
+		);
+		$lost = static fn( mixed $answer, array $args, string $url ): mixed => $url === $gone ? new WP_Error( 'http_request_failed', 'Not found.' ) : $answer;
+		add_filter( 'pre_http_request', $lost, 20, 3 );
+
+		$this->import_journal( $file );
+
+		$video = Catches::get( url_to_postid( $address ) )->media[0] ?? 0;
+		$this->assertNotSame( 0, $video, 'The video came across.' );
+		$this->assertSame( 0, (int) get_post_thumbnail_id( $video ), 'WordPress shows no one else\'s image as its poster.' );
 	}
 
 	public function test_covers_whose_files_didnt_come_across_point_at_none_of_the_new_sites_files(): void {
@@ -561,6 +679,46 @@ final class Moving_Import_Test extends Journal_Test_Case {
 
 		$this->assertSame( '250m', Settings::privacy()->cell_size );
 		$this->assertStringNotContainsString( 'imported journal', $this->notices() );
+	}
+
+	/**
+	 * Imports an export file as a request that ends before the importer's end does, as a page
+	 * that times out, leaving creel's fixes undone.
+	 *
+	 * @param string $file The export file.
+	 */
+	private function import_stopping_before_its_end( string $file ): void {
+		$stop = static function (): void {
+			throw new RuntimeException( 'The request ended.' );
+		};
+		add_action( 'import_end', $stop, 0 );
+		try {
+			$this->import_journal( $file );
+			$this->fail( 'The import should stop before its end.' );
+		} catch ( RuntimeException $stopped ) {
+			$this->assertSame( 'The request ended.', $stopped->getMessage() );
+		} finally {
+			remove_action( 'import_end', $stop, 0 );
+		}
+	}
+
+	/**
+	 * The files in the uploads folder, bar creel's private ones, whose names end in some text.
+	 *
+	 * @param string $ending The names' ending.
+	 * @return string[] The files' paths in the uploads folder.
+	 */
+	private function public_files_named( string $ending ): array {
+		$uploads = wp_normalize_path( wp_upload_dir()['basedir'] ) . '/';
+		$found   = array();
+		foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $uploads, FilesystemIterator::SKIP_DOTS ) ) as $upload ) {
+			$path = substr( wp_normalize_path( $upload->getPathname() ), strlen( $uploads ) );
+			if ( str_ends_with( $path, $ending ) && ! str_starts_with( $path, 'creel-originals/' ) ) {
+				$found[] = $path;
+			}
+		}
+
+		return $found;
 	}
 
 	/**

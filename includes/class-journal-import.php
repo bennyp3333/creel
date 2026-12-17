@@ -22,6 +22,13 @@ defined( 'ABSPATH' ) || exit;
 final class Journal_Import {
 
 	/**
+	 * The meta key that marks a post the importer wrote until creel has fixed it. A post the
+	 * importer finds already, as an import started again does, is fixed only if it's marked: the
+	 * import that wrote it stopped before its end.
+	 */
+	private const UNFIXED_KEY = '_creel_import_unfixed';
+
+	/**
 	 * Whether an import is underway in this request.
 	 *
 	 * @var bool
@@ -48,7 +55,7 @@ final class Journal_Import {
 	 *
 	 * @var array<int, int>
 	 */
-	private static array $thumbnails = array();
+	private static array $featured_images = array();
 
 	/**
 	 * The file's terms of creel's taxonomies, by their IDs on the old site: each one's taxonomy
@@ -59,12 +66,21 @@ final class Journal_Import {
 	private static array $terms = array();
 
 	/**
-	 * The kept originals the importer fetched as files of their own (see Journal_Export): the old
-	 * site's video each is the original of, by the file's attachment ID here.
+	 * The kept originals the file holds (see Journal_Export): each one's address on the old site,
+	 * by the ID its video had there. creel fetches them itself, into its private folder, so an
+	 * original is never a file of the Media Library, even while the import is underway.
 	 *
-	 * @var array<int, int>
+	 * @var array<int, string>
 	 */
 	private static array $originals = array();
+
+	/**
+	 * Whether the import downloads files from the old site, as Tools › Import's "Download and
+	 * import file attachments" and `wp import` without --skip=attachment do.
+	 *
+	 * @var bool
+	 */
+	private static bool $fetches_files = true;
 
 	/**
 	 * The records the importer found here already, by their IDs, as an import started again after
@@ -99,18 +115,20 @@ final class Journal_Import {
 
 		$importer = self::running_importer();
 		if ( $importer ) {
+			self::$fetches_files = (bool) $importer->fetch_attachments;
 			self::read_journal( (array) $importer->posts );
 		}
 	}
 
 	/**
-	 * Takes the journal item out of the posts the importer is about to add, having read it if it
-	 * couldn't be read as the import started. Hooked to wp_import_posts.
+	 * Takes creel's own items out of the posts the importer is about to add: the journal item,
+	 * having read it if it couldn't be read as the import started, and the kept originals, which
+	 * creel fetches itself. Hooked to wp_import_posts.
 	 *
 	 * @param mixed $posts The file's posts.
-	 * @return mixed Its posts but the journal item.
+	 * @return mixed Its posts but creel's items.
 	 */
-	public static function leave_out_journal( mixed $posts ): mixed {
+	public static function leave_out_creels_items( mixed $posts ): mixed {
 		if ( ! is_array( $posts ) ) {
 			return $posts;
 		}
@@ -118,7 +136,18 @@ final class Journal_Import {
 			self::read_journal( $posts );
 		}
 
-		return array_values( array_filter( $posts, static fn( mixed $post ): bool => Journal_Export::POST_TYPE !== ( $post['post_type'] ?? '' ) ) );
+		$kept = array();
+		foreach ( $posts as $post ) {
+			$type        = $post['post_type'] ?? '';
+			$original_of = 'attachment' === $type ? (int) ( array_column( (array) ( $post['postmeta'] ?? array() ), 'value', 'key' )[ Journal_Export::ORIGINAL_OF_KEY ] ?? 0 ) : 0;
+			if ( $original_of ) {
+				self::$originals[ $original_of ] = (string) ( $post['attachment_url'] ?? '' );
+			} elseif ( Journal_Export::POST_TYPE !== $type ) {
+				$kept[] = $post;
+			}
+		}
+
+		return $kept;
 	}
 
 	/**
@@ -141,47 +170,42 @@ final class Journal_Import {
 
 	/**
 	 * Notes where the importer put a post, as it's about to add the post's meta. Hooked to
-	 * wp_import_post_meta, which the importer applies to every post it writes.
+	 * wp_import_post_meta, which the importer applies to every post it writes or finds already.
+	 *
+	 * A post it finds already is left as it is, unless it's marked as unfixed: its meta is there
+	 * already, as the file holds it, and it's fixed with the rest.
 	 *
 	 * @param mixed                $postmeta The post's meta from the file.
 	 * @param mixed                $post_id  The post's ID here.
 	 * @param array<string, mixed> $post     The post as the file holds it.
-	 * @return mixed The meta, as it was.
+	 * @return mixed The meta to add: the file's, marked as unfixed, or none for a post found already.
 	 */
 	public static function note_post( mixed $postmeta, mixed $post_id, array $post ): mixed {
 		$post_id  = (int) $post_id;
 		$postmeta = is_array( $postmeta ) ? $postmeta : array();
-		// The importer adds a record's meta again where it finds the record already. creel's is
-		// the file's again instead, as for a record the importer adds, and is fixed again at the end,
-		// with the covers of creel's records.
-		if ( isset( self::$existing[ $post_id ] ) ) {
-			$records = in_array( $post['post_type'] ?? '', array( Catches::POST_TYPE, Sessions::POST_TYPE, Gear::POST_TYPE ), true );
-			foreach ( array_unique( array_column( $postmeta, 'key' ) ) as $key ) {
-				if ( str_starts_with( (string) $key, '_creel_' ) || ( $records && '_thumbnail_id' === $key ) ) {
-					delete_post_meta( $post_id, (string) $key );
-				}
-			}
-		}
-		foreach ( $postmeta as $meta ) {
-			if ( Journal_Export::ORIGINAL_OF_KEY === ( $meta['key'] ?? '' ) && 'attachment' === ( $post['post_type'] ?? '' ) ) {
-				self::$originals[ $post_id ] = (int) $meta['value'];
-
-				return array();
-			}
-		}
-
-		$old = (int) ( $post['post_id'] ?? 0 );
+		$old      = (int) ( $post['post_id'] ?? 0 );
 		if ( $old ) {
 			self::$posts[ $old ] = $post_id;
 		}
+		$found = isset( self::$existing[ $post_id ] );
+		if ( $found && '' === get_post_meta( $post_id, self::UNFIXED_KEY, true ) ) {
+			return array();
+		}
+
 		self::$written[ (string) ( $post['post_type'] ?? '' ) ][] = $post_id;
 		foreach ( $postmeta as $meta ) {
 			if ( '_thumbnail_id' === ( $meta['key'] ?? '' ) ) {
-				self::$thumbnails[ $post_id ] = (int) $meta['value'];
+				self::$featured_images[ $post_id ] = (int) $meta['value'];
 			}
 		}
 
-		return $postmeta;
+		return $found ? array() : array(
+			...$postmeta,
+			array(
+				'key'   => self::UNFIXED_KEY,
+				'value' => '1',
+			),
+		);
 	}
 
 	/**
@@ -204,7 +228,7 @@ final class Journal_Import {
 	 * records it was linked to on the old site. Hooked to import_end.
 	 */
 	public static function finish(): void {
-		$ids = new Imported_Ids( self::$posts, self::terms_here(), self::$thumbnails );
+		$ids = new Imported_Ids( self::$posts, self::terms_here(), self::$featured_images );
 		foreach ( self::written( Catches::POST_TYPE ) as $catch_id ) {
 			Catches::after_import( $catch_id, $ids );
 		}
@@ -215,20 +239,33 @@ final class Journal_Import {
 			Gear::after_import( $gear_id, $ids );
 		}
 		self::fix_blocks( $ids );
-		foreach ( self::$originals as $file_id => $old_video_id ) {
-			Web_Versions::take_moved_original( $ids->post( $old_video_id ), $file_id );
+		foreach ( self::written( 'attachment' ) as $attachment_id ) {
+			Videos::after_import( $attachment_id, $ids );
+		}
+		if ( self::$fetches_files ) {
+			foreach ( self::$originals as $old_video_id => $address ) {
+				Web_Versions::fetch_moved_original( $ids->post( $old_video_id ), $address );
+			}
 		}
 		// Web versions the old site hadn't made yet are made here.
 		Web_Versions::resume();
+		foreach ( self::$written as $post_ids ) {
+			foreach ( $post_ids as $post_id ) {
+				delete_post_meta( $post_id, self::UNFIXED_KEY );
+			}
+		}
 
 		$journal        = self::$journal;
 		$pages          = array_map( array( $ids, 'post' ), array_map( 'intval', (array) ( $journal['pages'] ?? array() ) ) );
+		$journal_here   = Catches::count_all() > count( self::written( Catches::POST_TYPE ) )
+			|| Sessions::count_all() > count( self::written( Sessions::POST_TYPE ) )
+			|| Gear::count_all() > count( self::written( Gear::POST_TYPE ) );
 		self::$underway = false;
 		self::forget();
 
 		// The records are as they came now, and as creel saves them from here on.
 		if ( null !== $journal ) {
-			Settings::take_imported( $journal['settings'] ?? array() );
+			Settings::take_imported( $journal['settings'] ?? array(), $journal_here );
 			Starting_Content::take_moved_pages( $pages );
 			Upgrades::take_older_records( (int) ( $journal['data_version'] ?? 1 ) );
 		}
@@ -307,8 +344,8 @@ final class Journal_Import {
 	private static function fix_blocks( Imported_Ids $ids ): void {
 		global $wpdb;
 
-		$records = array( Catches::POST_TYPE, Sessions::POST_TYPE, Gear::POST_TYPE, 'attachment' );
-		foreach ( array_diff_key( self::$written, array_flip( $records ) ) as $post_type => $post_ids ) {
+		$fixed_already = array( ...Lifecycle::POST_TYPES, 'attachment' );
+		foreach ( array_diff_key( self::$written, array_flip( $fixed_already ) ) as $post_type => $post_ids ) {
 			foreach ( $post_ids as $post_id ) {
 				$content = (string) get_post_field( 'post_content', $post_id, 'raw' );
 				$fixed   = Block_Choices::after_import( $content, $ids );
@@ -355,14 +392,15 @@ final class Journal_Import {
 	 * Forgets what an import did, for the next.
 	 */
 	private static function forget(): void {
-		self::$posts        = array();
-		self::$written      = array();
-		self::$thumbnails   = array();
-		self::$originals    = array();
-		self::$existing     = array();
-		self::$terms        = array();
-		self::$journal      = null;
-		self::$journal_read = false;
+		self::$posts           = array();
+		self::$written         = array();
+		self::$featured_images = array();
+		self::$originals       = array();
+		self::$fetches_files   = true;
+		self::$existing        = array();
+		self::$terms           = array();
+		self::$journal         = null;
+		self::$journal_read    = false;
 	}
 
 	/**

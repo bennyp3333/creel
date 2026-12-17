@@ -492,7 +492,7 @@ final class Sessions {
 			delete_post_meta( $session_id, self::MEDIA_KEY );
 		}
 
-		$cover = $ids->thumbnail( $session_id );
+		$cover = $ids->featured_image( $session_id );
 		if ( $cover ) {
 			set_post_thumbnail( $session_id, $cover );
 		} else {

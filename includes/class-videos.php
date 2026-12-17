@@ -327,6 +327,26 @@ final class Videos {
 	}
 
 	/**
+	 * Points a moved video at its moved poster (see Journal_Import). The importer leaves a poster
+	 * that didn't come across pointing at the old site's ID, which here may be another file.
+	 *
+	 * @param int          $attachment_id A file the import wrote.
+	 * @param Imported_Ids $ids           Where the import put the old site's records.
+	 */
+	public static function after_import( int $attachment_id, Imported_Ids $ids ): void {
+		if ( ! wp_attachment_is( 'video', $attachment_id ) ) {
+			return;
+		}
+
+		$poster_id = $ids->featured_image( $attachment_id );
+		if ( $poster_id ) {
+			set_post_thumbnail( $attachment_id, $poster_id );
+		} else {
+			delete_post_thumbnail( $attachment_id );
+		}
+	}
+
+	/**
 	 * Deletes a video's poster with it, wherever the video is deleted from. Hooked to
 	 * delete_attachment.
 	 *

@@ -64,7 +64,8 @@ final class Settings {
 
 	/**
 	 * The option that holds the settings a moved journal came with, while the angler hasn't chosen
-	 * between them and creel's here, or that says once that creel here took them.
+	 * between them and creel's here, or that says once that creel here took them. Its settings are
+	 * as creel_settings holds them, so an upgrade step that changes those changes these too.
 	 */
 	public const IMPORTED_OPTION = 'creel_imported_settings';
 
@@ -702,20 +703,23 @@ final class Settings {
 
 	/**
 	 * Takes the settings a moved journal came with (see Journal_Import). Where creel here isn't set
-	 * up yet, they become its settings, and a notice says so once. Otherwise, if any differs, a
-	 * notice asks the angler which to use, and until then each privacy setting is whichever is more
-	 * private. The moved records, made by the settings they came with, follow those in effect.
+	 * up yet, with no journal of its own and its settings as it started them, they become its
+	 * settings, and a notice says so once. Otherwise, if any differs, a notice asks the angler which
+	 * to use, and until then each privacy setting is whichever is more private, so no catch here is
+	 * shown more than it was. The moved records, made by the settings they came with, follow those
+	 * in effect.
 	 *
-	 * @param mixed $settings The settings, as the export file holds them.
+	 * @param mixed $settings     The settings, as the export file holds them.
+	 * @param bool  $journal_here Whether the site had catches, sessions or gear of its own.
 	 */
-	public static function take_imported( mixed $settings ): void {
+	public static function take_imported( mixed $settings, bool $journal_here ): void {
 		$imported = self::sanitize_over( array(), array_diff_key( is_array( $settings ) ? $settings : array(), array_flip( self::NOT_MOVED ) ) );
 		$made_by  = array(
 			array( self::units(), self::privacy() ),
 			array( self::units_in( $imported ), self::privacy_in( $imported ) ),
 		);
 
-		if ( ! self::differences( self::saved(), self::starting() ) ) {
+		if ( ! $journal_here && ! self::differences( self::saved(), self::starting() ) ) {
 			self::write( array_intersect_key( self::saved(), array_flip( self::NOT_MOVED ) ) + $imported );
 			update_option( self::IMPORTED_OPTION, array( 'taken' => true ), false );
 		} elseif ( self::differences( self::saved(), $imported ) ) {

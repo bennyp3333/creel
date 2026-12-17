@@ -64,7 +64,7 @@ final class Journal_Export {
 	 * records. Hooked to rss2_head, which WordPress's export fires in its file as feeds do.
 	 */
 	public static function add_to_file(): void {
-		if ( ! in_array( self::$content, array( 'all', Catches::POST_TYPE, Sessions::POST_TYPE, Gear::POST_TYPE ), true ) ) {
+		if ( ! in_array( self::$content, array( 'all', ...Lifecycle::POST_TYPES ), true ) ) {
 			return;
 		}
 

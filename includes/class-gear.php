@@ -323,7 +323,7 @@ final class Gear {
 	 * @param Imported_Ids $ids     Where the import put the old site's records.
 	 */
 	public static function after_import( int $gear_id, Imported_Ids $ids ): void {
-		$photo = $ids->thumbnail( $gear_id );
+		$photo = $ids->featured_image( $gear_id );
 		if ( $photo ) {
 			set_post_thumbnail( $gear_id, $photo );
 		} else {

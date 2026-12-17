@@ -39,7 +39,7 @@ final class Block_Choices {
 				if ( ! is_array( $settings ) ) {
 					return $block[0];
 				}
-				$moved = self::moved( $block['name'], $settings, $ids );
+				$moved = self::settings_here( $block['name'], $settings, $ids );
 				if ( $moved === $settings ) {
 					return $block[0];
 				}
@@ -58,7 +58,7 @@ final class Block_Choices {
 	 * @param Imported_Ids         $ids      Where the import put the old site's records.
 	 * @return array<string, mixed>
 	 */
-	private static function moved( string $name, array $settings, Imported_Ids $ids ): array {
+	private static function settings_here( string $name, array $settings, Imported_Ids $ids ): array {
 		foreach ( array( 'catchIds', 'sessionIds' ) as $list ) {
 			if ( isset( $settings[ $list ] ) && is_array( $settings[ $list ] ) ) {
 				$settings[ $list ] = $ids->posts( array_map( 'intval', $settings[ $list ] ) );

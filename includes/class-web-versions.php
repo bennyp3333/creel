@@ -466,23 +466,36 @@ final class Web_Versions {
 	}
 
 	/**
-	 * Keeps a moved video's original, which the WordPress Importer fetched as a file of its own
-	 * (see Journal_Import), beside the video again. The file then leaves the Media Library.
+	 * Fetches a moved video's original from the old site (see Journal_Import), straight into the
+	 * private folder, and keeps it beside the video again. A video with an original kept here
+	 * already keeps it, and so does one whose original's address has expired.
 	 *
-	 * @param int $video_id The moved video's attachment ID, or 0 if it didn't come across.
-	 * @param int $file_id  The attachment the importer made for the original.
+	 * @param int    $video_id The moved video's attachment ID, or 0 if it didn't come across.
+	 * @param string $address  The original's address on the old site, from the export file.
 	 */
-	public static function take_moved_original( int $video_id, int $file_id ): void {
-		$file   = (string) get_attached_file( $file_id, true );
-		$folder = $video_id && 'attachment' === get_post_type( $video_id ) && is_file( $file ) ? self::make_originals_folder() : '';
+	public static function fetch_moved_original( int $video_id, string $address ): void {
+		if ( ! $video_id || 'attachment' !== get_post_type( $video_id ) || '' !== self::kept_original( $video_id ) ) {
+			return;
+		}
+		$folder = self::make_originals_folder();
 		$name   = self::original_name( $video_id );
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Moved within the uploads folder.
-		if ( '' !== $folder && rename( $file, $folder . $name ) ) {
-			wp_delete_file( self::kept_original( $video_id ) );
-			update_post_meta( $video_id, self::KEPT_ORIGINAL_KEY, $name );
+		if ( '' === $folder ) {
+			return;
 		}
 
-		wp_delete_attachment( $file_id, true );
+		$fetched = wp_safe_remote_get(
+			$address,
+			array(
+				'timeout'  => 300,
+				'stream'   => true,
+				'filename' => $folder . $name,
+			)
+		);
+		if ( ! is_wp_error( $fetched ) && 200 === wp_remote_retrieve_response_code( $fetched ) && is_file( $folder . $name ) && filesize( $folder . $name ) ) {
+			update_post_meta( $video_id, self::KEPT_ORIGINAL_KEY, $name );
+		} else {
+			wp_delete_file( $folder . $name );
+		}
 	}
 
 	/**

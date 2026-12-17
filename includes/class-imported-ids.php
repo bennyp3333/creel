@@ -21,13 +21,13 @@ final class Imported_Ids {
 	 *
 	 * @param array<int, int> $posts      Posts' IDs here, by their IDs on the old site.
 	 * @param array<int, int> $terms      Terms' IDs here, by their IDs on the old site.
-	 * @param array<int, int> $thumbnails The featured image the file gave each post the import
+	 * @param array<int, int> $featured_images The featured image the file gave each post the import
 	 *                                    wrote, by its ID on the old site, by the post's ID here.
 	 */
 	public function __construct(
 		private readonly array $posts,
 		private readonly array $terms = array(),
-		private readonly array $thumbnails = array(),
+		private readonly array $featured_images = array(),
 	) {}
 
 	/**
@@ -37,8 +37,8 @@ final class Imported_Ids {
 	 * @param int $post_id The post's ID here.
 	 * @return int The image's ID here, or 0 if it had none or it didn't come across.
 	 */
-	public function thumbnail( int $post_id ): int {
-		return $this->post( $this->thumbnails[ $post_id ] ?? 0 );
+	public function featured_image( int $post_id ): int {
+		return $this->post( $this->featured_images[ $post_id ] ?? 0 );
 	}
 
 	/**

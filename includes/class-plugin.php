@@ -279,7 +279,7 @@ final class Plugin {
 		add_action( 'admin_post_nopriv_' . Journal_Export::ORIGINAL, array( Journal_Export::class, 'send_original' ) );
 		add_action( 'admin_notices', array( Journal_Export::class, 'warn' ) );
 		add_action( 'import_start', array( Journal_Import::class, 'start' ) );
-		add_filter( 'wp_import_posts', array( Journal_Import::class, 'leave_out_journal' ) );
+		add_filter( 'wp_import_posts', array( Journal_Import::class, 'leave_out_creels_items' ) );
 		add_filter( 'wp_import_terms', array( Journal_Import::class, 'note_terms' ) );
 		add_filter( 'wp_import_existing_post', array( Journal_Import::class, 'note_existing' ) );
 		add_filter( 'wp_import_post_meta', array( Journal_Import::class, 'note_post' ), 10, 3 );
