@@ -10,6 +10,12 @@
 import { createMap, pinIcon, PIN_ZOOM, L } from './map/base-map';
 import { drawOverview } from './map/overview';
 
+/**
+ * How many zoom levels further out than its closest framing a catch's own map starts, so it shows
+ * the land and water around the catch and not only the spot.
+ */
+const ROOM_AROUND = 2;
+
 for ( const element of document.querySelectorAll(
 	'.creel-map[data-creel-map]'
 ) ) {
@@ -34,13 +40,18 @@ for ( const element of document.querySelectorAll(
 			interactive: false,
 			keyboard: false,
 		} ).addTo( map );
-		map.setView( position, PIN_ZOOM );
+		map.setView( position, PIN_ZOOM - ROOM_AROUND );
 	} else if ( data.cell ) {
 		const cell = [
 			[ data.cell.south, data.cell.west ],
 			[ data.cell.north, data.cell.east ],
 		];
 		L.rectangle( cell, { interactive: false, weight: 2 } ).addTo( map );
-		map.fitBounds( cell, { padding: [ 32, 32 ] } );
+		// The zoom that fits the square inside 32 pixels each side, then room around it.
+		const bounds = L.latLngBounds( cell );
+		map.setView(
+			bounds.getCenter(),
+			map.getBoundsZoom( bounds, false, L.point( 64, 64 ) ) - ROOM_AROUND
+		);
 	}
 }

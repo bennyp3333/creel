@@ -1,7 +1,7 @@
 /**
  * A catch's page, as a visitor sees it on WordPress's default block theme, at a PC's size and a
- * phone's: every section shows, nothing spills sideways, and its links work. The page is
- * measured, never compared with screenshots.
+ * phone's: every section shows, its map leaves room around the catch, nothing spills sideways, and
+ * its links work. The page is measured, never compared with screenshots.
  *
  * License: GPL-2.0-or-later
  */
@@ -88,6 +88,33 @@ test.describe( 'A catch page', () => {
 					name: journal.catches.other.title,
 				} ),
 			).toBeVisible();
+		} );
+	} );
+
+	// Two zoom levels out from the closest framing, so the map shows where the catch is.
+	test( 'frames the catch with room around it', async ( { page, journal } ) => {
+		await test.step( 'A pin starts at zoom level 13', async () => {
+			const map = page.locator( '.wp-block-creel-map .creel-map' );
+			await map.scrollIntoViewIfNeeded();
+			await expect( map.locator( '.creel-map-pin' ) ).toBeVisible();
+			await expect(
+				map.locator( 'img.leaflet-tile[src*="/13/"]' ).first(),
+			).toBeAttached();
+			await expect(
+				map.locator( 'img.leaflet-tile:not([src*="/13/"])' ),
+			).toHaveCount( 0 );
+		} );
+
+		await test.step( 'A square takes up at most a quarter of the map', async () => {
+			await page.goto( journal.map.newest[ 0 ].url );
+			const map = page.locator( '.wp-block-creel-map .creel-map' );
+			await map.scrollIntoViewIfNeeded();
+			const square = map.locator( '.leaflet-overlay-pane path' );
+			await expect( square ).toBeVisible();
+			const frame = await map.boundingBox();
+			const drawn = await square.boundingBox();
+			expect( drawn.width / frame.width ).toBeLessThanOrEqual( 0.26 );
+			expect( drawn.height / frame.height ).toBeLessThanOrEqual( 0.26 );
 		} );
 	} );
 
