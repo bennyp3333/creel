@@ -76,10 +76,6 @@ _Avoid_: Transcode, rendition, proxy
 An uploaded video as it came from the phone, less where it was made, kept privately beside its web version when the angler has asked for originals to be kept. It's never shown, only downloaded by the angler, and a new web version can be made from it.
 _Avoid_: Source, master, raw file
 
-**Conditions**:
-The weather and water while the angler fished: sky, air and water temperature, wind, and water clarity and level.
-_Avoid_: Weather (it's only part of it), environment
-
 **Location**:
 A named place the angler fishes, such as a river, part of a lake or a marina ("Milwaukee River", "McKinley Marina"). It's a name with no boundary or coordinates of its own: it sits wherever its catches are.
 _Avoid_: Spot, water, area
@@ -107,7 +103,7 @@ A catch's length and weight, either of which may be missing. Where one figure st
 _Avoid_: Measurements, dimensions
 
 **Unit system**:
-Imperial (inches, pounds and ounces) or Metric (centimetres and kilograms): how a journal shows sizes and how the angler types them. A journal uses one unit system everywhere, and switching it changes how sizes read, never the fish.
+Imperial (inches, pounds and ounces) or Metric (centimetres and kilograms): how a journal shows sizes and conditions and how the angler types them. A journal uses one unit system everywhere, and switching it changes how sizes and conditions read, never the fish.
 _Avoid_: Units, measurement system
 
 **Kept or released**:
@@ -189,6 +185,24 @@ _Avoid_: Water highlight
 **Starting view**:
 Where a map opens: fitted to all its catches (the default), or a view the angler chose with "Choose starting view". Visitors can pan and zoom from there.
 _Avoid_: Default view, initial bounds
+
+### Conditions
+
+**Conditions**:
+The weather, sun, moon and water when a fish was caught: the sky, air temperature, wind, and air pressure with whether it was rising, falling or steady; the moon phase and sun stage; and, on a river, its flow, level and water temperature. creel finds them from the catch's time and position and its location's gauge. A condition it can't find is simply missing, never shown empty. Conditions belong to catches. A fishing session has none of its own and shows its catches'.
+_Avoid_: Weather (it's only part of it), environment
+
+**Sun stage**:
+Where the sun was when a fish was caught: Dawn (from first light until an hour after sunrise), Day, Dusk (from an hour before sunset until last light) or Night.
+_Avoid_: Time of day, light
+
+**Gauge**:
+A station on a river that measures its flow and level, and sometimes its water temperature. A location on a river can have one gauge, and its catches take their water conditions from it. A location with no gauge isn't treated as a river, so its catches have no water conditions unless the angler types them.
+_Avoid_: Station, sensor, nearest gauge (the nearest can be on another stream)
+
+**Correction**:
+A condition the angler typed over the one creel found, or in place of one it couldn't find. It stands until the angler puts creel's own value back.
+_Avoid_: Override, manual entry
 
 ### Gear
 
