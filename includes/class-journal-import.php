@@ -186,13 +186,16 @@ final class Journal_Import {
 		}
 		// Web versions the old site hadn't made yet are made here.
 		Web_Versions::resume();
+
 		$journal        = self::$journal;
+		$pages          = array_map( array( $ids, 'post' ), array_map( 'intval', (array) ( $journal['pages'] ?? array() ) ) );
 		self::$underway = false;
 		self::forget();
 
 		// The records are as they came now, and as creel saves them from here on.
 		if ( null !== $journal ) {
 			Settings::take_imported( $journal['settings'] ?? array() );
+			Starting_Content::take_moved_pages( $pages );
 			Upgrades::take_older_records( (int) ( $journal['data_version'] ?? 1 ) );
 		}
 	}

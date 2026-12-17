@@ -35,11 +35,7 @@ final class Starting_Content {
 			Gear::add_starting_types();
 			$made['gear_types'] = true;
 		}
-		$pages = array(
-			'gear_page' => array( __( 'Gear', 'creel' ), 'gear', '<!-- wp:creel/gear-list /-->' ),
-			'map_page'  => array( __( 'Map', 'creel' ), 'map', '<!-- wp:creel/map {"fillScreen":true,"align":"full"} /-->' ),
-		);
-		foreach ( $pages as $page => list( $title, $slug, $content ) ) {
+		foreach ( self::pages() as $page => list( $title, $slug, $content ) ) {
 			if ( ! isset( $made[ $page ] ) ) {
 				$page_id = self::make_page( $title, $slug, $content );
 				if ( $page_id ) {
@@ -70,6 +66,43 @@ final class Starting_Content {
 	}
 
 	/**
+	 * Makes a moved journal's Gear and Map pages creel's here (see Journal_Import), in place of the
+	 * pages creel made here while those are still as it made them: the moved pages take their
+	 * addresses. A page here the angler has changed stays creel's, and the moved one keeps the
+	 * address WordPress gave it.
+	 *
+	 * @param array<string, int> $moved The moved pages' IDs here, by what they are (gear_page,
+	 *                                  map_page), or 0 for one that didn't come across.
+	 */
+	public static function take_moved_pages( array $moved ): void {
+		$made = self::made();
+		foreach ( self::pages() as $page => list( $title, $slug, $content ) ) {
+			$moved_id = (int) ( $moved[ $page ] ?? 0 );
+			$here_id  = (int) ( $made[ $page ] ?? 0 );
+			$here     = $here_id ? get_post( $here_id ) : null;
+			if ( ! $moved_id || $moved_id === $here_id || 'page' !== get_post_type( $moved_id ) ) {
+				continue;
+			}
+			if ( $here && ! ( 'page' === $here->post_type && 'publish' === $here->post_status && $title === $here->post_title && $slug === $here->post_name && $content === $here->post_content ) ) {
+				continue;
+			}
+
+			if ( $here ) {
+				wp_delete_post( $here_id, true );
+			}
+			wp_update_post(
+				array(
+					'ID'        => $moved_id,
+					'post_name' => $slug,
+				)
+			);
+			$made[ $page ] = $moved_id;
+		}
+
+		update_option( self::OPTION, $made, false );
+	}
+
+	/**
 	 * Moves the Gear and Map pages creel made to the Trash, wherever the angler has since put them,
 	 * and forgets what it made, as creel is deleted with its data. The angler can still restore
 	 * a page; its blocks then print nothing.
@@ -81,6 +114,18 @@ final class Starting_Content {
 			}
 		}
 		delete_option( self::OPTION );
+	}
+
+	/**
+	 * The pages creel makes, as it makes them: their titles, addresses and blocks, by what they are.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	private static function pages(): array {
+		return array(
+			'gear_page' => array( __( 'Gear', 'creel' ), 'gear', '<!-- wp:creel/gear-list /-->' ),
+			'map_page'  => array( __( 'Map', 'creel' ), 'map', '<!-- wp:creel/map {"fillScreen":true,"align":"full"} /-->' ),
+		);
 	}
 
 	/**

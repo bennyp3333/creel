@@ -13,6 +13,7 @@ use Creel\Plugin;
 use Creel\Position;
 use Creel\Sessions;
 use Creel\Settings;
+use Creel\Starting_Content;
 use Creel\Story_Files;
 use Creel\Videos;
 use Creel\Web_Versions;
@@ -293,6 +294,48 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertStringStartsWith( 'Calm at first light.', $moved->post_content );
 	}
 
+	public function test_the_moved_map_and_gear_pages_take_the_place_of_those_creel_made_here(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->pages_made_last_winter();
+		wp_update_post(
+			array(
+				'ID'           => Starting_Content::map_page(),
+				'post_content' => "<!-- wp:paragraph -->\n<p>Where I fished this year.</p>\n<!-- /wp:paragraph -->\n\n<!-- wp:creel/map {\"fillScreen\":true,\"align\":\"full\"} /-->",
+			)
+		);
+
+		$this->move_journal();
+
+		$map = get_page_by_path( 'map' );
+		$this->assertSame( Starting_Content::map_page(), $map->ID ?? 0, 'The moved Map page is creel\'s Map page here, at /map/.' );
+		$this->assertStringContainsString( 'Where I fished this year.', $map->post_content );
+		$this->assertSame( Starting_Content::gear_page(), get_page_by_path( 'gear' )->ID ?? 0, 'The moved Gear page is creel\'s Gear page here, at /gear/.' );
+		$this->assertSame( '2026-01-05 08:00:00', get_post_field( 'post_date', Starting_Content::gear_page() ) );
+		$this->assertCount( 2, get_posts( array( 'post_type' => 'page' ) ), 'The pages creel made here are gone.' );
+	}
+
+	public function test_a_page_creel_made_here_that_the_angler_changed_stays_creels_and_the_moved_one_keeps_another_address(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->pages_made_last_winter();
+		$file = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		$map_here = Starting_Content::map_page();
+		wp_update_post(
+			array(
+				'ID'         => $map_here,
+				'post_title' => 'Where I fish',
+			)
+		);
+
+		$this->import_journal( $file );
+
+		$this->assertSame( $map_here, Starting_Content::map_page() );
+		$this->assertSame( $map_here, get_page_by_path( 'map' )->ID ?? 0 );
+		$this->assertSame( 'Map', get_page_by_path( 'map-2' )->post_title ?? '', 'The moved Map page is kept, at another address.' );
+		$this->assertSame( Starting_Content::gear_page(), get_page_by_path( 'gear' )->ID ?? 0 );
+		$this->assertSame( '2026-01-05 08:00:00', get_post_field( 'post_date', Starting_Content::gear_page() ), 'The Gear page here was as creel made it, so the moved one takes its place.' );
+	}
+
 	public function test_a_file_from_a_newer_data_version_is_refused_before_anything_is_imported(): void {
 		$this->sign_in_as( 'administrator' );
 		$newer_creel = $this->creel_with_one_more_step();
@@ -479,6 +522,24 @@ final class Moving_Import_Test extends Journal_Test_Case {
 
 		$this->assertSame( '250m', Settings::privacy()->cell_size );
 		$this->assertStringNotContainsString( 'imported journal', $this->notices() );
+	}
+
+	/**
+	 * Sets creel up on the old site last winter: the pages it made then aren't taken for the pages
+	 * creel makes on the fresh site, as the importer takes a page of the same title and date for
+	 * the same page.
+	 */
+	private function pages_made_last_winter(): void {
+		$this->activate_fresh_journal();
+		foreach ( array( Starting_Content::map_page(), Starting_Content::gear_page() ) as $page_id ) {
+			wp_update_post(
+				array(
+					'ID'            => $page_id,
+					'post_date'     => '2026-01-05 08:00:00',
+					'post_date_gmt' => '2026-01-05 08:00:00',
+				)
+			);
+		}
 	}
 
 	/**
