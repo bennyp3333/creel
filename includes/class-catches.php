@@ -914,7 +914,7 @@ final class Catches {
 	 * @return array<string, mixed> The post fields to save.
 	 */
 	public static function derive_post_fields( array $data, array $postarr ): array {
-		if ( self::POST_TYPE !== $data['post_type'] || in_array( $data['post_status'], array( 'trash', 'auto-draft' ), true ) ) {
+		if ( self::POST_TYPE !== $data['post_type'] || in_array( $data['post_status'], array( 'trash', 'auto-draft' ), true ) || Journal_Import::is_underway() ) {
 			return $data;
 		}
 
@@ -1729,6 +1729,27 @@ final class Catches {
 	 */
 	public static function cover( int $catch_id ): int {
 		return (int) get_post_thumbnail_id( $catch_id );
+	}
+
+	/**
+	 * Links a catch an import has just written to the records it was linked to on the old site, by
+	 * their IDs here: its fishing session, gear and files, in their order, with its cover made from
+	 * them. One that didn't come across is let go.
+	 *
+	 * @param int          $catch_id The catch's ID.
+	 * @param Imported_Ids $ids      Where the import put the old site's records.
+	 */
+	public static function after_import( int $catch_id, Imported_Ids $ids ): void {
+		foreach ( array( self::META_KEYS['session'], ...array_values( self::GEAR_KEYS ) ) as $meta_key ) {
+			$linked = $ids->posts( array_map( 'intval', get_post_meta( $catch_id, $meta_key, false ) ) );
+			delete_post_meta( $catch_id, $meta_key );
+			foreach ( $linked as $record_id ) {
+				add_post_meta( $catch_id, $meta_key, (string) $record_id );
+			}
+		}
+
+		$media = $ids->posts( array_map( 'intval', explode( ',', (string) get_post_meta( $catch_id, self::MEDIA_KEY, true ) ) ) );
+		self::save_media( $catch_id, array_values( array_filter( $media, static fn( int $attachment_id ): bool => self::is_own_file( $catch_id, $attachment_id ) ) ) );
 	}
 
 	/**

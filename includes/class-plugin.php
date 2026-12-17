@@ -271,6 +271,12 @@ final class Plugin {
 		add_action( 'admin_post_' . Upgrade_Notices::TRY_AGAIN, array( Upgrade_Notices::class, 'try_again' ) );
 		add_filter( 'site_status_tests', array( Upgrade_Notices::class, 'add_site_health_test' ) );
 
+		// Moving a journal: what creel adds to WordPress's export file, and its fixes after the
+		// WordPress Importer has run (Tools › Import or `wp import`).
+		add_action( 'import_start', array( Journal_Import::class, 'start' ) );
+		add_filter( 'wp_import_post_meta', array( Journal_Import::class, 'note_post' ), 10, 3 );
+		add_action( 'import_end', array( Journal_Import::class, 'finish' ) );
+
 		// Addresses: rebuilt once after any update, since an update doesn't activate creel again.
 		add_action( 'wp_loaded', array( Lifecycle::class, 'rebuild_addresses_after_update' ) );
 

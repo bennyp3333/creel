@@ -467,6 +467,30 @@ final class Sessions {
 	}
 
 	/**
+	 * Links a session an import has just written to the files it was linked to on the old site, by
+	 * their IDs here: its files, in the order they arrived, and the cover picked. One that didn't
+	 * come across is let go.
+	 *
+	 * @param int          $session_id The session's ID.
+	 * @param Imported_Ids $ids        Where the import put the old site's records.
+	 */
+	public static function after_import( int $session_id, Imported_Ids $ids ): void {
+		$media = $ids->posts( array_map( 'intval', explode( ',', (string) get_post_meta( $session_id, self::MEDIA_KEY, true ) ) ) );
+		if ( $media ) {
+			update_post_meta( $session_id, self::MEDIA_KEY, implode( ',', $media ) );
+		} else {
+			delete_post_meta( $session_id, self::MEDIA_KEY );
+		}
+
+		$cover = $ids->thumbnail( $session_id );
+		if ( $cover ) {
+			set_post_thumbnail( $session_id, $cover );
+		} else {
+			delete_post_thumbnail( $session_id );
+		}
+	}
+
+	/**
 	 * The session a file belongs to.
 	 *
 	 * @param int $attachment_id The file's attachment ID.
@@ -802,7 +826,7 @@ final class Sessions {
 	 * @return array<string, mixed> The post fields to save.
 	 */
 	public static function derive_post_fields( array $data, array $postarr ): array {
-		if ( self::POST_TYPE !== $data['post_type'] || in_array( $data['post_status'], array( 'trash', 'auto-draft' ), true ) ) {
+		if ( self::POST_TYPE !== $data['post_type'] || in_array( $data['post_status'], array( 'trash', 'auto-draft' ), true ) || Journal_Import::is_underway() ) {
 			return $data;
 		}
 

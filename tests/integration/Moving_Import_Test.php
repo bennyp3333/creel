@@ -1,0 +1,200 @@
+<?php
+/**
+ * Moving_Import_Test: a journal moved to another site with Tools › Export and the WordPress Importer.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+use Creel\Catches;
+use Creel\Gear;
+use Creel\Position;
+use Creel\Sessions;
+use Creel\Videos;
+
+/**
+ * A whole journal moves into a fresh site, with creel active there first: WordPress's importer
+ * brings the records, and creel fixes what it leaves.
+ *
+ * Each test runs in a process of its own, as WordPress's export runs once per request.
+ *
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
+ */
+final class Moving_Import_Test extends Journal_Test_Case {
+
+	public function test_a_moved_catch_keeps_its_address_exact_position_and_private_note(): void {
+		$this->sign_in_as( 'administrator' );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'      => 'Walleye',
+				'local_date'   => '2026-06-14',
+				'local_time'   => '06:32',
+				'length_cm'    => 51,
+				'position'     => new Position( 12.3456789, -45.6789123 ),
+				'private_note' => 'Off the second buoy.',
+			)
+		);
+		$address = get_permalink( $catch_id );
+
+		$this->move_journal();
+
+		$moved = url_to_postid( $address );
+		$this->assertNotSame( 0, $moved, 'The catch should be at its old address.' );
+		$this->assertNotSame( $catch_id, $moved, 'The fresh site gives it a new ID.' );
+		$this->assertSame( 'publish', get_post_status( $moved ) );
+		$this->assertSame( 'Walleye', Catches::get( $moved )->species->name );
+		$this->assertSame( '2026-06-14', Catches::get( $moved )->local_date );
+		$this->assertEquals( new Position( 12.3456789, -45.6789123 ), Catches::position( $moved ) );
+		$this->assertSame( 'Off the second buoy.', Catches::private_note( $moved ) );
+	}
+
+	public function test_a_moved_catch_keeps_its_fishing_session_and_gear(): void {
+		$this->sign_in_as( 'administrator' );
+		$parts      = array(
+			'rod'       => $this->gear( 'Tidecaster Rod', 'rod' ),
+			'reel'      => $this->gear( 'Driftline 2500 Reel', 'reel' ),
+			'main_line' => $this->gear( '20 lb Braid', 'line' ),
+			'leader'    => $this->gear( '12 lb Fluoro Leader', 'line' ),
+		);
+		$combo      = $this->gear( 'Combo 4', 'combo', $parts );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$catch_id   = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'session'    => $session_id,
+				'combo'      => $combo,
+				'bait'       => $this->gear( 'Glow Grub', 'bait' ),
+				'tackle'     => array( $this->gear( '1/4 oz Jig Head', 'tackle' ), $this->gear( 'Duo Lock Snap', 'tackle' ) ),
+			)
+		);
+		$catch_address   = get_permalink( $catch_id );
+		$session_address = get_permalink( $session_id );
+
+		$this->move_journal();
+
+		$moved = Catches::get( url_to_postid( $catch_address ) );
+		$this->assertSame( url_to_postid( $session_address ), $moved->session, 'The catch should be in its moved session.' );
+		$this->assertSame( 'Combo 4', get_the_title( $moved->gear->combo ) );
+		$this->assertSame( array( 'Tidecaster Rod', 'Driftline 2500 Reel', '20 lb Braid', '12 lb Fluoro Leader' ), array_values( array_map( 'get_the_title', $moved->gear->parts() ) ), 'The catch keeps its copy of the parts.' );
+		$this->assertSame( 'Glow Grub', get_the_title( $moved->gear->bait ) );
+		$this->assertSame( array( '1/4 oz Jig Head', 'Duo Lock Snap' ), array_map( 'get_the_title', $moved->gear->tackle ), 'Tackle keeps its order.' );
+		$this->assertSame( array( 'Tidecaster Rod', 'Driftline 2500 Reel', '20 lb Braid', '12 lb Fluoro Leader' ), array_values( array_map( 'get_the_title', Gear::get( $moved->gear->combo )->parts() ) ), 'The combo keeps its parts.' );
+	}
+
+	public function test_moved_photos_keep_their_order_and_their_records_keep_their_covers(): void {
+		$this->sign_in_as( 'administrator' );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$first    = $this->add_file_to( $this->catch_photo( '2026:06:14 06:32:10', 12.3456, -45.6789, 'A1' ), 'first.jpg', $catch_id );
+		$second   = $this->add_file_to( $this->catch_photo( '2026:06:14 06:35:10', 12.3456, -45.6789, 'B2' ), 'second.jpg', $catch_id );
+		$this->assertTrue( Catches::update( $catch_id, array( 'media' => array( $second, $first ) ) ) );
+
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$dock       = $this->add_file_to( $this->catch_photo( '2026:06:14 05:50:10', 12.3456, -45.6789, 'C3' ), 'dock.jpg', $session_id );
+		$this->assertTrue( Sessions::update( $session_id, array( 'cover' => $dock ) ) );
+
+		$rod_photo = $this->upload_to_media_library( $this->catch_photo( '2026:05:01 12:00:00', 12.3456, -45.6789, 'D4' ), 'rod.jpg' )->get_data()['id'];
+		$this->gear( 'Tidecaster Rod', 'rod', array( 'photo' => $rod_photo ) );
+
+		$catch_address   = get_permalink( $catch_id );
+		$session_address = get_permalink( $session_id );
+
+		$this->move_journal();
+
+		$moved_catch = url_to_postid( $catch_address );
+		$this->assertSame( array( 'second', 'first' ), array_map( 'get_the_title', Catches::get( $moved_catch )->media ), 'The photos keep their order.' );
+		$this->assertSame( 'second', get_the_title( Catches::cover( $moved_catch ) ), 'The cover is the first photo.' );
+		$this->assertSame( 'dock', get_the_title( Sessions::get( url_to_postid( $session_address ) )->cover ), 'The session keeps the cover picked.' );
+		$this->assertSame( 'rod', get_the_title( Gear::get( Gear::named( 'Tidecaster Rod', 'rod' ) )->photo ) );
+	}
+
+	public function test_a_moved_video_keeps_its_poster_which_stays_its_catchs_cover(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$this->add_file_to( Sample_Video::clip()->bytes(), 'clip.mp4', $catch_id );
+		$this->run_background_jobs();
+		$address = get_permalink( $catch_id );
+
+		$this->move_journal();
+
+		$moved = url_to_postid( $address );
+		$video = Catches::get( $moved )->media[0] ?? 0;
+		$this->assertSame( 'clip', get_the_title( $video ) );
+		$poster = Videos::poster_of( $video );
+		$this->assertNotSame( 0, $poster, 'The video keeps a poster.' );
+		$this->assertSame( $video, wp_get_post_parent_id( $poster ), 'The poster is the video\'s own.' );
+		$this->assertSame( $poster, Catches::cover( $moved ), 'With no photo, the poster is the catch\'s cover.' );
+		$this->assertStringContainsString( '<video', $this->page_as_visitor( $moved ), 'The video plays on the catch\'s page.' );
+	}
+
+	public function test_covers_whose_files_didnt_come_across_point_at_none_of_the_new_sites_files(): void {
+		$this->sign_in_as( 'administrator' );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$dock       = $this->add_file_to( $this->catch_photo( '2026:06:14 05:50:10', 12.3456, -45.6789, 'C3' ), 'dock.jpg', $session_id );
+		$this->assertTrue( Sessions::update( $session_id, array( 'cover' => $dock ) ) );
+		$rod_photo = $this->upload_to_media_library( $this->catch_photo( '2026:05:01 12:00:00', 12.3456, -45.6789, 'D4' ), 'rod.jpg' )->get_data()['id'];
+		$this->gear( 'Tidecaster Rod', 'rod', array( 'photo' => $rod_photo ) );
+		$address = get_permalink( $session_id );
+
+		$file = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		// The new site's own photos happen to have the IDs the old site's had.
+		foreach ( array( $dock, $rod_photo ) as $taken ) {
+			self::factory()->attachment->create_object(
+				array(
+					'import_id'      => $taken,
+					'file'           => 'someone-elses.jpg',
+					'post_mime_type' => 'image/jpeg',
+				)
+			);
+		}
+		$this->import_journal( $file, false );
+
+		$this->assertSame( 0, Sessions::get( url_to_postid( $address ) )->cover );
+		$this->assertSame( 0, Gear::get( Gear::named( 'Tidecaster Rod', 'rod' ) )->photo );
+	}
+
+	/**
+	 * Adds a gear item to the catalog through the data layer.
+	 *
+	 * @param string               $name   Its name.
+	 * @param string               $kind   Its kind.
+	 * @param array<string, mixed> $fields More of its fields.
+	 * @return int The item's ID.
+	 */
+	private function gear( string $name, string $kind, array $fields = array() ): int {
+		$gear_id = Gear::create(
+			array(
+				'name' => $name,
+				'kind' => $kind,
+			) + $fields
+		);
+		$this->assertIsInt( $gear_id );
+
+		return $gear_id;
+	}
+
+	/**
+	 * Moves the journal to a fresh site: exports it, then imports the file there.
+	 *
+	 * @return string What the importer said.
+	 */
+	private function move_journal(): string {
+		$file = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+
+		return $this->import_journal( $file );
+	}
+}

@@ -35,10 +35,18 @@ tests_add_filter(
 		update_option( 'stylesheet', 'creel-test-block' );
 
 		require dirname( __DIR__, 2 ) . '/creel.php';
+
+		// The WordPress Importer (bin/install-wp-tests.sh puts it in), for the tests of moving a
+		// journal. It loads only where importers are wanted, as on Tools › Import or in `wp import`.
+		define( 'WP_LOAD_IMPORTERS', true );
+		require ABSPATH . 'wp-content/plugins/wordpress-importer/wordpress-importer.php';
 	}
 );
 
 require $creel_tests_dir . '/includes/bootstrap.php';
+
+// Tests run in a process of their own (Tools › Export runs once per request) find WordPress installed.
+putenv( 'WP_TESTS_SKIP_INSTALL=1' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- For the test runner's own processes.
 
 // Activate creel once, as on a real site. This gives Administrators and Editors creel's permissions.
 do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );

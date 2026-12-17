@@ -31,6 +31,20 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	private string|false $path = false;
 
 	/**
+	 * The old site a test moved its journal from (move_to_fresh_site()): a folder holding its
+	 * uploads, or '' before a move. It stays online for the importer to fetch files from.
+	 */
+	private string $old_site = '';
+
+	/**
+	 * What the old site sends for the addresses in its export file that aren't its uploads, such as
+	 * kept originals': the bytes and the headers, by address.
+	 *
+	 * @var array<string, array{body: string, headers: array<string, string>}>
+	 */
+	private array $old_site_answers = array();
+
+	/**
 	 * Starts each test as a request starts on a site.
 	 */
 	public function set_up(): void {
@@ -48,6 +62,10 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 */
 	public function tear_down(): void {
 		$this->remove_added_uploads();
+		if ( '' !== $this->old_site ) {
+			$this->delete_folder( $this->old_site );
+			$this->old_site = '';
+		}
 		array_map( 'unlink', $this->species_lists );
 		if ( false !== $this->path ) {
 			putenv( 'PATH=' . $this->path ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Gives back the path a test hid ffmpeg from.
@@ -1172,5 +1190,218 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 			remove_filter( 'wp_redirect', array( Redirect_Exception::class, 'raise' ), PHP_INT_MAX );
 			remove_filter( 'wp_using_themes', '__return_true' );
 		}
+	}
+
+	/**
+	 * The file Tools › Export gives the signed-in user for "All content", or for one type of content.
+	 *
+	 * @param string $content What to export: all, or a post type.
+	 * @return string The export file.
+	 */
+	protected function export_journal( string $content = 'all' ): string {
+		require_once ABSPATH . 'wp-admin/includes/export.php';
+
+		// export_wp() sends a download's headers, which can't be sent once the test runner has
+		// printed: only that warning is let go.
+		$previous = set_error_handler( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- See above.
+			static function ( int $level, string $message, string $file = '', int $line = 0 ) use ( &$previous ): bool {
+				if ( str_starts_with( $message, 'Cannot modify header information' ) ) {
+					return true;
+				}
+
+				return $previous ? (bool) $previous( $level, $message, $file, $line ) : false;
+			},
+			E_WARNING
+		);
+		ob_start();
+		try {
+			export_wp( array( 'content' => $content ) );
+		} finally {
+			$file = (string) ob_get_clean();
+			restore_error_handler();
+			// It walks the posts as a loop does.
+			wp_reset_postdata();
+			$GLOBALS['wp_query']->in_the_loop = false;
+		}
+
+		return $file;
+	}
+
+	/**
+	 * Moves to a fresh site, as an angler sets one up to import their journal into: WordPress with
+	 * creel just activated, and none of this site's content, files or creel's settings. The old site
+	 * stays online, as the importer fetches its files from it (import_journal()).
+	 *
+	 * @param string $file The old site's export file, whose addresses outside its uploads, such as
+	 *                     kept originals', are asked for now: the old site's records are gone after.
+	 */
+	protected function move_to_fresh_site( string $file ): void {
+		global $wpdb;
+
+		preg_match_all( '#<wp:attachment_url><!\[CDATA\[(.*?)\]\]></wp:attachment_url>#', $file, $addresses );
+		$uploads = wp_upload_dir();
+		foreach ( $addresses[1] as $address ) {
+			if ( ! str_starts_with( $address, $uploads['baseurl'] . '/' ) ) {
+				$this->old_site_answers[ $address ] = array(
+					'body'    => $this->download_as_visitor( $address ),
+					'headers' => array(
+						'content-type'        => 'video/mp4',
+						'content-disposition' => 'attachment; filename="clip-original.mp4"',
+					),
+				);
+			}
+		}
+
+		$this->old_site = get_temp_dir() . 'creel-old-site-' . wp_generate_password( 8, false );
+		$this->copy_folder( $uploads['basedir'], $this->old_site );
+		$this->remove_added_uploads();
+
+		$default_category = (int) get_option( 'default_category' );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- A fresh site's tables, in the test's transaction.
+		foreach ( array( $wpdb->posts, $wpdb->postmeta, $wpdb->comments, $wpdb->commentmeta, $wpdb->term_relationships, $wpdb->termmeta ) as $table ) {
+			$wpdb->query( "DELETE FROM {$table}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- WordPress's own table names.
+		}
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->term_taxonomy} WHERE term_id <> %d", $default_category ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->terms} WHERE term_id <> %d", $default_category ) );
+		$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'creel\_%'" );
+		// phpcs:enable
+		wp_cache_flush();
+
+		$this->activate_fresh_journal();
+	}
+
+	/**
+	 * Imports an export file as Tools › Import and `wp import` do, with the WordPress Importer. The
+	 * fresh site's own IDs are taken, as on a site that has had other content, so every record gets
+	 * a new ID.
+	 *
+	 * @param string $file       The export file.
+	 * @param bool   $with_files Whether file attachments are downloaded from the old site, as
+	 *                           Tools › Import's tick and `wp import` without --skip=attachment do.
+	 * @return string What the importer says.
+	 */
+	protected function import_journal( string $file, bool $with_files = true ): string {
+		$path = wp_tempnam( 'journal.xml' );
+		file_put_contents( $path, $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary file for the importer.
+
+		$importer                    = new WP_Import();
+		$importer->fetch_attachments = $with_files;
+		$fetch                       = array( $this, 'fetch_from_old_site' );
+		$new_ids                     = static function ( array $postdata ): array {
+			unset( $postdata['import_id'] );
+
+			return $postdata;
+		};
+		add_filter( 'pre_http_request', $fetch, 10, 3 );
+		add_filter( 'wp_import_post_data_processed', $new_ids );
+		ob_start();
+		try {
+			$importer->import( $path );
+		} finally {
+			$said = (string) ob_get_clean();
+			remove_filter( 'pre_http_request', $fetch );
+			remove_filter( 'wp_import_post_data_processed', $new_ids );
+			wp_delete_file( $path );
+		}
+
+		return $said;
+	}
+
+	/**
+	 * Answers the importer's download of a file from the old site, as WP-CLI's `wp import
+	 * --source-dir` does from a folder. Hooked to pre_http_request while a test imports.
+	 *
+	 * @param mixed                $pre  What the request returns so far.
+	 * @param array<string, mixed> $args The request's arguments.
+	 * @param string               $url  The address asked for.
+	 * @return mixed The old site's answer: the file written where the importer streams it to.
+	 */
+	public function fetch_from_old_site( mixed $pre, array $args, string $url ): mixed {
+		$answer  = $this->old_site_answers[ $url ] ?? null;
+		$baseurl = wp_upload_dir()['baseurl'] . '/';
+		if ( null === $answer && str_starts_with( $url, $baseurl ) && is_file( $this->old_site . '/' . substr( $url, strlen( $baseurl ) ) ) ) {
+			$answer = array(
+				'body'    => (string) file_get_contents( $this->old_site . '/' . substr( $url, strlen( $baseurl ) ) ), // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+				'headers' => array(),
+			);
+		}
+		if ( null === $answer ) {
+			return new WP_Error( 'http_request_failed', 'The old site has no such file.' );
+		}
+
+		file_put_contents( $args['filename'], $answer['body'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Where the importer streams the download to.
+
+		return array(
+			'headers'  => $answer['headers'] + array( 'content-length' => (string) strlen( $answer['body'] ) ),
+			'body'     => '',
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'cookies'  => array(),
+			'filename' => $args['filename'],
+		);
+	}
+
+	/**
+	 * Asks for an admin-post.php address as a visitor who isn't signed in, as a program downloading
+	 * a file does.
+	 *
+	 * @param string $address The address.
+	 * @return string What it sends.
+	 * @throws WPDieException When it's refused.
+	 */
+	protected function download_as_visitor( string $address ): string {
+		$user = get_current_user_id();
+		wp_set_current_user( 0 );
+		wp_parse_str( (string) wp_parse_url( $address, PHP_URL_QUERY ), $_GET );
+		$_REQUEST = $_GET;
+		ob_start();
+		try {
+			do_action( 'admin_post_nopriv_' . ( $_GET['action'] ?? '' ) );
+		} finally {
+			$sent     = (string) ob_get_clean();
+			$_GET     = array();
+			$_REQUEST = array();
+			wp_set_current_user( $user );
+		}
+
+		return $sent;
+	}
+
+	/**
+	 * Copies a folder and everything in it.
+	 *
+	 * @param string $from The folder.
+	 * @param string $to   Where to copy it.
+	 */
+	private function copy_folder( string $from, string $to ): void {
+		wp_mkdir_p( $to );
+		if ( ! is_dir( $from ) ) {
+			return;
+		}
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $from, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::SELF_FIRST );
+		foreach ( $files as $file ) {
+			$copy = $to . '/' . substr( $file->getPathname(), strlen( $from ) + 1 );
+			if ( $file->isDir() ) {
+				wp_mkdir_p( $copy );
+			} else {
+				copy( $file->getPathname(), $copy );
+			}
+		}
+	}
+
+	/**
+	 * Deletes a folder the test made, and everything in it.
+	 *
+	 * @param string $folder The folder.
+	 */
+	private function delete_folder( string $folder ): void {
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $folder, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST );
+		foreach ( $files as $file ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- The test's own folder.
+			$file->isDir() ? rmdir( $file->getPathname() ) : wp_delete_file( $file->getPathname() );
+		}
+		rmdir( $folder ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- The test's own folder, emptied above.
 	}
 }

@@ -128,6 +128,34 @@ install_core() {
 	echo "$version" > "$WP_CORE_DIR/$marker"
 }
 
+# The WordPress Importer, which the tests of moving a journal run as Tools › Import and `wp import`
+# do. Pinned and hash-checked, in WordPress's plugins folder.
+importer_version=0.9.7
+importer_sha256=d1b4d5c516351a5433fd98a58e1ff965c7822048d63de38840b6c7c506f422a6
+
+install_importer() {
+	local dir=$WP_CORE_DIR/wp-content/plugins/wordpress-importer
+	if [ -f "$dir/$marker" ] && [ "$(cat "$dir/$marker")" = "$importer_version" ]; then
+		echo "WordPress Importer $importer_version is already in $dir"
+		return
+	fi
+
+	echo "Downloading WordPress Importer $importer_version"
+	local work
+	work=$(mktemp -d)
+	curl -fsSL "https://downloads.wordpress.org/plugin/wordpress-importer.$importer_version.zip" -o "$work/importer.zip"
+	if ! echo "$importer_sha256  $work/importer.zip" | sha256sum -c --status; then
+		echo "The WordPress Importer download doesn't match its SHA-256 digest." >&2
+		exit 1
+	fi
+	unzip -q "$work/importer.zip" -d "$work"
+
+	prepare_dir "$dir"
+	cp -R "$work/wordpress-importer/." "$dir/"
+	rm -rf "$work"
+	echo "$importer_version" > "$dir/$marker"
+}
+
 install_test_library() {
 	if is_current "$WP_TESTS_DIR"; then
 		echo "WordPress $version's test library is already in $WP_TESTS_DIR"
@@ -182,6 +210,7 @@ write_config() {
 
 resolve_version
 install_core
+install_importer
 install_test_library
 write_config
 echo "Ready: WordPress $version in $WP_CORE_DIR, test library in $WP_TESTS_DIR"

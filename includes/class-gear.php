@@ -316,6 +316,31 @@ final class Gear {
 	}
 
 	/**
+	 * Links a gear item an import has just written to the items it was linked to on the old site,
+	 * by their IDs here: its photo and a combo's parts. One that didn't come across is let go.
+	 *
+	 * @param int          $gear_id The item's ID.
+	 * @param Imported_Ids $ids     Where the import put the old site's records.
+	 */
+	public static function after_import( int $gear_id, Imported_Ids $ids ): void {
+		$photo = $ids->thumbnail( $gear_id );
+		if ( $photo ) {
+			set_post_thumbnail( $gear_id, $photo );
+		} else {
+			delete_post_thumbnail( $gear_id );
+		}
+
+		foreach ( array_keys( self::PARTS ) as $part ) {
+			$part_id = $ids->post( (int) get_post_meta( $gear_id, self::META_KEYS[ $part ], true ) );
+			if ( $part_id ) {
+				update_post_meta( $gear_id, self::META_KEYS[ $part ], (string) $part_id );
+			} else {
+				delete_post_meta( $gear_id, self::META_KEYS[ $part ] );
+			}
+		}
+	}
+
+	/**
 	 * Deletes every gear item for good, whatever its status, the Trash included, then the bait and
 	 * tackle types, as creel is deleted with its data. An item's photo stays in the Media Library.
 	 * The catches that use the gear are deleted first (Catches::delete_all()).
