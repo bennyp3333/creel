@@ -85,20 +85,56 @@ describe( 'createUploader', () => {
 		const seen = [];
 		const uploader = uploaderFor( fake, {
 			onChange: ( item ) =>
-				seen.push( `${ item.state } ${ item.received }` ),
+				seen.push(
+					`${ item.state } ${ item.received } of ${ item.sent }`
+				),
 		} );
 
 		uploader.add( [ madeUpFile( 'pike.jpg', 10 ) ] );
 		await uploader.idle();
 
+		// Each piece is sent, then the server says it holds it.
 		expect( seen ).toEqual( [
-			'waiting 0',
-			'checking 0',
-			'uploading 0',
-			'uploading 4',
-			'uploading 8',
-			'done 10',
+			'waiting 0 of 0',
+			'checking 0 of 0',
+			'uploading 0 of 0',
+			'uploading 0 of 4',
+			'uploading 4 of 4',
+			'uploading 4 of 8',
+			'uploading 8 of 8',
+			'uploading 8 of 10',
+			'done 10 of 10',
 		] );
+	} );
+
+	it( 'counts the bytes of a piece on its way as sent, before the server answers', async () => {
+		const fake = fakeServer( { pieceSize: 4 } );
+		const letGo = fake.hold();
+		const uploader = uploaderFor( fake );
+
+		const [ item ] = uploader.add( [ madeUpFile( 'pike.jpg', 10 ) ] );
+		await vi.waitFor( () => expect( item.sent ).toBe( 4 ) );
+		expect( item.received ).toBe( 0 );
+
+		letGo();
+		await uploader.idle();
+		expect( item.sent ).toBe( 10 );
+	} );
+
+	it( 'tells of a piece on its way only as each whole percent of the file goes', async () => {
+		const fake = fakeServer( { pieceSize: 1000, progressStep: 1 } );
+		const seen = [];
+		const uploader = uploaderFor( fake, {
+			onChange: ( item ) =>
+				'uploading' === item.state && seen.push( item.sent ),
+		} );
+
+		uploader.add( [ madeUpFile( 'pike.jpg', 1000 ) ] );
+		await uploader.idle();
+
+		// The fake says a byte at a time how much of the piece is sent: 1000 times, 100 percents.
+		expect( seen ).toHaveLength( 1 + 100 );
+		expect( seen.slice( 0, 3 ) ).toEqual( [ 0, 10, 20 ] );
 	} );
 
 	it( 'sends files one at a time, in the order picked', async () => {

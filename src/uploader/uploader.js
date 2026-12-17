@@ -58,7 +58,8 @@ const pause = ( attempt ) =>
  * @param {Object}                             options.server      The uploads routes:
  *                                                                 check( target, files ) answers { files: [ { existing, fills_position, resume } ] };
  *                                                                 start( target, { name, size, type, modified } ) answers { upload, received, piece_size };
- *                                                                 send( upload, offset, piece, { signal } ) answers { upload, received, size, added? };
+ *                                                                 send( upload, offset, piece, { signal, onProgress } ) answers { upload, received, size, added? },
+ *                                                                 telling onProgress( bytes ) how much of the piece has left;
  *                                                                 cancel( upload ) gives up an unfinished upload.
  * @param {Object|((item: Object) => Object)}  options.target      What files join: { record } for a catch, or
  *                                                                 { new_catch: true } for a new draft catch for each;
@@ -204,6 +205,7 @@ export function createUploader( {
 		if ( answer.resume ) {
 			item.upload = answer.resume.upload;
 			item.received = answer.resume.received;
+			item.sent = item.received;
 		} else {
 			const started = await server.start( item.target, {
 				...description,
@@ -216,6 +218,7 @@ export function createUploader( {
 			}
 			item.upload = started.upload;
 			item.received = started.received;
+			item.sent = item.received;
 			item.pieceSize = started.piece_size ?? item.pieceSize;
 		}
 		item.state = 'uploading';
@@ -232,15 +235,20 @@ export function createUploader( {
 						item.received,
 						item.received + item.pieceSize
 					),
-					{ signal: item.controller.signal }
+					{
+						signal: item.controller.signal,
+						onProgress: ( bytes ) => onTheWay( item, bytes ),
+					}
 				);
 			} catch ( error ) {
+				item.sent = item.received;
 				if (
 					409 === error?.status &&
 					Number.isInteger( error.received )
 				) {
 					// The server holds another amount: carry on from where its copy ends.
 					item.received = error.received;
+					item.sent = item.received;
 					continue;
 				}
 				throw error;
@@ -257,11 +265,32 @@ export function createUploader( {
 			}
 
 			item.received = answered.received;
+			item.sent = item.received;
 			if ( answered.added ) {
 				item.added = answered.added;
 				item.upload = null;
 				item.state = 'done';
 			}
+			changed( item );
+		}
+	};
+
+	/**
+	 * Counts the bytes of a piece on their way as sent, and tells so as each whole percent of the
+	 * file goes, not at every step the browser reports.
+	 *
+	 * @param {Object} item  The file's item.
+	 * @param {number} bytes How much of the piece has left.
+	 */
+	const onTheWay = ( item, bytes ) => {
+		if ( 'uploading' !== item.state ) {
+			return;
+		}
+		const percent = ( sent ) =>
+			Math.floor( ( 100 * sent ) / ( item.size || 1 ) );
+		const before = percent( item.sent );
+		item.sent = Math.min( item.size, item.received + bytes );
+		if ( percent( item.sent ) !== before ) {
 			changed( item );
 		}
 	};
@@ -295,7 +324,8 @@ export function createUploader( {
 		 *
 		 * @param {Iterable<File>} files The files.
 		 * @return {Object[]} Their items: file, name, size, state, received (bytes the server holds),
-		 *     message (why it was refused or failed, or why it's being tried again), code (the
+		 *     sent (those and the bytes of the piece on its way), message (why it was refused or
+		 *     failed, or why it's being tried again), code (the
 		 *     server's code for a refusal, such as creel_upload_too_big), retrying (the
 		 *     try it's pausing for, or 0), existing (the copy creel already has, for a
 		 *     skipped file) and added (what the server added: attachment, record, duplicate, filled).
@@ -307,6 +337,7 @@ export function createUploader( {
 				size: file.size,
 				state: 'waiting',
 				received: 0,
+				sent: 0,
 				message: '',
 				code: '',
 				retrying: 0,

@@ -176,6 +176,69 @@
 	color: #b32d2e;
 }
 
+/* A file's stage bar: waiting, checking, then uploading, which fills as the
+   bytes go (stage-bar.js). */
+.creel-import-stage-bar {
+	display: flex;
+	gap: 2px;
+	width: 100%;
+	max-width: 16em;
+	height: 8px;
+	margin: 4px 0;
+}
+
+.creel-import-stage {
+	position: relative;
+	flex: 1;
+	overflow: hidden;
+	border-radius: 2px;
+	background: #dcdcde;
+}
+
+.creel-import-stage.is-uploading {
+	flex: 6;
+}
+
+.creel-import-stage.is-done,
+.creel-import-stage-fill {
+	background: var(--wp-admin-theme-color, #2271b1);
+}
+
+.creel-import-stage.is-current:not(.is-uploading) {
+	background: #72aee6;
+	animation: creel-import-stage-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.creel-import-stage-fill {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	transition: width 0.2s linear;
+}
+
+@keyframes creel-import-stage-pulse {
+
+	from {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0.45;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.creel-import-stage.is-current:not(.is-uploading) {
+		animation: none;
+	}
+
+	.creel-import-stage-fill {
+		transition: none;
+	}
+}
+
 .creel-import-file.is-added .creel-import-file-status {
 	color: #00a32a;
 }

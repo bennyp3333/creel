@@ -14,6 +14,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { inImport } from './groups';
 import { typeOf } from './metadata';
 import { daysOf, planOf } from './sessions';
+import { StageBar } from './stage-bar';
 import { summarise } from './summary';
 import { dateOf, gapBefore, gapBetween } from './timeline';
 
@@ -566,21 +567,14 @@ function UploadState( { file, upload } ) {
 			</span>
 		);
 	}
-	if ( 'uploading' === file.status ) {
+	if (
+		[ 'reading', 'waiting', 'checking', 'uploading' ].includes(
+			file.status
+		)
+	) {
 		return (
 			<span className="creel-import-row-state">
-				{ sprintf(
-					/* translators: %d: how much of the file was sent, in percent, such as 45. */
-					__( 'Uploading: %d%%', 'creel' ),
-					Math.floor( ( 100 * file.received ) / ( file.size || 1 ) )
-				) }
-			</span>
-		);
-	}
-	if ( [ 'waiting', 'checking', 'reading' ].includes( file.status ) ) {
-		return (
-			<span className="creel-import-row-state">
-				{ __( 'Waiting to upload', 'creel' ) }
+				<StageBar file={ file } />
 			</span>
 		);
 	}

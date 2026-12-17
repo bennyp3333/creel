@@ -709,7 +709,7 @@ function setUpUploads( element, catchId, { addTile, announce } ) {
 
 		const progress = row.querySelector( 'progress' );
 		progress.value = item.size
-			? Math.round( ( 100 * item.received ) / item.size )
+			? Math.round( ( 100 * item.sent ) / item.size )
 			: 0;
 		// Shown from the file's first check until it's added, skipped, refused or cancelled.
 		progress.hidden = 'waiting' === item.state || ! mayCancel( item );
@@ -771,9 +771,7 @@ function stateText( item ) {
 			return sprintf(
 				/* translators: %d: how much of the file has been sent, in percent. */
 				__( 'Uploading: %d%%', 'creel' ),
-				item.size
-					? Math.floor( ( 100 * item.received ) / item.size )
-					: 0
+				item.size ? Math.floor( ( 100 * item.sent ) / item.size ) : 0
 			);
 		case 'done':
 			return item.added?.duplicate

@@ -70,7 +70,8 @@ export function createImport( {
 		 * (see statusOf()), message (why it was refused or failed), catch (the catch it's in, or
 		 * would fill, or 0), attachment (its copy in that catch, once there is one), joinable
 		 * (whether its group's other files may join that catch: it arrived there, or the catch is
-		 * a draft), title (that catch's title, if known) and received (bytes sent).
+		 * a draft), title (that catch's title, if known), received (bytes the server holds) and
+		 * sent (those and the bytes of the piece on its way).
 		 */
 		files: [],
 
@@ -155,6 +156,7 @@ export function createImport( {
 			return;
 		}
 		file.received = item.received;
+		file.sent = item.sent;
 		file.message = item.message;
 		if ( 'done' === item.state ) {
 			file.catch = item.added.record;
@@ -354,6 +356,7 @@ export function createImport( {
 			joinable: false,
 			title: '',
 			received: 0,
+			sent: 0,
 			grouped: false,
 			item: null,
 		} ) );

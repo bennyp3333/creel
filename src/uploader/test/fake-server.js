@@ -12,15 +12,19 @@
  * A fake server.
  *
  * @param {Object}                               options
- * @param {number}                               [options.pieceSize] The piece size it asks for.
- * @param {(name: string) => (Object|undefined)} [options.readFile]  What the server reads from a
- *                                                                   file once it arrives, by its
- *                                                                   name: the facts it answers
- *                                                                   with, or undefined for none.
+ * @param {number}                               [options.pieceSize]    The piece size it asks for.
+ * @param {number}                               [options.progressStep] How many bytes at a time it
+ *                                                                      says of a piece on its way,
+ *                                                                      or the whole piece at once.
+ * @param {(name: string) => (Object|undefined)} [options.readFile]     What the server reads from a
+ *                                                                      file once it arrives, by its
+ *                                                                      name: the facts it answers
+ *                                                                      with, or undefined for none.
  * @return {Object} The server, as the uploader takes it, with what the tests look at.
  */
 export function fakeServer( {
 	pieceSize = 4,
+	progressStep = Infinity,
 	readFile = () => undefined,
 } = {} ) {
 	const uploads = new Map();
@@ -215,7 +219,12 @@ export function fakeServer( {
 			return { upload: id, received: 0, piece_size: pieceSize };
 		},
 
-		async send( upload, offset, piece ) {
+		async send( upload, offset, piece, { onProgress } = {} ) {
+			// The piece leaves the browser, then the server takes it.
+			for ( let sent = 0; sent < piece.size; ) {
+				sent = Math.min( sent + progressStep, piece.size );
+				onProgress?.( sent );
+			}
 			const answer = await receive( upload, offset, piece );
 			// A slow connection: the server has the piece, but its answer is on its way.
 			await holding;

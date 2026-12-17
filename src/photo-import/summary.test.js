@@ -5,21 +5,21 @@
  * License: GPL-2.0-or-later
  */
 import { describe, expect, it } from 'vitest';
-import { summarise } from './summary';
+import { stageOf, summarise } from './summary';
 
 /**
  * An import's file.
  *
- * @param {string} name     Its name.
- * @param {string} status   Its status.
- * @param {number} received How many of its 10 bytes were sent.
+ * @param {string} name   Its name.
+ * @param {string} status Its status.
+ * @param {number} sent   How many of its 10 bytes were sent.
  * @return {Object} The file.
  */
-const file = ( name, status, received = 0 ) => ( {
+const file = ( name, status, sent = 0 ) => ( {
 	name,
 	status,
 	size: 10,
-	received,
+	sent,
 } );
 
 const names = ( files ) => files.map( ( each ) => each.name );
@@ -77,5 +77,41 @@ describe( 'summarise', () => {
 			added: [],
 			progress: 1,
 		} );
+	} );
+} );
+
+describe( 'stageOf', () => {
+	it( 'puts a file being read or waiting its turn at the first stage', () => {
+		expect( stageOf( file( 'a.jpg', 'reading' ) ) ).toEqual( {
+			stage: 'waiting',
+			percent: 0,
+		} );
+		expect( stageOf( file( 'a.jpg', 'waiting' ) ) ).toEqual( {
+			stage: 'waiting',
+			percent: 0,
+		} );
+	} );
+
+	it( 'a file being checked at the second', () => {
+		expect( stageOf( file( 'a.jpg', 'checking' ) ) ).toEqual( {
+			stage: 'checking',
+			percent: 0,
+		} );
+	} );
+
+	it( 'a file being sent at the third, with the share of its bytes sent', () => {
+		expect( stageOf( file( 'a.jpg', 'uploading', 4.56 ) ) ).toEqual( {
+			stage: 'uploading',
+			percent: 45,
+		} );
+		expect( stageOf( { status: 'uploading', size: 0, sent: 0 } ) ).toEqual(
+			{ stage: 'uploading', percent: 100 }
+		);
+	} );
+
+	it( 'none for a file no longer on its way', () => {
+		for ( const status of [ 'added', 'failed', 'in-creel', 'refused' ] ) {
+			expect( stageOf( file( 'a.jpg', status ) ) ).toBeNull();
+		}
 	} );
 } );

@@ -214,7 +214,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on the Catches page and singular pages; Load more uses `pages=`.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg; CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.
 - **PHP-FPM often has an empty PATH,** so `Ffmpeg::path()` also searches usual bin folders.
-- **Upload pieces use a real PUT, not apiFetch** (its POST body PHP drops over `post_max_size`); a proxy must allow 16 MB bodies.
+- **Upload pieces are XHR PUTs** (PHP drops apiFetch's POST over `post_max_size`; fetch has no progress); proxies must allow 16 MB.
 - **CI certifies with Pebble via `/etc/letsencrypt/cli.ini`,** not a script switch.
 - **CI's integration jobs have no `build/`** (creel's missing-build notice shows): a notice test looks for its own notice's ID, never for none.
 - **WordPress newer than the PC's 7.0 escapes differently** (heading `id`s, `&#38;`): match patterns allowing attributes, entities decoded.

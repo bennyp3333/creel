@@ -28,6 +28,7 @@ import { FinishScreen } from './finish-screen';
 import { catchesOf, GroupsScreen } from './groups-screen';
 import { createImport } from './importer';
 import { createImportRoutes } from './routes';
+import { StageBar } from './stage-bar';
 import { StepBar } from './step-bar';
 import { summarise } from './summary';
 
@@ -477,21 +478,16 @@ function statusOf( file, upload, settings ) {
 	);
 	switch ( file.status ) {
 		case 'reading':
-			return __( 'Reading…', 'creel' );
 		case 'waiting':
-			return __( 'Waiting', 'creel' );
 		case 'checking':
-			return __( 'Checking…', 'creel' );
 		case 'uploading':
-			return file.message
-				? file.message
-				: sprintf(
-						/* translators: %d: how much of the file was sent, in percent, such as 45. */
-						__( 'Uploading: %d%%', 'creel' ),
-						Math.floor(
-							( 100 * file.received ) / ( file.size || 1 )
-						)
-					);
+			// Why a piece is being tried again, if it is.
+			return (
+				<>
+					<StageBar file={ file } />
+					{ file.message }
+				</>
+			);
 		case 'added': {
 			const number =
 				upload.groups.findIndex( ( group ) =>

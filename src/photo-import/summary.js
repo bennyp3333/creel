@@ -1,7 +1,8 @@
 /**
  * How the Upload screen sorts the import's files: those that need a look come first (failed with
  * Retry, too big, already in creel, videos skipped without ffmpeg, HEIC refused, other kinds
- * refused), then those still on their way. The rest, the files added, fold into one line.
+ * refused), then those still on their way. The rest, the files added, fold into one line. And
+ * where a file on its way stands, as its stage bar shows it (stage-bar.js).
  *
  * License: GPL-2.0-or-later
  */
@@ -35,7 +36,7 @@ export function summarise( files ) {
 		UNDERWAY.includes( file.status )
 	);
 	const sent = sending.reduce(
-		( sum, file ) => sum + ( file.size ? file.received / file.size : 0 ),
+		( sum, file ) => sum + ( file.size ? file.sent / file.size : 0 ),
 		0
 	);
 
@@ -56,4 +57,34 @@ export function summarise( files ) {
 			? ( files.length - sending.length + sent ) / files.length
 			: 1,
 	};
+}
+
+/**
+ * Where a file on its way stands: the stage it's at, waiting its turn (or being read first),
+ * being checked or being sent, and how much of it has been sent.
+ *
+ * @param {Object} file The import's file.
+ * @return {{stage: string, percent: number}|null} Its stage, and the whole percent of its bytes
+ *                                                 sent; null for a file no longer on its way.
+ */
+export function stageOf( file ) {
+	switch ( file.status ) {
+		case 'reading':
+		case 'waiting':
+			return { stage: 'waiting', percent: 0 };
+		case 'checking':
+			return { stage: 'checking', percent: 0 };
+		case 'uploading':
+			return {
+				stage: 'uploading',
+				percent: file.size
+					? Math.floor(
+							( 100 * Math.min( file.sent, file.size ) ) /
+								file.size
+						)
+					: 100,
+			};
+		default:
+			return null;
+	}
 }

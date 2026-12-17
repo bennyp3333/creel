@@ -36,46 +36,62 @@ export function createRestServer( { uploadsUrl } ) {
 			} ),
 
 		// A piece is sent as it is, with PUT. api-fetch would send it as POST, and PHP drops a POST
-		// body bigger than its post_max_size, often smaller than a piece.
-		send: async ( upload, offset, piece, { signal } = {} ) => {
-			let response;
-			try {
-				response = await fetch(
-					pieceUrl( uploadsUrl, upload, offset ),
-					{
-						method: 'PUT',
-						body: piece,
-						credentials: 'same-origin',
-						headers: {
-							'Content-Type': 'application/octet-stream',
-							Accept: 'application/json',
-							'X-WP-Nonce': apiFetch.nonceMiddleware?.nonce ?? '',
-						},
-						signal,
-					}
-				);
-			} catch ( error ) {
-				if ( 'AbortError' === error?.name ) {
-					throw error;
+		// body bigger than its post_max_size, often smaller than a piece. XMLHttpRequest, as fetch
+		// doesn't tell how much of a body has left.
+		send: ( upload, offset, piece, { signal, onProgress } = {} ) =>
+			new Promise( ( resolve, reject ) => {
+				const stopped = () =>
+					reject(
+						new DOMException(
+							'The upload was stopped.',
+							'AbortError'
+						)
+					);
+				if ( signal?.aborted ) {
+					stopped();
+					return;
 				}
-				throw noAnswer();
-			}
-
-			const body = await response.json().catch( () => null );
-			if ( ! response.ok ) {
-				throw {
-					status: response.status,
-					code: body?.code ?? '',
-					message: body?.message ?? response.statusText,
-					received: body?.data?.received,
-				};
-			}
-			if ( ! body ) {
-				throw noAnswer();
-			}
-
-			return body;
-		},
+				const request = new window.XMLHttpRequest();
+				request.open( 'PUT', pieceUrl( uploadsUrl, upload, offset ) );
+				request.setRequestHeader(
+					'Content-Type',
+					'application/octet-stream'
+				);
+				request.setRequestHeader( 'Accept', 'application/json' );
+				request.setRequestHeader(
+					'X-WP-Nonce',
+					apiFetch.nonceMiddleware?.nonce ?? ''
+				);
+				request.upload.addEventListener( 'progress', ( event ) =>
+					onProgress?.( event.loaded )
+				);
+				request.addEventListener( 'load', () => {
+					let body = null;
+					try {
+						body = JSON.parse( request.responseText );
+					} catch {
+						// No JSON: no answer, unless the status says more.
+					}
+					if ( request.status < 200 || request.status > 299 ) {
+						reject( {
+							status: request.status,
+							code: body?.code ?? '',
+							message: body?.message ?? request.statusText,
+							received: body?.data?.received,
+						} );
+					} else if ( ! body ) {
+						reject( noAnswer() );
+					} else {
+						resolve( body );
+					}
+				} );
+				request.addEventListener( 'error', () => reject( noAnswer() ) );
+				request.addEventListener( 'abort', stopped );
+				signal?.addEventListener( 'abort', () => request.abort(), {
+					once: true,
+				} );
+				request.send( piece );
+			} ),
 
 		cancel: ( upload ) =>
 			call( { path: `${ ROUTE }/${ upload }`, method: 'DELETE' } ),
