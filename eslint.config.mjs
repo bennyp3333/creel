@@ -1,7 +1,7 @@
 /**
  * ESLint settings for `npm run lint:js`: wp-scripts' own, except that the browser tests
  * (tests/browser/) get Playwright's rules rather than the Vitest rules wp-scripts gives every
- * *.spec.js.
+ * *.spec.js. Agents' worktrees (.claude/) hold copies of the code and aren't linted.
  *
  * License: GPL-2.0-or-later
  */
@@ -16,6 +16,7 @@ const holdsVitestRules = ( config ) =>
 	);
 
 export default [
+	{ ignores: [ '.claude/**' ] },
 	...wpScripts.map( ( config ) =>
 		holdsVitestRules( config )
 			? {

@@ -1,0 +1,6 @@
+# Stylelint skips these (this file replaces wp-scripts' own list; node_modules is always skipped).
+# Agents' worktrees (.claude/) hold copies of the code.
+
+build
+vendor
+.claude

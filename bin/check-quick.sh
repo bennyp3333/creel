@@ -9,7 +9,7 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 
-find . \( -path ./vendor -o -path ./node_modules -o -path ./.git \) -prune -o -name '*.php' -print0 |
+find . \( -path ./vendor -o -path ./node_modules -o -path ./.git -o -path ./.claude \) -prune -o -name '*.php' -print0 |
 	xargs -0 -n 1 -P 8 php -l -n > /dev/null
 composer lint
 composer test
