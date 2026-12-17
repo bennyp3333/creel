@@ -63,6 +63,24 @@ final class Settings {
 	private const NOT_MOVED = array( 'data_version', 'data_version_release', 'delete_data' );
 
 	/**
+	 * The option that holds the settings a moved journal came with, while the angler hasn't chosen
+	 * between them and creel's here, or that says once that creel here took them.
+	 */
+	public const IMPORTED_OPTION = 'creel_imported_settings';
+
+	/**
+	 * The admin-post action that settles which settings creel uses after a move.
+	 */
+	public const CHOOSE = 'creel_imported_settings';
+
+	/**
+	 * Whether creel is writing settings it made itself (see write()).
+	 *
+	 * @var bool
+	 */
+	private static bool $writing = false;
+
+	/**
 	 * Adds Settings › creel to wp-admin's menu. Hooked to admin_menu.
 	 */
 	public static function add_page(): void {
@@ -168,7 +186,7 @@ final class Settings {
 	 * Prints the Default privacy level field.
 	 */
 	public static function render_default_level_field(): void {
-		$cell         = self::cell_size_label( self::privacy()->cell_size );
+		$cell         = self::cell_size_label( self::own_privacy()->cell_size );
 		$descriptions = array(
 			Privacy_Rules::EXACT         => __( 'the location name, and the exact position on the catch\'s own page', 'creel' ),
 			/* translators: %s: a cell size, such as about 1 km. */
@@ -176,7 +194,7 @@ final class Settings {
 			Privacy_Rules::LOCATION_NAME => __( 'the location name, with no map', 'creel' ),
 			Privacy_Rules::HIDDEN        => __( 'nothing about where', 'creel' ),
 		);
-		self::render_radios( 'default_level', __( 'Default privacy level', 'creel' ), self::privacy()->default_level, self::described( self::level_labels(), $descriptions ) );
+		self::render_radios( 'default_level', __( 'Default privacy level', 'creel' ), self::own_privacy()->default_level, self::described( self::level_labels(), $descriptions ) );
 		?>
 		<p class="description"><?php esc_html_e( 'For catches whose location doesn\'t set its own level. A catch can only make itself more private.', 'creel' ); ?></p>
 		<?php
@@ -186,7 +204,7 @@ final class Settings {
 	 * Prints the Cell size field.
 	 */
 	public static function render_cell_size_field(): void {
-		self::render_radios( 'cell_size', __( 'Cell size', 'creel' ), self::privacy()->cell_size, array_combine( Privacy_Rules::CELL_SIZES, array_map( array( self::class, 'cell_size_label' ), Privacy_Rules::CELL_SIZES ) ) );
+		self::render_radios( 'cell_size', __( 'Cell size', 'creel' ), self::own_privacy()->cell_size, array_combine( Privacy_Rules::CELL_SIZES, array_map( array( self::class, 'cell_size_label' ), Privacy_Rules::CELL_SIZES ) ) );
 		?>
 		<p class="description"><?php esc_html_e( 'Approximate catches are shown as the fixed cell their position falls in, never at their exact position.', 'creel' ); ?></p>
 		<?php
@@ -196,7 +214,7 @@ final class Settings {
 	 * Prints the Exact period field: a number of days, or empty for none.
 	 */
 	public static function render_exact_period_field(): void {
-		$days = self::privacy()->exact_period_days;
+		$days = self::own_privacy()->exact_period_days;
 		?>
 		<input type="number" id="creel-exact-period" name="<?php echo esc_attr( self::OPTION ); ?>[exact_period_days]" value="<?php echo esc_attr( $days ? (string) $days : '' ); ?>" min="1" max="<?php echo esc_attr( (string) self::LONGEST_EXACT_PERIOD ); ?>" step="1" class="small-text" aria-describedby="creel-exact-period-help">
 		<?php esc_html_e( 'days', 'creel' ); ?>
@@ -208,7 +226,7 @@ final class Settings {
 	 * Prints the Fade to field: Approximate or Location name only.
 	 */
 	public static function render_fade_to_field(): void {
-		self::render_radios( 'fade_to', __( 'Fade to', 'creel' ), self::privacy()->fade_to, array_intersect_key( self::level_labels(), array_flip( self::FADE_TO_LEVELS ) ) );
+		self::render_radios( 'fade_to', __( 'Fade to', 'creel' ), self::own_privacy()->fade_to, array_intersect_key( self::level_labels(), array_flip( self::FADE_TO_LEVELS ) ) );
 	}
 
 	/**
@@ -216,7 +234,7 @@ final class Settings {
 	 */
 	public static function render_suggestion_distance_field(): void {
 		?>
-		<input type="number" id="creel-suggestion-distance" name="<?php echo esc_attr( self::OPTION ); ?>[suggestion_distance_km]" value="<?php echo esc_attr( (string) self::privacy()->suggestion_distance_km ); ?>" min="0.1" max="<?php echo esc_attr( (string) self::LONGEST_SUGGESTION_DISTANCE ); ?>" step="0.1" class="small-text" aria-describedby="creel-suggestion-distance-help">
+		<input type="number" id="creel-suggestion-distance" name="<?php echo esc_attr( self::OPTION ); ?>[suggestion_distance_km]" value="<?php echo esc_attr( (string) self::own_privacy()->suggestion_distance_km ); ?>" min="0.1" max="<?php echo esc_attr( (string) self::LONGEST_SUGGESTION_DISTANCE ); ?>" step="0.1" class="small-text" aria-describedby="creel-suggestion-distance-help">
 		<?php esc_html_e( 'km', 'creel' ); ?>
 		<p class="description" id="creel-suggestion-distance-help"><?php esc_html_e( 'A catch with a position and no location gets the location of the nearest catch, drafts included, if that catch is within this distance. Farther away, its location is left for you to name.', 'creel' ); ?></p>
 		<?php
@@ -255,7 +273,7 @@ final class Settings {
 			'strength'     => Map_Look::of( self::maps(), array() )->strength,
 			'map'          => Map_Data::every_catch() ?? Map_Data::none( '' ),
 			'legend'       => array(
-				'size' => self::cell_size_label( self::privacy()->cell_size ),
+				'size' => self::cell_size_label( self::own_privacy()->cell_size ),
 				'own'  => Map_Html::own_legend_sentence(),
 			),
 		);
@@ -527,9 +545,22 @@ final class Settings {
 	 * @return array<string, mixed> The settings to save.
 	 */
 	public static function sanitize( mixed $input ): array {
-		$saved    = get_option( self::OPTION, array() );
-		$settings = is_array( $saved ) ? $saved : array();
-		$input    = is_array( $input ) ? $input : array();
+		// Settings creel writes itself are clean already, and whole (see write()).
+		if ( self::$writing && is_array( $input ) ) {
+			return $input;
+		}
+
+		return self::sanitize_over( self::saved(), is_array( $input ) ? $input : array() );
+	}
+
+	/**
+	 * Keeps the settings creel knows from some sent, with values it accepts, over some settings.
+	 *
+	 * @param array<string, mixed> $settings The settings they're sent over.
+	 * @param array<string, mixed> $input    The settings sent.
+	 * @return array<string, mixed> The settings to save.
+	 */
+	private static function sanitize_over( array $settings, array $input ): array {
 
 		if ( in_array( $input['units'] ?? null, array( Units::IMPERIAL, Units::METRIC ), true ) ) {
 			$settings['units'] = $input['units'];
@@ -611,7 +642,7 @@ final class Settings {
 				$settings['custom_attribution'] = $credit;
 				$settings['custom_max_zoom']    = Base_Maps::custom( $url, $credit, ctype_digit( $zoom ) ? (int) $zoom : Base_Maps::CUSTOM_ZOOM )->max_zoom;
 			} else {
-				add_settings_error( self::OPTION, 'creel-custom-tile-url', __( 'A custom tile address needs to start with https://, hold {z}, {x} and {y}, and come with its provider\'s credit. The one saved before is kept.', 'creel' ) );
+				self::complain( 'creel-custom-tile-url', __( 'A custom tile address needs to start with https://, hold {z}, {x} and {y}, and come with its provider\'s credit. The one saved before is kept.', 'creel' ) );
 			}
 		}
 
@@ -624,7 +655,7 @@ final class Settings {
 			if ( ( 'second_base_map' === $key && '' === $id ) || $saved->map( $id ) ) {
 				$settings[ $key ] = $id;
 			} elseif ( Base_Maps::CUSTOM === $id ) {
-				add_settings_error( self::OPTION, 'creel-' . $key, __( 'There\'s no custom tile address to use yet, so that map is unchanged.', 'creel' ) );
+				self::complain( 'creel-' . $key, __( 'There\'s no custom tile address to use yet, so that map is unchanged.', 'creel' ) );
 			}
 		}
 		if ( in_array( $input['map_colours'] ?? null, Base_Map_Filters::COLOURS, true ) ) {
@@ -657,18 +688,119 @@ final class Settings {
 	 * @param mixed $after  The settings now.
 	 */
 	public static function after_change( mixed $before, mixed $after ): void {
-		if ( self::units_in( $before ) !== self::units_in( $after ) ) {
-			Catches::remake_titles();
+		// What creel writes itself, it follows itself.
+		if ( self::$writing ) {
+			return;
 		}
-		$privacy_before = self::privacy_in( is_array( $before ) ? $before : array() );
-		$privacy_after  = self::privacy_in( is_array( $after ) ? $after : array() );
-		if ( $privacy_before->cell_size !== $privacy_after->cell_size ) {
-			Catches::remake_cells();
+
+		self::remake(
+			array( array( self::units_in( $before ), self::with_imported( self::privacy_in( is_array( $before ) ? $before : array() ) ) ) ),
+			self::units_in( $after ),
+			self::with_imported( self::privacy_in( is_array( $after ) ? $after : array() ) )
+		);
+	}
+
+	/**
+	 * Takes the settings a moved journal came with (see Journal_Import). Where creel here isn't set
+	 * up yet, they become its settings, and a notice says so once. Otherwise, if any differs, a
+	 * notice asks the angler which to use, and until then each privacy setting is whichever is more
+	 * private. The moved records, made by the settings they came with, follow those in effect.
+	 *
+	 * @param mixed $settings The settings, as the export file holds them.
+	 */
+	public static function take_imported( mixed $settings ): void {
+		$imported = self::sanitize_over( array(), array_diff_key( is_array( $settings ) ? $settings : array(), array_flip( self::NOT_MOVED ) ) );
+		$made_by  = array(
+			array( self::units(), self::privacy() ),
+			array( self::units_in( $imported ), self::privacy_in( $imported ) ),
+		);
+
+		if ( ! self::differences( self::saved(), self::starting() ) ) {
+			self::write( array_intersect_key( self::saved(), array_flip( self::NOT_MOVED ) ) + $imported );
+			update_option( self::IMPORTED_OPTION, array( 'taken' => true ), false );
+		} elseif ( self::differences( self::saved(), $imported ) ) {
+			update_option( self::IMPORTED_OPTION, array( 'settings' => $imported ), false );
+		} else {
+			delete_option( self::IMPORTED_OPTION );
 		}
-		// A session's made title never names a Hidden location, and the default may make one Hidden.
-		if ( $privacy_before->default_level !== $privacy_after->default_level ) {
-			Sessions::remake_titles();
+
+		self::remake( $made_by, self::units(), self::privacy() );
+	}
+
+	/**
+	 * Says what became of the settings a moved journal came with, to whoever can change creel's
+	 * settings: once that creel here took them, or until the angler chooses, which differ from
+	 * creel's here. Hooked to admin_notices.
+	 */
+	public static function render_imported_notice(): void {
+		$state = get_option( self::IMPORTED_OPTION );
+		if ( ! is_array( $state ) || ! current_user_can( 'manage_options' ) ) {
+			return;
 		}
+
+		if ( ! empty( $state['taken'] ) ) {
+			delete_option( self::IMPORTED_OPTION );
+			wp_admin_notice( esc_html__( 'creel here wasn\'t set up yet, so it now uses the settings that came with the imported journal.', 'creel' ), array( 'type' => 'success' ) );
+			return;
+		}
+
+		$imported = self::imported();
+		if ( null === $imported ) {
+			return;
+		}
+		$choice  = static fn( string $choice, string $label, string $look ): string => sprintf(
+			'<a href="%s" class="button %s">%s</a>',
+			esc_url(
+				wp_nonce_url(
+					add_query_arg(
+						array(
+							'action' => self::CHOOSE,
+							'choice' => $choice,
+						),
+						admin_url( 'admin-post.php' )
+					),
+					self::CHOOSE
+				)
+			),
+			esc_attr( $look ),
+			esc_html( $label )
+		);
+		$message = sprintf(
+			/* translators: %s: the settings that differ, such as Units, Cell size. */
+			esc_html__( 'The imported journal\'s settings differ from creel\'s here: %s. Until you choose, each privacy setting uses whichever is more private.', 'creel' ),
+			esc_html( implode( wp_get_list_item_separator(), self::differences( self::saved(), $imported ) ) )
+		);
+		wp_admin_notice(
+			'<p>' . $message . '</p><p>' . $choice( 'use', __( 'Use imported settings', 'creel' ), 'button-primary' ) . ' ' . $choice( 'keep', __( 'Keep these', 'creel' ), 'button-secondary' ) . '</p>',
+			array(
+				'type'           => 'warning',
+				'paragraph_wrap' => false,
+			)
+		);
+	}
+
+	/**
+	 * Settles which settings creel uses after a move: the imported journal's, or creel's here, then
+	 * goes back. Hooked to admin_post_creel_imported_settings.
+	 */
+	public static function choose_imported(): void {
+		check_admin_referer( self::CHOOSE );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You can\'t change creel\'s settings.', 'creel' ), 403 );
+		}
+
+		$imported = self::imported();
+		if ( null !== $imported ) {
+			$made_by = array( array( self::units(), self::privacy() ) );
+			if ( isset( $_GET['choice'] ) && 'use' === $_GET['choice'] ) {
+				self::write( array_intersect_key( self::saved(), array_flip( self::NOT_MOVED ) ) + $imported );
+			}
+			delete_option( self::IMPORTED_OPTION );
+			self::remake( $made_by, self::units(), self::privacy() );
+		}
+
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url( 'options-general.php?page=' . self::PAGE ) );
+		exit;
 	}
 
 	/**
@@ -695,7 +827,7 @@ final class Settings {
 		$saved  = get_option( self::OPTION, false );
 		$fresh  = false === $saved;
 		$saved  = is_array( $saved ) ? $saved : array();
-		$seeded = $saved + array( 'units' => self::default_units() ) + self::PRIVACY_DEFAULTS;
+		$seeded = $saved + self::starting();
 		if ( $fresh ) {
 			$seeded += self::data_version_set( $data_version );
 		}
@@ -745,11 +877,12 @@ final class Settings {
 	}
 
 	/**
-	 * The site's privacy settings. A setting that isn't saved, or that creel doesn't accept, is a
-	 * fresh install's.
+	 * The privacy settings in effect: the site's, where a setting that isn't saved, or that creel
+	 * doesn't accept, is a fresh install's. While the angler hasn't chosen between them and a moved
+	 * journal's, each is whichever of the two is more private.
 	 */
 	public static function privacy(): Privacy_Settings {
-		return self::privacy_in( self::saved() );
+		return self::with_imported( self::privacy_in( self::saved() ) );
 	}
 
 	/**
@@ -764,7 +897,16 @@ final class Settings {
 	 * The label after every affiliate link, such as "(paid link)": never empty.
 	 */
 	public static function paid_link_label(): string {
-		$label = self::saved()['paid_link_label'] ?? '';
+		return self::paid_link_label_in( self::saved() );
+	}
+
+	/**
+	 * The paid link label some settings give.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function paid_link_label_in( array $settings ): string {
+		$label = $settings['paid_link_label'] ?? '';
 
 		return is_string( $label ) && '' !== trim( $label ) ? $label : __( '(paid link)', 'creel' );
 	}
@@ -773,7 +915,16 @@ final class Settings {
 	 * The disclosure shown once with each list of gear that has an affiliate link: never empty.
 	 */
 	public static function disclosure(): string {
-		$disclosure = self::saved()['disclosure'] ?? '';
+		return self::disclosure_in( self::saved() );
+	}
+
+	/**
+	 * The disclosure some settings give.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function disclosure_in( array $settings ): string {
+		$disclosure = $settings['disclosure'] ?? '';
 
 		return is_string( $disclosure ) && '' !== trim( $disclosure ) ? $disclosure : __( 'I earn a commission on purchases made through paid links here.', 'creel' );
 	}
@@ -782,7 +933,16 @@ final class Settings {
 	 * The biggest clip creel's uploader takes, in MB (of a million bytes, as phones count them).
 	 */
 	public static function video_size_limit(): int {
-		$limit = self::saved()['video_size_limit'] ?? null;
+		return self::video_size_limit_in( self::saved() );
+	}
+
+	/**
+	 * The size limit some settings give clips, in MB.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function video_size_limit_in( array $settings ): int {
+		$limit = $settings['video_size_limit'] ?? null;
 
 		return is_int( $limit ) && $limit >= 1 ? $limit : Videos::DEFAULT_SIZE_LIMIT;
 	}
@@ -791,7 +951,16 @@ final class Settings {
 	 * The limits of videos' web versions: 1080p unless the angler chose 720p.
 	 */
 	public static function video_quality(): Video_Quality {
-		return new Video_Quality( (string) ( self::saved()['video_quality'] ?? Video_Quality::FULL_HD ) );
+		return self::video_quality_in( self::saved() );
+	}
+
+	/**
+	 * The limits some settings give videos' web versions.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function video_quality_in( array $settings ): Video_Quality {
+		return new Video_Quality( (string) ( $settings['video_quality'] ?? Video_Quality::FULL_HD ) );
 	}
 
 	/**
@@ -799,6 +968,168 @@ final class Settings {
 	 */
 	public static function keeps_video_originals(): bool {
 		return true === ( self::saved()['keep_video_originals'] ?? false );
+	}
+
+	/**
+	 * The site's own privacy settings, as its form shows them, whatever a moved journal came with.
+	 */
+	private static function own_privacy(): Privacy_Settings {
+		return self::privacy_in( self::saved() );
+	}
+
+	/**
+	 * Some privacy settings, or the more private of each and those a moved journal came with while
+	 * the angler hasn't chosen between them.
+	 *
+	 * @param Privacy_Settings $privacy The privacy settings.
+	 */
+	private static function with_imported( Privacy_Settings $privacy ): Privacy_Settings {
+		$imported = self::imported();
+
+		return null === $imported ? $privacy : $privacy->or_more_private( self::privacy_in( $imported ) );
+	}
+
+	/**
+	 * The settings a moved journal came with, while the angler hasn't chosen between them and
+	 * creel's here, or null.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	private static function imported(): ?array {
+		$state = get_option( self::IMPORTED_OPTION );
+
+		return is_array( $state ) && is_array( $state['settings'] ?? null ) ? $state['settings'] : null;
+	}
+
+	/**
+	 * Writes settings creel made itself, clean and whole, past the form's sanitizing, and without
+	 * after_change(): its caller follows the change.
+	 *
+	 * @param array<string, mixed> $settings The settings.
+	 */
+	private static function write( array $settings ): void {
+		self::$writing = true;
+		try {
+			update_option( self::OPTION, $settings );
+		} finally {
+			self::$writing = false;
+		}
+	}
+
+	/**
+	 * Makes again what settings in effect before made differently from those in effect now:
+	 * catches' made titles in another unit system and their cells at another size, and sessions'
+	 * made titles with another default level.
+	 *
+	 * @param array<int, array{string, Privacy_Settings}> $made_by The unit systems and privacy
+	 *                                                             settings records were made by.
+	 * @param string                                      $units   The unit system in effect now.
+	 * @param Privacy_Settings                            $privacy The privacy settings in effect now.
+	 */
+	private static function remake( array $made_by, string $units, Privacy_Settings $privacy ): void {
+		$any = static fn( callable $differs ): bool => array() !== array_filter( $made_by, $differs );
+		if ( $any( static fn( array $by ): bool => $by[0] !== $units ) ) {
+			Catches::remake_titles();
+		}
+		if ( $any( static fn( array $by ): bool => $by[1]->cell_size !== $privacy->cell_size ) ) {
+			Catches::remake_cells();
+		}
+		// A session's made title never names a Hidden location, and the default may make one Hidden.
+		if ( $any( static fn( array $by ): bool => $by[1]->default_level !== $privacy->default_level ) ) {
+			Sessions::remake_titles();
+		}
+	}
+
+	/**
+	 * What differs between two sets of settings in what they do, named as the angler knows them.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 * @param array<string, mixed> $others   The other settings.
+	 * @return array<int, string> The names of the settings that differ, in the screen's order.
+	 */
+	private static function differences( array $settings, array $others ): array {
+		$these  = self::in_effect( $settings );
+		$others = self::in_effect( $others );
+
+		return array_values( array_intersect_key( self::names(), array_diff_key( $these, array_intersect_assoc( array_map( 'serialize', $these ), array_map( 'serialize', $others ) ) ) ) );
+	}
+
+	/**
+	 * What some settings do, setting by setting, with what creel does for any they lack.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 * @return array<string, mixed>
+	 */
+	private static function in_effect( array $settings ): array {
+		$privacy = self::privacy_in( $settings );
+		$maps    = Map_Settings::from( $settings );
+
+		return array(
+			'units'                  => self::units_in( $settings ),
+			'default_level'          => $privacy->default_level,
+			'cell_size'              => $privacy->cell_size,
+			'exact_period_days'      => $privacy->exact_period_days,
+			'fade_to'                => $privacy->fade_to,
+			'suggestion_distance_km' => $privacy->suggestion_distance_km,
+			'base_map'               => array( $maps->base_map, $maps->custom ? get_object_vars( $maps->custom ) : null ),
+			'map_colours'            => $maps->colours,
+			'map_water'              => $maps->water,
+			'second_base_map'        => $maps->second_base_map,
+			'map_legend'             => array( $maps->legend, $maps->legend_text ),
+			'paid_link_label'        => self::paid_link_label_in( $settings ),
+			'disclosure'             => self::disclosure_in( $settings ),
+			'video_quality'          => self::video_quality_in( $settings )->name,
+			'video_size_limit'       => self::video_size_limit_in( $settings ),
+			'keep_video_originals'   => true === ( $settings['keep_video_originals'] ?? false ),
+		);
+	}
+
+	/**
+	 * The settings in_effect() tells apart, named as the angler knows them, in the screen's order.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function names(): array {
+		return array(
+			'units'                  => __( 'Units', 'creel' ),
+			'default_level'          => __( 'Default privacy level', 'creel' ),
+			'cell_size'              => __( 'Cell size', 'creel' ),
+			'exact_period_days'      => __( 'Exact period', 'creel' ),
+			'fade_to'                => __( 'Fade to', 'creel' ),
+			'suggestion_distance_km' => __( 'Location suggestion distance', 'creel' ),
+			'base_map'               => __( 'Base map', 'creel' ),
+			'map_colours'            => __( 'Map colours', 'creel' ),
+			'map_water'              => __( 'Map water', 'creel' ),
+			'second_base_map'        => __( 'Visitors\' map switch', 'creel' ),
+			'map_legend'             => __( 'Map legend', 'creel' ),
+			'paid_link_label'        => __( 'Paid link label', 'creel' ),
+			'disclosure'             => __( 'Disclosure', 'creel' ),
+			'video_quality'          => __( 'Video quality', 'creel' ),
+			'video_size_limit'       => __( 'Video size limit', 'creel' ),
+			'keep_video_originals'   => __( 'Video originals', 'creel' ),
+		);
+	}
+
+	/**
+	 * The settings creel starts with: those seed() gives a fresh install, but its data version.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function starting(): array {
+		return array( 'units' => self::default_units() ) + self::PRIVACY_DEFAULTS;
+	}
+
+	/**
+	 * Says what was wrong with a setting sent, on the screen that sent it. Settings sent another
+	 * way, such as with a moved journal, have no screen to say it on.
+	 *
+	 * @param string $code    The error's code.
+	 * @param string $message What was wrong.
+	 */
+	private static function complain( string $code, string $message ): void {
+		if ( function_exists( 'add_settings_error' ) ) {
+			add_settings_error( self::OPTION, $code, $message );
+		}
 	}
 
 	/**

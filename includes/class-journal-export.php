@@ -29,6 +29,8 @@ final class Journal_Export {
 	/**
 	 * What the export underway in this request holds, as Tools › Export's choice gives it (all, or
 	 * a post type), or '' while none is underway.
+	 *
+	 * @var string
 	 */
 	private static string $content = '';
 

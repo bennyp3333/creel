@@ -33,6 +33,8 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	/**
 	 * The old site a test moved its journal from (move_to_fresh_site()): a folder holding its
 	 * uploads, or '' before a move. It stays online for the importer to fetch files from.
+	 *
+	 * @var string
 	 */
 	private string $old_site = '';
 

@@ -23,6 +23,8 @@ final class Journal_Import {
 
 	/**
 	 * Whether an import is underway in this request.
+	 *
+	 * @var bool
 	 */
 	private static bool $underway = false;
 
@@ -66,6 +68,8 @@ final class Journal_Import {
 
 	/**
 	 * Whether the file's journal item has been looked for.
+	 *
+	 * @var bool
 	 */
 	private static bool $journal_read = false;
 
@@ -161,14 +165,15 @@ final class Journal_Import {
 			Gear::after_import( $gear_id, $ids );
 		}
 		self::fix_blocks( $ids );
-
-		$version = (int) ( self::$journal['data_version'] ?? 0 );
-		if ( $version ) {
-			Upgrades::take_older_records( $version );
-		}
-
+		$journal        = self::$journal;
 		self::$underway = false;
 		self::forget();
+
+		// The records are as they came now, and as creel saves them from here on.
+		if ( null !== $journal ) {
+			Settings::take_imported( $journal['settings'] ?? array() );
+			Upgrades::take_older_records( (int) ( $journal['data_version'] ?? 1 ) );
+		}
 	}
 
 	/**
@@ -292,8 +297,8 @@ final class Journal_Import {
 	 * Forgets what an import did, for the next.
 	 */
 	private static function forget(): void {
-		self::$posts      = array();
-		self::$written    = array();
+		self::$posts        = array();
+		self::$written      = array();
 		self::$thumbnails   = array();
 		self::$terms        = array();
 		self::$journal      = null;

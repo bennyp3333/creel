@@ -38,4 +38,23 @@ final class Privacy_Settings {
 		public readonly string $fade_to,
 		public readonly float $suggestion_distance_km = 2.0,
 	) {}
+
+	/**
+	 * The more private of each of these settings and some others': the more private level, the
+	 * bigger cell and the shorter exact period, where catches that fade show less than catches that
+	 * never do. The suggestion distance shows the public nothing, so it stays these settings' own.
+	 *
+	 * @param self $others The other settings.
+	 */
+	public function or_more_private( self $others ): self {
+		$periods = array_filter( array( $this->exact_period_days, $others->exact_period_days ) );
+
+		return new self(
+			default_level: Privacy_Rules::most_private( $this->default_level, $others->default_level ),
+			cell_size: Privacy_Rules::CELL_SIZES[ max( (int) array_search( $this->cell_size, Privacy_Rules::CELL_SIZES, true ), (int) array_search( $others->cell_size, Privacy_Rules::CELL_SIZES, true ) ) ],
+			exact_period_days: $periods ? min( $periods ) : 0,
+			fade_to: Privacy_Rules::most_private( $this->fade_to, $others->fade_to ),
+			suggestion_distance_km: $this->suggestion_distance_km,
+		);
+	}
 }

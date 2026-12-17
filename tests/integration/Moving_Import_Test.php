@@ -39,7 +39,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 				'private_note' => 'Off the second buoy.',
 			)
 		);
-		$address = get_permalink( $catch_id );
+		$address  = get_permalink( $catch_id );
 
 		$this->move_journal();
 
@@ -55,15 +55,15 @@ final class Moving_Import_Test extends Journal_Test_Case {
 
 	public function test_a_moved_catch_keeps_its_fishing_session_and_gear(): void {
 		$this->sign_in_as( 'administrator' );
-		$parts      = array(
+		$parts           = array(
 			'rod'       => $this->gear( 'Tidecaster Rod', 'rod' ),
 			'reel'      => $this->gear( 'Driftline 2500 Reel', 'reel' ),
 			'main_line' => $this->gear( '20 lb Braid', 'line' ),
 			'leader'    => $this->gear( '12 lb Fluoro Leader', 'line' ),
 		);
-		$combo      = $this->gear( 'Combo 4', 'combo', $parts );
-		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
-		$catch_id   = $this->publish_catch(
+		$combo           = $this->gear( 'Combo 4', 'combo', $parts );
+		$session_id      = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$catch_id        = $this->publish_catch(
 			array(
 				'species'    => 'Walleye',
 				'local_date' => '2026-06-14',
@@ -209,7 +209,14 @@ final class Moving_Import_Test extends Journal_Test_Case {
 			)
 		);
 		$this->assertCount( 3, Mentions::of_post( $post_id ) );
-		$addresses = array_map( 'get_permalink', array( 'pike' => $pike, 'walleye' => $walleye, 'session' => $session_id ) );
+		$addresses = array_map(
+			'get_permalink',
+			array(
+				'pike'    => $pike,
+				'walleye' => $walleye,
+				'session' => $session_id,
+			)
+		);
 
 		$this->move_journal();
 
@@ -271,7 +278,16 @@ final class Moving_Import_Test extends Journal_Test_Case {
 			$this->assertSame( sprintf( 'This file comes from creel %1$s. Update creel here to %1$s or later first.', Plugin::release() ), $refused->getMessage() );
 		}
 		$this->assertSame( 0, Catches::count_all() );
-		$this->assertSame( array(), get_terms( array( 'taxonomy' => array( 'creel_species', 'creel_location' ), 'hide_empty' => false ) ), 'No species or location is added either.' );
+		$this->assertSame(
+			array(),
+			get_terms(
+				array(
+					'taxonomy'   => array( 'creel_species', 'creel_location' ),
+					'hide_empty' => false,
+				)
+			),
+			'No species or location is added either.'
+		);
 	}
 
 	public function test_a_file_from_an_older_data_version_is_imported_and_upgraded_by_the_normal_steps(): void {
@@ -299,6 +315,170 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		);
 		$this->assertSame( array( $moved[0] => 1 ), $step->upgrades(), 'The imported catch is upgraded once.' );
 		$this->assertSame( 2, Settings::data_version() );
+	}
+
+	public function test_where_creel_isnt_set_up_yet_the_moved_settings_are_used_and_a_notice_says_so(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->set_privacy(
+			array(
+				'units'           => 'metric',
+				'cell_size'       => '5km',
+				'paid_link_label' => '(made-up label)',
+				'delete_data'     => true,
+			)
+		);
+
+		$this->move_journal();
+
+		$this->assertSame( 'metric', Settings::units() );
+		$this->assertSame( '5km', Settings::privacy()->cell_size );
+		$this->assertSame( '(made-up label)', Settings::paid_link_label() );
+		$this->assertFalse( Settings::deletes_data(), 'Whether deleting creel deletes its data is each site\'s own choice.' );
+		$this->assertStringContainsString( 'creel here wasn\'t set up yet, so it now uses the settings that came with the imported journal.', $this->notices() );
+		$this->assertStringNotContainsString( 'imported journal', $this->notices(), 'The notice is shown once.' );
+	}
+
+	public function test_where_creel_is_set_up_the_moved_settings_that_differ_are_listed_and_until_the_angler_chooses_the_more_private_of_each_is_used(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->set_privacy(
+			array(
+				'units'         => 'metric',
+				'default_level' => 'exact',
+				'cell_size'     => '250m',
+			)
+		);
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'position'   => new Position( 12.3456789, -45.6789123 ),
+			)
+		);
+		$file     = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		$this->set_privacy(
+			array(
+				'default_level' => 'location_name',
+				'cell_size'     => '1km',
+			)
+		);
+
+		$this->import_journal( $file );
+
+		$privacy = Settings::privacy();
+		$this->assertSame( 'location_name', $privacy->default_level, 'This site\'s default level is the more private.' );
+		$this->assertSame( '1km', $privacy->cell_size, 'This site\'s cell is the bigger.' );
+		$this->assertSame( 'imperial', Settings::units(), 'Settings that show the public nothing more stay this site\'s.' );
+		$this->assertSame( '1km', Catches::cell( $this->moved( $catch_id ) )->size, 'The moved catch is shown as a cell of the size in use here.' );
+		$notice = $this->notices();
+		$this->assertStringContainsString( 'The imported journal\'s settings differ from creel\'s here: Units, Default privacy level, Cell size.', $notice );
+		$this->assertStringContainsString( 'Until you choose, each privacy setting uses whichever is more private.', $notice );
+		$this->assertNotSame( '', $this->notice_link( $notice, 'Use imported settings' ) );
+		$this->assertNotSame( '', $this->notice_link( $notice, 'Keep these' ) );
+
+		$this->sign_in_as( 'editor' );
+		$this->assertStringNotContainsString( 'imported journal', $this->notices(), 'Only someone who can change creel\'s settings is asked.' );
+	}
+
+	public function test_using_the_imported_settings_makes_them_creels_settings_here(): void {
+		$admin_id = $this->sign_in_as( 'administrator' );
+		$this->set_privacy(
+			array(
+				'units'         => 'metric',
+				'default_level' => 'exact',
+				'cell_size'     => '250m',
+			)
+		);
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'position'   => new Position( 12.3456789, -45.6789123 ),
+			)
+		);
+		$file     = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		$this->set_privacy(
+			array(
+				'default_level'   => 'location_name',
+				'cell_size'       => '1km',
+				'paid_link_label' => '(made-up label)',
+				'delete_data'     => true,
+			)
+		);
+		$this->import_journal( $file );
+		$use = $this->notice_link( $this->notices(), 'Use imported settings' );
+
+		$this->sign_in_as( 'editor' );
+		try {
+			$this->follow_admin_link( add_query_arg( '_wpnonce', wp_create_nonce( Settings::CHOOSE ), $use ) );
+			$this->fail( 'An editor can\'t change creel\'s settings.' );
+		} catch ( WPDieException $refused ) {
+			$this->assertSame( 'You can\'t change creel\'s settings.', html_entity_decode( $refused->getMessage(), ENT_QUOTES ) );
+			$this->assertSame( 'location_name', Settings::privacy()->default_level );
+		}
+		wp_set_current_user( $admin_id );
+		$this->follow_admin_link( $use );
+
+		$this->assertSame( 'metric', Settings::units() );
+		$this->assertSame( 'exact', Settings::privacy()->default_level );
+		$this->assertSame( '250m', Settings::privacy()->cell_size );
+		$this->assertSame( '(paid link)', Settings::paid_link_label(), 'The imported journal had no label of its own.' );
+		$this->assertTrue( Settings::deletes_data(), 'Whether deleting creel deletes its data is each site\'s own choice.' );
+		$this->assertSame( '250m', Catches::cell( $this->moved( $catch_id ) )->size );
+		$this->assertStringNotContainsString( 'imported journal', $this->notices() );
+	}
+
+	public function test_keeping_creels_settings_here_forgets_the_imported_ones(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->set_privacy( array( 'cell_size' => '5km' ) );
+		$file = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		$this->set_privacy( array( 'cell_size' => '250m' ) );
+		$this->import_journal( $file );
+		$this->assertSame( '5km', Settings::privacy()->cell_size );
+
+		$this->follow_admin_link( $this->notice_link( $this->notices(), 'Keep these' ) );
+
+		$this->assertSame( '250m', Settings::privacy()->cell_size );
+		$this->assertStringNotContainsString( 'imported journal', $this->notices() );
+	}
+
+	/**
+	 * The catch a catch of the old site became.
+	 *
+	 * @param int $old_id The catch's ID on the old site.
+	 */
+	private function moved( int $old_id ): int {
+		$moved = get_posts(
+			array(
+				'post_type'   => Catches::POST_TYPE,
+				'post_status' => 'any',
+				'fields'      => 'ids',
+			)
+		);
+		$this->assertCount( 1, $moved, "Catch {$old_id} should be the only catch moved." );
+
+		return $moved[0];
+	}
+
+	/**
+	 * The notices at the top of wp-admin, with their HTML's characters as text.
+	 */
+	private function notices(): string {
+		return html_entity_decode( $this->admin_notices(), ENT_QUOTES );
+	}
+
+	/**
+	 * Where a notice's link goes, or '' if it has no such link.
+	 *
+	 * @param string $notices The notices.
+	 * @param string $text    The link's text.
+	 */
+	private function notice_link( string $notices, string $text ): string {
+		$found = preg_match( '#<a\s[^>]*href="([^"]+)"[^>]*>\s*' . preg_quote( $text, '#' ) . '\s*</a>#', $notices, $link );
+
+		return $found ? $link[1] : '';
 	}
 
 	/**

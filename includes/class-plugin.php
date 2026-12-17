@@ -280,6 +280,8 @@ final class Plugin {
 		add_filter( 'wp_import_terms', array( Journal_Import::class, 'note_terms' ) );
 		add_filter( 'wp_import_post_meta', array( Journal_Import::class, 'note_post' ), 10, 3 );
 		add_action( 'import_end', array( Journal_Import::class, 'finish' ) );
+		add_action( 'admin_notices', array( Settings::class, 'render_imported_notice' ) );
+		add_action( 'admin_post_' . Settings::CHOOSE, array( Settings::class, 'choose_imported' ) );
 
 		// Addresses: rebuilt once after any update, since an update doesn't activate creel again.
 		add_action( 'wp_loaded', array( Lifecycle::class, 'rebuild_addresses_after_update' ) );
