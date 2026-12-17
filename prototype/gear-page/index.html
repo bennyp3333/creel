@@ -432,7 +432,8 @@ function groups(d) {
 // ---- Pieces every variant draws with ----
 const shops = s => s ? `<ul class="shops">${s.map(([n, p]) => `<li><a href="#">${n} ↗<span class="sr"> (opens in a new tab)</span></a>${p ? ` <span class="paid">${PAID}</span>` : ''}</li>`).join('')}</ul>` : '';
 const note = g => g.note ? `<p class="note">${g.note}</p>` : '';
-const count = g => st.counts === 'on' && st.page !== 'catch' && g.n ? `<span class="cc">${ic('fish')}${g.n} ${g.n === 1 ? 'catch' : 'catches'}</span>` : '';
+// Only combos, baits and terminal tackle show a catch count (the owner's amendment, #113).
+const count = g => st.counts === 'on' && st.page !== 'catch' && ['combo', 'bait', 'tackle'].includes(g.kind) && g.n ? `<span class="cc">${ic('fish')}${g.n} ${g.n === 1 ? 'catch' : 'catches'}</span>` : '';
 const thumb = g => `<span class="thumb">${g.photo ? `<img src="${g.photo}" alt="">` : ic(KIND_ICON[g.kind])}</span>`;
 const row = (g, label = '') => `<div class="item">${thumb(g)}<div class="bd">${label ? `<span class="part">${label}</span>` : ''}<p class="name">${g.name}</p>${count(g)}${note(g)}${shops(g.shops)}</div></div>`;
 const rowLi = (g, label = '') => `<li>${row(g, label)}${g.parts ? `<div class="subs">${partList(g).map(([p, x]) => row(x, PART[p])).join('')}</div>` : ''}</li>`;
