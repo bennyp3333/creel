@@ -226,15 +226,18 @@ export function createUploader( {
 
 		while ( 'uploading' === item.state ) {
 			item.controller = new AbortController();
+			// An upload the server holds whole but never finished, as when its last answer was lost,
+			// is finished by sending its last byte again: the server takes no empty piece.
+			const from = Math.max(
+				0,
+				Math.min( item.received, item.size - 1 )
+			);
 			let answered;
 			try {
 				answered = await server.send(
 					item.upload,
-					item.received,
-					item.file.slice(
-						item.received,
-						item.received + item.pieceSize
-					),
+					from,
+					item.file.slice( from, from + item.pieceSize ),
 					{
 						signal: item.controller.signal,
 						onProgress: ( bytes ) => onTheWay( item, bytes ),

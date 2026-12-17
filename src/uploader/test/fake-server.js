@@ -119,6 +119,14 @@ export function fakeServer( {
 				received: held.bytes.length,
 			};
 		}
+		if ( 0 === bytes.length || offset + bytes.length > held.size ) {
+			throw {
+				status: 400,
+				code: 'creel_upload_piece',
+				message:
+					'A piece must hold at least one byte and end within the file.',
+			};
+		}
 		held.bytes = [ ...held.bytes.slice( 0, offset ), ...bytes ];
 		if ( held.bytes.length < held.size ) {
 			return { upload, received: held.bytes.length, size: held.size };

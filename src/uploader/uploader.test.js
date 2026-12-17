@@ -475,6 +475,29 @@ describe( 'createUploader', () => {
 		] );
 	} );
 
+	it( 'finishes an unfinished upload the server holds whole by sending its last byte again', async () => {
+		const fake = fakeServer( { pieceSize: 4 } );
+		const uploader = uploaderFor( fake );
+		const earlier = fake.unfinished( {
+			name: 'pike.jpg',
+			size: 10,
+			modified: 1781418730000,
+			type: 'image/jpeg',
+			record: CATCH,
+			bytes: [ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9 ],
+		} );
+
+		const [ item ] = uploader.add( [ madeUpFile( 'pike.jpg', 10 ) ] );
+		await uploader.idle();
+
+		expect( fake.callsTo( 'send' ) ).toEqual( [ [ earlier, 9, 1 ] ] );
+		expect( item.state ).toBe( 'done' );
+		expect( item.sent ).toBe( 10 );
+		expect( fake.stored[ 0 ].bytes ).toEqual( [
+			0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+		] );
+	} );
+
 	describe( 'files creel already has', () => {
 		const taken = async () => ( {
 			capture_moment: '2026-06-14 06:32:10.47',
