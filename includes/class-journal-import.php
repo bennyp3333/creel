@@ -59,6 +59,14 @@ final class Journal_Import {
 	private static array $terms = array();
 
 	/**
+	 * The kept originals the importer fetched as files of their own (see Journal_Export): the old
+	 * site's video each is the original of, by the file's attachment ID here.
+	 *
+	 * @var array<int, int>
+	 */
+	private static array $originals = array();
+
+	/**
 	 * The file's journal item (see Journal_Export), once read: its data version, the release of
 	 * creel that made it and its settings. Null before it's read or when the file has none.
 	 *
@@ -133,14 +141,22 @@ final class Journal_Import {
 	 * @return mixed The meta, as it was.
 	 */
 	public static function note_post( mixed $postmeta, mixed $post_id, array $post ): mixed {
-		$post_id = (int) $post_id;
-		$old     = (int) ( $post['post_id'] ?? 0 );
+		$post_id  = (int) $post_id;
+		$postmeta = is_array( $postmeta ) ? $postmeta : array();
+		foreach ( $postmeta as $meta ) {
+			if ( Journal_Export::ORIGINAL_OF_KEY === ( $meta['key'] ?? '' ) && 'attachment' === ( $post['post_type'] ?? '' ) ) {
+				self::$originals[ $post_id ] = (int) $meta['value'];
+
+				return array();
+			}
+		}
+
+		$old = (int) ( $post['post_id'] ?? 0 );
 		if ( $old ) {
 			self::$posts[ $old ] = $post_id;
 		}
 		self::$written[ (string) ( $post['post_type'] ?? '' ) ][] = $post_id;
-
-		foreach ( is_array( $postmeta ) ? $postmeta : array() as $meta ) {
+		foreach ( $postmeta as $meta ) {
 			if ( '_thumbnail_id' === ( $meta['key'] ?? '' ) ) {
 				self::$thumbnails[ $post_id ] = (int) $meta['value'];
 			}
@@ -165,6 +181,11 @@ final class Journal_Import {
 			Gear::after_import( $gear_id, $ids );
 		}
 		self::fix_blocks( $ids );
+		foreach ( self::$originals as $file_id => $old_video_id ) {
+			Web_Versions::take_moved_original( $ids->post( $old_video_id ), $file_id );
+		}
+		// Web versions the old site hadn't made yet are made here.
+		Web_Versions::resume();
 		$journal        = self::$journal;
 		self::$underway = false;
 		self::forget();
@@ -300,6 +321,7 @@ final class Journal_Import {
 		self::$posts        = array();
 		self::$written      = array();
 		self::$thumbnails   = array();
+		self::$originals    = array();
 		self::$terms        = array();
 		self::$journal      = null;
 		self::$journal_read = false;

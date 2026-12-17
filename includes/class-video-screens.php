@@ -188,11 +188,20 @@ final class Video_Screens {
 		if ( ! current_user_can( 'edit_post', $video_id ) ) {
 			wp_die( esc_html__( 'You can\'t download this video.', 'creel' ), 403 );
 		}
-		$kept = Web_Versions::kept_original( $video_id );
-		if ( '' === $kept ) {
+		if ( '' === Web_Versions::kept_original( $video_id ) ) {
 			wp_die( esc_html__( 'This video has no original kept.', 'creel' ), 404 );
 		}
 
+		self::send_original( $video_id );
+	}
+
+	/**
+	 * Sends a video's kept original, as a download named after the video's file.
+	 *
+	 * @param int $video_id The video's attachment ID. It has an original kept.
+	 */
+	public static function send_original( int $video_id ): void {
+		$kept = Web_Versions::kept_original( $video_id );
 		$name = pathinfo( (string) get_attached_file( $video_id ), PATHINFO_FILENAME ) . '-original.mp4';
 		if ( ! headers_sent() ) {
 			nocache_headers();

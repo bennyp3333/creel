@@ -9,6 +9,7 @@
 use Creel\Catches;
 use Creel\Ffmpeg;
 use Creel\Gear;
+use Creel\Journal_Export;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Private_Map_Screen;
@@ -253,6 +254,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( $outputs as $name => $output ) {
 			$response = $this->request( $output );
 			$this->assertNothingPrivateIn( $response['body'], $name, 'logged out' );
+			if ( isset( $output['refused'] ) ) {
+				$this->assertSame( $output['refused'], $response['status'], "{$name} should be refused." );
+			}
 			foreach ( $output['shows'] ?? array() as $expected ) {
 				$this->assertStringContainsString( $expected, $response['body'], "{$name} should show {$expected}: the check has to reach the journal." );
 			}
@@ -1109,6 +1113,23 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			if ( isset( $this->videos[ $name ] ) ) {
 				$outputs[ "the {$name} catch's video's page" ]          = array( 'page' => get_attachment_link( $this->videos[ $name ] ) );
 				$outputs[ "the {$name} catch's video's poster's page" ] = array( 'page' => get_attachment_link( Videos::poster_of( $this->videos[ $name ] ) ) );
+				// An export file's address for the video's kept original works only with its key.
+				$original = add_query_arg(
+					array(
+						'action'  => Journal_Export::ORIGINAL,
+						'video'   => $this->videos[ $name ],
+						'expires' => time() + DAY_IN_SECONDS,
+					),
+					admin_url( 'admin-post.php' )
+				);
+				$outputs[ "the {$name} catch's video's original, with no key" ]      = array(
+					'admin_post' => $original,
+					'refused'    => 403,
+				);
+				$outputs[ "the {$name} catch's video's original, with a wrong key" ] = array(
+					'admin_post' => add_query_arg( 'key', str_repeat( '0', 64 ), $original ),
+					'refused'    => 403,
+				);
 			}
 			if ( ! $published ) {
 				// Asked for at its address, a feed links back to what was asked for.
@@ -1780,6 +1801,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'body'   => $body,
 			);
 		}
+		if ( isset( $output['admin_post'] ) ) {
+			return $this->request_admin_post( $output['admin_post'] );
+		}
 		if ( isset( $output['sitemaps'] ) ) {
 			$body = $this->request_sitemap( $output['sitemaps'] );
 			preg_match_all( '#<loc>([^<]+)</loc>#', $body, $sitemaps );
@@ -1810,6 +1834,36 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		return array(
 			'status' => $response->get_status(),
 			'body'   => $body,
+		);
+	}
+
+	/**
+	 * Follows a link to an admin-post.php action, as wp-admin/admin-post.php runs it for the signed-in
+	 * user (or a visitor).
+	 *
+	 * @param string $link The link.
+	 * @return array{status: int, body: string} The HTTP status, and what was sent.
+	 */
+	private function request_admin_post( string $link ): array {
+		wp_parse_str( (string) wp_parse_url( $link, PHP_URL_QUERY ), $_GET );
+		$_REQUEST = $_GET;
+		$status   = 200;
+		$refusal  = '';
+		ob_start();
+		try {
+			do_action( ( is_user_logged_in() ? 'admin_post_' : 'admin_post_nopriv_' ) . $_GET['action'] );
+		} catch ( WPDieException $refused ) {
+			$status  = (int) $refused->getCode();
+			$refusal = $refused->getMessage();
+		} finally {
+			$sent     = (string) ob_get_clean();
+			$_GET     = array();
+			$_REQUEST = array();
+		}
+
+		return array(
+			'status' => $status,
+			'body'   => $sent . $refusal,
 		);
 	}
 

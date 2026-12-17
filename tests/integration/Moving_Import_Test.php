@@ -15,6 +15,7 @@ use Creel\Sessions;
 use Creel\Settings;
 use Creel\Story_Files;
 use Creel\Videos;
+use Creel\Web_Versions;
 
 /**
  * A whole journal moves into a fresh site, with creel active there first: WordPress's importer
@@ -141,6 +142,42 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertSame( $video, wp_get_post_parent_id( $poster ), 'The poster is the video\'s own.' );
 		$this->assertSame( $poster, Catches::cover( $moved ), 'With no photo, the poster is the catch\'s cover.' );
 		$this->assertStringContainsString( '<video', $this->page_as_visitor( $moved ), 'The video plays on the catch\'s page.' );
+	}
+
+	public function test_a_moved_videos_kept_original_is_kept_beside_it_again(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		update_option( Settings::OPTION, array( 'keep_video_originals' => true ) + (array) get_option( Settings::OPTION, array() ) );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+		$this->add_file_to( Sample_Video::clip()->bytes(), 'clip.mp4', $catch_id );
+		$this->run_background_jobs();
+		$kept = Web_Versions::kept_original( Catches::get( $catch_id )->media[0] ?? 0 );
+		$this->assertNotSame( '', $kept, 'The old site keeps the clip\'s original.' );
+		$original = (string) file_get_contents( $kept ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		$address  = get_permalink( $catch_id );
+
+		$this->move_journal();
+
+		$video     = Catches::get( url_to_postid( $address ) )->media[0] ?? 0;
+		$kept_here = Web_Versions::kept_original( $video );
+		$this->assertNotSame( '', $kept_here, 'The moved video has its original kept again.' );
+		$this->assertSame( $original, file_get_contents( $kept_here ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		$this->assertEqualsCanonicalizing(
+			array( $video, Videos::poster_of( $video ) ),
+			get_posts(
+				array(
+					'post_type'   => 'attachment',
+					'post_status' => 'any',
+					'fields'      => 'ids',
+				)
+			),
+			'The original isn\'t a file of the Media Library.'
+		);
 	}
 
 	public function test_covers_whose_files_didnt_come_across_point_at_none_of_the_new_sites_files(): void {

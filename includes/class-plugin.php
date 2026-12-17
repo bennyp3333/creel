@@ -275,6 +275,9 @@ final class Plugin {
 		// WordPress Importer has run (Tools › Import or `wp import`).
 		add_action( 'export_wp', array( Journal_Export::class, 'start' ) );
 		add_action( 'rss2_head', array( Journal_Export::class, 'add_to_file' ) );
+		add_action( 'admin_post_' . Journal_Export::ORIGINAL, array( Journal_Export::class, 'send_original' ) );
+		add_action( 'admin_post_nopriv_' . Journal_Export::ORIGINAL, array( Journal_Export::class, 'send_original' ) );
+		add_action( 'admin_notices', array( Journal_Export::class, 'warn' ) );
 		add_action( 'import_start', array( Journal_Import::class, 'start' ) );
 		add_filter( 'wp_import_posts', array( Journal_Import::class, 'leave_out_journal' ) );
 		add_filter( 'wp_import_terms', array( Journal_Import::class, 'note_terms' ) );

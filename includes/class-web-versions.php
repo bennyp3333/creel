@@ -170,7 +170,7 @@ final class Web_Versions {
 	 * @return array{count: int, bytes: int}
 	 */
 	public static function originals(): array {
-		$kept = array_filter( array_map( array( self::class, 'kept_original' ), self::with_originals() ) );
+		$kept = self::kept_originals();
 
 		return array(
 			'count' => count( $kept ),
@@ -454,8 +454,7 @@ final class Web_Versions {
 	 */
 	private static function keep_original( int $video_id, string $file ): bool {
 		$folder = self::make_originals_folder();
-		// A name no one can guess, so the file can't be found at its address.
-		$name = $video_id . '-' . strtolower( wp_generate_password( 24, false ) ) . '.mp4';
+		$name   = self::original_name( $video_id );
 		if ( '' === $folder || ! copy( $file, $folder . $name ) ) {
 			return false;
 		}
@@ -464,6 +463,47 @@ final class Web_Versions {
 		delete_post_meta( $video_id, self::KEEPS_ORIGINAL_KEY );
 
 		return true;
+	}
+
+	/**
+	 * Keeps a moved video's original, which the WordPress Importer fetched as a file of its own
+	 * (see Journal_Import), beside the video again. The file then leaves the Media Library.
+	 *
+	 * @param int $video_id The moved video's attachment ID, or 0 if it didn't come across.
+	 * @param int $file_id  The attachment the importer made for the original.
+	 */
+	public static function take_moved_original( int $video_id, int $file_id ): void {
+		$file   = (string) get_attached_file( $file_id, true );
+		$folder = $video_id && 'attachment' === get_post_type( $video_id ) && is_file( $file ) ? self::make_originals_folder() : '';
+		$name   = self::original_name( $video_id );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Moved within the uploads folder.
+		if ( '' !== $folder && rename( $file, $folder . $name ) ) {
+			wp_delete_file( self::kept_original( $video_id ) );
+			update_post_meta( $video_id, self::KEPT_ORIGINAL_KEY, $name );
+		}
+
+		wp_delete_attachment( $file_id, true );
+	}
+
+	/**
+	 * The kept originals, by their videos' attachment IDs.
+	 *
+	 * @return array<int, string> Their files.
+	 */
+	public static function kept_originals(): array {
+		$videos = self::with_originals();
+
+		return array_filter( array_combine( $videos, array_map( array( self::class, 'kept_original' ), $videos ) ) );
+	}
+
+	/**
+	 * A new name for a video's kept original: one no one can guess, so the file can't be found at
+	 * its address.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 */
+	private static function original_name( int $video_id ): string {
+		return $video_id . '-' . strtolower( wp_generate_password( 24, false ) ) . '.mp4';
 	}
 
 	/**

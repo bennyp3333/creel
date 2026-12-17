@@ -27,6 +27,22 @@ final class Journal_Export {
 	public const POST_TYPE = 'creel_journal';
 
 	/**
+	 * The admin-post action that sends a kept original to the site importing the file.
+	 */
+	public const ORIGINAL = 'creel_original';
+
+	/**
+	 * The meta key an original's item in the file holds its video's ID under.
+	 */
+	public const ORIGINAL_OF_KEY = '_creel_original_of';
+
+	/**
+	 * How long an original's address in the file works: long enough to set up the new site and
+	 * import the file there, while the old site stays online.
+	 */
+	private const ORIGINAL_ADDRESS_LIFE = 7 * DAY_IN_SECONDS;
+
+	/**
 	 * What the export underway in this request holds, as Tools › Export's choice gives it (all, or
 	 * a post type), or '' while none is underway.
 	 *
@@ -66,6 +82,86 @@ final class Journal_Export {
 				'content'   => (string) wp_json_encode( $journal ),
 			)
 		);
+
+		// Kept originals aren't in the Media Library, so they're added as files of their own, which
+		// the importer fetches from this site, as it does the library's.
+		if ( 'all' !== self::$content ) {
+			return;
+		}
+		foreach ( array_keys( Web_Versions::kept_originals() ) as $video_id ) {
+			$address = self::original_address( $video_id, time() + self::ORIGINAL_ADDRESS_LIFE );
+			self::print_item(
+				array(
+					'title'          => 'creel original of ' . $video_id,
+					'post_name'      => 'creel-original-of-' . $video_id,
+					'post_type'      => 'attachment',
+					'status'         => 'inherit',
+					'date'           => (string) get_post_field( 'post_date', $video_id ),
+					'attachment_url' => $address,
+					'meta'           => array( self::ORIGINAL_OF_KEY => $video_id ),
+				)
+			);
+		}
+	}
+
+	/**
+	 * Sends a kept original to whoever has its address from an export file, until the address
+	 * expires. Hooked to admin_post_creel_original and admin_post_nopriv_creel_original: the site
+	 * importing the file fetches it signed out.
+	 */
+	public static function send_original(): void {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- The address's key, checked next, stands in for a nonce.
+		$video_id = isset( $_GET['video'] ) ? absint( $_GET['video'] ) : 0;
+		$expires  = isset( $_GET['expires'] ) ? absint( $_GET['expires'] ) : 0;
+		$key      = isset( $_GET['key'] ) ? sanitize_text_field( wp_unslash( $_GET['key'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( $expires < time() || ! hash_equals( self::key( $video_id, $expires ), $key ) || '' === Web_Versions::kept_original( $video_id ) ) {
+			wp_die( esc_html__( 'This address has expired, or it isn\'t one creel made.', 'creel' ), '', 403 );
+		}
+
+		Video_Screens::send_original( $video_id );
+	}
+
+	/**
+	 * Warns on Tools › Export that the file holds what the public never sees. Hooked to
+	 * admin_notices.
+	 */
+	public static function warn(): void {
+		$screen = get_current_screen();
+		if ( ! $screen || 'export' !== $screen->id ) {
+			return;
+		}
+
+		wp_admin_notice( esc_html__( 'creel\'s records in this file include exact positions and private notes. Keep it private.', 'creel' ), array( 'type' => 'warning' ) );
+	}
+
+	/**
+	 * The address a kept original is sent at until a time.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @param int $expires  When the address stops working, as a Unix time.
+	 */
+	private static function original_address( int $video_id, int $expires ): string {
+		return add_query_arg(
+			array(
+				'action'  => self::ORIGINAL,
+				'video'   => $video_id,
+				'expires' => $expires,
+				'key'     => self::key( $video_id, $expires ),
+			),
+			admin_url( 'admin-post.php' )
+		);
+	}
+
+	/**
+	 * The key of a kept original's address: only this site can make it, and it's for one video
+	 * until one time.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @param int $expires  When the address stops working, as a Unix time.
+	 */
+	private static function key( int $video_id, int $expires ): string {
+		return hash_hmac( 'sha256', $video_id . '|' . $expires, wp_salt( self::ORIGINAL ) );
 	}
 
 	/**
@@ -98,7 +194,7 @@ final class Journal_Export {
 		echo "\t<item>\n";
 		echo "\t\t<title>" . self::cdata( (string) $item['title'] ) . "</title>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML, in CDATA.
 		echo "\t\t<dc:creator>" . self::cdata( '' ) . "</dc:creator>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML, in CDATA.
-		echo "\t\t<guid isPermaLink=\"false\"></guid>\n";
+		echo "\t\t<guid isPermaLink=\"false\">" . esc_url( (string) ( $item['attachment_url'] ?? '' ) ) . "</guid>\n";
 		echo "\t\t<description></description>\n";
 		echo "\t\t<content:encoded>" . self::cdata( (string) ( $item['content'] ?? '' ) ) . "</content:encoded>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML, in CDATA.
 		echo "\t\t<excerpt:encoded>" . self::cdata( '' ) . "</excerpt:encoded>\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- XML, in CDATA.
