@@ -10,10 +10,12 @@
   and session pages and in the catch editor?" (map #86).
 
   Plan: three places, each with its own layouts, switchable from the bar at the bottom
-  (#catch-page-a … d, #session-page-a … c, #catch-editor-a … c; ← and → cycle the layouts):
-    Catch page    A own card · B in Catch facts · C weather panel · D chip line
-    Session page  A summary card · B table by catch · C on each catch
+  (#catch-page-a … d, #session-page-a … d, #catch-editor-a … c; ← and → cycle the layouts):
+    Catch page    A own card · B in Catch facts · C weather panel, at the foot · D chip line
+    Session page  A summary card · B table by catch · C on each catch · D weather panel
     Catch editor  A conditions box · B under the when line · C in More, row by row
+  The owner's picks (round 1): catch page C, made smaller and moved to the foot of the page;
+  the same panel on the session page (D, added); editor A. It opens on those.
   Options: six sample catches (full, partial and no data), units, and the public look's theme,
   card style and icon style (#90). Corrections typed in the editor carry to the public pages.
 
@@ -93,24 +95,26 @@ main h1{font-family:var(--hfont);font-weight:500;font-size:clamp(1.75rem,5vw,2.4
 /* Catch page A: own card. B: inside Catch facts */
 .csub{padding:1rem 1.2rem 0;font-size:.8rem;font-weight:600;opacity:.72;border-top:1px solid var(--line)}
 
-/* Catch page C: weather panel */
-.wx{display:flex;flex-wrap:wrap;gap:.6rem}
-.wx .line{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.6rem}
-.wx .tile{flex:1 1 8.5rem;border-radius:16px;padding:.85rem 1rem;display:flex;flex-direction:column;gap:.25rem}
+/* Catch page C and session page D: weather panel */
+.wx{display:flex;flex-wrap:wrap;gap:.5rem}
+.wx .line{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.5rem}
+.wx .tile{flex:1 1 9rem;border-radius:14px;padding:.6rem .8rem;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.65rem;align-items:center}
 [data-card=tint] .wx .tile{background:var(--tint)}
 [data-card=outline] .wx .tile,[data-card=accent] .wx .tile{border:1px solid var(--line)}
 [data-card=accent] .wx .hero{background:var(--acc);color:var(--base);border-color:transparent}
 [data-card=accent] .wx .hero .ic{color:inherit}
-.wx .hero{flex-basis:100%;display:grid;grid-template-columns:auto 1fr;column-gap:1.1rem;align-items:center;padding:1rem 1.2rem}
-.wx .hero>.ic{font-size:4.2rem;grid-row:span 3}
-.wx .big{font-size:2.6rem;font-weight:600;line-height:1.05}
-.wx .sky{font-family:var(--hfont);font-size:1.25rem;line-height:1.25}
-.wx .sub{font-size:.92rem;opacity:.85;display:flex;flex-wrap:wrap;gap:.1rem 1.1rem;margin-top:.2rem}
+.wx .hero{flex-basis:100%;column-gap:.95rem;padding:.8rem 1rem}
+.wx .tile.hero>.ic{font-size:3.2rem;grid-row:span 3}
+.wx .hero>:not(.ic){grid-column:2}
+.wx .big{font-size:2rem;font-weight:600;line-height:1.05}
+.wx .sky{font-family:var(--hfont);font-size:1.1rem;line-height:1.25}
+.wx .sub{font-size:.88rem;opacity:.85;display:flex;flex-wrap:wrap;gap:.05rem 1rem;margin-top:.15rem}
 .wx .sub span{display:inline-flex;align-items:center;gap:.3rem}
-.wx .tile>.ic{font-size:2rem}
-.wx .lbl{font-size:.8rem;opacity:.72}
-.wx .val{font-weight:600;font-size:1.15rem;line-height:1.25}
-.wx .val small{display:block;font-weight:400;opacity:.75;font-size:.85rem}
+.wx .tile>.ic{font-size:1.6rem;grid-row:span 2}
+.wx .lbl{font-size:.75rem;opacity:.72;line-height:1.2}
+.wx .val{font-weight:600;font-size:1rem;line-height:1.25}
+.wx .val small{font-weight:400;opacity:.75;font-size:.8rem;margin-left:.3rem;white-space:nowrap}
+.bh .bw{font-family:var(--bfont);font-size:.85rem;font-weight:400;opacity:.72;margin-left:.35rem}
 .wx .cred{flex-basis:100%;padding:.1rem 0 0}
 
 /* Catch page D: chip line */
@@ -540,6 +544,13 @@ function factsCard(c, extra = '') {
     <div class="rows">${rows.map(([i, l, v]) => row(ic(i), l, v)).join('')}</div>${extra}</dl></div>`;
 }
 const atWhen = c => c.time ? `at ${tm(c.time)}` : '';
+// The weather panel: a big tile for the weather, then lines of small tiles that stretch to fill.
+function wxPanel({ when, lead, big, line, sub, lines, keys }) {
+  sub = sub.filter(Boolean);
+  const hero = big || line ? `<div class="tile hero">${lead}${big ? `<div class="big">${big}</div>` : ''}${line ? `<div class="sky">${line}</div>` : ''}${sub.length ? `<div class="sub">${sub.map(x => `<span>${x}</span>`).join('')}</div>` : ''}</div>` : '';
+  const tiles = lines.map(l => l.length ? `<div class="line">${l.map(([i, lb, v]) => `<div class="tile">${i}<span class="lbl">${lb}</span><span class="val">${v}</span></div>`).join('')}</div>` : '').join('');
+  return `<section class="blk"><h2 class="bh">Conditions${when ? `<span class="bw">${when}</span>` : ''}</h2><div class="wx">${hero}${tiles}${credit(keys)}</div></section>`;
+}
 const GROUPS = [['w', 'Weather'], ['s', 'Sun and moon'], ['r', 'Water']];
 
 // Catch page layouts
@@ -564,17 +575,15 @@ const CV = {
     },
   },
   C: {
-    name: 'Weather panel',
-    desc: '<b>Catch page C · Weather panel.</b> A block like a weather app: the sky and air temperature large, with wind and pressure under them, then tiles for the sun stage, the moon (drawn at its phase) and the river’s flow, level and water temperature. Tiles stretch to fill their line, so a missing one leaves no gap; with no weather, the big panel goes.',
-    after: c => {
-      const ks = shown(c, true), has = k => ks.includes(k);
+    name: 'Weather panel, at the foot',
+    desc: '<b>Catch page C · Weather panel, at the foot.</b> The owner’s pick, now smaller and at the foot of the page, under Gear used and the fishing session. A block like a weather app: the sky and air temperature large, wind and pressure under them, then small tiles for the sun stage and moon (drawn at its phase), and for the river’s flow, level and water temperature. Tiles stretch to fill their line, so a missing one leaves no gap; with no weather, the big panel goes.',
+    bottom: c => {
+      const ks = shown(c, true), has = k => ks.includes(k), w = val(c, 'wind');
       if (!ks.length) return '';
-      const hero = has('sky') || has('air') ? `<div class="tile hero">${icOf(c, has('sky') ? 'sky' : 'air')}
-          ${has('air') ? `<div class="big">${fmt(c, 'air')}</div>` : ''}${has('sky') ? `<div class="sky">${fmt(c, 'sky')}${has('sun') ? `, ${fmt(c, 'sun').toLowerCase()}` : ''}</div>` : ''}
-          <div class="sub">${has('wind') ? `<span>${val(c, 'wind').d !== undefined ? windArr(val(c, 'wind').d) : ''}Wind ${fmt(c, 'wind', true)}</span>` : ''}${has('pres') ? `<span>Pressure ${fmt(c, 'pres')}</span>` : ''}</div></div>` : '';
-      const tile = (k, small) => `<div class="tile">${icOf(c, k)}<span class="lbl">${LABEL[k]}</span><span class="val">${k === 'moon' ? `${val(c, k).name}<small>${val(c, k).lit}% lit</small>` : fmt(c, k)}${small ? `<small>${small}</small>` : ''}</span></div>`;
-      const line = keys => { const t = keys.filter(has); return t.length ? `<div class="line">${t.map(k => tile(k)).join('')}</div>` : ''; };
-      return `<section class="blk"><h2 class="sr">Conditions</h2><div class="wx">${hero}${line(['sun', 'moon'])}${line(['flow', 'level', 'water'])}${credit(ks)}</div></section>`;
+      const T = k => [icOf(c, k), LABEL[k], k === 'moon' ? `${val(c, k).name}<small>${val(c, k).lit}% lit</small>` : fmt(c, k)];
+      return wxPanel({ when: atWhen(c), lead: icOf(c, has('sky') ? 'sky' : 'air'), big: has('air') && fmt(c, 'air'), line: has('sky') && fmt(c, 'sky'),
+        sub: [has('wind') && `${w.d !== undefined ? windArr(w.d) : ''}Wind ${fmt(c, 'wind', true)}`, has('pres') && `Pressure ${fmt(c, 'pres')}`],
+        lines: [['sun', 'moon'].filter(has).map(T), ['flow', 'level', 'water'].filter(has).map(T)], keys: ks });
     },
   },
   D: {
@@ -593,8 +602,9 @@ function catchPage() {
     ${factsCard(c, v.inFacts ? v.inFacts(c) : '')}
     ${v.after ? v.after(c) : ''}
     <p>${c.note}</p>
-    <div class="stub">Gear used, the map and the rest of the catch page</div>
-    <p>From the fishing session <a href="#">${cs.session.title}</a></p>`);
+    <div class="stub">The map and Gear used</div>
+    <p>From the fishing session <a href="#">${cs.session.title}</a></p>
+    ${v.bottom ? v.bottom(c) : ''}`);
 }
 
 // Session page layouts: gathered from the session's catches
@@ -651,6 +661,20 @@ const SV = {
       return `<section class="blk tbl"><div class="card"><div class="head"><h2 class="t">Conditions at each catch</h2></div><p class="moonl">${moonIc(m)}${fmt(list[0], 'moon')}</p>${table}${credit(allKeys(list))}</div></section>`;
     },
   },
+  D: {
+    name: 'Weather panel',
+    desc: '<b>Session page D · Weather panel.</b> The catch page’s panel, worked out from the session’s catches and placed under its catch list: the air temperature as a range, the sky in the order it came, wind as a range, pressure, flow and level first → last, water temperature as a range. A catch with no time adds only its moon. Water from Hidden catches is left out.',
+    bottom: list => {
+      const r = Object.fromEntries(sumRows(list).map(x => [x[0], x]));
+      if (!Object.keys(r).length) return '';
+      const t = timed(list), m = val(list[0], 'moon');
+      const when = t.length > 1 ? `from its catches, ${tm(t[0].time)} to ${tm(t.at(-1).time)}` : t.length ? `at its catch, ${tm(t[0].time)}` : '';
+      const T = k => r[k] && [r[k][1], LABEL[k], r[k][2]];
+      return wxPanel({ when, lead: r.sky ? r.sky[1] : ic('air'), big: r.air && r.air[2], line: r.sky && r.sky[2],
+        sub: [r.wind && `Wind ${r.wind[2]}`, r.pres && `Pressure ${r.pres[2]}`],
+        lines: [[T('sun'), r.moon && [r.moon[1], 'Moon', `${m.name}<small>${m.lit}% lit</small>`]].filter(Boolean), ['flow', 'level', 'water'].map(T).filter(Boolean)], keys: Object.keys(r) });
+    },
+  },
   C: {
     name: 'On each catch',
     desc: '<b>Session page C · On each catch.</b> No block of its own: a one-line summary joins Session details, and each catch in the list gets its own conditions on a small line under its title. The moon is in the summary only.',
@@ -673,8 +697,9 @@ function sessionPage() {
     <div class="blk"><dl class="card"><div class="rows">${rows.map(([i, l, x]) => row(ic(i), l, x)).join('')}${v.inDetails ? v.inDetails(list) : ''}</div></dl></div>
     <p>${s.story}</p>
     ${v.block ? v.block(list) : ''}
+    <div class="stub">The map</div>
     <section class="blk"><h2 class="bh">Catches</h2><ul class="clist">${list.map((c, i) => `<li class="cc"><img src="${fishPic(c.sp, i)}" alt=""><div><a class="nm" href="#">${c.sp} · ${qv('len', c.len)}</a>${c.time ? `<div class="tm">${tm(c.time)}</div>` : ''}${v.perCatch ? v.perCatch(c) : ''}</div></li>`).join('')}</ul>${v.perCatch ? credit(allKeys(list).filter(k => k !== 'moon')) : ''}</section>
-    <div class="stub">The map and the rest of the session page</div>`);
+    ${v.bottom ? v.bottom(list) : ''}`);
 }
 
 // ---------------------------------------------------------------- the catch editor (wp-admin, #93's layout B)
@@ -774,7 +799,7 @@ function editorPage() {
 
 // ---------------------------------------------------------------- state and the prototype's controls
 const PLACES = { catch: ['catch-page', 'Catch page', CV], session: ['session-page', 'Session page', SV], editor: ['catch-editor', 'Catch editor', EV] };
-const st = { place: 'catch', v: { catch: 'A', session: 'A', editor: 'A' }, cs: 'river', units: 'imperial', theme: 'ipsum', card: 'tint', icons: 'duo', phone: false, open: false, row: null };
+const st = { place: 'catch', v: { catch: 'C', session: 'D', editor: 'A' }, cs: 'river', units: 'imperial', theme: 'ipsum', card: 'tint', icons: 'duo', phone: false, open: false, row: null };
 const typedMap = () => Object.fromEntries(ALL.map(c => [c.id, c.typed || {}]));
 
 function readHash() {
@@ -819,7 +844,7 @@ function render() {
   setHash();
   try { window.claude?.hot?.snapshot?.(() => ({ st, typed: typedMap() })); } catch (e) { /* no hot reload here */ }
 }
-const step = n => { const ks = Object.keys(PLACES[st.place][2]); st.v[st.place] = ks[(ks.indexOf(st.v[st.place]) + n + ks.length) % ks.length]; st.open = false; st.row = null; render(); };
+const step = n => { const ks = Object.keys(PLACES[st.place][2]).sort(); st.v[st.place] = ks[(ks.indexOf(st.v[st.place]) + n + ks.length) % ks.length]; st.open = false; st.row = null; render(); };
 
 $('#prev').addEventListener('click', () => step(-1));
 $('#next').addEventListener('click', () => step(1));
