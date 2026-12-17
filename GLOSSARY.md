@@ -45,15 +45,15 @@ Fishing sessions shown together on a page of the angler's site, as cards: the la
 _Avoid_: Trip list, feed, list of sessions (that's wp-admin's list)
 
 **Catches page**:
-The page of the angler's site that lists every published catch, which visitors filter by species, location and year, sort by date or size, and page through with Load more. What they pick is kept in the page's address, so a filtered list can be shared, and carried to the map. A catch that hides where it was made is listed like any other, but at no location.
+The page of the angler's site that lists every published catch, which visitors filter by species, location and year, sort by date or size, and page through with Load more. What they pick is kept in the page's address, so a filtered list can be shared, and carried to the map. A catch that hides where it was made is listed like any other, but at no location. creel makes it once, when the plugin is first activated, at /catches/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same list takes its place.
 _Avoid_: Archive, gallery, catch database
 
 **Map page**:
-The page of the angler's site that fills the screen with an overview map of every published catch that shows where it was made, with the Catches page's filters over it, carried between the two pages in the address. creel makes it once, when the plugin is first activated, at /map/; after that it's an ordinary page the angler can edit, move or delete.
+The page of the angler's site that fills the screen with an overview map of every published catch that shows where it was made, with the Catches page's filters over it, carried between the two pages in the address. creel makes it once, when the plugin is first activated, at /map/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same map takes its place.
 _Avoid_: Heatmap, catch map
 
 **Sessions page**:
-The page of the angler's site that lists every published fishing session, the newest first, and pages through them with Load more, at /sessions/.
+The page of the angler's site that lists every published fishing session, the newest first, and pages through them with Load more. creel makes it once, when the plugin is first activated, at /sessions/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same list takes its place.
 _Avoid_: Archive, trip log
 
 **Journal home**:
