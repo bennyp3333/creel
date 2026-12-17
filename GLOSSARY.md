@@ -250,8 +250,12 @@ _Avoid_: Deleted, archived
 Gear that isn't retired: what the angler fishes with now. Whether a catch was made with it doesn't matter.
 _Avoid_: In use (that's gear a catch was made with, active or retired), current
 
+**Catch count**:
+How many published catches were made with a piece of gear. A rod, reel or line counts its catches in every combo it has been part of. Visitors see it beside each piece on the Gear page and in Gear cards, and the Gear page lists the most-caught pieces first, combos aside.
+_Avoid_: Uses, times used
+
 **Gear card**:
-Gear items the angler picks to show in a post, such as a gear review or a season recap, each shown as on the Gear page with its shop links. A combo in it keeps the parts it had when it was picked, so the post stays as written after the angler re-rigs it, until they pick it again.
+Gear items the angler picks to show in a post, such as a gear review or a season recap, each shown as a tile with its photo, catch count and shop links. A combo in it keeps the parts it had when it was picked, so the post stays as written after the angler re-rigs it, until they pick it again.
 _Avoid_: Product box, gear widget
 
 ### Feed
