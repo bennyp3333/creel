@@ -10,7 +10,7 @@
   (map #86).
 
   Plan: three variants of the Gear page (A grouped cards, B rigs and tackle box, C catalog), plus
-  today's for comparison, switchable from the bar at the bottom (or ?variant=Now|A|B|C&page=…&width=…
+  today's for comparison, switchable from the bar at the bottom (or ?variant=Now|A|B|C|Picked&page=…&width=…
   &gear=…&photos=…&counts=…&style=…&icons=…&theme=…; ← and → cycle). The same bar shows each variant's
   piece of gear in Gear used on a catch page and in a Gear card in a post, since Gear_Html::item()
   draws all three.
@@ -449,7 +449,9 @@ const usedSet = USED.map(([g]) => g);
 const nowItem = (g, label = '') => `<li class="it">${g.photo ? `<img class="ph" src="${g.photo}" alt="">` : ''}<p class="nm">${label ? `<span class="pl">${label}:</span> ` : ''}${g.name}</p>${g.note ? `<p>${g.note}</p>` : ''}${g.shops ? `<ul class="sl">${g.shops.map(([n, p]) => `<li><a href="#">${n}</a>${p ? ` <span class="paid">${PAID}</span>` : ''}</li>`).join('')}</ul>` : ''}${g.parts ? `<ul class="parts">${partList(g).map(([p, x]) => nowItem(x, PART[p])).join('')}</ul>` : ''}</li>`;
 
 // ---- B's rig: a combo with its photo across the top and its parts in a grid ----
-const rig = g => `<article class="card rig">${g.photo ? `<div class="rp"><img src="${g.photo}" alt=""></div>` : ''}<div class="rb"><div class="rh">${g.photo ? '' : thumb(g)}<div><h3 class="rn">${g.name}</h3>${count(g)}</div></div>${note(g)}${shops(g.shops)}<ul class="pgrid">${partList(g).map(([p, x]) => `<li>${row(x, PART[p])}</li>`).join('')}</ul></div></article>`;
+// B's combo card, revised on the owner's pick: laid out as in A (a small photo, the name and note,
+// the parts indented under it on a line), two cards to a row on a computer.
+const rig = g => `<article class="card rig"><ul class="items">${rowLi(g)}</ul></article>`;
 const rowB = (g, label = '') => `<li>${row(g, label)}${g.parts ? `<ul class="pgrid">${partList(g).map(([p, x]) => `<li>${row(x, PART[p])}</li>`).join('')}</ul>` : ''}</li>`;
 const comp = (title, icon, xs) => `<details class="card comp"${st.width === 'pc' ? ' open' : ''}><summary class="ch">${ic(icon)}<span>${title}</span><span class="cnt">${xs.length}</span><span class="peek">${xs.filter(([x]) => x.photo).slice(0, 3).map(([x]) => `<img src="${x.photo}" alt="">`).join('')}</span></summary><ul class="items compact">${xs.map(([x, t]) => `<li>${row(x, t)}</li>`).join('')}</ul></details>`;
 
@@ -500,7 +502,7 @@ const VARIANTS = {
   },
   B: {
     name: 'Rigs and tackle box',
-    desc: '<b>B · Rigs and tackle box.</b> Wide on a computer. The combos lead as big cards, the photo across the top and the four parts in a grid. Then baits and terminal tackle as compartments, one per type, side by side; on a phone each compartment starts folded, showing its count and a few photos. Rods, reels and lines not in a combo and other gear close the page as "Also in the bag". Gear used and the Gear card show a combo\'s parts as the same grid.',
+    desc: '<b>B · Rigs and tackle box.</b> Wide on a computer. The combos lead as cards two to a row, each laid out as in A (revised on the owner\'s pick: the big photo is gone). Then baits and terminal tackle as compartments, one per type, side by side; on a phone each compartment starts folded, showing its count and a few photos. Rods, reels and lines not in a combo and other gear close the page as "Also in the bag". Gear used and the Gear card show a combo\'s parts as the same grid.',
     wide: true,
     page(set) {
       const d = build(set);
@@ -551,15 +553,24 @@ const VARIANTS = {
     card: () => `<div class="blk vC"><ul class="tiles">${CARD.map(g => tile(g, g.type || '')).join('')}</ul>${discP(CARD).replace('class="disc"', 'class="disc" style="margin-top:.9rem"')}</div>`,
   },
 };
+// The owner's picks (2026-12-17): B's page, A's Gear used, C's Gear card.
+VARIANTS.Picked = {
+  name: 'Picked',
+  desc: '<b>Picked.</b> The owner\'s picks: B\'s page with the combos laid out as in A, two to a row on a computer, and the compartments folded on a phone; A\'s rows for Gear used on a catch page; C\'s tiles for the Gear card in a post.',
+  wide: true,
+  page: set => VARIANTS.B.page(set),
+  used: () => VARIANTS.A.used(),
+  card: () => VARIANTS.C.card(),
+};
 const KEYS = Object.keys(VARIANTS);
 
 const FACTS = [['ruler', 'Length', '22 in'], ['released', 'Kept or released', 'Released'], ['calendar', 'Date', 'October 12, 2026'], ['pin', 'Location', '<a href="#">Upper river</a>']];
 const facts = () => `<div class="blk"><dl class="card facts"><div class="ch">${ic('fish')}<dt class="sr">Species</dt><dd><a href="#">Rainbow trout</a></dd></div><div class="rows">${FACTS.map(([i, l, v]) => `<div class="row"><dt>${ic(i)}<span>${l}</span></dt><dd>${v}</dd></div>`).join('')}</div></dl></div>`;
 
-const st = { variant: 'A', page: 'gear', width: 'pc', gear: 'lot', photos: 'whole', counts: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', kind: 'all', type: '*' };
+const st = { variant: 'Picked', page: 'gear', width: 'pc', gear: 'lot', photos: 'whole', counts: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', kind: 'all', type: '*' };
 const q = new URLSearchParams(location.search);
 for (const k in st) if (q.get(k)) st[k] = q.get(k);
-if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!VARIANTS[st.variant]) st.variant = 'Picked';
 if (!THEMES[st.theme]) st.theme = 'ipsum';
 if (!SETS[st.gear]) st.gear = 'lot';
 
@@ -587,7 +598,7 @@ function draw() {
   $('#page').innerHTML = html;
   $('#nav-gear').toggleAttribute('aria-current', st.page === 'gear');
 
-  $('#vlabel').textContent = `${st.variant === 'Now' ? '' : st.variant + ' · '}${v.name}`;
+  $('#vlabel').textContent = `${['Now', 'Picked'].includes(st.variant) ? '' : st.variant + ' · '}${v.name}`;
   for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
   for (const b of document.querySelectorAll('#width button')) b.setAttribute('aria-pressed', String(b.dataset.w === st.width));
   $('#vdesc').innerHTML = v.desc;
