@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch editor prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's wp-admin screen for adding or editing one catch, in three layouts: a publish column, a top bar, and tiles. Try reordering photos by dragging, picking a video's poster frame three ways, changing a combo's rod, reel, line and leader for one catch, and making a new fishing session from the catch, at computer and phone widths. Also called a WordPress edit screen or admin form mock-up.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #93, "Catch editor: how does Add New and
+  Edit catch work as the Fill in editor?" (map #86).
+
+  Plan: three layouts of wp-admin's screen for one catch, switchable from the bar at the bottom
+  (or #publish-column, #top-bar, #tiles; ← and → cycle):
+    A  Publish column: photos | fields | WordPress's usual column for publishing, session, privacy.
+    B  Top bar: Fill in exactly as it is, with publishing, Feature and Trash in a bar across the top.
+    C  Tiles: photos in a band across the top, fields in small boxes flowing into columns.
+  Options (independent of the layout): the screen (Add New, Edit a draft or a published catch,
+  Fill in inside photo import), how a video's poster is picked, how a combo's parts are changed
+  for this catch, and how a new fishing session is made from the catch. Phone shows a 390px screen.
+
+  Assumption: a standalone page rather than the dev site, as the map's earlier prototypes are, so
+  it can hold made-up photos (the repo is public) and the owner's own, read in the browser and
+  never uploaded. Nothing saves: buttons say what they would do.
+-->
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#f0f0f1;color:#1d2327;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;overflow-x:clip}
+body.phone{background:#cfd2d6}
+button{font:inherit}
+
+/* ---- The screen: the whole window, or a phone ---- */
+#frame{container:fr/inline-size;--pb:64px}
+#frame.phone{--pb:0px;width:390px;max-width:calc(100vw - 16px);height:min(844px,calc(100vh - 96px));margin:12px auto;border:10px solid #111;border-radius:38px;overflow:hidden;position:relative;transform:translateZ(0);background:#f0f0f1}
+#wp{position:relative;min-height:100vh;background:#f0f0f1;padding-bottom:70px}
+#frame.phone #wp{height:100%;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-bottom:0}
+
+/* ---- wp-admin's chrome ---- */
+#ab{position:sticky;top:0;z-index:20;height:32px;background:#1d2327;color:#f0f0f1;display:flex;align-items:center;gap:16px;padding:0 12px}
+#ab .r{margin-left:auto}
+#ab .burger{display:none;font-size:22px}
+#menu{position:absolute;top:32px;left:0;bottom:0;width:160px;background:#1d2327;padding-top:10px}
+#menu ul{list-style:none;margin:0;padding:0}
+#menu a{display:flex;align-items:center;gap:8px;color:#f0f0f1;text-decoration:none;font-size:14px;padding:7px 10px}
+#menu i{width:18px;height:18px;border-radius:4px;background:#50575e;flex:none}
+#menu .cur>a{background:#2271b1;color:#fff}
+#menu .cur i{background:#ffffff66}
+#menu .sub{background:#2c3338;padding:6px 0}
+#menu .sub a{font-size:13px;color:#c3c4c7;padding:4px 10px 4px 36px}
+#menu .sub .on a{color:#fff;font-weight:600}
+#menu .bubble{background:#d63638;color:#fff;border-radius:9px;font-size:11px;padding:0 6px;margin-left:4px}
+#body{margin-left:160px;padding:0 20px 24px}
+@container fr (max-width:960px){#menu{width:36px}#menu a span,#menu .sub{display:none}#body{margin-left:36px}}
+
+/* ---- wp-admin's controls ---- */
+h1{font-size:23px;font-weight:400;margin:0;line-height:1.3}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0}
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select,textarea{font:inherit;font-size:14px;color:#2c3338;border:1px solid #8c8f94;border-radius:4px;background:#fff;min-height:30px;padding:0 8px;width:100%;margin:0}
+select{padding-right:4px}
+textarea{padding:6px 8px;line-height:1.5;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}
+input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:#2271b1;flex:none}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:13px;line-height:1;min-height:30px;margin:0;padding:0 10px;cursor:pointer;border:1px solid #2271b1;border-radius:3px;background:#f6f7f7;color:#2271b1;white-space:nowrap;text-decoration:none;flex:none}
+.button:hover{background:#f0f0f1;border-color:#0a4b78;color:#0a4b78}
+.button:focus-visible,.th:focus-visible,.fr:focus-visible,.chip:focus-visible,.link:focus-visible,.linkdel:focus-visible{outline:0;box-shadow:0 0 0 1px #fff,0 0 0 3px #2271b1}
+.button-primary{background:#2271b1;color:#fff}
+.button-primary:hover{background:#135e96;color:#fff}
+.button[disabled]{color:#a7aaad;border-color:#dcdcde;background:#f6f7f7;cursor:default}
+.button.small{min-height:26px;padding:0 8px;font-size:12px}
+.link,.linkdel{background:none;border:0;padding:0;color:#2271b1;text-decoration:underline;cursor:pointer;font-size:13px}
+.linkdel{color:#b32d2e}
+.sp{flex:1}
+.help{margin:0;color:#646970;font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.needs{color:#b32d2e;font-size:12px}
+.needs:empty{display:none}
+.okay{color:#00a32a;font-weight:600}
+.pill{font-size:12px;border-radius:10px;padding:1px 8px;background:#f0f0f1;border:1px solid #c3c4c7;white-space:nowrap}
+.pill.publish{background:#edfaef;border-color:#68de7c;color:#005c12}
+.pill.draft{background:#fcf9e8;border-color:#f0c33c;color:#614200}
+.notice{background:#fff;border-left:4px solid #00a32a;box-shadow:0 1px 1px rgba(0,0,0,.04);margin:8px 0 12px;padding:0 4px 0 12px;display:flex;align-items:center;gap:8px}
+.notice p{margin:.55em 0;flex:1}
+.notice.info{border-left-color:#72aee6}
+.x{background:none;border:0;color:#787c82;font-size:18px;line-height:1;width:30px;height:30px;cursor:pointer;flex:none}
+.x:hover{color:#b32d2e}
+.box{background:#fff;border:1px solid #c3c4c7}
+.box>h2{font-size:14px;margin:0;padding:8px 12px;border-bottom:1px solid #c3c4c7}
+.box>.in{padding:12px;display:grid;gap:12px}
+.boxfoot{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;background:#f6f7f7;border-top:1px solid #dcdcde}
+.pubbtns{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+/* ---- Fields, shared by every layout ---- */
+.f{display:grid;gap:4px;align-content:start;position:relative}
+.f>label,.f>.lbl,.f>legend,.gear>legend{font-weight:600;font-size:13px}
+.f.nolabel>label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.f.sm{width:8.5em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px 16px}
+.grid .full{grid-column:1/-1}
+.grid .sm{width:auto}
+.row{display:flex;gap:6px;align-items:center}
+.row>select,.row>input{flex:1}
+.rowf{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
+.rowf>.f.sm{flex:1 1 8.5em;width:auto;max-width:12em}
+.tick{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.35}
+.seg{display:inline-flex;border:1px solid #8c8f94;border-radius:4px;overflow:hidden;background:#fff;width:max-content;max-width:100%}
+.seg label{position:relative}
+.seg input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.seg span{display:block;padding:0 10px;line-height:28px;font-size:13px;border-left:1px solid #c3c4c7;white-space:nowrap}
+.seg label:first-child span{border-left:0}
+.seg input:checked+span{background:#2271b1;color:#fff}
+.seg input:focus-visible+span{outline:2px solid #2271b1;outline-offset:-3px}
+.gear{display:grid;gap:12px}
+.parts{margin:2px 0 0;font-size:12px;color:#50575e;line-height:1.5}
+.parts .chg,.chip.chg{color:#8a2424}
+.parts .chg::before,.chip.chg::before{content:"● ";font-size:9px;vertical-align:1px}
+.partsgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 12px;margin-top:6px;padding:10px;background:#f6f7f7;border:1px solid #dcdcde;border-radius:4px}
+.partsgrid.one{grid-template-columns:1fr;background:none;border:0;padding:0}
+.pf{display:grid;gap:2px;font-size:12px;color:#50575e}
+.pf em{font-style:normal;color:#8a2424}
+.partsfoot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:6px 0 0}
+.pop{position:absolute;z-index:8;top:100%;right:0;width:min(300px,100%);min-width:240px;margin-top:4px;background:#fff;border:1px solid #c3c4c7;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.18);padding:12px;display:grid;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid #c3c4c7;background:#f6f7f7;border-radius:14px;padding:3px 10px;font-size:12px;color:#2c3338;cursor:pointer;max-width:100%;text-align:left}
+.chip span{color:#646970}
+.chip.on{background:#fff;border-color:#2271b1;padding:3px 4px 3px 10px}
+.chip.on select{min-height:26px;font-size:12px;width:auto}
+.tackle{display:grid;gap:6px}
+.newsess{margin-top:6px;padding:10px;background:#f0f6fc;border:1px solid #c5d9ed;border-radius:4px;display:grid;gap:8px}
+.btns{margin:0;display:flex;gap:8px;justify-content:flex-end}
+.map{position:relative;height:150px;border:1px solid #c3c4c7;border-radius:4px;overflow:hidden;cursor:crosshair;background:#e8efe1}
+.map svg{width:100%;height:100%;display:block}
+.pin{position:absolute;width:18px;height:18px;margin:-18px 0 0 -9px;background:#d63638;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.more{border-top:1px solid #dcdcde;padding-top:6px}
+.more summary{cursor:pointer;font-weight:600;padding:6px 0}
+.more summary span{font-weight:400;color:#646970;margin-left:6px}
+.more-in{display:grid;gap:14px;padding-top:8px}
+
+/* ---- Photos and videos, shared ---- */
+.media{display:grid;gap:8px;align-content:start}
+.frame{position:relative;height:clamp(260px,54vh,540px);background:#dcdcde;border-radius:4px;overflow:hidden}
+.frame>img,.frame>canvas,.frame>video{width:100%;height:100%;object-fit:contain;display:block}
+.count,.badge,.picking{position:absolute;top:8px;font-size:12px;padding:1px 8px;border-radius:10px}
+.count{right:8px;background:rgba(0,0,0,.6);color:#fff}
+.badge{left:8px;background:#fff;font-weight:600}
+.picking{left:50%;top:auto;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.7);color:#fff;white-space:nowrap}
+.playbtn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;cursor:pointer}
+.playbtn:focus-visible{outline:3px solid #fff}
+.ftools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.pline{font-size:12px;color:#50575e}
+.strip{display:flex;gap:6px;overflow-x:auto;padding:3px 3px 6px;touch-action:pan-x}
+.th{flex:none;position:relative;width:64px;height:64px;padding:0;border:2px solid transparent;border-radius:5px;overflow:hidden;background:#dcdcde;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.th img,.th canvas{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.th.on{border-color:#2271b1}
+.th.drag{opacity:.7;transform:scale(1.08);box-shadow:0 6px 14px rgba(0,0,0,.35);cursor:grabbing;z-index:2}
+.th b{position:absolute;left:0;right:0;bottom:0;font-size:10px;background:rgba(0,0,0,.6);color:#fff;text-align:center;font-weight:500;line-height:1.5}
+.th i{position:absolute;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:rgba(0,0,0,.55)}
+.th i::after{content:"";position:absolute;left:8px;top:6px;border:5px solid transparent;border-left:8px solid #fff}
+.th.add{display:grid;place-items:center;font-size:26px;color:#2271b1;border:1px dashed #2271b1;background:#fff;cursor:pointer}
+.drop{height:clamp(220px,40vh,360px);border:2px dashed #c3c4c7;border-radius:4px;background:#fff;display:grid;place-content:center;text-align:center;gap:6px;padding:16px}
+.drop p{margin:0}
+.drop .help{max-width:34em}
+
+/* Picking a poster */
+.ptools{display:grid;gap:8px;padding:10px;background:#fff;border:1px solid #c3c4c7;border-radius:4px}
+.ptitle{margin:0}
+.ptitle span{color:#646970}
+.frames{display:flex;gap:4px;overflow-x:auto;padding:2px 2px 4px}
+.fr{flex:none;padding:0;border:2px solid transparent;border-radius:4px;background:#000;cursor:pointer;line-height:0;overflow:hidden}
+.fr canvas{height:72px;width:auto;display:block}
+.fr.on{border-color:#2271b1}
+.scrubrow{display:flex;align-items:center;gap:6px}
+.scrub{flex:1;accent-color:#2271b1;min-height:30px;margin:0}
+.ptime{font-variant-numeric:tabular-nums;min-width:4.2em;text-align:right;font-size:12px;color:#50575e}
+.pbtns{margin:0;display:flex;gap:8px;justify-content:flex-end}
+.stage{scroll-margin-top:44px;background:#1d2327;border-radius:4px;padding:12px;display:grid;gap:10px;margin:0 0 16px}
+.stage-pl{height:clamp(300px,70vh,760px);position:relative}
+.stage-pl>*,.dlg-stage>*{width:100%;height:100%;object-fit:contain;display:block}
+.stage .ptools,.dlg .ptools{background:none;border:0;padding:0;color:#f0f0f1}
+.stage .ptitle span,.dlg .ptitle span,.stage .ptime,.dlg .ptime{color:#a7aaad}
+#frame:not(.phone) .dlg-back{padding-bottom:76px}
+.dlg-back{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:12px}
+.dlg{background:#1d2327;border-radius:8px;padding:12px;width:min(1000px,100%);height:min(100%,980px);display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px}
+.dlg-stage{min-height:0;position:relative}
+
+/* ---- Page heads and bars ---- */
+.head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:14px 0 2px}
+.made{margin:0 0 12px;color:#50575e;font-size:15px}
+.made:empty{display:none}
+.fillhead{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:14px 0 12px}
+.steps{display:flex;flex-wrap:wrap;gap:4px;list-style:none;margin:0;padding:0}
+.steps li{padding:3px 10px;border-radius:12px;background:#dcdcde;color:#50575e}
+.steps li.done{background:#c5d9ed;color:#0a4b78}
+.steps li.on{background:#2271b1;color:#fff;font-weight:600}
+.place{color:#50575e}
+.navbar,.pbar{position:sticky;bottom:var(--pb);z-index:6;background:#fff;border-top:1px solid #c3c4c7;margin:16px -20px 0;padding:8px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pbar,.nav-pub{display:none}
+.menu-wrap{position:relative}
+.menu{position:absolute;right:0;top:100%;margin-top:4px;z-index:9;background:#fff;border:1px solid #c3c4c7;border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.18);display:grid;min-width:170px;padding:4px 0}
+.menu button{background:none;border:0;text-align:left;padding:8px 14px;cursor:pointer;color:#1d2327}
+.menu button:hover{background:#f0f0f1}
+.menu .del{color:#b32d2e}
+
+/* ---- A: Publish column ---- */
+.ed{container:ed/inline-size}
+.va{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.va-f,.va-side{display:grid;gap:16px;align-content:start}
+.va-side{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));align-items:start}
+.va-side .pub{grid-column:1/-1}
+@container ed (min-width:700px){
+  .va{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-areas:"m s" "m f";align-items:start}
+  .va-m{grid-area:m;position:sticky;top:44px}.va-f{grid-area:f}.va-side{grid-area:s}
+}
+@container ed (min-width:1100px){.va{grid-template-columns:minmax(0,.95fr) minmax(0,1fr) 260px;grid-template-areas:"m f s"}}
+
+/* ---- B: Top bar (Fill in as it is) ---- */
+.vb-top{position:sticky;top:32px;z-index:7;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:#fff;border-bottom:1px solid #c3c4c7;margin:0 -20px 16px;padding:8px 20px}
+.vb-title{display:grid;flex:1 1 220px}
+.vb-top~.stage{scroll-margin-top:130px}
+.vb-title .pre{font-size:12px;color:#646970}
+.vb-title h1{font-size:19px;font-weight:600;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vb-tick{flex-basis:100%;display:flex;justify-content:flex-end}
+.vb{display:grid;gap:20px}
+.vb-f{display:grid;gap:14px;align-content:start;background:#fff;border:1px solid #c3c4c7;padding:16px}
+.when p{margin:4px 0 0;color:#50575e}
+.whenbox{margin-top:8px;padding:12px;background:#fff;border:1px solid #c3c4c7;border-radius:4px}
+@container ed (min-width:720px){.vb{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}.vb-m{position:sticky;top:110px}}
+
+/* ---- C: Tiles ---- */
+.vc-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:14px 0 0}
+.vc-head .made{margin:2px 0 0}
+.vc-tick{display:flex;justify-content:flex-end;margin-top:6px}
+.vc-band{background:#fff;border:1px solid #c3c4c7;padding:12px;margin-top:12px}
+.mside{display:grid;gap:8px;align-content:start}
+.vc-tiles{columns:290px;column-gap:16px;margin-top:16px}
+.tile{break-inside:avoid;display:grid;gap:12px;background:#fff;border:1px solid #c3c4c7;padding:12px 14px 14px;margin:0 0 16px}
+.tile>h2{margin:0;font-size:14px}
+@container ed (min-width:760px){
+  .media.band{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:14px}
+  .band .frame{height:clamp(280px,46vh,480px)}
+  .band .strip{flex-wrap:wrap;overflow:visible}
+  .band .th{width:84px;height:84px}
+}
+
+/* ---- Narrow screens ---- */
+@container ed (max-width:699px){
+  .vb-top{position:static}.vb-title{flex-basis:100%}.vb-title h1{font-size:17px}
+  .va~.pbar,.vc-tiles~.pbar,.va~.navbar .nav-pub{display:flex}
+  .va-side .pubbtns,.vc-head .pubbtns{display:none}
+}
+@container fr (max-width:782px){
+  #ab{height:46px}#ab .burger{display:block}#ab .hide-sm{display:none}
+  #menu{display:none}
+  #body{margin-left:0;padding:0 10px 16px}
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select{min-height:40px;font-size:16px}
+  textarea{font-size:16px}
+  .button{min-height:40px;font-size:14px}
+  .button.small{min-height:36px}
+  .seg span{line-height:38px}
+  .vb-top{top:46px;margin:0 -10px 12px;padding:8px 10px}
+  .navbar,.pbar{margin:16px -10px 0;padding:8px 10px}
+  .frame{height:400px}
+  .va-m,.vb-m{position:static}
+}
+
+/* ---- The prototype's own controls: not part of any design ---- */
+#proto{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:1000;display:grid;justify-items:center;gap:8px;width:max-content;max-width:calc(100vw - 16px);font:14px/1.4 system-ui,sans-serif;color:#fff}
+#bar{display:flex;align-items:center;gap:4px;background:#111;border-radius:999px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:100%}
+#bar button{background:#2b2b2b;color:#fff;border:0;border-radius:999px;min-height:38px;min-width:38px;padding:0 12px;cursor:pointer;flex:none}
+#bar button:focus-visible,#panel :focus-visible{outline:2px solid #72aee6;outline-offset:2px}
+#vlabel{padding:0 8px;white-space:nowrap;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#bar [aria-pressed=true],#bar [aria-expanded=true]{background:#fff;color:#111}
+#panel{background:#111;color:#eee;border-radius:14px;padding:12px 14px;width:min(640px,calc(100vw - 16px));box-shadow:0 6px 24px rgba(0,0,0,.35);display:grid;gap:9px;max-height:min(62vh,520px);overflow:auto}
+#panel[hidden]{display:none}
+#about{margin:0;color:#fff}
+.opt{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.opt>span{width:7.5em;color:#aaa;font-size:13px}
+.ch{display:inline-flex;flex-wrap:wrap;background:#2b2b2b;border-radius:16px;padding:2px}
+.ch label{position:relative}
+.ch input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.ch span{display:block;padding:5px 11px;border-radius:14px;font-size:13px}
+.ch input:checked+span{background:#fff;color:#111}
+.ch input:focus-visible+span{outline:2px solid #72aee6}
+#panel .small{margin:0;font-size:12px;color:#aaa}
+#panel input[type=file]{font-size:12px;color:#ddd;max-width:100%}
+#panel button{background:#2b2b2b;color:#fff;border:0;border-radius:14px;padding:5px 11px;cursor:pointer}
+#panel summary{cursor:pointer;color:#ccc}
+#data{font:11px/1.45 ui-monospace,Consolas,monospace;max-height:30vh;overflow:auto;background:#000;padding:8px;border-radius:6px;white-space:pre-wrap;margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="wp">
+    <div id="ab"><span class="burger" aria-hidden="true">☰</span><b>W</b><span>My fishing journal</span><span class="hide-sm">+ New</span><span class="r hide-sm">Howdy, angler</span></div>
+    <nav id="menu" aria-label="Main menu"></nav>
+    <div id="body"></div>
+  </div>
+  <div id="dlg"></div>
+</div>
+
+<div id="proto">
+  <div id="panel">
+    <p id="about"></p>
+    <div id="opts"></div>
+    <div class="opt"><span>Your photos</span><input type="file" id="own" multiple accept="image/*,video/*"><button type="button" id="clear-own" hidden>Remove yours</button></div>
+    <p class="small">The catch, its photos, video, gear and sessions are made up. Your own photos and videos stay in this browser. Nothing saves.</p>
+    <details><summary>What would be saved</summary><pre id="data"></pre></details>
+  </div>
+  <div id="bar">
+    <button type="button" id="prev" aria-label="Previous layout">‹</button>
+    <span id="vlabel"></span>
+    <button type="button" id="next" aria-label="Next layout">›</button>
+    <button type="button" id="phone" aria-pressed="false">Phone</button>
+    <button type="button" id="optbtn" aria-expanded="true" aria-controls="panel">Options</button>
+  </div>
+</div>
+
+<script>
+{
+// ---------------------------------------------------------------- helpers
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const opt = (v, label, cur) => `<option value="${esc(v)}"${String(v) === String(cur ?? '') ? ' selected' : ''}>${esc(label)}</option>`;
+const sec = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, '0')}`; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const asDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayLabel = s => { const d = asDate(s); return `${DAYS[d.getDay()]}, ${MON[d.getMonth()]} ${d.getDate()}`; };
+const timeLabel = s => { let [h, m] = s.split(':').map(Number); const ap = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; return `${h}:${String(m).padStart(2, '0')} ${ap}`; };
+const PLAY = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>';
+const MAP_SVG = '<svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="150" fill="#e8efe1"/><path d="M70 30C130 5 230 22 268 55S370 95 350 128 190 150 130 124 30 70 70 30Z" fill="#b9d3e6"/><path d="M0 120C80 110 120 140 210 150" stroke="#f4e3b5" stroke-width="6" fill="none"/><path d="M300 0C290 40 320 60 400 70" stroke="#fff" stroke-width="4" fill="none"/></svg>';
+
+// ---------------------------------------------------------------- made-up data
+const GEAR = {
+  combo: [
+    { id: 'c1', name: 'Combo 1', parts: { rod: 'r1', reel: 'e1', line: 'l1', leader: 'd1' } },
+    { id: 'c2', name: 'Combo 2', parts: { rod: 'r2', reel: 'e2', line: 'l2', leader: '' } },
+    { id: 'c4', name: 'Combo 4', parts: { rod: 'r3', reel: 'e3', line: 'l3', leader: 'd2' } },
+  ],
+  rod: [['r1', '7′ medium-light spinning rod'], ['r2', '6′6″ medium spinning rod'], ['r3', '7′3″ medium-heavy casting rod']],
+  reel: [['e1', '2500 spinning reel'], ['e2', '3000 spinning reel'], ['e3', '7.1:1 baitcasting reel']],
+  line: [['l1', '10 lb braid'], ['l2', '6 lb monofilament'], ['l3', '20 lb braid']],
+  leader: [['d1', '8 lb fluorocarbon'], ['d2', '12 lb fluorocarbon'], ['d3', '6 lb fluorocarbon']],
+  bait: [['b1', 'Ned worm, green pumpkin'], ['b2', '3″ paddle tail, smelt'], ['b3', 'Inline spinner #3'], ['b4', 'Nightcrawler']],
+  tackle: [['t1', '1/16 oz Ned jig head'], ['t2', 'Size 6 octopus hook'], ['t3', 'Split shot'], ['t4', 'Snap swivel']],
+};
+const PARTS = [['rod', 'Rod'], ['reel', 'Reel'], ['line', 'Main line'], ['leader', 'Leader']];
+const PRIVACY = [['', 'The site’s default (Approximate)'], ['exact', 'Exact'], ['approximate', 'Approximate'], ['name', 'Location name only'], ['hidden', 'Hidden']];
+const nameOf = (kind, id) => (GEAR[kind].find(g => g[0] === id) || [])[1] || '';
+const comboOf = id => GEAR.combo.find(c => c.id === id);
+const freshSessions = () => [
+  { id: 's1', title: 'Dec 11 · Mill Pond', status: 'draft' },
+  { id: 's2', title: 'Dec 6 · Cedar Creek', status: 'publish' },
+  { id: 's3', title: 'Nov 29 · Mill Pond', status: 'publish' },
+];
+const filled = status => ({
+  species: 'Smallmouth Bass', length: '17.25', weight: '2.9', kept: 'released', location: 'Mill Pond',
+  date: '2026-12-11', time: '07:42', session: 's1', newTitle: '',
+  combo: 'c1', parts: { rod: 'r1', reel: 'e1', line: 'l1', leader: 'd2' }, bait: 'b1', tackle: ['t1'],
+  notes: 'Came up on the second cast off the rock point. Released after a quick photo.',
+  privateNote: 'Third rock past the dock, about 8 ft down.', privacy: '', title: '', pin: { x: .56, y: .5 },
+  status, featured: false, publishSession: true,
+});
+const empty = () => ({
+  species: '', length: '', weight: '', kept: '', location: '', date: '', time: '', session: '', newTitle: '',
+  combo: '', parts: {}, bait: '', tackle: [], notes: '', privateNote: '', privacy: '', title: '', pin: null,
+  status: 'new', featured: false, publishSession: true,
+});
+
+// ---------------------------------------------------------------- drawn photos and a drawn video
+function sky(g, w, h, a, b, y) { const gr = g.createLinearGradient(0, 0, 0, h * y); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, w, h * y + 1); }
+function hills(g, w, h, y, c, seed) { g.fillStyle = c; g.beginPath(); g.moveTo(0, h * y); for (let i = 0; i <= 20; i++) g.lineTo((w * i) / 20, h * y - h * (0.035 + 0.025 * Math.sin(i * 0.9 + seed) + 0.015 * Math.sin(i * 2.3 + seed * 2))); g.lineTo(w, h * y); g.closePath(); g.fill(); }
+function water(g, w, h, y, a, b, t) {
+  const gr = g.createLinearGradient(0, h * y, 0, h); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, h * y, w, h * (1 - y) + 1);
+  g.strokeStyle = 'rgba(255,255,255,.16)'; g.lineWidth = Math.max(1, w / 300);
+  for (let i = 1; i < 16; i++) { const yy = h * y + h * (1 - y) * (i / 16) ** 1.5; const x = (((i * 53 + t * 18) % 100) / 100) * w; g.beginPath(); g.moveTo(x - w * 0.12, yy); g.lineTo(x + w * 0.12, yy); g.stroke(); }
+}
+function fish(g, x, y, L, ang, body = '#8a6a2e', belly = '#dcc98f') {
+  const H = L * 0.28; g.save(); g.translate(x, y); g.rotate(ang);
+  g.fillStyle = body; g.beginPath(); g.moveTo(-L * 0.42, 0); g.lineTo(-L * 0.62, -H * 0.7); g.quadraticCurveTo(-L * 0.55, 0, -L * 0.62, H * 0.7); g.closePath(); g.fill();
+  const gr = g.createLinearGradient(0, -H / 2, 0, H / 2); gr.addColorStop(0, body); gr.addColorStop(0.55, body); gr.addColorStop(1, belly); g.fillStyle = gr;
+  g.beginPath(); g.ellipse(0, 0, L * 0.46, H * 0.5, 0, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = 'rgba(40,28,10,.32)'; g.lineWidth = L * 0.025;
+  for (let i = -3; i <= 2; i++) { g.beginPath(); g.moveTo(i * L * 0.08, -H * 0.42); g.lineTo(i * L * 0.08 + L * 0.02, H * 0.18); g.stroke(); }
+  g.fillStyle = 'rgba(60,45,15,.85)'; g.beginPath(); g.moveTo(-L * 0.22, -H * 0.44); g.quadraticCurveTo(-L * 0.02, -H * 0.98, L * 0.18, -H * 0.42); g.closePath(); g.fill();
+  g.fillStyle = '#b8322a'; g.beginPath(); g.arc(L * 0.33, -H * 0.08, L * 0.03, 0, 7); g.fill();
+  g.fillStyle = '#111'; g.beginPath(); g.arc(L * 0.336, -H * 0.08, L * 0.015, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(30,20,10,.7)'; g.lineWidth = L * 0.01; g.beginPath(); g.moveTo(L * 0.46, H * 0.02); g.lineTo(L * 0.35, H * 0.11); g.stroke();
+  g.restore();
+}
+function hand(g, x, y, s, ang = 0) {
+  g.save(); g.translate(x, y); g.rotate(ang);
+  g.fillStyle = '#2f4a5a'; g.fillRect(-s * 0.4, s * 0.15, s * 0.8, s * 3);
+  g.fillStyle = '#c98f6b'; g.beginPath(); g.ellipse(0, 0, s * 0.5, s * 0.36, 0, 0, 7); g.fill();
+  for (let i = -1; i <= 2; i++) { g.beginPath(); g.ellipse(i * s * 0.2 - s * 0.05, -s * 0.32, s * 0.11, s * 0.2, 0, 0, 7); g.fill(); }
+  g.restore();
+}
+function splash(g, x, y, s, k) { g.strokeStyle = `rgba(255,255,255,${0.7 * (1 - k)})`; g.lineWidth = s * 0.04; for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.45; g.beginPath(); g.arc(x, y, s * (0.3 + k * 0.6), a - 0.15, a + 0.15); g.stroke(); } g.beginPath(); g.ellipse(x, y + s * 0.15, s * (0.6 + k), s * (0.15 + k * 0.2), 0, 0, 7); g.stroke(); }
+function shot(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c.toDataURL('image/jpeg', 0.84); }
+
+const PHOTO_DRAW = {
+  p1: [1200, 900, (g, w, h) => { sky(g, w, h, '#a7c3d6', '#ebe5d1', 0.38); hills(g, w, h, 0.38, '#56684c', 1); water(g, w, h, 0.38, '#56797f', '#203b43', 0); g.fillStyle = '#34495a'; g.beginPath(); g.ellipse(w * 0.5, h * 1.05, w * 0.36, h * 0.42, 0, 0, 7); g.fill(); fish(g, w * 0.5, h * 0.55, w * 0.66, -0.06); hand(g, w * 0.36, h * 0.63, w * 0.07, 0.3); hand(g, w * 0.66, h * 0.6, w * 0.07, -0.2); }],
+  p2: [900, 1200, (g, w, h) => { water(g, w, h, 0, '#4f7480', '#1d353d', 3); g.fillStyle = '#7b8a8f'; g.fillRect(0, h * 0.86, w, h * 0.14); fish(g, w * 0.5, h * 0.46, w * 0.95, -1.0); hand(g, w * 0.66, h * 0.28, w * 0.1, -0.9); }],
+  p3: [1000, 1000, (g, w, h) => { g.fillStyle = '#8d9a9e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2e9c9'; g.fillRect(0, h * 0.36, w, h * 0.3); g.fillStyle = '#3a3a3a'; g.font = `${w * 0.026}px sans-serif`; for (let i = 0; i <= 20; i++) { const x = w * 0.04 + i * w * 0.046; g.fillRect(x, h * 0.36, 2, i % 2 ? h * 0.025 : h * 0.045); if (!(i % 2)) g.fillText(String(i), x + 3, h * 0.36 + h * 0.07); } fish(g, w * 0.46, h * 0.53, w * 0.8, 0.02); }],
+  p4: [1200, 800, (g, w, h) => { sky(g, w, h, '#f0b98e', '#f7e5c6', 0.5); g.fillStyle = '#fff3d6'; g.beginPath(); g.arc(w * 0.68, h * 0.44, w * 0.05, 0, 7); g.fill(); hills(g, w, h, 0.5, '#8a7f86', 3); hills(g, w, h, 0.52, '#5d5a5c', 5); water(g, w, h, 0.52, '#c9a58e', '#4a4f5c', 2); g.fillStyle = '#5a4634'; for (let i = 0; i < 5; i++) g.fillRect(w * 0.05 + i * w * 0.07, h * (0.8 - i * 0.04), w * 0.065, h * 0.03); }],
+};
+function clipFrame(g, w, h, t) {
+  const bob = Math.sin(t * 2.1) * h * 0.008;
+  sky(g, w, h, '#9fb8c8', '#e6e2cf', 0.3); hills(g, w, h, 0.3, '#4d5d45', 2); water(g, w, h, 0.3, '#4c6f78', '#1f3a42', t);
+  const fx = w * 0.5, L = w * 0.85;
+  if (t < 4) {
+    const fy = h * 0.7 + bob, x = fx + Math.sin(t * 2) * w * 0.12;
+    g.strokeStyle = 'rgba(255,255,255,.65)'; g.lineWidth = Math.max(1, w / 260); g.beginPath(); g.moveTo(w * 0.92, 0); g.lineTo(x + L * 0.3, fy); g.stroke();
+    g.globalAlpha = 0.5; fish(g, x, fy, L * 0.8, Math.sin(t * 3) * 0.2, '#3a4a3a', '#6b7a5a'); g.globalAlpha = 1;
+    splash(g, x + L * 0.25, fy - h * 0.03, w * 0.2, (t % 1));
+  } else if (t < 8) {
+    const k = (t - 4) / 4, fy = h * (0.68 - 0.26 * k) + bob;
+    fish(g, fx, fy, L * 0.9, -0.5 + k * 0.5 + Math.sin(t * 7) * 0.14 * (1 - k));
+    if (k < 0.4) splash(g, fx, h * 0.7, w * 0.3, k / 0.4);
+    if (k > 0.5) hand(g, fx + L * 0.12, fy + h * 0.05, w * 0.12, -0.2);
+  } else if (t < 12) {
+    const fy = h * 0.42 + bob, a = Math.sin((t - 8) * 1.3) * 0.22;
+    fish(g, fx, fy, L, a); hand(g, fx - L * 0.22, fy + h * 0.05, w * 0.12, 0.25); hand(g, fx + L * 0.2, fy + h * 0.045, w * 0.12, -0.25);
+  } else {
+    const k = (t - 12) / 2, fy = h * (0.44 + 0.3 * k) + bob;
+    g.globalAlpha = 1 - k * 0.75; fish(g, fx, fy, L * (1 - k * 0.2), 0.7 * k); g.globalAlpha = 1;
+    if (k > 0.5) splash(g, fx, h * 0.74, w * 0.3, (k - 0.5) * 2);
+  }
+  g.fillStyle = '#7b8a8f'; g.fillRect(0, h * 0.9 + bob, w, h * 0.1 + 2);
+}
+const SAMPLES = Object.entries(PHOTO_DRAW).map(([id, [w, h, d]]) => ({ id, kind: 'photo', src: shot(w, h, d), w, h }));
+const CLIP = { id: 'v1', kind: 'video', fake: true, w: 540, h: 960, dur: 14, poster: 1.5 };
+const sampleMedia = () => [SAMPLES[0], SAMPLES[1], { ...CLIP }, SAMPLES[2], SAMPLES[3]];
+
+// ---------------------------------------------------------------- state
+const VARIANTS = {
+  'publish-column': { key: 'A', name: 'Publish column', about: 'A · Publish column: the photos and every field in view side by side, with WordPress’s usual column on the right for publishing, the fishing session and the privacy level.', render: () => renderA() },
+  'top-bar': { key: 'B', name: 'Top bar', about: 'B · Top bar: Fill in exactly as it is (photos beside the fields, the rest under More), with publishing, Feature and Trash in a bar across the top.', render: () => renderB() },
+  'tiles': { key: 'C', name: 'Tiles', about: 'C · Tiles: the photos in a band across the top, then the fields in small boxes that flow into as many columns as fit.', render: () => renderC() },
+};
+const KEYS = Object.keys(VARIANTS);
+const st = {
+  v: KEYS.includes(location.hash.slice(1)) ? location.hash.slice(1) : KEYS[0],
+  screen: 'draft', phone: false, poster: 'dialog', parts: 'line', ns: 'list',
+  media: [], own: [], at: 0, pe: null, play: { id: null, t: 0, on: false },
+  partsOpen: false, pop: false, chip: null, menu: false, nsOpen: false, nsForm: {}, nsMade: null,
+  whenOpen: false, moreOpen: false, notice: null, focus: null,
+};
+let form = filled('draft');
+let sessions = freshSessions();
+const byId = id => st.media.find(m => m.id === id);
+const isFill = () => st.screen === 'fillin';
+const isEdit = () => st.screen === 'draft' || st.screen === 'published';
+
+function loadScreen() {
+  sessions = freshSessions();
+  form = st.screen === 'add' ? empty() : filled(st.screen === 'published' ? 'publish' : 'draft');
+  if (st.screen === 'published') { sessions[0].status = 'publish'; form.featured = false; }
+  st.media = (st.screen === 'add' ? [] : sampleMedia()).concat(st.own);
+  Object.assign(st, { at: 0, pe: null, partsOpen: false, pop: false, chip: null, menu: false, nsOpen: false, nsMade: null, whenOpen: st.screen === 'add', notice: null });
+}
+
+// ---------------------------------------------------------------- derived
+const madeTitle = () => { const s = form.species.trim(); if (!s) return ''; const n = parseFloat(form.length) ? `${form.length} in` : parseFloat(form.weight) ? `${form.weight} lb` : ''; return n ? `${s} · ${n}` : s; };
+const missing = () => [form.species.trim() ? '' : 'a species', form.date ? '' : 'a date'].filter(Boolean);
+const sessionOf = id => id === 'new' ? { id: 'new', title: form.newTitle || suggestTitle(), status: 'draft', isNew: true } : sessions.find(s => s.id === id);
+const suggestTitle = () => { const d = form.date ? asDate(form.date) : null; return (d ? `${MON[d.getMonth()]} ${d.getDate()}` : 'New session') + (form.location.trim() ? ` · ${form.location.trim()}` : ''); };
+const changedParts = () => { const c = comboOf(form.combo); return c ? PARTS.map(p => p[0]).filter(k => (form.parts[k] || '') !== (c.parts[k] || '')) : []; };
+const coverId = () => (st.media.find(m => m.kind === 'photo') || st.media[0] || {}).id;
+const whenWhere = () => `${form.date ? ` on ${dayLabel(form.date)}` : ''}${form.time ? ` from ${timeLabel(form.time)}` : ''}${form.location.trim() ? ` at ${form.location.trim()}` : ''}`;
+
+// ---------------------------------------------------------------- fields
+function F(id, label, control, cls = '', help = '') {
+  return `<div class="f ${cls}"><label for="${id}">${label}</label>${control}${help ? `<p class="help">${help}</p>` : ''}</div>`;
+}
+const inp = (id, f, v, attrs = '') => `<input id="${id}" data-f="${f}" value="${esc(v)}" autocomplete="off" ${attrs}>`;
+const fSpecies = () => F('f-species', 'Species', inp('f-species', 'species', form.species, 'placeholder="Pick or type a species"'), 'full');
+const fLength = () => F('f-length', 'Length (in)', inp('f-length', 'length', form.length, 'inputmode="decimal"'), 'sm');
+const fWeight = () => F('f-weight', 'Weight (lb)', inp('f-weight', 'weight', form.weight, 'inputmode="decimal"'), 'sm');
+const fLocation = (cls = 'full') => F('f-location', 'Location', inp('f-location', 'location', form.location), cls);
+const fDate = () => F('f-date', 'Date', `<input type="date" id="f-date" data-f="date" value="${esc(form.date)}">`, 'sm');
+const fTime = () => F('f-time', 'Time', `<input type="time" id="f-time" data-f="time" value="${esc(form.time)}">`, 'sm');
+const fNotes = () => F('f-notes', 'Notes', `<textarea id="f-notes" data-f="notes" rows="3">${esc(form.notes)}</textarea>`, 'full', 'Shown on the catch’s page.');
+const fPrivate = () => F('f-private', 'Private note', `<textarea id="f-private" data-f="privateNote" rows="2">${esc(form.privateNote)}</textarea>`, 'full', 'Only you see it.');
+const fTitle = () => F('f-title', 'Title', inp('f-title', 'title', form.title, `data-made-ph placeholder="${esc(madeTitle() || 'Made from the species and size')}"`), 'full', 'Leave it empty to use the title made from the species and size.');
+function fKept(cls = '') {
+  const c = [['released', 'Released'], ['kept', 'Kept'], ['', 'Not recorded']];
+  return `<fieldset class="f ${cls}"><legend>Kept or released</legend><div class="seg">${c.map(([v, l]) => `<label><input type="radio" name="kept" data-f="kept" value="${v}" id="f-kept-${v || 'none'}"${form.kept === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>`;
+}
+function fPrivacy(nolabel) {
+  const order = ['exact', 'approximate', 'name', 'hidden'], lvl = Math.max(order.indexOf(form.privacy), 1);
+  const sel = `<select id="f-privacy" data-f="privacy">${PRIVACY.map(([v, l]) => opt(v, l, form.privacy)).join('')}</select>`;
+  return F('f-privacy', 'Privacy level', sel, `full${nolabel ? ' nolabel' : ''}`, `How much the public sees of where it was made. Visitors see: ${PRIVACY.find(p => p[0] === order[lvl])[1]}.`);
+}
+function fPosition() {
+  const p = form.pin;
+  return `<div class="f full"><span class="lbl">Position</span><div class="map" data-act="pin" role="img" aria-label="Map: click to place the pin">${MAP_SVG}${p ? `<span class="pin" style="left:${p.x * 100}%;top:${p.y * 100}%"></span>` : ''}</div><p class="help">${p ? 'Only you see the exact spot. <button type="button" class="link" data-act="pin-rm">Remove pin</button>' : 'Click the map to place the pin.'}</p></div>`;
+}
+function fSession(nolabel) {
+  const list = st.ns === 'list';
+  const opts = opt('', 'No fishing session', form.session) + sessions.map(s => opt(s.id, s.title + (s.status === 'draft' ? ' (draft)' : ''), form.session)).join('') + (list ? opt('new', '+ New fishing session from this catch', form.session) : '');
+  let extra = '';
+  if (list && form.session === 'new') {
+    extra = `<div class="newsess">${F('f-newtitle', 'Its title', inp('f-newtitle', 'newTitle', form.newTitle))}<p class="help">Saving makes it, as a draft${esc(whenWhere())}. Its story and times are on its own screen.</p></div>`;
+  } else if (!list && st.nsOpen) {
+    const n = st.nsForm;
+    extra = `<div class="newsess"><div class="grid">${F('ns-title', 'Title', `<input id="ns-title" data-f="ns:title" value="${esc(n.title)}" autocomplete="off">`, 'full')}${F('ns-date', 'Date', `<input type="date" id="ns-date" data-f="ns:date" value="${esc(n.date)}">`)}${F('ns-from', 'From', `<input type="time" id="ns-from" data-f="ns:from" value="${esc(n.from)}">`)}${F('ns-to', 'To', `<input type="time" id="ns-to" data-f="ns:to" value="${esc(n.to)}">`)}</div><p class="help">Made as a draft, with this catch in it.</p><p class="btns"><button type="button" class="button" data-act="ns-cancel">Cancel</button><button type="button" class="button button-primary" data-act="ns-make">Make the session</button></p></div>`;
+  }
+  const made = st.nsMade && form.session === st.nsMade ? '<p class="help">Made just now, as a draft.</p>' : '';
+  const btn = !list && !st.nsOpen ? '<button type="button" class="button" data-act="ns-open">New…</button>' : '';
+  return `<div class="f full${nolabel ? ' nolabel' : ''}"><label for="f-session">Fishing session</label><div class="row"><select id="f-session" data-f="session">${opts}</select>${btn}</div>${extra}${made}</div>`;
+}
+
+// Gear, with the three ways to change a combo's parts for this catch
+function partSelect([k, label], chg) {
+  return `<label class="pf" for="f-part-${k}"><span>${label}${chg.includes(k) ? ' <em>changed</em>' : ''}</span><select id="f-part-${k}" data-f="part:${k}">${opt('', 'None', form.parts[k] || '')}${GEAR[k].map(([i, n]) => opt(i, n, form.parts[k] || '')).join('')}</select></label>`;
+}
+function partsSummary(chg) {
+  return PARTS.filter(([k]) => form.parts[k]).map(([k]) => `<span class="${chg.includes(k) ? 'chg' : ''}">${esc(nameOf(k, form.parts[k]))}</span>`).join(' · ') || 'No parts';
+}
+function partsReset(c, chg) { return chg.length ? `<button type="button" class="link" data-act="parts-reset">Back to ${esc(c.name)}’s parts</button>` : ''; }
+function fGear(boxed) {
+  const c = comboOf(form.combo), chg = changedParts();
+  const combo = `<select id="f-combo" data-f="combo">${opt('', 'No combo', form.combo)}${GEAR.combo.map(x => opt(x.id, x.name, form.combo)).join('')}</select>`;
+  let comboField = combo, parts = '';
+  if (c && st.parts === 'line') {
+    parts = st.partsOpen
+      ? `<div class="partsgrid">${PARTS.map(p => partSelect(p, chg)).join('')}</div><p class="help">For this catch. The next catch in its session starts with them.</p><p class="partsfoot"><button type="button" class="button small" data-act="parts-open">Done</button>${partsReset(c, chg)}</p>`
+      : `<p class="parts">${partsSummary(chg)} · <button type="button" class="link" data-act="parts-open">Change for this catch</button></p>`;
+  } else if (c && st.parts === 'popover') {
+    comboField = `<div class="row">${combo}<button type="button" class="button" data-act="parts-pop" aria-expanded="${st.pop}">Parts${chg.length ? ` · ${chg.length} changed` : ''} ▾</button></div>`;
+    parts = `<p class="parts">${partsSummary(chg)}</p>` + (st.pop ? `<div class="pop" role="dialog" aria-label="${esc(c.name)}’s parts for this catch"><b>${esc(c.name)}’s parts for this catch</b><div class="partsgrid one">${PARTS.map(p => partSelect(p, chg)).join('')}</div><p class="help">The next catch in its session starts with them.</p><p class="partsfoot">${partsReset(c, chg)}<span class="sp"></span><button type="button" class="button button-primary small" data-act="parts-pop">Done</button></p></div>` : '');
+  } else if (c && st.parts === 'chips') {
+    parts = `<div class="chips">${PARTS.map(([k, l]) => st.chip === k
+      ? `<span class="chip on"><label for="f-part-${k}">${l}</label><select id="f-part-${k}" data-f="part:${k}">${opt('', 'None', form.parts[k] || '')}${GEAR[k].map(([i, n]) => opt(i, n, form.parts[k] || '')).join('')}</select></span>`
+      : `<button type="button" id="chip-${k}" class="chip${chg.includes(k) ? ' chg' : ''}" data-act="chip" data-k="${k}"><span>${l}</span> ${esc(nameOf(k, form.parts[k]) || 'None')}</button>`).join('')}</div>${chg.length ? `<p class="partsfoot">${partsReset(c, chg)}</p>` : ''}`;
+  }
+  const tackle = `<div class="tackle">${form.tackle.map((t, i) => `<div class="row"><select id="f-tackle-${i}" data-f="tackle:${i}" aria-label="Terminal tackle ${i + 1}">${GEAR.tackle.map(([id, n]) => opt(id, n, t)).join('')}</select><button type="button" class="x" data-act="tackle-rm" data-i="${i}" aria-label="Remove terminal tackle ${i + 1}">×</button></div>`).join('')}<select id="f-tackle-new" data-f="tackle:new" aria-label="Add terminal tackle">${opt('', '+ Add terminal tackle', '')}${GEAR.tackle.map(([id, n]) => opt(id, n, '')).join('')}</select></div>`;
+  return `<fieldset class="gear full"><legend${boxed ? ' class="sr"' : ''}>Gear</legend>
+    <div class="f"><label for="f-combo">Combo</label>${comboField}${parts}</div>
+    ${F('f-bait', 'Bait', `<select id="f-bait" data-f="bait">${opt('', 'No bait', form.bait)}${GEAR.bait.map(([i, n]) => opt(i, n, form.bait)).join('')}</select>`)}
+    <div class="f"><span class="lbl">Terminal tackle</span>${tackle}</div>
+  </fieldset>`;
+}
+
+// ---------------------------------------------------------------- record actions
+const statusText = () => form.status === 'publish' ? 'Published' : form.status === 'new' ? 'Not saved yet' : 'Draft';
+const needs = () => `<span class="needs" data-needs></span>`;
+function publishBtn() {
+  if (form.status === 'publish') return isFill() ? '<span class="okay">✓ Published</span>' : '<button type="button" class="button button-primary" data-act="update">Update</button>';
+  return `<button type="button" class="button button-primary" data-act="publish" data-pub${missing().length ? ' disabled' : ''}>Publish</button>`;
+}
+const draftBtn = () => isFill() || form.status === 'publish' ? '' : '<button type="button" class="button" data-act="draft">Save draft</button>';
+const trashLink = () => isFill() || form.status === 'new' ? '' : '<button type="button" class="linkdel" data-act="trash">Move to Trash</button>';
+const featureBtn = () => isFill() || form.status !== 'publish' ? '' : `<button type="button" class="button" data-act="feature" aria-pressed="${form.featured}">${form.featured ? '★ Featured' : '☆ Feature'}</button>`;
+const viewBtn = () => form.status === 'publish' && !isFill() ? '<button type="button" class="button" data-act="stub" data-msg="Opens the catch’s page.">View catch</button>' : '';
+function sessionTick() {
+  const s = sessionOf(form.session);
+  if (form.status === 'publish' || !s || s.status === 'publish') return '';
+  return `<label class="tick" for="f-pubsession"><input type="checkbox" id="f-pubsession" data-f="publishSession"${form.publishSession ? ' checked' : ''}><span>Also publish its ${s.isNew ? 'new ' : ''}fishing session, ${esc(s.title)}</span></label>`;
+}
+const noticeHTML = () => st.notice ? `<div class="notice ${st.notice.kind}" role="status"><p>${esc(st.notice.text)}</p><button type="button" class="x" data-act="dismiss" aria-label="Dismiss">×</button></div>` : '';
+const fillHead = withPublish => `<div class="fillhead"><h1>Import photos</h1><ol class="steps"><li class="done">Photos</li><li class="done">Group</li><li class="on" aria-current="step">Fill in</li><li>Finish</li></ol><span class="sp"></span><span class="place">Catch 3 of 12</span>${withPublish ? needs() + publishBtn() : ''}</div>`;
+const navBar = withPublish => `<div class="navbar"><button type="button" class="button" aria-label="Previous catch" data-act="stub" data-msg="Saves this catch and opens catch 2 of 12.">‹</button><button type="button" class="button" data-act="same">↺ Same as previous</button><span class="sp"></span>${withPublish ? `<span class="nav-pub">${publishBtn()}</span>` : ''}<button type="button" class="button button-primary" data-act="stub" data-msg="Next saves this catch and opens catch 4 of 12.">Next ›</button></div>`;
+const phoneBar = () => isFill() ? '' : `<div class="pbar">${trashLink()}<span class="sp"></span>${needs()}${draftBtn()}${publishBtn()}</div>`;
+
+// ---------------------------------------------------------------- photos and videos
+function playerHTML(it) {
+  const el = it.fake
+    ? `<canvas class="plc" data-pl="${it.id}" width="${it.w}" height="${it.h}"></canvas>`
+    : `<video class="plc" data-pl="${it.id}" src="${it.url}" muted playsinline preload="auto"></video>`;
+  if (st.pe && st.pe.id === it.id) return el;
+  const on = st.play.on && st.play.id === it.id;
+  return `${el}<button type="button" class="playbtn" data-act="play" aria-label="${on ? 'Pause' : 'Play'}">${on ? PAUSE : PLAY}</button>`;
+}
+function posterTools(it) {
+  const t = st.pe.t, n = 10, fh = 128, fw = Math.round((fh * it.w) / it.h);
+  const frames = Array.from({ length: n }, (_, i) => (it.dur * (i + 0.5)) / n);
+  return `<div class="ptools">
+    <p class="ptitle"><b>Pick the poster</b> <span>the frame visitors see before the video plays</span></p>
+    <div class="frames" role="group" aria-label="Frames to pick from">${frames.map(f => `<button type="button" class="fr${Math.abs(f - t) < it.dur / n / 2 ? ' on' : ''}" data-act="pe-frame" data-t="${f}" aria-label="The frame at ${sec(f)}"><canvas data-frame="${it.id}" data-t="${f}" width="${fw}" height="${fh}"></canvas></button>`).join('')}</div>
+    <div class="scrubrow"><button type="button" class="button small" data-act="pe-step" data-d="-1" aria-label="One frame back">‹</button><input type="range" class="scrub" id="pe-scrub" min="0" max="${it.dur}" step="0.033" value="${t}" aria-label="Where in the video"><button type="button" class="button small" data-act="pe-step" data-d="1" aria-label="One frame on">›</button><span class="ptime" data-ptime>${sec(t)}</span></div>
+    <p class="pbtns"><button type="button" class="button" data-act="pe-cancel">Cancel</button><button type="button" class="button button-primary" data-act="pe-use">Use this frame</button></p>
+  </div>`;
+}
+function mediaHTML(layout) {
+  const M = st.media;
+  if (!M.length) return `<div class="media ${layout}"><div class="drop"><p><b>Photos and videos</b></p><p>Drop them here, or</p><p><label class="button" for="own">Choose files</label> <button type="button" class="button" data-act="samples">Use the sample photos</button></p><p class="help">A photo that says when and where it was taken fills in the catch’s empty date, time and position.</p></div></div>`;
+  const at = clamp(st.at, 0, M.length - 1), it = M[at], cover = coverId();
+  const elsewhere = st.pe && st.pe.id === it.id && st.poster !== 'frames';
+  const inner = it.kind === 'photo' ? `<img src="${it.src}" alt="Photo ${at + 1}">`
+    : elsewhere ? `<canvas data-frame="${it.id}" data-t="${it.poster}" width="${Math.round(it.w / 2)}" height="${Math.round(it.h / 2)}"></canvas><span class="picking">Picking the poster…</span>`
+      : playerHTML(it);
+  const frame = `<div class="frame">${inner}<span class="count">${at + 1} / ${M.length}</span>${it.id === cover ? '<span class="badge">Cover</span>' : ''}</div>`;
+  const editingHere = st.pe && st.pe.id === it.id && st.poster === 'frames';
+  const vline = it.kind === 'video' && !st.pe ? `<span class="pline">Poster: the frame at ${sec(it.poster)}</span><button type="button" class="button small" data-act="poster">Change poster</button>` : '';
+  const tools = `<div class="ftools">${vline}<span class="sp"></span><button type="button" class="button small" data-act="move" data-d="-1" aria-label="Move earlier"${at === 0 ? ' disabled' : ''}>‹</button><button type="button" class="button small" data-act="move" data-d="1" aria-label="Move later"${at === M.length - 1 ? ' disabled' : ''}>›</button>${it.kind === 'photo' && it.id !== cover ? '<button type="button" class="button small" data-act="cover">Make cover</button>' : ''}<button type="button" class="linkdel" data-act="remove">Remove</button></div>`;
+  const strip = `<div class="strip" role="listbox" aria-label="Order of the photos and videos">${M.map((m, i) => `<button type="button" class="th${i === at ? ' on' : ''}" data-act="pick" data-id="${m.id}" role="option" aria-selected="${i === at}" aria-label="${m.kind === 'video' ? 'Video' : 'Photo'} ${i + 1} of ${M.length}">${m.kind === 'photo' ? `<img src="${m.src}" alt="">` : `<canvas data-frame="${m.id}" data-t="${m.poster}" width="96" height="96"></canvas><i></i>`}${m.id === cover ? '<b>Cover</b>' : ''}</button>`).join('')}<label class="th add" for="own" aria-label="Add photos and videos">+</label></div><p class="help">Drag to reorder${st.phone ? ' (hold, then drag)' : ''}. The first photo is the cover.</p>`;
+  const rest = `${tools}${editingHere ? posterTools(it) : ''}${strip}`;
+  return layout === 'band' ? `<div class="media band">${frame}<div class="mside">${rest}</div></div>` : `<div class="media ${layout}">${frame}${rest}</div>`;
+}
+function stageHTML() {
+  if (!st.pe || st.poster !== 'wide') return '';
+  const it = byId(st.pe.id);
+  return it ? `<div class="stage" id="stage"><div class="stage-pl">${playerHTML(it)}</div>${posterTools(it)}</div>` : '';
+}
+
+// ---------------------------------------------------------------- the three layouts
+function renderA() {
+  const fill = isFill();
+  const head = fill ? fillHead(false) : `<div class="head"><h1>${st.screen === 'add' ? 'Add New Catch' : 'Edit Catch'}</h1>${isEdit() ? '<button type="button" class="button" data-act="stub" data-msg="Opens Add New Catch.">Add New Catch</button>' : ''}${viewBtn()}</div><p class="made" data-made=""></p>`;
+  const feat = !fill && form.status === 'publish' ? `<label class="tick" for="f-featured"><input type="checkbox" id="f-featured" data-f="featured"${form.featured ? ' checked' : ''}><span>Featured catch</span></label>` : '';
+  const side = `<div class="va-side">
+    <div class="box pub"><h2>Publish</h2><div class="in"><p style="margin:0">Status: <b>${statusText()}</b>${form.status === 'publish' && !fill ? ' · <button type="button" class="link" data-act="unpublish">Switch to draft</button>' : ''}</p>${feat}${sessionTick()}</div>
+      <div class="boxfoot">${trashLink()}<span class="sp"></span><span class="pubbtns">${needs()}${draftBtn()}${publishBtn()}</span></div></div>
+    <div class="box"><h2>Fishing session</h2><div class="in">${fSession(true)}</div></div>
+    <div class="box"><h2>Privacy level</h2><div class="in">${fPrivacy(true)}</div></div>
+  </div>`;
+  const fields = `<div class="va-f">
+    <div class="box"><h2>Catch</h2><div class="in grid">${fSpecies()}${fLength()}${fWeight()}${fKept('full')}${fDate()}${fTime()}${fLocation()}</div></div>
+    <div class="box"><h2>Gear</h2><div class="in">${fGear(true)}</div></div>
+    <div class="box"><h2>Notes</h2><div class="in">${fNotes()}${fPrivate()}${fTitle()}</div></div>
+    <div class="box"><h2>Position</h2><div class="in">${fPosition()}</div></div>
+  </div>`;
+  return `<div class="ed">${head}${noticeHTML()}${stageHTML()}<div class="va"><div class="va-m">${mediaHTML('col')}</div>${fields}${side}</div>${fill ? navBar(true) : phoneBar()}</div>`;
+}
+function renderB() {
+  const fill = isFill();
+  const menu = fill || form.status === 'new' ? '' : `<div class="menu-wrap"><button type="button" class="button" data-act="menu" aria-expanded="${st.menu}" aria-label="More actions">⋯</button>${st.menu ? `<div class="menu" role="menu">${form.status === 'publish' ? '<button type="button" role="menuitem" data-act="stub" data-msg="Opens the catch’s page.">View catch</button><button type="button" role="menuitem" data-act="unpublish">Switch to draft</button>' : ''}<button type="button" role="menuitem" data-act="stub" data-msg="Opens Add New Catch.">Add New Catch</button><button type="button" role="menuitem" class="del" data-act="trash">Move to Trash</button></div>` : ''}</div>`;
+  const tick = sessionTick();
+  const top = `<div class="vb-top"><div class="vb-title"><span class="pre">${fill ? 'Import photos · Fill in · Catch 3 of 12' : st.screen === 'add' ? 'Add New Catch' : 'Edit Catch'}</span><h1 data-made="New catch"></h1></div><span class="pill ${form.status}">${statusText()}</span>${needs()}${featureBtn()}${draftBtn()}${publishBtn()}${menu}${tick ? `<div class="vb-tick">${tick}</div>` : ''}</div>`;
+  const s = sessionOf(form.session);
+  const whenText = `${form.date ? dayLabel(form.date) + (form.time ? ', ' + timeLabel(form.time) : '') : 'No date yet'} · ${s ? esc(s.title) + (s.status === 'draft' ? ' (draft)' : '') : 'No fishing session'}`;
+  const when = `<div class="when"><p>${whenText} <button type="button" class="link" data-act="when" aria-expanded="${st.whenOpen}">${st.whenOpen ? 'Done' : 'Change'}</button></p>${st.whenOpen ? `<div class="whenbox grid">${fDate()}${fTime()}${fSession()}</div>` : ''}</div>`;
+  const moreList = ['Notes', 'private note', 'privacy level', 'title', 'position'].join(', ');
+  const fields = `<div class="vb-f">${fSpecies()}<div class="rowf">${fLength()}${fWeight()}${fKept()}</div>${fLocation()}${fGear()}<details class="more"${st.moreOpen ? ' open' : ''}><summary>More <span>${moreList}</span></summary><div class="more-in">${fNotes()}${fPrivate()}${fPrivacy()}${fTitle()}${fPosition()}</div></details></div>`;
+  return `<div class="ed">${fill ? '<ol class="steps" style="margin:12px 0 8px"><li class="done">Photos</li><li class="done">Group</li><li class="on">Fill in</li><li>Finish</li></ol>' : ''}${top}${noticeHTML()}${stageHTML()}<div class="vb"><div class="vb-m">${mediaHTML('col')}${when}</div>${fields}</div>${fill ? navBar(false) : ''}</div>`;
+}
+function renderC() {
+  const fill = isFill();
+  const tick = sessionTick();
+  const head = fill ? fillHead(true) : `<div class="vc-head"><div><h1>${st.screen === 'add' ? 'Add New Catch' : 'Edit Catch'}</h1><p class="made" data-made=""></p></div><span class="pill ${form.status}">${statusText()}</span><span class="sp"></span>${trashLink()}${viewBtn()}${featureBtn()}<span class="pubbtns">${needs()}${draftBtn()}${publishBtn()}</span></div>${tick ? `<div class="vc-tick">${tick}</div>` : ''}`;
+  const tile = (t, body) => `<section class="tile"><h2>${t}</h2>${body}</section>`;
+  const tiles = `<div class="vc-tiles">
+    ${tile('Fish', `${fSpecies()}<div class="rowf">${fLength()}${fWeight()}</div>${fKept()}`)}
+    ${tile('When', `<div class="rowf">${fDate()}${fTime()}</div>${fSession()}`)}
+    ${tile('Gear', fGear(true))}
+    ${tile('Where', `${fLocation()}${fPrivacy()}${fPosition()}`)}
+    ${tile('Notes', `${fNotes()}${fPrivate()}${fTitle()}`)}
+  </div>`;
+  return `<div class="ed">${head}${noticeHTML()}${stageHTML()}<div class="vc-band">${mediaHTML('band')}</div>${tiles}${fill ? navBar(false) : phoneBar()}</div>`;
+}
+
+// ---------------------------------------------------------------- drawing frames
+const off = document.createElement('canvas');
+function blit(c, src, sw, sh) { const g = c.getContext('2d'), s = Math.max(c.width / sw, c.height / sh), w = sw * s, h = sh * s; g.drawImage(src, (c.width - w) / 2, (c.height - h) / 2, w, h); }
+const queue = []; let pumping = false;
+function seek(v, t) {
+  return new Promise(res => {
+    const done = () => { v.removeEventListener('seeked', done); res(); };
+    const go = () => { v.addEventListener('seeked', done); v.currentTime = clamp(t, 0, Math.max(0, (v.duration || t) - 0.05)); };
+    if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
+    setTimeout(res, 3000);
+  });
+}
+async function pump() {
+  if (pumping) return; pumping = true;
+  while (queue.length) {
+    const { it, t, c } = queue.shift();
+    if (!c.isConnected) continue;
+    const v = it.probe || (it.probe = Object.assign(document.createElement('video'), { src: it.url, muted: true, preload: 'auto', playsInline: true }));
+    await seek(v, t);
+    try { blit(c, v, v.videoWidth || c.width, v.videoHeight || c.height); } catch (e) { /* a clip the browser can't draw */ }
+  }
+  pumping = false;
+}
+function frameTo(c, it, t) {
+  if (it.fake) { off.width = it.w / 2; off.height = it.h / 2; clipFrame(off.getContext('2d'), off.width, off.height, t); blit(c, off, off.width, off.height); }
+  else { queue.push({ it, t, c }); pump(); }
+}
+const curT = it => st.pe && st.pe.id === it.id ? st.pe.t : st.play.id === it.id ? st.play.t : it.poster;
+function drawPlayer() {
+  const el = $('.plc'); if (!el) return;
+  const it = byId(el.dataset.pl); if (!it) return;
+  const t = curT(it);
+  if (el.tagName === 'CANVAS') clipFrame(el.getContext('2d'), el.width, el.height, t);
+  else if (!st.play.on) { const go = () => { el.currentTime = clamp(t, 0, Math.max(0, (el.duration || t + 1) - 0.05)); }; if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true }); }
+}
+function paint() { for (const c of $$('canvas[data-frame]')) { const it = byId(c.dataset.frame); if (it) frameTo(c, it, +c.dataset.t); } drawPlayer(); }
+let raf = 0;
+function setPlayBtn() { const b = $('.playbtn'); if (b) { b.innerHTML = st.play.on ? PAUSE : PLAY; b.setAttribute('aria-label', st.play.on ? 'Pause' : 'Play'); } }
+function stopPlay(redraw = true) { cancelAnimationFrame(raf); const el = $('.plc'); if (el && el.tagName === 'VIDEO') el.pause(); st.play = { id: null, t: 0, on: false }; if (redraw) { drawPlayer(); setPlayBtn(); } }
+function play(it) {
+  if (st.play.on) { stopPlay(); return; }
+  st.play = { id: it.id, t: 0, on: true }; setPlayBtn();
+  const el = $('.plc');
+  if (el.tagName === 'VIDEO') { el.currentTime = 0; el.play().catch(() => {}); el.onended = () => stopPlay(); return; }
+  let last = performance.now();
+  const step = now => { st.play.t += (now - last) / 1000; last = now; if (st.play.t >= it.dur) { stopPlay(); return; } drawPlayer(); raf = requestAnimationFrame(step); };
+  raf = requestAnimationFrame(step);
+}
+function peMoveTo(t) {
+  const it = byId(st.pe.id); st.pe.t = clamp(t, 0, it.dur);
+  drawPlayer();
+  for (const el of $$('[data-ptime]')) el.textContent = sec(st.pe.t);
+  for (const el of $$('#pe-scrub')) el.value = st.pe.t;
+  for (const b of $$('.fr')) b.classList.toggle('on', Math.abs(+b.dataset.t - st.pe.t) < it.dur / 20);
+}
+
+// ---------------------------------------------------------------- rendering
+function menuHTML() {
+  const cur = { add: 'Add New Catch', draft: 'All Catches', published: 'All Catches', fillin: 'Import photos' }[st.screen];
+  const top = n => `<li><a href="#" tabindex="-1"><i></i><span>${n}</span></a></li>`;
+  const subs = ['All Catches', 'Add New Catch', 'Import photos', 'Finish catches', 'Species', 'Locations', 'Private map'];
+  return `<ul>${['Dashboard', 'Posts', 'Media', 'Pages', 'Comments'].map(top).join('')}<li class="cur"><a href="#" tabindex="-1"><i></i><span>Catches</span></a><ul class="sub">${subs.map(s => `<li class="${s === cur ? 'on' : ''}"><a href="#" tabindex="-1">${s}${s === 'Finish catches' ? '<span class="bubble">3</span>' : ''}</a></li>`).join('')}</ul></li>${['Sessions', 'Gear', 'Appearance', 'Plugins', 'Users', 'Tools', 'Settings'].map(top).join('')}</ul>`;
+}
+function render() {
+  if (st.play.on) stopPlay(false);
+  const a = document.activeElement, fid = a && a.id && $('#frame').contains(a) ? a.id : null;
+  let sel = null; try { if (fid && typeof a.selectionStart === 'number') sel = [a.selectionStart, a.selectionEnd]; } catch (e) { /* no selection on this kind of input */ }
+  $('#menu').innerHTML = menuHTML();
+  $('#body').innerHTML = VARIANTS[st.v].render();
+  const it = st.pe && st.poster === 'dialog' ? byId(st.pe.id) : null;
+  $('#dlg').innerHTML = it ? `<div class="dlg-back"><div class="dlg" role="dialog" aria-modal="true" aria-label="Pick the poster"><div class="dlg-stage">${playerHTML(it)}</div>${posterTools(it)}</div></div>` : '';
+  paint(); live(); bar();
+  const want = st.focus || fid; st.focus = null;
+  const el = want && document.getElementById(want);
+  if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (e) { /* not a text input */ } }
+}
+function live() {
+  const made = madeTitle(), shown = form.title.trim() || made;
+  for (const el of $$('[data-made]')) el.textContent = shown || el.dataset.made;
+  for (const el of $$('[data-made-ph]')) el.placeholder = made || 'Made from the species and size';
+  const m = missing();
+  for (const el of $$('[data-needs]')) el.textContent = m.length ? 'Needs ' + m.join(' and ') : '';
+  for (const el of $$('[data-pub]')) el.disabled = m.length > 0;
+  const s = sessionOf(form.session), chg = changedParts();
+  $('#data').textContent = JSON.stringify({
+    status: statusText(), featured: form.featured, title: form.title.trim() || `${made || '(none yet)'} (made)`,
+    species: form.species, length: form.length, weight: form.weight, keptOrReleased: form.kept || 'not recorded',
+    date: form.date, time: form.time, fishingSession: s ? `${s.title}${s.isNew ? ' (new, made on save)' : ''}` : 'none',
+    alsoPublishSession: !!sessionTick() && form.publishSession, location: form.location,
+    combo: comboOf(form.combo)?.name || 'none',
+    parts: Object.fromEntries(PARTS.filter(([k]) => form.combo).map(([k, l]) => [l, (nameOf(k, form.parts[k]) || 'none') + (chg.includes(k) ? ' (changed for this catch)' : '')])),
+    bait: nameOf('bait', form.bait) || 'none', terminalTackle: form.tackle.map(t => nameOf('tackle', t)),
+    privacyLevel: PRIVACY.find(p => p[0] === form.privacy)[1], notes: form.notes, privateNote: form.privateNote, position: form.pin ? 'pin placed' : 'none',
+    photosAndVideos: st.media.map((m, i) => `${i + 1}. ${m.kind}${m.id === coverId() ? ' (cover)' : ''}${m.kind === 'video' ? `, poster at ${sec(m.poster)}` : ''}`),
+  }, null, 2);
+}
+function bar() {
+  const v = VARIANTS[st.v];
+  $('#vlabel').textContent = `${v.key} · ${v.name}`;
+  $('#about').textContent = v.about;
+  $('#phone').setAttribute('aria-pressed', String(st.phone));
+  for (const el of $$('#opts input')) el.checked = st[el.name.slice(2)] === el.value;
+}
+const notice = (text, kind = '') => { st.notice = { text, kind }; };
+
+// ---------------------------------------------------------------- what the controls do
+function makeNewSession() {
+  if (form.session !== 'new') return;
+  const id = 'n' + Date.now();
+  sessions.unshift({ id, title: form.newTitle.trim() || suggestTitle(), status: 'draft' });
+  form.session = id; st.nsMade = id;
+}
+function act(a, el, e) {
+  const M = st.media, it = M[clamp(st.at, 0, M.length - 1)];
+  switch (a) {
+    case 'pick': st.at = M.findIndex(m => m.id === el.dataset.id); if (st.pe) st.pe = null; break;
+    case 'move': { const d = +el.dataset.d, j = st.at + d; if (j < 0 || j >= M.length) return; [M[st.at], M[j]] = [M[j], M[st.at]]; st.at = j; st.focus = el.id; break; }
+    case 'cover': M.splice(st.at, 1); M.unshift(it); st.at = 0; notice('It’s the cover now: the first photo.', 'info'); break;
+    case 'remove': M.splice(st.at, 1); st.at = clamp(st.at, 0, M.length - 1); st.pe = null; notice('Removed from the catch.', 'info'); break;
+    case 'samples': st.media = sampleMedia().concat(st.own); st.at = 0; break;
+    case 'play': play(it); return;
+    case 'poster': st.pe = { id: it.id, t: it.poster }; st.focus = 'pe-scrub'; render(); { const sg = $('#stage'); if (sg) sg.scrollIntoView({ block: 'start' }); } return;
+    case 'pe-frame': peMoveTo(+el.dataset.t); return;
+    case 'pe-step': peMoveTo(st.pe.t + +el.dataset.d / 30); return;
+    case 'pe-use': { const v = byId(st.pe.id); v.poster = st.pe.t; st.pe = null; notice(`Poster set: the frame at ${sec(v.poster)}.`); break; }
+    case 'pe-cancel': st.pe = null; break;
+    case 'parts-open': st.partsOpen = !st.partsOpen; st.focus = st.partsOpen ? 'f-part-rod' : 'f-combo'; break;
+    case 'parts-pop': st.pop = !st.pop; st.focus = st.pop ? 'f-part-rod' : 'f-combo'; break;
+    case 'parts-reset': form.parts = { ...comboOf(form.combo).parts }; st.chip = null; break;
+    case 'chip': st.chip = el.dataset.k; st.focus = 'f-part-' + st.chip; break;
+    case 'tackle-rm': form.tackle.splice(+el.dataset.i, 1); st.focus = 'f-tackle-new'; break;
+    case 'ns-open': st.nsOpen = true; st.nsForm = { title: suggestTitle(), date: form.date, from: form.time, to: '' }; st.focus = 'ns-title'; break;
+    case 'ns-cancel': st.nsOpen = false; st.focus = 'f-session'; break;
+    case 'ns-make': { const id = 'n' + Date.now(); sessions.unshift({ id, title: st.nsForm.title.trim() || suggestTitle(), status: 'draft' }); form.session = id; st.nsMade = id; st.nsOpen = false; st.focus = 'f-session'; break; }
+    case 'pin': { const r = el.getBoundingClientRect(); form.pin = { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp((e.clientY - r.top) / r.height, 0, 1) }; break; }
+    case 'pin-rm': form.pin = null; break;
+    case 'when': st.whenOpen = !st.whenOpen; st.focus = st.whenOpen ? 'f-date' : null; break;
+    case 'menu': st.menu = !st.menu; break;
+    case 'publish': {
+      if (missing().length) return;
+      makeNewSession();
+      const s = sessionOf(form.session), both = !!s && s.status === 'draft' && form.publishSession;
+      if (both) s.status = 'publish';
+      form.status = 'publish'; st.menu = false;
+      notice(both ? `Catch published, with its fishing session ${s.title}.` : 'Catch published.');
+      break;
+    }
+    case 'draft': makeNewSession(); form.status = 'draft'; notice('Draft saved.'); break;
+    case 'update': makeNewSession(); notice('Catch updated.'); break;
+    case 'unpublish': form.status = 'draft'; form.featured = false; st.menu = false; notice('Switched to draft: visitors no longer see it.', 'info'); break;
+    case 'feature': form.featured = !form.featured; notice(form.featured ? 'Featured: it’s shown wherever featured catches are.' : 'No longer featured.', 'info'); break;
+    case 'trash': st.menu = false; notice('Move to Trash would put the catch in the Trash and open All Catches.', 'info'); break;
+    case 'same': notice('Same as previous fills in the previous catch’s species, location and gear.', 'info'); break;
+    case 'dismiss': st.notice = null; break;
+    case 'stub': st.menu = false; notice(el.dataset.msg, 'info'); break;
+    default: return;
+  }
+  render();
+}
+const TEXT = new Set(['species', 'length', 'weight', 'location', 'notes', 'privateNote', 'title', 'newTitle', 'ns:title']);
+function setChoice(f, el) {
+  const v = el.type === 'checkbox' ? el.checked : el.value;
+  if (f === 'combo') { form.combo = v; const c = comboOf(v); form.parts = c ? { ...c.parts } : {}; st.partsOpen = false; st.pop = false; }
+  else if (f.startsWith('part:')) { form.parts[f.slice(5)] = v; if (st.chip) { st.focus = 'chip-' + st.chip; st.chip = null; } }
+  else if (f.startsWith('tackle:')) { const k = f.slice(7); if (k === 'new') { if (v) form.tackle.push(v); } else form.tackle[+k] = v; }
+  else if (f === 'session') { form.session = v; if (v === 'new') { form.newTitle = suggestTitle(); st.focus = 'f-newtitle'; } }
+  else if (f.startsWith('ns:')) st.nsForm[f.slice(3)] = v;
+  else form[f] = v;
+  render();
+}
+
+// ---------------------------------------------------------------- events
+const root = $('#frame');
+let suppressClick = false, drag = null;
+root.addEventListener('click', e => {
+  if (suppressClick) { suppressClick = false; return; }
+  const a = e.target.closest('[data-act]');
+  if (st.pop && !e.target.closest('.pop,[data-act="parts-pop"]')) { st.pop = false; if (!a) { render(); return; } }
+  if (st.menu && !e.target.closest('.menu-wrap')) { st.menu = false; if (!a) { render(); return; } }
+  if (a && root.contains(a)) { if (a.tagName === 'A') e.preventDefault(); act(a.dataset.act, a, e); }
+  else if (e.target.closest('#menu a')) e.preventDefault();
+});
+root.addEventListener('input', e => {
+  const f = e.target.dataset && e.target.dataset.f;
+  if (f && TEXT.has(f)) { if (f.startsWith('ns:')) st.nsForm.title = e.target.value; else form[f] = e.target.value; live(); }
+  else if (e.target.id === 'pe-scrub') peMoveTo(+e.target.value);
+});
+root.addEventListener('change', e => { const f = e.target.dataset && e.target.dataset.f; if (f && !TEXT.has(f)) setChoice(f, e.target); });
+root.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.more')) st.moreOpen = e.target.open; }, true);
+
+// Dragging a photo in the strip: at once with a mouse, after a hold with a finger.
+root.addEventListener('pointerdown', e => {
+  suppressClick = false;
+  const th = e.target.closest('.strip .th[data-id]');
+  if (!th || e.button > 0) return;
+  drag = { th, strip: th.parentElement, x: e.clientX, y: e.clientY, armed: false, moved: false, touch: e.pointerType !== 'mouse', pid: e.pointerId };
+  if (drag.touch) drag.timer = setTimeout(() => { if (drag) arm(); }, 300);
+});
+function arm() { drag.armed = true; drag.th.classList.add('drag'); try { drag.strip.setPointerCapture(drag.pid); } catch (e) { /* the pointer already went */ } }
+root.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pid) return;
+  const far = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+  if (!drag.armed) { if (drag.touch) { if (far > 8) { clearTimeout(drag.timer); drag = null; } return; } if (far < 5) return; arm(); }
+  drag.moved = true;
+  let best = null, bd = Infinity;
+  for (const o of $$('.th[data-id]', drag.strip)) { if (o === drag.th) continue; const r = o.getBoundingClientRect(), d = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)); if (d < bd) { bd = d; best = o; } }
+  if (!best) return;
+  const r = best.getBoundingClientRect();
+  if (e.clientX > r.left + r.width / 2) best.after(drag.th); else best.before(drag.th);
+});
+function endDrag() {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  if (drag.armed) {
+    suppressClick = drag.moved;
+    const ids = $$('.th[data-id]', drag.strip).map(t => t.dataset.id), id = drag.moved ? drag.th.dataset.id : st.media[st.at].id;
+    st.media = ids.map(byId); st.at = Math.max(0, ids.indexOf(id)); drag = null; render(); return;
+  }
+  drag = null;
+}
+root.addEventListener('pointerup', endDrag);
+root.addEventListener('pointercancel', endDrag);
+root.addEventListener('touchmove', e => { if (drag && drag.armed) e.preventDefault(); }, { passive: false });
+root.addEventListener('contextmenu', e => { if (e.target.closest('.strip .th')) e.preventDefault(); });
+
+// ---------------------------------------------------------------- the prototype's own controls
+const OPTS = [
+  ['screen', 'Screen', [['add', 'Add New'], ['draft', 'Edit a draft'], ['published', 'Edit a published catch'], ['fillin', 'Fill in (photo import)']]],
+  ['poster', 'Video poster', [['dialog', 'Big dialog'], ['frames', 'Frames in place'], ['wide', 'Full width']]],
+  ['parts', 'Combo parts', [['line', 'Line, then fields'], ['popover', 'Popover'], ['chips', 'Chips']]],
+  ['ns', 'New session', [['list', 'In the session list'], ['button', 'A New… button']]],
+];
+$('#opts').innerHTML = OPTS.map(([k, label, choices]) => `<div class="opt" role="radiogroup" aria-label="${label}"><span>${label}</span><div class="ch">${choices.map(([v, l]) => `<label><input type="radio" name="o-${k}" value="${v}"><span>${l}</span></label>`).join('')}</div></div>`).join('');
+$('#opts').addEventListener('change', e => {
+  const k = e.target.name.slice(2); st[k] = e.target.value;
+  if (k === 'screen') loadScreen(); else { st.pe = null; st.pop = false; st.chip = null; st.partsOpen = false; st.nsOpen = false; }
+  render();
+});
+const go = d => { st.v = KEYS[(KEYS.indexOf(st.v) + d + KEYS.length) % KEYS.length]; location.replace('#' + st.v); st.pe = null; st.notice = null; st.menu = false; st.pop = false; render(); };
+$('#prev').onclick = () => go(-1);
+$('#next').onclick = () => go(1);
+window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (KEYS.includes(h) && h !== st.v) { st.v = h; render(); } });
+$('#phone').onclick = () => { st.phone = !st.phone; $('#frame').classList.toggle('phone', st.phone); document.body.classList.toggle('phone', st.phone); render(); };
+const panelOpen = open => { $('#panel').hidden = !open; $('#optbtn').setAttribute('aria-expanded', String(open)); try { localStorage.setItem('creel-proto-panel', open ? '1' : '0'); } catch (e) { /* no storage */ } };
+$('#optbtn').onclick = () => panelOpen($('#panel').hidden);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (st.pe) { st.pe = null; render(); } else if (st.pop || st.menu || st.chip) { st.pop = st.menu = false; st.chip = null; render(); } return; }
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  if (e.target.closest && e.target.closest('input,textarea,select,[contenteditable]')) return;
+  const d = e.key === 'ArrowRight' ? 1 : -1;
+  if (st.pe) { e.preventDefault(); peMoveTo(st.pe.t + d / 30); return; }
+  if (e.target.closest && e.target.closest('#frame')) return;
+  go(d);
+});
+let ownCount = 0;
+$('#own').addEventListener('change', e => {
+  const files = [...e.target.files]; e.target.value = '';
+  const adds = files.map(f => new Promise(res => {
+    const id = 'o' + ++ownCount, url = URL.createObjectURL(f);
+    if (f.type.startsWith('image/')) { res({ id, kind: 'photo', src: url, own: true }); return; }
+    if (!f.type.startsWith('video/')) { res(null); return; }
+    const v = document.createElement('video'); v.muted = true; v.preload = 'metadata'; v.src = url;
+    v.onloadedmetadata = () => res({ id, kind: 'video', url, own: true, w: v.videoWidth || 540, h: v.videoHeight || 960, dur: v.duration || 10, poster: Math.min(1, (v.duration || 10) / 3) });
+    v.onerror = () => res(null);
+  }));
+  Promise.all(adds).then(items => {
+    items = items.filter(Boolean); if (!items.length) return;
+    st.own.push(...items); st.media.push(...items); st.at = st.media.length - items.length;
+    $('#clear-own').hidden = false; render();
+  });
+});
+$('#clear-own').onclick = () => { st.media = st.media.filter(m => !m.own); st.own = []; st.at = 0; st.pe = null; $('#clear-own').hidden = true; render(); };
+
+// ---------------------------------------------------------------- start, and keep the place through a republish
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({ v: st.v, screen: st.screen, phone: st.phone, poster: st.poster, parts: st.parts, ns: st.ns, form, sessions }));
+function start(d) {
+  let open = true; try { open = localStorage.getItem('creel-proto-panel') !== '0'; } catch (e) { /* no storage */ }
+  panelOpen(open);
+  if (d && d.form) { for (const k of ['screen', 'phone', 'poster', 'parts', 'ns']) if (k in d) st[k] = d[k]; }
+  loadScreen();
+  if (d && d.form) { form = d.form; sessions = d.sessions || sessions; }
+  $('#frame').classList.toggle('phone', st.phone); document.body.classList.toggle('phone', st.phone);
+  render();
+}
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+}
+</script>
+</body>
+</html>
