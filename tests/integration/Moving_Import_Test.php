@@ -556,20 +556,17 @@ final class Moving_Import_Test extends Journal_Test_Case {
 	}
 
 	public function test_a_record_an_older_creel_let_wordpress_give_a_password_or_private_is_imported_as_a_draft_with_none(): void {
-		global $wpdb;
-
 		$this->sign_in_as( 'administrator' );
-		$this->publish_catch(
+		$catch_id   = $this->publish_catch(
 			array(
 				'species'    => 'Walleye',
 				'local_date' => '2026-06-14',
 				'notes'      => 'Under the old bridge.',
 			)
 		);
-		$this->publish_session( array( 'local_date' => '2026-06-14' ) );
-		// As an older creel let WordPress save them.
-		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->posts} SET post_password = 'trout' WHERE post_type = %s", Catches::POST_TYPE ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As an older creel left it.
-		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->posts} SET post_status = 'private' WHERE post_type = %s", Sessions::POST_TYPE ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As above.
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		$this->lock_as_an_older_creel_did( $catch_id, 'password' );
+		$this->lock_as_an_older_creel_did( $session_id, 'private' );
 		$file = $this->export_journal();
 		$this->move_to_fresh_site( $file );
 

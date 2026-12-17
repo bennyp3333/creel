@@ -83,7 +83,7 @@ final class Session_Rest {
 	 * @return \stdClass|\WP_Error The post to save, or why it can't be saved or published.
 	 */
 	public static function check_and_declare_save( \stdClass $prepared_post, \WP_REST_Request $request ): \stdClass|\WP_Error {
-		$refused = Visibility::rest_refusal( $request, Sessions::POST_TYPE );
+		$refused = Record_Visibility::rest_refusal( $request, Sessions::POST_TYPE );
 		if ( $refused ) {
 			return $refused;
 		}

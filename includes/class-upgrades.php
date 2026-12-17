@@ -178,7 +178,7 @@ final class Upgrades {
 	private static function steps(): array {
 		// A journal before any step is data version 1.
 		$steps = array(
-			2 => new Visibility_Upgrade_Step(),
+			2 => new Record_Visibility_Upgrade_Step(),
 		);
 
 		return (array) apply_filters( 'creel_upgrade_steps', $steps );

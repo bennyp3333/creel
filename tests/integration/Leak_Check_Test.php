@@ -1541,7 +1541,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		if ( 'trash' === $status ) {
 			wp_trash_post( $catch_id );
 		}
-		$this->hide_as_wordpress_does( $catch_id, $status );
+		if ( in_array( $status, array( 'password', 'private' ), true ) ) {
+			$this->lock_as_an_older_creel_did( $catch_id, $status );
+		}
 
 		$this->secrets['a private note']                  = $this->pattern_for( 'behind the old mill' );
 		$this->secrets[ "the {$name} catch's latitude" ]  = $this->pattern_for( $this->degrees_as_written( $fields['position']->latitude ) );
@@ -1604,7 +1606,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		if ( 'trash' === $status ) {
 			wp_trash_post( $session_id );
 		}
-		$this->hide_as_wordpress_does( $session_id, $status );
+		if ( in_array( $status, array( 'password', 'private' ), true ) ) {
+			$this->lock_as_an_older_creel_did( $session_id, $status );
+		}
 
 		$this->secrets['a session\'s private note'] = $this->pattern_for( 'spare reel' );
 		if ( 'publish' === $status ) {
@@ -1617,28 +1621,6 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// Its address, such as ?p=12 or ?post_type=creel_session&p=12, and its REST route.
 		$this->secrets[ "the {$name} session's address" ] = "@[?&]p={$session_id}(?!\\d)@";
 		$this->secrets[ "the {$name} session's route" ]   = "@/sessions/{$session_id}(?!\\d)@";
-	}
-
-	/**
-	 * Gives a published record WordPress's Password protected or Private, straight into the
-	 * database: creel keeps a record given either a draft as it saves it, but a site can hold one
-	 * from before, until its upgrade makes it a draft.
-	 *
-	 * @param int    $record_id The record's ID.
-	 * @param string $status    password, private, or another status, which changes nothing.
-	 */
-	private function hide_as_wordpress_does( int $record_id, string $status ): void {
-		global $wpdb;
-
-		$hidden = match ( $status ) {
-			'password' => array( 'post_password' => 'trout' ),
-			'private'  => array( 'post_status' => 'private' ),
-			default    => array(),
-		};
-		if ( $hidden ) {
-			$wpdb->update( $wpdb->posts, $hidden, array( 'ID' => $record_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As an older creel left it.
-			clean_post_cache( $record_id );
-		}
 	}
 
 	/**

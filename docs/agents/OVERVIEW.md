@@ -86,7 +86,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
   class-public-{catch,session,species,post}.php   its read models
   class-privacy-{rules,settings}.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, squares (pure; ADR 0003)
-  class-visibility{,-upgrade-step}.php   catches and sessions: a draft or published, never password or Private; data v2
+  class-record-visibility{,-upgrade-step}.php   catches, sessions: draft or published, never password or Private; data v2
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
   class-media-pipeline.php  every upload refused or stripped before it's moved; Site Health

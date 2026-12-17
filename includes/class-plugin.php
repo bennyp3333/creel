@@ -90,13 +90,13 @@ final class Plugin {
 		add_filter( 'get_post_status', array( Catches::class, 'status_of_file' ), 10, 2 );
 
 		// Catches and sessions are a draft or published: never Password protected or Private.
-		add_filter( 'wp_insert_post_data', array( Visibility::class, 'keep_a_draft' ), 9 );
-		add_filter( 'quick_edit_statuses', array( Visibility::class, 'leave_out_private' ), 10, 2 );
-		add_action( 'admin_enqueue_scripts', array( Visibility::class, 'hide_choices' ) );
-		add_filter( 'get_post_status', array( Visibility::class, 'status_in_public' ), 10, 2 );
-		add_action( 'pre_get_posts', array( Visibility::class, 'leave_hidden_out_of_lists' ), 20 );
-		add_filter( 'posts_where', array( Visibility::class, 'leave_hidden_out_of_sql' ), 10, 2 );
-		add_filter( 'comment_feed_where', array( Visibility::class, 'leave_hidden_out_of_comment_feed' ), 10, 2 );
+		add_filter( 'wp_insert_post_data', array( Record_Visibility::class, 'keep_a_draft' ), 9 );
+		add_filter( 'quick_edit_statuses', array( Record_Visibility::class, 'leave_out_private' ), 10, 2 );
+		add_action( 'admin_enqueue_scripts', array( Record_Visibility::class, 'hide_choices' ) );
+		add_filter( 'get_post_status', array( Record_Visibility::class, 'status_in_public' ), 10, 2 );
+		add_action( 'pre_get_posts', array( Record_Visibility::class, 'leave_locked_out_of_lists' ), 20 );
+		add_filter( 'posts_where', array( Record_Visibility::class, 'leave_locked_out_of_sql' ), 10, 2 );
+		add_filter( 'comment_feed_where', array( Record_Visibility::class, 'leave_locked_out_of_comment_feed' ), 10, 2 );
 
 		// Gear: the data layer.
 		add_action( 'init', array( Gear::class, 'register' ) );

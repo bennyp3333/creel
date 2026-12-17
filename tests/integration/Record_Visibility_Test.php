@@ -134,16 +134,24 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 	}
 
 	public function test_after_an_update_a_record_with_a_password_or_private_is_a_draft_with_none(): void {
+		$this->sign_in_as( 'administrator' );
 		$given_password = $this->published( 'catch' );
-		$made_private   = $this->published( 'session' );
+		$made_private   = $this->publish_session(
+			array(
+				'local_date' => '2026-07-04',
+				'title'      => 'Dam & spillway',
+				'story'      => 'Lunch above the dam. <iframe src="https://example.com/map"></iframe>',
+			)
+		);
 		$trashed        = $this->published( 'catch' );
 		$left_as_it_was = $this->published( 'catch' );
-		// As an older creel let WordPress save them.
 		$this->journal_at_data_version( 1 );
-		$this->hide_as_wordpress_did( $given_password, array( 'post_password' => 'trout' ) );
-		$this->hide_as_wordpress_did( $made_private, array( 'post_status' => 'private' ) );
+		$this->lock_as_an_older_creel_did( $given_password, 'password' );
+		$this->lock_as_an_older_creel_did( $made_private, 'private' );
 		wp_trash_post( $trashed );
-		$this->hide_as_wordpress_did( $trashed, array( 'post_password' => 'trout' ) );
+		$this->lock_as_an_older_creel_did( $trashed, 'password' );
+		// The first page load after the update, and WP-Cron after it, with no one signed in.
+		wp_set_current_user( 0 );
 
 		$this->start_a_request();
 		$this->run_background_jobs();
@@ -156,20 +164,9 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 		$this->assertSame( '', get_post_field( 'post_password', $trashed, 'raw' ) );
 		$this->assertSame( 'publish', $this->status_of( $left_as_it_was ) );
 		$this->assertSame( 'Rock Bass', Catches::get( $given_password )->species->name, 'The catch is otherwise as it was.' );
-	}
-
-	/**
-	 * Gives a record WordPress's Password protected or Private straight into the database, as an
-	 * older creel let WordPress save it.
-	 *
-	 * @param int                   $record_id The record's ID.
-	 * @param array<string, string> $fields    The post fields to write, such as post_password.
-	 */
-	private function hide_as_wordpress_did( int $record_id, array $fields ): void {
-		global $wpdb;
-
-		$wpdb->update( $wpdb->posts, $fields, array( 'ID' => $record_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As an older creel left it.
-		clean_post_cache( $record_id );
+		$this->assertSame( 'Dam & spillway', Sessions::get( $made_private )->title, 'The session is otherwise as it was.' );
+		$this->assertStringContainsString( '<iframe src="https://example.com/map"></iframe>', Sessions::get( $made_private )->story );
+		$this->assertSame( 1, get_term_by( 'name', 'Rock Bass', Catches::SPECIES )->count, 'Its species counts its published catches again: the one left as it was.' );
 	}
 
 	/**
