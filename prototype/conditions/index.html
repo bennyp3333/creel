@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conditions prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of how a fishing journal shows the weather, sun stage, moon phase and river flow, level and water temperature recorded with each catch: on a catch's page, on a fishing session's page and in the wp-admin catch editor. Flip between layouts, sample catches with full, partial or missing conditions, imperial or metric units, theme, card and icon styles, and a phone width. Made-up sample data.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #115, "Conditions: how do they look on catch
+  and session pages and in the catch editor?" (map #86).
+
+  Plan: three places, each with its own layouts, switchable from the bar at the bottom
+  (#catch-page-a … d, #session-page-a … c, #catch-editor-a … c; ← and → cycle the layouts):
+    Catch page    A own card · B in Catch facts · C weather panel · D chip line
+    Session page  A summary card · B table by catch · C on each catch
+    Catch editor  A conditions box · B under the when line · C in More, row by row
+  Options: six sample catches (full, partial and no data), units, and the public look's theme,
+  card style and icon style (#90). Corrections typed in the editor carry to the public pages.
+
+  Assumption: a standalone page rather than the dev site, as the map's earlier prototypes are.
+  The public pages follow #90's spec card and icon styles; the editor is #93's layout B.
+  Nothing saves. Values are stored in metric and shown in the unit system picked.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#f0f0f1;overflow-x:clip;font:16px/1.5 system-ui,sans-serif}
+body.phone{background:#cfd2d6}
+button{font:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---- The screen: the whole window, or a phone ---- */
+#frame{container:fr/inline-size}
+#frame.phone{width:390px;max-width:calc(100vw - 16px);height:min(844px,calc(100vh - 96px));margin:12px auto;border:10px solid #111;border-radius:38px;overflow:hidden;position:relative;transform:translateZ(0)}
+#frame.phone>#view{height:100%;overflow-y:auto;overscroll-behavior:contain}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{background:var(--base);color:var(--ink);font-family:var(--bfont);font-size:1.0625rem;line-height:1.6;min-height:100vh;padding-bottom:18rem}
+#frame.phone #site{min-height:100%}
+#site a{color:inherit;text-decoration:underline;text-underline-offset:.15em}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:1.25rem max(4vw,16px)}
+.hdr b{font-weight:500}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:1rem}
+#site .hdr a{text-decoration:none}
+main{max-width:660px;margin:1.5rem auto 0;padding:0 16px}
+main>*{margin:0}
+main>*+*{margin-top:1.5rem}
+main h1{font-family:var(--hfont);font-weight:500;font-size:clamp(1.75rem,5vw,2.4rem);line-height:1.1}
+.photo{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px}
+.bh{font-family:var(--hfont);font-weight:500;font-size:1.4rem;line-height:1.2;margin:0 0 .8rem}
+.stub{opacity:.55;font-size:.92rem;border:1px dashed color-mix(in srgb,currentColor 30%,transparent);border-radius:12px;padding:.8rem 1rem}
+.ftr{max-width:660px;margin:3rem auto 0;padding:1rem 16px 0;font-size:.85rem;opacity:.7;border-top:1px solid color-mix(in srgb,currentColor 16%,transparent)}
+
+/* ---- What every creel block brings (#90) ---- */
+.blk{container-type:inline-size;--acc:var(--a1);--line:color-mix(in srgb,currentColor 16%,transparent);--tint:color-mix(in srgb,currentColor 6%,transparent)}
+.blk dl,.blk dd,.blk p,.blk h2{margin:0}
+.blk ul{list-style:none;margin:0;padding:0}
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible;color:var(--acc)}
+.ic .d{fill:currentColor;stroke:none}
+.ic .sh{fill:currentColor;fill-opacity:.5;stroke:none}
+[data-icons=duo] .ic :is(.f,.f2){fill:color-mix(in srgb,currentColor 24%,transparent)}
+[data-icons=colour] .ic{stroke:#263238;stroke-width:1.4}
+[data-icons=colour] .ic .f{fill:var(--c1)}
+[data-icons=colour] .ic .f2{fill:var(--c2)}
+[data-icons=colour] .ic .d{fill:#263238}
+[data-icons=colour] .ic .sh{fill:#455a64;fill-opacity:1}
+.arr{width:.85em;height:.85em;fill:currentColor;vertical-align:-.08em;flex:none}
+
+/* The spec card, in the three card styles */
+.card{border-radius:18px;overflow:hidden}
+[data-card=tint] .card{background:var(--tint)}
+[data-card=outline] .card,[data-card=accent] .card{border:1px solid var(--line)}
+.head{display:flex;align-items:center;gap:.9rem;padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
+[data-card=accent] .card>.head{background:var(--acc);color:var(--base);border-color:transparent}
+[data-card=accent] .card>.head .ic{color:inherit}
+.head dt{display:contents}
+.head .ic{font-size:2rem}
+.head .t{font-family:var(--hfont);font-weight:500;font-size:1.4rem;line-height:1.2}
+.head .hs{margin-left:auto;font-size:.85rem;opacity:.8;text-align:right;line-height:1.3}
+.rows{display:grid;padding:.2rem 1.2rem .5rem}
+@container (min-width:30rem){.rows{grid-template-columns:1fr 1fr;column-gap:2rem}}
+.row{display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.row dt{flex:1 0 auto;display:flex;align-items:center;gap:.65rem;font-size:.92rem}
+.row dt span{opacity:.72}
+.row .ic{font-size:1.3rem}
+.row dd{flex:0 1 auto;font-weight:600;text-align:right;line-height:1.35;text-wrap:balance}
+.grp{grid-column:1/-1;font-size:.8rem;font-weight:600;opacity:.72;padding:.9rem 0 0}
+.cred{font-size:.8rem;opacity:.72;padding:.2rem 1.2rem .9rem}
+
+/* Catch page A: own card. B: inside Catch facts */
+.csub{padding:1rem 1.2rem 0;font-size:.8rem;font-weight:600;opacity:.72;border-top:1px solid var(--line)}
+
+/* Catch page C: weather panel */
+.wx{display:flex;flex-wrap:wrap;gap:.6rem}
+.wx .line{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.6rem}
+.wx .tile{flex:1 1 8.5rem;border-radius:16px;padding:.85rem 1rem;display:flex;flex-direction:column;gap:.25rem}
+[data-card=tint] .wx .tile{background:var(--tint)}
+[data-card=outline] .wx .tile,[data-card=accent] .wx .tile{border:1px solid var(--line)}
+[data-card=accent] .wx .hero{background:var(--acc);color:var(--base);border-color:transparent}
+[data-card=accent] .wx .hero .ic{color:inherit}
+.wx .hero{flex-basis:100%;display:grid;grid-template-columns:auto 1fr;column-gap:1.1rem;align-items:center;padding:1rem 1.2rem}
+.wx .hero>.ic{font-size:4.2rem;grid-row:span 3}
+.wx .big{font-size:2.6rem;font-weight:600;line-height:1.05}
+.wx .sky{font-family:var(--hfont);font-size:1.25rem;line-height:1.25}
+.wx .sub{font-size:.92rem;opacity:.85;display:flex;flex-wrap:wrap;gap:.1rem 1.1rem;margin-top:.2rem}
+.wx .sub span{display:inline-flex;align-items:center;gap:.3rem}
+.wx .tile>.ic{font-size:2rem}
+.wx .lbl{font-size:.8rem;opacity:.72}
+.wx .val{font-weight:600;font-size:1.15rem;line-height:1.25}
+.wx .val small{display:block;font-weight:400;opacity:.75;font-size:.85rem}
+.wx .cred{flex-basis:100%;padding:.1rem 0 0}
+
+/* Catch page D: chip line */
+.cD .clbl{font-size:.85rem;opacity:.72;margin:0 0 .45rem}
+.chips{display:flex;flex-wrap:wrap;gap:.45rem}
+.chip{display:inline-flex;align-items:center;gap:.4rem;border-radius:999px;padding:.28rem .85rem .28rem .5rem;font-size:.92rem;line-height:1.3}
+[data-card=tint] .chip,[data-card=accent] .chip{background:var(--tint)}
+[data-card=outline] .chip{border:1px solid var(--line)}
+.chip .ic{font-size:1.2rem}
+.chip .l{opacity:.72}
+.chip b{font-weight:600}
+.cD .cred{padding:.55rem 0 0}
+
+/* Session page B: table by catch */
+.moonl{display:flex;align-items:center;gap:.6rem;padding:.85rem 1.2rem .2rem;font-size:.95rem}
+.moonl .ic{font-size:1.5rem}
+.tscroll{overflow-x:auto;padding:.3rem 0 .2rem}
+.tbl table{border-collapse:collapse;width:100%;font-size:.9rem;white-space:nowrap}
+.tbl th{font-weight:400;font-size:.78rem;opacity:.72;text-align:left;padding:.5rem .45rem;border-bottom:1px solid var(--line);vertical-align:bottom;white-space:normal}
+.tbl td{padding:.55rem .45rem;border-bottom:1px solid var(--line)}
+.tbl :is(th,td):first-child{padding-left:1.2rem}
+.tbl :is(th,td):last-child{padding-right:1.2rem}
+.tbl .n{text-align:right;font-variant-numeric:tabular-nums}
+.tbl td .ic{font-size:1.2rem;vertical-align:-.28em;margin-right:.35rem}
+.tbl .who{font-weight:600}
+.tbl .who small{display:block;font-weight:400;opacity:.72;font-size:.8rem}
+
+/* Session page: the catch list, and C's line on each catch */
+.clist{display:grid;gap:.6rem}
+.cc{display:flex;gap:.9rem;align-items:flex-start;padding:.7rem;border-radius:16px}
+[data-card=tint] .cc,[data-card=accent] .cc{background:var(--tint)}
+[data-card=outline] .cc{border:1px solid var(--line)}
+.cc img{width:4.5rem;height:4.5rem;border-radius:10px;object-fit:cover;flex:none}
+.cc .nm{font-weight:600;line-height:1.3}
+.cc .tm{font-size:.85rem;opacity:.72}
+.cl{display:flex;flex-wrap:wrap;gap:.15rem .85rem;font-size:.85rem;margin-top:.35rem;line-height:1.45}
+.cl span{display:inline-flex;align-items:center;gap:.3rem}
+.cl .ic{font-size:1.05rem}
+.clist+.cred{padding:.6rem 0 0}
+
+/* ---- wp-admin ---- */
+#wp{position:relative;min-height:100vh;background:#f0f0f1;color:#1d2327;font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;padding-bottom:200px}
+#frame.phone #wp{min-height:100%}
+#ab{position:sticky;top:0;z-index:20;height:32px;background:#1d2327;color:#f0f0f1;display:flex;align-items:center;gap:16px;padding:0 12px}
+#ab .r{margin-left:auto}
+#menu{position:absolute;top:32px;left:0;bottom:0;width:160px;background:#1d2327;padding-top:10px}
+#menu ul{list-style:none;margin:0;padding:0}
+#menu a{display:flex;align-items:center;gap:8px;color:#f0f0f1;text-decoration:none;font-size:14px;padding:7px 10px}
+#menu i{width:18px;height:18px;border-radius:4px;background:#50575e;flex:none}
+#menu .cur>a{background:#2271b1;color:#fff}
+#menu .cur i{background:#ffffff66}
+#menu .sub{background:#2c3338;padding:6px 0}
+#menu .sub a{font-size:13px;color:#c3c4c7;padding:4px 10px 4px 36px}
+#menu .sub .on a{color:#fff;font-weight:600}
+#wbody{margin-left:160px;padding:0 20px 24px}
+@container fr (max-width:960px){#menu{width:36px}#menu a span,#menu .sub{display:none}#wbody{margin-left:36px}}
+#wp h1{font-size:19px;font-weight:600;margin:0;line-height:1.25}
+#wp input:not([type=checkbox]):not([type=radio]),#wp select,#wp textarea{font:inherit;font-size:14px;color:#2c3338;border:1px solid #8c8f94;border-radius:4px;background:#fff;min-height:30px;padding:0 8px;width:100%;margin:0}
+#wp select{padding-right:4px}
+#wp textarea{padding:6px 8px;line-height:1.5;resize:vertical}
+#wp :is(input,select,textarea):focus{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1;outline:2px solid transparent}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:13px;line-height:1;min-height:30px;margin:0;padding:0 10px;cursor:pointer;border:1px solid #2271b1;border-radius:3px;background:#f6f7f7;color:#2271b1;white-space:nowrap;flex:none}
+.button-primary{background:#2271b1;color:#fff}
+.button.small{min-height:26px;padding:0 8px;font-size:12px}
+.link{background:none;border:0;padding:0;color:#2271b1;text-decoration:underline;cursor:pointer;font-size:inherit;text-align:left}
+#wp a{color:#2271b1}
+.button:focus-visible,.link:focus-visible{outline:0;box-shadow:0 0 0 1px #fff,0 0 0 3px #2271b1}
+.help{margin:0;color:#646970;font-size:12px}
+.pill{font-size:12px;border-radius:10px;padding:1px 8px;white-space:nowrap;background:#edfaef;border:1px solid #68de7c;color:#005c12}
+.f{display:grid;gap:4px;align-content:start}
+.f>label,.f>.lbl{font-weight:600}
+.rowf{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
+.rowf>.f{flex:1 1 7em;max-width:11em}
+.seg{display:inline-flex;border:1px solid #8c8f94;border-radius:4px;overflow:hidden;background:#fff;width:max-content}
+.seg span{display:block;padding:0 10px;line-height:28px;border-left:1px solid #c3c4c7}
+.seg span:first-child{border-left:0}
+.seg .on{background:#2271b1;color:#fff}
+.vb-top{position:sticky;top:32px;z-index:7;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;background:#fff;border-bottom:1px solid #c3c4c7;margin:0 -20px 16px;padding:8px 20px}
+.vb-title{display:grid;flex:1 1 220px}
+.vb-title .pre{font-size:12px;color:#646970}
+.vb-title h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed{container:ed/inline-size}
+.vb{display:grid;gap:20px}
+.vb-f{display:grid;gap:14px;align-content:start;background:#fff;border:1px solid #c3c4c7;padding:16px}
+@container ed (min-width:720px){.vb{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.frame{height:330px;background:#1d2327;border-radius:4px;overflow:hidden}
+.frame img{width:100%;height:100%;object-fit:cover;display:block}
+.strip{display:flex;gap:6px;margin-top:8px}
+.strip img{width:60px;height:60px;object-fit:cover;border-radius:3px;border:2px solid transparent}
+.strip img:first-child{border-color:#2271b1}
+.when{margin-top:10px}
+.when>p{margin:0;color:#50575e}
+.map{position:relative;height:130px;border:1px solid #c3c4c7;border-radius:4px;overflow:hidden;background:#e8efe1}
+.map svg{width:100%;height:100%;display:block}
+.pin{position:absolute;left:58%;top:52%;width:18px;height:18px;margin:-18px 0 0 -9px;background:#d63638;border:2px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg)}
+.more{border-top:1px solid #dcdcde;padding-top:6px}
+.more summary{cursor:pointer;font-weight:600;padding:6px 0}
+.more summary span{font-weight:400;color:#646970;margin-left:6px}
+.more-in{display:grid;gap:14px;padding-top:8px}
+.btns{margin:0;display:flex;gap:8px;justify-content:flex-end}
+
+/* Conditions in the editor, shared */
+.tmark{display:inline-block;font-size:11px;line-height:16px;padding:0 6px;border-radius:8px;background:#fcf9e8;border:1px solid #f0c33c;color:#614200;white-space:nowrap;vertical-align:1px}
+.cnotes{margin:0;padding:0;list-style:none;display:grid;gap:3px;color:#646970;font-size:12px}
+.cnotes .hid{color:#8a2424}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 16px}
+.cf{display:grid;gap:4px;align-content:start}
+.cf>label,.cf>.lbl{font-weight:600}
+.ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#wp .ctl input:not([type=checkbox]){width:6.5em;flex:none}
+#wp .ctl select{width:auto;flex:1 1 8em}
+.ctl .u{color:#50575e}
+#wp :is(.cf.typed,tr.typed) :is(input:not([type=checkbox]),select){border-color:#dba617;background:#fffdf3}
+.ro{margin:0;color:#1d2327}
+/* A: a box among the fields */
+.cbox{border:1px solid #c3c4c7;border-radius:4px}
+.cbox-h{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #dcdcde;background:#f6f7f7}
+.cbox-h h2{font-size:13px;margin:0;flex:1}
+.cbox .in{padding:10px 12px 12px;display:grid;gap:10px}
+.clist2{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px 16px;margin:0}
+.clist2>div{display:grid;align-content:start}
+.clist2 dt{color:#646970;font-size:12px}
+.clist2 dd{margin:0}
+/* B: a line under the when line */
+.cline{margin-top:8px;padding:8px 10px;background:#fff;border:1px solid #c3c4c7;border-radius:4px;line-height:1.65;display:grid;gap:6px}
+.cline .lbl{font-weight:600;margin-right:4px}
+.whenbox{margin-top:8px;padding:12px;background:#fff;border:1px solid #c3c4c7;border-radius:4px;display:grid;gap:12px}
+/* C: rows inside More */
+.ctab{width:100%;border-collapse:collapse}
+.ctab th{text-align:left;font-weight:400;color:#646970;padding:6px 10px 6px 0;vertical-align:top;width:9em}
+.ctab td{padding:6px 10px 6px 0;vertical-align:top}
+.ctab tr+tr>*{border-top:1px solid #f0f0f1}
+.ctab td:last-child{text-align:right;width:5.5em;padding-right:0}
+.ctab .none{color:#8c8f94}
+.ctab tr.open td{background:#f6f7f7;padding:8px;text-align:left}
+.ctab tr.open td>*+*{margin-top:6px}
+
+@container fr (max-width:782px){
+  #ab{height:46px}#ab .hide-sm{display:none}#menu{display:none}
+  #wbody{margin-left:0;padding:0 10px 16px}
+  #wp input:not([type=checkbox]):not([type=radio]),#wp select{min-height:40px;font-size:16px}
+  #wp textarea{font-size:16px}
+  .button{min-height:40px;font-size:14px}
+  .seg span{line-height:38px}
+  .vb-top{position:static;margin:0 -10px 12px;padding:8px 10px}
+  .vb-title{flex-basis:100%}
+  .frame{height:280px}
+}
+
+/* ---- The prototype's own controls: not part of any design ---- */
+#proto{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:1000;width:max-content;max-width:calc(100vw - 16px);font:14px/1.4 system-ui,sans-serif;color:#fff}
+#bar{display:flex;align-items:center;gap:4px;background:#111;border:1px solid #555;border-radius:999px;padding:5px;box-shadow:0 6px 24px rgba(0,0,0,.35);max-width:100%}
+#bar button{background:#2b2b2b;color:#fff;border:0;border-radius:999px;min-height:40px;min-width:40px;padding:0 13px;cursor:pointer;flex:none;font-size:15px}
+#bar button:focus-visible,#panel :focus-visible{outline:2px solid #72aee6;outline-offset:2px}
+#vlabel{padding:0 8px;white-space:nowrap;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+#bar [aria-pressed=true],#bar [aria-expanded=true]{background:#fff;color:#111}
+#panel{position:fixed;right:12px;bottom:72px;z-index:1000;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - 96px);overflow:auto;background:#111;color:#eee;border-radius:14px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.35);display:grid;gap:9px;font:14px/1.45 system-ui,sans-serif}
+#panel[hidden]{display:none}
+#about{margin:0;color:#fff}
+.opt{display:grid;gap:4px}
+.opt>span{color:#aaa;font-size:12px}
+.ch{display:flex;flex-wrap:wrap;gap:2px;background:#2b2b2b;border-radius:16px;padding:2px;width:fit-content}
+.ch label{position:relative}
+.ch input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.ch span{display:block;padding:5px 11px;border-radius:14px;font-size:13px}
+.ch input:checked+span{background:#fff;color:#111}
+.ch input:focus-visible+span{outline:2px solid #72aee6}
+#panel .small{margin:0;font-size:12px;color:#aaa}
+#panel summary{cursor:pointer;color:#ccc}
+#panel ul{margin:6px 0 0;padding-left:18px;color:#ddd;font-size:13px}
+#panel li{margin:4px 0}
+#data{font:11px/1.45 ui-monospace,Consolas,monospace;max-height:34vh;overflow:auto;background:#000;padding:8px;border-radius:6px;white-space:pre-wrap;margin:6px 0 0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="frame"><div id="view"></div></div>
+
+<div id="panel" aria-label="Prototype options">
+  <p id="about"></p>
+  <div id="opts"></div>
+  <details><summary>Choices this prototype makes, to confirm</summary>
+    <ul>
+      <li>Sun stage and moon are worked out, not looked up, so they still show when every lookup failed. Only a catch with no date has no conditions at all, and a catch needs a date to be published.</li>
+      <li>At night, a Sunny sky reads "Clear", with a moon for its icon.</li>
+      <li>In the editor, the sun stage and moon can't be typed: they follow the date, time and position.</li>
+      <li>A typed value looks like any other on the public pages.</li>
+      <li>Each credit shows only when its data shows: "Weather data by Open-Meteo.com" and "Water data: U.S. Geological Survey".</li>
+      <li>A session's water conditions leave out its Hidden catches, as a catch page does.</li>
+    </ul>
+  </details>
+  <details><summary>What creel would store for this catch</summary><pre id="data"></pre></details>
+  <p class="small">The catches, sessions, gauges and conditions are made up. Nothing saves.</p>
+</div>
+<div id="proto">
+  <div id="bar" role="toolbar" aria-label="Prototype controls">
+    <button type="button" id="prev" aria-label="Previous layout">‹</button>
+    <span id="vlabel" aria-live="polite"></span>
+    <button type="button" id="next" aria-label="Next layout">›</button>
+    <button type="button" id="phone" aria-pressed="false">Phone</button>
+    <button type="button" id="optbtn" aria-expanded="true" aria-controls="panel">Options</button>
+  </div>
+</div>
+
+<script>
+{
+// ---------------------------------------------------------------- helpers
+const $ = (s, r = document) => r.querySelector(s);
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const asDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dayLong = s => { const d = asDate(s); return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; };
+const dayShort = s => { const d = asDate(s); return `${DAYN[d.getDay()].slice(0, 3)}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
+const tm = s => { let [h, m] = s.split(':').map(Number); const ap = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; return `${h}:${String(m).padStart(2, '0')} ${ap}`; };
+const stamp = s => { const [d, t] = s.split(' '); return `${dayShort(d).slice(5)} at ${tm(t)}`; };
+
+// ---------------------------------------------------------------- units (values are kept in metric)
+const Q = {
+  imperial: { temp: [c => c * 9 / 5 + 32, f => (f - 32) * 5 / 9, '°F', 0], wind: [k => k / 1.609344, v => v * 1.609344, 'mph', 0], pres: [h => h * 0.02953, v => v / 0.02953, 'inHg', 2], flow: [m => m * 35.3147, v => v / 35.3147, 'ft³/s', 0], level: [m => m * 3.28084, v => v / 3.28084, 'ft', 2], len: [i => i, i => i, 'in', 0] },
+  metric: { temp: [c => c, c => c, '°C', 0], wind: [k => k, k => k, 'km/h', 0], pres: [h => h, h => h, 'hPa', 0], flow: [m => m, m => m, 'm³/s', 1], level: [m => m, m => m, 'm', 2], len: [i => i * 2.54, v => v / 2.54, 'cm', 0] },
+};
+const num = (q, v) => { const [to, , , d] = Q[st.units][q]; const x = to(v).toFixed(d); return x === '-0' ? '0' : x; };
+const unit = q => Q[st.units][q][2];
+const gap = q => unit(q).startsWith('°') ? '' : ' ';
+const qv = (q, v) => `${num(q, v)}${gap(q)}${unit(q)}`;
+const fromDisp = (q, x) => Q[st.units][q][1](x);
+const range = (q, a, b) => { const x = num(q, a), y = num(q, b); return x === y ? qv(q, a) : `${x}–${y}${gap(q)}${unit(q)}`; };
+const arrow = (q, a, b) => { const x = num(q, a), y = num(q, b); return x === y ? qv(q, a) : `${x} → ${y}${gap(q)}${unit(q)}`; };
+
+// ---------------------------------------------------------------- conditions vocabulary
+const SKY = { sunny: 'Sunny', partly: 'Partly cloudy', overcast: 'Overcast', fog: 'Fog', rain: 'Rain', snow: 'Snow', storm: 'Thunderstorm' };
+const SUN = { dawn: 'Dawn', day: 'Day', dusk: 'Dusk', night: 'Night' };
+const SUNIC = { dawn: 'dawn', day: 'sunny', dusk: 'dusk', night: 'clear' };
+const DIRS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const dirOf = d => DIRS[Math.round(d / 45) % 8];
+const TRA = { rising: '↗', falling: '↘', steady: '→' };
+const KEYS = ['sky', 'air', 'wind', 'pres', 'sun', 'moon', 'flow', 'level', 'water'];
+const GROUP = { sky: 'w', air: 'w', wind: 'w', pres: 'w', sun: 's', moon: 's', flow: 'r', level: 'r', water: 'r' };
+const LABEL = { sky: 'Sky', air: 'Air temperature', wind: 'Wind', pres: 'Pressure', sun: 'Sun stage', moon: 'Moon', flow: 'Flow', level: 'Level', water: 'Water temperature' };
+const TAG = { air: 'Air', wind: 'Wind', pres: 'Pressure', flow: 'Flow', level: 'Level', water: 'Water' };
+const skyName = (v, sun) => v === 'sunny' && sun === 'night' ? 'Clear' : SKY[v];
+const skyIc = (v, sun) => v === 'sunny' && sun === 'night' ? 'clear' : v;
+
+// The moon is worked out from the date and time, as creel would in PHP.
+const SYN = 29.530588853, NEW0 = Date.UTC(2000, 0, 6, 18, 14);
+function moonOf(date, time) {
+  const [y, m, d] = date.split('-').map(Number), [h, mi] = (time || '12:00').split(':').map(Number);
+  let p = ((Date.UTC(y, m - 1, d, h + 7, mi) - NEW0) / 864e5 / SYN) % 1;
+  if (p < 0) p += 1;
+  const lit = Math.round((1 - Math.cos(2 * Math.PI * p)) / 2 * 100);
+  const name = p < .034 || p > .966 ? 'New moon' : p < .216 ? 'Waxing crescent' : p < .284 ? 'First quarter' : p < .466 ? 'Waxing gibbous' : p < .534 ? 'Full moon' : p < .716 ? 'Waning gibbous' : p < .784 ? 'Last quarter' : 'Waning crescent';
+  return { p, lit, name };
+}
+
+function fmtv(k, v, sun, short) {
+  if (v === undefined) return '';
+  switch (k) {
+    case 'sky': return skyName(v, sun);
+    case 'air': case 'water': return qv('temp', v);
+    case 'wind': {
+      const s = v.s === undefined ? '' : short ? `${num('wind', v.s)} ${unit('wind')}` : qv('wind', v.s);
+      const d = v.d === undefined ? '' : short ? dirOf(v.d) : `from the ${dirOf(v.d)}`;
+      return [s, d].filter(Boolean).join(' ');
+    }
+    case 'pres': {
+      const h = v.h === undefined ? '' : qv('pres', v.h), t = v.t ? (short ? TRA[v.t] : v.t) : '';
+      return [h, t].filter(Boolean).join(short ? ' ' : ', ');
+    }
+    case 'sun': return SUN[v];
+    case 'moon': return short ? v.name : `${v.name}, ${v.lit}% lit`;
+    case 'flow': case 'level': return qv(k, v);
+  }
+  return '';
+}
+
+// ---------------------------------------------------------------- icons: creel's own set, on a 24 grid (#90)
+// "f" and "f2" are the parts a filled style fills, "d" a dot that's always solid, "sh" the moon's dark side.
+const CLOUD_HI = '<path class="f" d="M6 14h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 14z"/>';
+const ICONS = {
+  fish: '<path class="f" d="M2.5 12c2.3-3.7 5.6-5.6 9.2-5.6 3.1 0 5.6 1.8 7 4.1L22 8.2v7.6l-3.3-2.3c-1.4 2.3-3.9 4.1-7 4.1-3.6 0-6.9-1.9-9.2-5.6z"/><path class="f2" d="M10.5 6.6 12.6 3.6l2.2 3.4"/><path d="M9.6 9.3c.9 1.8.9 3.6 0 5.4"/><circle class="d" cx="6.2" cy="11.2" r="1.1"/>',
+  ruler: '<rect class="f" x="2" y="8" width="20" height="8" rx="1.6"/><path d="M6 8v3.2M10 8v4.6M14 8v3.2M18 8v4.6"/>',
+  released: '<path class="f" d="M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0V21H2z"/><path d="M12 3v9.5M8.5 9 12 12.5 15.5 9"/>',
+  calendar: '<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>',
+  clock: '<circle class="f" cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  pin: '<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>',
+  sunny: '<circle class="f" cx="12" cy="12" r="4.3"/><path d="M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/>',
+  clear: '<path class="f" d="M14.5 3.2a8.6 8.6 0 1 0 6.3 13.1A7 7 0 0 1 14.5 3.2z"/><circle class="d" cx="19" cy="5" r=".9"/><circle class="d" cx="21.4" cy="9.6" r=".7"/>',
+  partly: '<circle class="f2" cx="15.5" cy="8" r="3.6"/><path d="M15.5 2.2v1.1M21.3 8h-1.1M19.6 3.9l-.8.8M11.4 3.9l.8.8"/><path class="f" d="M6.5 19.5h9a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6 1.4 2.9 2.9 0 0 0 .2 5.8z"/>',
+  overcast: '<path class="f2" d="M9 8.5a4.4 4.4 0 0 1 8.3-1 3.2 3.2 0 0 1 2.9 5.2"/><path class="f" d="M5.5 19.5h9.5a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6 1.4 2.9 2.9 0 0 0-.3 5.8z"/>',
+  fog: '<path class="f" d="M6 12.5h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 12.5z"/><path d="M3 15.5h15M6 18.5h15M4 21.5h10"/>',
+  rain: CLOUD_HI + '<path d="M8 17l-1.2 3M12 17l-1.2 3M16 17l-1.2 3"/>',
+  snow: CLOUD_HI + '<circle class="d" cx="8" cy="18" r="1"/><circle class="d" cx="12" cy="20" r="1"/><circle class="d" cx="16" cy="18" r="1"/><circle class="d" cx="10" cy="22.3" r=".9"/><circle class="d" cx="14" cy="22.3" r=".9"/>',
+  storm: CLOUD_HI + '<path class="f2" d="M12.5 14.5 9.5 18.5h3l-1.8 4 5-5.6h-3l1.6-2.4z"/>',
+  air: '<path class="f" d="M10 14.2V5a2 2 0 0 1 4 0v9.2a4 4 0 1 1-4 0z"/><circle class="d" cx="12" cy="17.4" r="1.6"/><path d="M12 15.8V9M17 6h2.5M17 9.5h2.5"/>',
+  wind: '<path d="M3 8.5h10a2.5 2.5 0 1 0-2.5-2.5M3 12.5h14.5a3 3 0 1 1-3 3M3 16.5h7"/>',
+  pres: '<circle class="f" cx="12" cy="13" r="8.5"/><path d="M12 13l3.8-4.2M6.8 9.3l1.1.8M12 6.5v1.3M17.2 9.3l-1.1.8"/><circle class="d" cx="12" cy="13" r="1.3"/>',
+  dawn: '<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 8V3M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>',
+  dusk: '<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 3v5M9.5 5.5 12 8l2.5-2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>',
+  flow: '<path class="f" d="M2 15.5c2-1.4 4-1.4 6 0s4 1.4 6 0 4-1.4 6 0H22V21H2z"/><path d="M4 8h13M14 5l3 3-3 3"/>',
+  level: '<rect class="f2" x="9" y="2.5" width="6" height="17" rx="1"/><path d="M9 6h3M9 9.5h2M9 13h3"/><path class="f" d="M2 16c2-1.4 4-1.4 6 0s4 1.4 6 0 4-1.4 6 0H22V21.5H2z"/>',
+  water: '<path class="f" d="M10.5 11.5V4.8a1.5 1.5 0 0 1 3 0v6.7a3 3 0 1 1-3 0z"/><circle class="d" cx="12" cy="14" r="1.1"/><path d="M12 12.5V8M2 20.5c2-1.3 4-1.3 6 0s4 1.3 6 0 4-1.3 6 0"/>',
+};
+const ICOL = { fish: ['#4fb3bf', '#2f8f9b'], ruler: ['#f6c344'], released: ['#4aa3df'], calendar: ['#ffffff', '#ef5350'], clock: ['#bfe3fb'], pin: ['#ef5350'],
+  sunny: ['#ffca28'], clear: ['#fff3c4'], partly: ['#eceff1', '#ffca28'], overcast: ['#cfd8dc', '#b0bec5'], fog: ['#eceff1'], rain: ['#b0bec5'], snow: ['#eceff1'], storm: ['#b0bec5', '#ffca28'],
+  air: ['#ef9a9a'], wind: ['#ffffff'], pres: ['#e3f2fd'], dawn: ['#ffb74d'], dusk: ['#ff8a65'], flow: ['#4fc3f7'], level: ['#4fc3f7', '#ffe082'], water: ['#4fc3f7'] };
+const ic = n => { const [c1, c2 = c1] = ICOL[n] || ['#cccccc']; return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${ICONS[n]}</svg>`; };
+// The moon drawn at its phase: the lit side is "f", the dark side "sh".
+function moonIc(m) {
+  const r = 8.5, k = m.lit / 100, rx = (r * Math.abs(1 - 2 * k)).toFixed(2), wax = m.p < .5, top = `12 ${12 - r}`, bot = `12 ${12 + r}`;
+  const term = `A${rx} ${r} 0 0 ${wax ? (k < .5 ? 0 : 1) : (k < .5 ? 1 : 0)} ${top}`;
+  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="--c1:#fff3c4"><path class="sh" d="M${top} A${r} ${r} 0 0 ${wax ? 0 : 1} ${bot} ${term}"/><path class="f" d="M${top} A${r} ${r} 0 0 ${wax ? 1 : 0} ${bot} ${term}"/><circle cx="12" cy="12" r="${r}"/></svg>`;
+}
+const windArr = d => `<svg class="arr" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${(d + 180) % 360}deg)"><path d="M12 2.5l6.5 16-6.5-3.8-6.5 3.8z"/></svg>`;
+
+// Made-up photos: a drawn fish on a soft ground.
+const PAL = { 'Rainbow trout': ['#6f8f5a', '#d98a8a'], 'Cutthroat trout': ['#7d8a4e', '#e0a060'], 'Mountain whitefish': ['#8a9aa6', '#dfe6ea'], Steelhead: ['#5f7f8f', '#e3a0a8'], 'Largemouth bass': ['#5c7a3a', '#c9d49a'], Bluegill: ['#4f6f6f', '#e0b060'], 'Brook trout': ['#4f5f3a', '#e07a4a'] };
+const GROUNDS = [['#d7e8ef', '#7fa9bb'], ['#e6efe0', '#8fae9a'], ['#efe6d7', '#a99a7f']];
+const picCache = {};
+function fishPic(sp, i = 0) {
+  const key = sp + i;
+  if (picCache[key]) return picCache[key];
+  const [b, m] = PAL[sp] || PAL['Rainbow trout'], [g1, g2] = GROUNDS[i % 3];
+  return picCache[key] = 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 107" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x2="0" y2="1"><stop offset="0" stop-color="${g1}"/><stop offset="1" stop-color="${g2}"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop offset="0" stop-color="${b}"/><stop offset=".55" stop-color="${m}"/><stop offset="1" stop-color="#eef0e6"/></linearGradient></defs><rect width="160" height="107" fill="url(#g)"/><g transform="rotate(${-6 + i * 5} 80 54) translate(0 -6)"><path d="M28 60 C52 32 102 34 122 58 C102 86 52 88 28 60 Z" fill="url(#b)"/><path d="M120 58 L148 38 L141 60 L148 82 Z" fill="${b}"/><path d="M70 40 L86 26 L96 42 Z" fill="${b}" opacity=".85"/><circle cx="44" cy="55" r="4.5" fill="#fff"/><circle cx="44" cy="55" r="2.2" fill="#222"/><path d="M58 50 C62 58 62 66 58 72" stroke="#000" stroke-opacity=".25" stroke-width="2" fill="none"/></g></svg>`);
+}
+const MAP_SVG = '<svg viewBox="0 0 400 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="400" height="150" fill="#e8efe1"/><path d="M70 30C130 5 230 22 268 55S370 95 350 128 190 150 130 124 30 70 70 30Z" fill="#b9d3e6"/><path d="M0 120C80 110 120 140 210 150" stroke="#f4e3b5" stroke-width="6" fill="none"/><path d="M300 0C290 40 320 60 400 70" stroke="#fff" stroke-width="4" fill="none"/></svg>';
+
+// ---------------------------------------------------------------- made-up catches, in their sessions
+// got: what creel looked up or worked out (metric). typed: corrections. A key that's missing wasn't found.
+const CASES = {
+  river: {
+    name: 'River', sub: 'A river catch with flow, level and water temperature from its location’s gauge. One catch in the session has no time.',
+    loc: 'Upper river', privacy: 'approximate', gauge: { id: 'USGS 99990001', name: 'Example River near Millbrook', temp: true }, at: '2026-10-17 11:48',
+    session: { title: 'Oct 17 · Upper river', date: '2026-10-17', from: '06:40', to: '11:30', story: 'Fog sat on the water until nine. The trout held on the seam below the riffle early, then moved up into the faster water as it burned off.' },
+    catches: [
+      { id: 'r1', sp: 'Cutthroat trout', len: 14, time: '07:05', got: { sky: 'fog', air: 6.1, wind: { s: 3, d: 300 }, pres: { h: 1018.1, t: 'falling' }, sun: 'dawn', flow: 12.3, level: 0.745, water: 8.4 } },
+      { id: 'r2', main: true, sp: 'Rainbow trout', len: 22, time: '07:42', note: 'Took the gold spinner on the second cast and ran for the riffle twice before it came to the net.', got: { sky: 'fog', air: 7.2, wind: { s: 6, d: 315 }, pres: { h: 1017.6, t: 'falling' }, sun: 'dawn', flow: 12.1, level: 0.742, water: 8.6 }, typed: { sky: 'partly' } },
+      { id: 'r3', sp: 'Mountain whitefish', len: 13, time: '09:20', got: { sky: 'partly', air: 10.8, wind: { s: 10, d: 290 }, pres: { h: 1016.9, t: 'falling' }, sun: 'day', flow: 11.8, level: 0.738, water: 9.4 } },
+      { id: 'r4', sp: 'Rainbow trout', len: 17, time: '10:55', got: { sky: 'partly', air: 13.1, wind: { s: 13, d: 270 }, pres: { h: 1016.4, t: 'steady' }, sun: 'day', flow: 11.6, level: 0.735, water: 10.1 } },
+      { id: 'r5', sp: 'Mountain whitefish', len: 11, time: '', nopos: true, got: {} },
+    ],
+  },
+  notemp: {
+    name: 'River, no water temp', sub: 'A river catch whose gauge measures flow and level but not water temperature. The angler typed one in.',
+    loc: 'Lower river', privacy: 'approximate', gauge: { id: 'USGS 99990002', name: 'Example Creek at Fern Bridge', temp: false }, at: '2026-12-04 12:20',
+    session: { title: 'Dec 4 · Lower river', date: '2026-12-04', from: '07:30', to: '10:00', story: 'Steady rain all morning and the river up and coloured. Two fish on the swing, both in the slower water along the far bank.' },
+    catches: [
+      { id: 'n1', main: true, sp: 'Steelhead', len: 31, time: '08:15', note: 'Grabbed the swung fly right at the end of the drift. A long fight in the heavy water.', got: { sky: 'rain', air: 5.0, wind: { s: 14, d: 200 }, pres: { h: 1008.2, t: 'steady' }, sun: 'dawn', flow: 38.5, level: 1.42 }, typed: { water: 5.5 } },
+      { id: 'n2', sp: 'Steelhead', len: 27, time: '09:40', got: { sky: 'rain', air: 5.6, wind: { s: 16, d: 210 }, pres: { h: 1008.9, t: 'rising' }, sun: 'day', flow: 38.1, level: 1.41 } },
+    ],
+  },
+  lake: {
+    name: 'Lake', sub: 'A lake catch: weather, sun and moon only, since the location has no gauge. The last catch is after dark.',
+    loc: 'Mill Pond', privacy: 'approximate', gauge: null, at: '2026-06-06 22:31',
+    session: { title: 'Jun 6 · Mill Pond', date: '2026-06-06', from: '18:30', to: '22:00', story: 'A warm evening on the pond. Bluegill on the weed edge, then the bass came up for the topwater as the light went.' },
+    catches: [
+      { id: 'l1', sp: 'Bluegill', len: 8, time: '19:15', got: { sky: 'sunny', air: 24.1, wind: { s: 8, d: 180 }, pres: { h: 1012.4, t: 'steady' }, sun: 'day' } },
+      { id: 'l2', main: true, sp: 'Largemouth bass', len: 18, time: '20:40', note: 'Blew up on the popper right against the lily pads.', got: { sky: 'partly', air: 21.6, wind: { s: 5, d: 200 }, pres: { h: 1012.6, t: 'steady' }, sun: 'dusk' } },
+      { id: 'l3', sp: 'Largemouth bass', len: 15, time: '21:50', got: { sky: 'sunny', air: 18.9, wind: { s: 2, d: 220 }, pres: { h: 1012.9, t: 'rising' }, sun: 'night' } },
+    ],
+  },
+  notime: {
+    name: 'No time or position', sub: 'A back-filled catch with a date but no time or position, so creel can work out only the moon phase.',
+    loc: 'Beaver Creek', privacy: 'approximate', gauge: null, at: '2026-12-12 15:05',
+    session: { title: 'Aug 3, 2025 · Beaver Creek', date: '2025-08-03', from: '', to: '', story: 'From last summer’s notes: a few brookies in the plunge pools above the bridge. I didn’t write down the times.' },
+    catches: [
+      { id: 't1', main: true, sp: 'Brook trout', len: 9, time: '', nopos: true, note: 'The best of the day, from the pool under the fallen cedar.', got: {} },
+      { id: 't2', sp: 'Brook trout', len: 7, time: '', nopos: true, got: {} },
+    ],
+  },
+  failed: {
+    name: 'Lookups failed', sub: 'Every lookup failed: Open-Meteo and the USGS didn’t answer. Sun stage and moon are worked out, so they remain.',
+    loc: 'Upper river', privacy: 'approximate', gauge: { id: 'USGS 99990001', name: 'Example River near Millbrook', temp: true }, at: '2026-09-20 19:41', fail: '2026-09-20 21:10',
+    session: { title: 'Sep 20 · Upper river', date: '2026-09-20', from: '16:30', to: '19:30', story: 'An evening hour on the upper river, with a good fish right at the end.' },
+    catches: [
+      { id: 'f1', sp: 'Rainbow trout', len: 12, time: '17:05', got: { sun: 'day' } },
+      { id: 'f2', main: true, sp: 'Rainbow trout', len: 19, time: '18:25', note: 'Rose to a caddis in the last of the light.', got: { sun: 'dusk' } },
+    ],
+  },
+  hidden: {
+    name: 'Hidden', sub: 'A catch at a Hidden location: visitors see its weather, sun and moon, but not its flow, level or water temperature.',
+    loc: 'Secret run', privacy: 'hidden', gauge: { id: 'USGS 99990003', name: 'Example River below the dam', temp: true }, at: '2026-10-24 10:52',
+    session: { title: 'Oct 24 · Morning swing', date: '2026-10-24', from: '07:15', to: '10:30', story: 'Swung the run from top to bottom twice. One steelhead early, and a rainbow on the second pass.' },
+    catches: [
+      { id: 'h1', main: true, sp: 'Steelhead', len: 28, time: '08:05', note: 'Hit hard on the dangle and jumped three times.', got: { sky: 'overcast', air: 6.5, wind: { s: 4, d: 160 }, pres: { h: 1021.3, t: 'rising' }, sun: 'dawn', flow: 20.4, level: 0.95, water: 9.1 } },
+      { id: 'h2', sp: 'Rainbow trout', len: 16, time: '09:30', got: { sky: 'overcast', air: 8.0, wind: { s: 6, d: 170 }, pres: { h: 1021.8, t: 'rising' }, sun: 'day', flow: 20.2, level: 0.95, water: 9.3 } },
+    ],
+  },
+};
+for (const [key, cs] of Object.entries(CASES)) for (const c of cs.catches) { c.cs = key; c.date = cs.session.date; }
+const ALL = Object.values(CASES).flatMap(cs => cs.catches);
+
+// ---------------------------------------------------------------- reading a catch's conditions
+const caseOf = c => CASES[c.cs];
+const mainCatch = () => CASES[st.cs].catches.find(c => c.main);
+const val = (c, k) => k === 'moon' ? moonOf(c.date, c.time) : c.typed && k in c.typed ? c.typed[k] : c.got[k];
+const isTyped = (c, k) => !!c.typed && k in c.typed;
+const hiddenWater = c => caseOf(c).privacy === 'hidden';
+// What shows: every condition found or typed; on public pages, water only when the catch isn't Hidden.
+const shown = (c, pub) => KEYS.filter(k => val(c, k) !== undefined && !(pub && GROUP[k] === 'r' && hiddenWater(c)));
+const fmt = (c, k, short) => fmtv(k, val(c, k), val(c, 'sun'), short);
+const icOf = (c, k) => { const v = val(c, k); return k === 'moon' ? moonIc(v) : k === 'sky' ? ic(skyIc(v, val(c, 'sun'))) : k === 'sun' ? ic(SUNIC[v]) : ic(k); };
+const sorted = list => [...list].sort((a, b) => (a.time || '99') < (b.time || '99') ? -1 : 1);
+const credit = keys => {
+  const w = keys.some(k => GROUP[k] === 'w'), r = keys.some(k => GROUP[k] === 'r');
+  return w || r ? `<p class="cred">${[w && 'Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a>', r && 'Water data: <a href="https://www.usgs.gov/">U.S. Geological Survey</a>'].filter(Boolean).join(' · ')}</p>` : '';
+};
+const row = (icon, l, v) => `<div class="row"><dt>${icon}<span>${l}</span></dt><dd>${v}</dd></div>`;
+
+// ---------------------------------------------------------------- the public site
+const FONT = { Inter: `'Inter', system-ui, sans-serif`, Besley: `'Besley', Georgia, serif` };
+const THEMES = {
+  ipsum: { name: 'Ipsum', base: '#fcfcfc', ink: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { name: 'Sunrise', base: '#fef8ec', ink: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { name: 'Evening (dark)', base: '#000000', ink: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+function site(inner) {
+  const t = THEMES[st.theme];
+  return `<div id="site" data-card="${st.card}" data-icons="${st.icons}" style="--base:${t.base};--ink:${t.ink};--a1:${t.a1};--bfont:${FONT[t.font]};--hfont:${FONT[t.font]}">
+    <header class="hdr"><b>My fishing journal</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a></nav></header>
+    <main>${inner}</main><footer class="ftr">Made-up catches and conditions, for this prototype.</footer></div>`;
+}
+function factsCard(c, extra = '') {
+  const cs = caseOf(c);
+  const rows = [['ruler', 'Length', qv('len', c.len)], ['released', 'Kept or released', 'Released'], ['calendar', 'Date', dayLong(c.date)], c.time && ['clock', 'Time', tm(c.time)], cs.privacy !== 'hidden' && ['pin', 'Location', `<a href="#">${cs.loc}</a>`]].filter(Boolean);
+  return `<div class="blk"><dl class="card"><div class="head"><dt>${ic('fish')}<span class="sr">Species</span></dt><dd class="t"><a href="#">${c.sp}</a></dd></div>
+    <div class="rows">${rows.map(([i, l, v]) => row(ic(i), l, v)).join('')}</div>${extra}</dl></div>`;
+}
+const atWhen = c => c.time ? `at ${tm(c.time)}` : '';
+const GROUPS = [['w', 'Weather'], ['s', 'Sun and moon'], ['r', 'Water']];
+
+// Catch page layouts
+const CV = {
+  A: {
+    name: 'Own card',
+    desc: '<b>Catch page A · Own card.</b> A Conditions block of its own under Catch facts, in the same spec card: rows grouped as Weather, Sun and moon, and Water, two columns when there’s room. A missing row closes up, a group with no rows loses its label, and each credit shows only with its data.',
+    after: c => {
+      const ks = shown(c, true);
+      if (!ks.length) return '';
+      const lead = ks.includes('sky') ? icOf(c, 'sky') : icOf(c, 'moon');
+      return `<section class="blk"><div class="card"><div class="head">${lead}<h2 class="t">Conditions</h2><span class="hs">${atWhen(c)}</span></div>
+        <dl class="rows">${GROUPS.map(([g, n]) => { const gk = ks.filter(k => GROUP[k] === g); return gk.length ? `<div class="grp">${n}</div>${gk.map(k => row(icOf(c, k), LABEL[k], fmt(c, k))).join('')}` : ''; }).join('')}</dl>${credit(ks)}</div></section>`;
+    },
+  },
+  B: {
+    name: 'In Catch facts',
+    desc: '<b>Catch page B · In Catch facts.</b> No new block: the conditions are more rows at the foot of the Catch facts card, under “Conditions at 7:42 am”. One card holds everything known about the moment of the catch.',
+    inFacts: c => {
+      const ks = shown(c, true);
+      return ks.length ? `<div class="csub">Conditions ${atWhen(c)}</div><div class="rows">${ks.map(k => row(icOf(c, k), LABEL[k], fmt(c, k))).join('')}</div>${credit(ks)}` : '';
+    },
+  },
+  C: {
+    name: 'Weather panel',
+    desc: '<b>Catch page C · Weather panel.</b> A block like a weather app: the sky and air temperature large, with wind and pressure under them, then tiles for the sun stage, the moon (drawn at its phase) and the river’s flow, level and water temperature. Tiles stretch to fill their line, so a missing one leaves no gap; with no weather, the big panel goes.',
+    after: c => {
+      const ks = shown(c, true), has = k => ks.includes(k);
+      if (!ks.length) return '';
+      const hero = has('sky') || has('air') ? `<div class="tile hero">${icOf(c, has('sky') ? 'sky' : 'air')}
+          ${has('air') ? `<div class="big">${fmt(c, 'air')}</div>` : ''}${has('sky') ? `<div class="sky">${fmt(c, 'sky')}${has('sun') ? `, ${fmt(c, 'sun').toLowerCase()}` : ''}</div>` : ''}
+          <div class="sub">${has('wind') ? `<span>${val(c, 'wind').d !== undefined ? windArr(val(c, 'wind').d) : ''}Wind ${fmt(c, 'wind', true)}</span>` : ''}${has('pres') ? `<span>Pressure ${fmt(c, 'pres')}</span>` : ''}</div></div>` : '';
+      const tile = (k, small) => `<div class="tile">${icOf(c, k)}<span class="lbl">${LABEL[k]}</span><span class="val">${k === 'moon' ? `${val(c, k).name}<small>${val(c, k).lit}% lit</small>` : fmt(c, k)}${small ? `<small>${small}</small>` : ''}</span></div>`;
+      const line = keys => { const t = keys.filter(has); return t.length ? `<div class="line">${t.map(k => tile(k)).join('')}</div>` : ''; };
+      return `<section class="blk"><h2 class="sr">Conditions</h2><div class="wx">${hero}${line(['sun', 'moon'])}${line(['flow', 'level', 'water'])}${credit(ks)}</div></section>`;
+    },
+  },
+  D: {
+    name: 'Chip line',
+    desc: '<b>Catch page D · Chip line.</b> One wrapping line of small chips under Catch facts: an icon and a value each, with a word only where a number needs one. The lightest, with no slot to leave empty.',
+    after: c => {
+      const ks = shown(c, true);
+      return ks.length ? `<section class="blk cD"><h2 class="clbl">Conditions ${atWhen(c)}</h2><ul class="chips">${ks.map(k => `<li class="chip" title="${LABEL[k]}">${icOf(c, k)}${TAG[k] && k !== 'air' && k !== 'pres' ? `<span class="l">${TAG[k]}</span>` : ''}<b>${fmt(c, k, true)}</b></li>`).join('')}</ul>${credit(ks)}</section>` : '';
+    },
+  },
+};
+function catchPage() {
+  const c = mainCatch(), cs = caseOf(c), v = CV[st.v.catch];
+  return site(`<h1>${c.sp} · ${qv('len', c.len)}</h1>
+    <img class="photo" src="${fishPic(c.sp)}" alt="">
+    ${factsCard(c, v.inFacts ? v.inFacts(c) : '')}
+    ${v.after ? v.after(c) : ''}
+    <p>${c.note}</p>
+    <div class="stub">Gear used, the map and the rest of the catch page</div>
+    <p>From the fishing session <a href="#">${cs.session.title}</a></p>`);
+}
+
+// Session page layouts: gathered from the session's catches
+function sumRows(list) {
+  const out = [], pts = k => list.filter(c => shown(c, true).includes(k));
+  const seq = a => a.filter((x, i) => !i || x !== a[i - 1]);
+  const then = a => a.map((s, i) => i ? s.toLowerCase() : s).join(', then ');
+  let p;
+  if ((p = pts('sky')).length) out.push(['sky', icOf(p[0], 'sky'), then(seq(p.map(c => fmt(c, 'sky'))))]);
+  if ((p = pts('air')).length) { const a = p.map(c => val(c, 'air')); out.push(['air', ic('air'), range('temp', Math.min(...a), Math.max(...a))]); }
+  if ((p = pts('wind')).length) {
+    const w = p.map(c => val(c, 'wind')), s = w.map(x => x.s).filter(x => x !== undefined), d = seq(w.map(x => x.d).filter(x => x !== undefined).map(dirOf));
+    out.push(['wind', ic('wind'), [s.length && range('wind', Math.min(...s), Math.max(...s)), d.length && (d.length > 1 ? `${d[0]} to ${d.at(-1)}` : `from the ${d[0]}`)].filter(Boolean).join(', ')]);
+  }
+  if ((p = pts('pres')).length) {
+    const h = p.map(c => val(c, 'pres').h).filter(x => x !== undefined);
+    if (h.length) { const a = h[0], b = h.at(-1), t = h.length > 1 ? (b - a > .6 ? 'rising' : a - b > .6 ? 'falling' : 'steady') : val(p[0], 'pres').t; out.push(['pres', ic('pres'), [arrow('pres', a, b), t].filter(Boolean).join(', ')]); }
+  }
+  if ((p = pts('sun')).length) out.push(['sun', icOf(p[0], 'sun'), then(seq(p.map(c => fmt(c, 'sun'))))]);
+  if ((p = pts('moon')).length) out.push(['moon', icOf(p[0], 'moon'), fmt(p[0], 'moon')]);
+  for (const k of ['flow', 'level']) if ((p = pts(k)).length) out.push([k, ic(k), arrow(k, val(p[0], k), val(p.at(-1), k))]);
+  if ((p = pts('water')).length) { const a = p.map(c => val(c, 'water')); out.push(['water', ic('water'), range('temp', Math.min(...a), Math.max(...a))]); }
+  return out;
+}
+const timed = list => list.filter(c => c.time && shown(c, true).some(k => k !== 'moon'));
+const allKeys = list => [...new Set(list.flatMap(c => shown(c, true)))];
+const moonWord = m => m.name.includes('moon') ? m.name : `${m.name} moon`;
+const SV = {
+  A: {
+    name: 'Summary card',
+    desc: '<b>Session page A · Summary card.</b> One Conditions card worked out from the session’s catches: a range for air temperature, wind and water temperature, first → last for pressure, flow and level, and the sky and sun stage in the order they came. A catch with no time adds only its moon.',
+    block: list => {
+      const rows = sumRows(list);
+      if (!rows.length) return '';
+      const t = timed(list);
+      const hs = t.length > 1 ? `from its catches,<br>${tm(t[0].time)} to ${tm(t.at(-1).time)}` : t.length ? `at its catch,<br>${tm(t[0].time)}` : '';
+      const lead = rows.find(r => r[0] === 'sky') || rows.find(r => r[0] === 'moon');
+      return `<section class="blk"><div class="card"><div class="head">${lead[1]}<h2 class="t">Conditions</h2><span class="hs">${hs}</span></div>
+        <dl class="rows">${GROUPS.map(([g, n]) => { const gr = rows.filter(r => GROUP[r[0]] === g); return gr.length ? `<div class="grp">${n}</div>${gr.map(([k, i, v]) => row(i, LABEL[k], v)).join('')}` : ''; }).join('')}</dl>${credit(rows.map(r => r[0]))}</div></section>`;
+    },
+  },
+  B: {
+    name: 'Table by catch',
+    desc: '<b>Session page B · Table by catch.</b> A row for each catch with its time and species, a column for each condition. A column no catch has is dropped and a catch with none gets no row, but a catch missing one condition leaves a blank cell. The moon is said once, above. It scrolls sideways on a phone.',
+    block: list => {
+      const rows = list.filter(c => shown(c, true).some(k => k !== 'moon'));
+      const cols = KEYS.filter(k => k !== 'moon' && k !== 'sun' && rows.some(c => shown(c, true).includes(k)));
+      const m = val(list[0], 'moon');
+      const H = { sky: 'Sky', air: `Air ${unit('temp')}`, wind: `Wind ${unit('wind')}`, pres: `Pressure ${unit('pres')}`, sun: 'Sun', flow: `Flow ${unit('flow')}`, level: `Level ${unit('level')}`, water: `Water ${unit('temp')}` };
+      const num2 = (c, k) => { const v = val(c, k); return k === 'air' || k === 'water' ? num('temp', v) : k === 'wind' ? [v.s !== undefined && num('wind', v.s), v.d !== undefined && dirOf(v.d)].filter(Boolean).join(' ') : k === 'pres' ? [v.h !== undefined && num('pres', v.h), v.t && TRA[v.t]].filter(Boolean).join(' ') : num(k, v); };
+      const cell = (c, k) => !shown(c, true).includes(k) ? '<td></td>' : k === 'sky' ? `<td>${icOf(c, k)}${fmt(c, k)}</td>` : k === 'sun' ? `<td>${fmt(c, k)}</td>` : `<td class="n">${num2(c, k)}</td>`;
+      const table = rows.length ? `<div class="tscroll"><table><thead><tr><th>Catch</th>${cols.map(k => `<th${k === 'sky' || k === 'sun' ? '' : ' class="n"'}>${H[k]}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(c => `<tr><td class="who">${[c.time && tm(c.time), shown(c, true).includes('sun') && fmt(c, 'sun').toLowerCase()].filter(Boolean).join(', ')}<small>${c.sp}</small></td>${cols.map(k => cell(c, k)).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+      return `<section class="blk tbl"><div class="card"><div class="head"><h2 class="t">Conditions at each catch</h2></div><p class="moonl">${moonIc(m)}${fmt(list[0], 'moon')}</p>${table}${credit(allKeys(list))}</div></section>`;
+    },
+  },
+  C: {
+    name: 'On each catch',
+    desc: '<b>Session page C · On each catch.</b> No block of its own: a one-line summary joins Session details, and each catch in the list gets its own conditions on a small line under its title. The moon is in the summary only.',
+    inDetails: list => {
+      const r = Object.fromEntries(sumRows(list).map(x => [x[0], x]));
+      const parts = [r.sky && r.sky[2], r.air && r.air[2], moonWord(val(list[0], 'moon'))].filter(Boolean);
+      return row(r.sky ? r.sky[1] : icOf(list[0], 'moon'), 'Conditions', parts.join(' · '));
+    },
+    perCatch: c => {
+      const ks = shown(c, true).filter(k => k !== 'moon');
+      return ks.length ? `<div class="cl">${ks.map(k => `<span title="${LABEL[k]}">${icOf(c, k)}${TAG[k] && k !== 'air' && k !== 'wind' && k !== 'pres' ? TAG[k] + ' ' : ''}${fmt(c, k, true)}</span>`).join('')}</div>` : '';
+    },
+  },
+};
+function sessionPage() {
+  const cs = CASES[st.cs], s = cs.session, list = sorted(cs.catches), v = SV[st.v.session];
+  const rows = [['calendar', 'Date', dayLong(s.date)], s.from && ['clock', 'Time', `${tm(s.from)} to ${tm(s.to)}`], cs.privacy !== 'hidden' && ['pin', 'Location', `<a href="#">${cs.loc}</a>`]].filter(Boolean);
+  return site(`<h1>${s.title}</h1>
+    <img class="photo" src="${fishPic(list[0].sp, 1)}" alt="">
+    <div class="blk"><dl class="card"><div class="rows">${rows.map(([i, l, x]) => row(ic(i), l, x)).join('')}${v.inDetails ? v.inDetails(list) : ''}</div></dl></div>
+    <p>${s.story}</p>
+    ${v.block ? v.block(list) : ''}
+    <section class="blk"><h2 class="bh">Catches</h2><ul class="clist">${list.map((c, i) => `<li class="cc"><img src="${fishPic(c.sp, i)}" alt=""><div><a class="nm" href="#">${c.sp} · ${qv('len', c.len)}</a>${c.time ? `<div class="tm">${tm(c.time)}</div>` : ''}${v.perCatch ? v.perCatch(c) : ''}</div></li>`).join('')}</ul>${v.perCatch ? credit(allKeys(list).filter(k => k !== 'moon')) : ''}</section>
+    <div class="stub">The map and the rest of the session page</div>`);
+}
+
+// ---------------------------------------------------------------- the catch editor (wp-admin, #93's layout B)
+// Why a condition is missing: shown in wp-admin only.
+function why(c, k) {
+  const cs = caseOf(c), g = GROUP[k];
+  if (g === 'w' || k === 'sun') { if (!c.time || c.nopos) return 'Needs the catch’s time and position'; if (cs.fail && g === 'w') return 'Open-Meteo didn’t answer; creel will try again'; }
+  if (g === 'r') { if (!cs.gauge) return `${cs.loc} has no gauge`; if (!c.time) return 'Needs the catch’s time'; if (cs.fail) return 'The USGS didn’t answer; creel will try again'; if (k === 'water' && !cs.gauge.temp) return 'Its gauge doesn’t measure it'; }
+  return 'None found';
+}
+// Where each group came from, or why it's missing.
+function notes(c, reasons = true) {
+  const cs = caseOf(c), ks = shown(c, false), out = [];
+  const found = g => KEYS.some(k => GROUP[k] === g && k !== 'moon' && c.got[k] !== undefined);
+  if (found('w')) out.push(`Weather from <a href="https://open-meteo.com/">Open-Meteo.com</a>, looked up ${stamp(cs.at)}.`);
+  else if (reasons) out.push(!c.time || c.nopos ? 'No weather or sun stage: they need the catch’s time and position.' : cs.fail ? `No weather: Open-Meteo didn’t answer (last tried ${stamp(cs.fail)}). creel will try again.` : 'No weather found.');
+  if (found('r')) out.push(`Water from gauge ${cs.gauge.id} · ${cs.gauge.name}, set on ${cs.loc}${cs.gauge.temp ? '' : '. It doesn’t measure water temperature'}.`);
+  else if (reasons) out.push(!cs.gauge ? `No water conditions: ${cs.loc} has no gauge. <a href="#">Pick one on its screen</a> if it’s on a river.` : !c.time ? 'No water conditions: they need the catch’s time.' : `No water conditions: the USGS didn’t answer (last tried ${stamp(cs.fail)}). creel will try again.`);
+  if (hiddenWater(c) && ks.some(k => GROUP[k] === 'r')) out.push('<span class="hid">Visitors don’t see the water conditions: this catch is Hidden.</span>');
+  return out.length ? `<ul class="cnotes">${out.map(x => `<li>${x}</li>`).join('')}</ul>` : '';
+}
+const revertBtn = (c, k, withValue) => `<button type="button" class="link" data-act="revert" data-k="${k}">${c.got[k] !== undefined ? `Use creel’s value${withValue ? ` (${fmtv(k, c.got[k], val(c, 'sun'))})` : ''}` : 'Remove'}</button>`;
+function ctl(c, k) {
+  const v = val(c, k);
+  const numIn = (q, x, p) => { const d = Q[st.units][q][3]; return `<input id="cx-${k}" type="number" inputmode="decimal" step="${d ? 1 / 10 ** d : 1}" data-k="${k}"${p ? ` data-p="${p}"` : ''} value="${x === undefined ? '' : num(q, x)}" placeholder="none"><span class="u">${unit(q)}</span>`; };
+  switch (k) {
+    case 'sky': return `<select id="cx-sky" data-k="sky"><option value="">none</option>${Object.entries(SKY).map(([kk, n]) => `<option value="${kk}"${v === kk ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    case 'air': case 'water': return numIn('temp', v);
+    case 'flow': case 'level': return numIn(k, v);
+    case 'wind': return numIn('wind', v?.s, 's') + `<select id="cx-dir" data-k="wind" data-p="d" aria-label="Wind direction"><option value="">from…</option>${DIRS.map((d, i) => `<option value="${i * 45}"${v?.d !== undefined && dirOf(v.d) === d ? ' selected' : ''}>from the ${d}</option>`).join('')}</select>`;
+    case 'pres': return numIn('pres', v?.h, 'h') + `<select id="cx-trend" data-k="pres" data-p="t" aria-label="Pressure trend"><option value="">trend…</option>${['rising', 'falling', 'steady'].map(t => `<option${v?.t === t ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+  }
+  return '';
+}
+function foot(c, k) {
+  if (isTyped(c, k)) return `<p class="help"><span class="tmark">typed</span> ${c.got[k] !== undefined ? `creel found ${fmtv(k, c.got[k], val(c, 'sun'))} · ` : ''}${revertBtn(c, k)}</p>`;
+  if (c.got[k] === undefined) return `<p class="help">${why(c, k)}.</p>`;
+  return '';
+}
+function correctGrid(c) {
+  return `<div class="cgrid">${['sky', 'air', 'wind', 'pres', 'flow', 'level', 'water'].map(k => `<div class="cf${isTyped(c, k) ? ' typed' : ''}"><label for="cx-${k}">${LABEL[k]}</label><div class="ctl">${ctl(c, k)}</div>${foot(c, k)}</div>`).join('')}
+    <div class="cf"><span class="lbl">Sun stage and moon</span><p class="ro">${[fmt(c, 'sun'), fmt(c, 'moon')].filter(Boolean).join(' · ')}</p><p class="help">Worked out from the date, time and position.</p></div></div>
+    <p class="btns"><button type="button" class="button" data-act="done">Done</button></p>`;
+}
+const EV = {
+  A: {
+    name: 'Conditions box',
+    desc: '<b>Catch editor A · Conditions box.</b> A box among the fields, under Location: the conditions as text, a “typed” mark and “Use creel’s value” on a correction, and a line per source saying where they came from or why they’re missing. Correct turns the whole box into fields; a field you type in is marked.',
+    afterLocation: c => `<section class="cbox"><div class="cbox-h"><h2>Conditions</h2>${st.open ? '' : '<button type="button" class="link" data-act="correct">Correct</button>'}</div><div class="in">
+      ${st.open ? correctGrid(c) : `<dl class="clist2">${shown(c, false).map(k => `<div><dt>${LABEL[k]}</dt><dd>${fmt(c, k)}${isTyped(c, k) ? ` <span class="tmark">typed</span> ${revertBtn(c, k, true)}` : ''}</dd></div>`).join('')}</dl>`}
+      ${notes(c)}</div></section>`,
+  },
+  B: {
+    name: 'Under the when line',
+    desc: '<b>Catch editor B · Under the when line.</b> Under the photos, next to the date, time and session that they follow: the conditions as one line of text, then Correct, which opens the fields below it as Change does for the date.',
+    underWhen: c => `<div class="cline"><div><span class="lbl">Conditions</span> ${shown(c, false).map(k => `${TAG[k] && k !== 'air' ? TAG[k] + ' ' : ''}${fmt(c, k)}${isTyped(c, k) ? ' <span class="tmark">typed</span>' : ''}`).join(' · ')}${st.open ? '' : ' · <button type="button" class="link" data-act="correct">Correct</button>'}</div>${notes(c)}</div>
+      ${st.open ? `<div class="whenbox">${correctGrid(c)}</div>` : ''}`,
+  },
+  C: {
+    name: 'In More, row by row',
+    desc: '<b>Catch editor C · In More, row by row.</b> Inside More, after Position: a row for each of the nine conditions, always, with the reason in grey where creel found none. Each row has its own Correct, or “Type one” where there’s nothing to correct.',
+    inMore: c => `<div class="f"><span class="lbl">Conditions</span><table class="ctab"><tbody>${KEYS.map(k => {
+        const v = val(c, k), t = isTyped(c, k), ed = k !== 'sun' && k !== 'moon';
+        if (st.row === k) return `<tr class="open${t ? ' typed' : ''}"><th><label for="cx-${k}">${LABEL[k]}</label></th><td colspan="2"><div class="ctl">${ctl(c, k)}</div>${foot(c, k)}<p class="btns"><button type="button" class="button small" data-act="rowdone">Done</button></p></td></tr>`;
+        return `<tr><th>${LABEL[k]}</th><td>${v !== undefined ? `${fmt(c, k)}${t ? ` <span class="tmark">typed</span><br>${revertBtn(c, k, true)}` : ''}` : `<span class="none">${why(c, k)}</span>`}</td><td>${ed ? `<button type="button" class="link" data-act="row" data-k="${k}">${v !== undefined ? 'Correct' : 'Type one'}</button>` : ''}</td></tr>`;
+      }).join('')}</tbody></table>${notes(c, false)}</div>`,
+  },
+};
+const MENU = `<ul><li><a href="#"><i></i><span>Dashboard</span></a></li><li><a href="#"><i></i><span>Posts</span></a></li><li><a href="#"><i></i><span>Media</span></a></li><li class="cur"><a href="#"><i></i><span>Catches</span></a><ul class="sub"><li class="on"><a href="#">All Catches</a></li><li><a href="#">Add New Catch</a></li><li><a href="#">Import photos</a></li></ul></li><li><a href="#"><i></i><span>Sessions</span></a></li><li><a href="#"><i></i><span>Gear</span></a></li><li><a href="#"><i></i><span>Settings</span></a></li></ul>`;
+function editorPage() {
+  const c = mainCatch(), cs = caseOf(c), v = EV[st.v.editor];
+  const lenU = unit('len'), wU = st.units === 'imperial' ? 'lb' : 'kg';
+  const privacy = cs.privacy === 'hidden' ? 'Hidden' : 'The site’s default (Approximate)';
+  return `<div id="wp"><div id="ab"><b>W</b><span>My fishing journal</span><span class="hide-sm">+ New</span><span class="r hide-sm">Howdy, angler</span></div><nav id="menu" aria-label="Main menu">${MENU}</nav>
+    <div id="wbody" class="ed">
+      <div class="vb-top"><div class="vb-title"><span class="pre">Edit Catch</span><h1>${c.sp} · ${qv('len', c.len)}</h1></div><span class="pill">Published</span><button type="button" class="button">☆ Feature</button><button type="button" class="button button-primary">Update</button><button type="button" class="button" aria-label="More actions">⋯</button></div>
+      <div class="vb">
+        <div class="vb-m"><div class="frame"><img src="${fishPic(c.sp)}" alt=""></div><div class="strip"><img src="${fishPic(c.sp)}" alt=""><img src="${fishPic(c.sp, 1)}" alt=""><img src="${fishPic(c.sp, 2)}" alt=""></div>
+          <div class="when"><p>${dayShort(c.date)}${c.time ? `, ${tm(c.time)}` : ', no time'} · ${cs.session.title} · <button type="button" class="link">Change</button></p>${v.underWhen ? v.underWhen(c) : ''}</div></div>
+        <div class="vb-f">
+          <div class="f"><label for="e-sp">Species</label><input id="e-sp" value="${c.sp}"></div>
+          <div class="rowf"><div class="f"><label for="e-len">Length (${lenU})</label><input id="e-len" inputmode="decimal" value="${num('len', c.len)}"></div><div class="f"><label for="e-wt">Weight (${wU})</label><input id="e-wt" inputmode="decimal"></div><div class="f"><span class="lbl">Kept or released</span><span class="seg"><span>Kept</span><span class="on">Released</span></span></div></div>
+          <div class="f"><label for="e-loc">Location</label><input id="e-loc" value="${cs.loc}"></div>
+          ${v.afterLocation ? v.afterLocation(c) : ''}
+          <div class="f"><label for="e-combo">Combo</label><select id="e-combo"><option>River spinning combo</option></select></div>
+          <details class="more"${v.inMore ? ' open' : ''}><summary>More <span>notes, privacy, title, position${v.inMore ? ', conditions' : ''}</span></summary><div class="more-in">
+            <div class="f"><label for="e-notes">Notes</label><textarea id="e-notes" rows="3">${c.note}</textarea></div>
+            <div class="f"><label for="e-priv">Privacy level</label><select id="e-priv"><option>${privacy}</option></select></div>
+            <div class="f"><label for="e-title">Title</label><input id="e-title" placeholder="${c.sp} · ${qv('len', c.len)}"></div>
+            <div class="f"><span class="lbl">Position</span><div class="map">${MAP_SVG}${c.nopos ? '' : '<span class="pin"></span>'}</div><p class="help">${c.nopos ? 'No position. Tap the map to set one.' : 'Drag the pin to move it.'}</p></div>
+            ${v.inMore ? v.inMore(c) : ''}
+          </div></details>
+        </div>
+      </div>
+    </div></div>`;
+}
+
+// ---------------------------------------------------------------- state and the prototype's controls
+const PLACES = { catch: ['catch-page', 'Catch page', CV], session: ['session-page', 'Session page', SV], editor: ['catch-editor', 'Catch editor', EV] };
+const st = { place: 'catch', v: { catch: 'A', session: 'A', editor: 'A' }, cs: 'river', units: 'imperial', theme: 'ipsum', card: 'tint', icons: 'duo', phone: false, open: false, row: null };
+const typedMap = () => Object.fromEntries(ALL.map(c => [c.id, c.typed || {}]));
+
+function readHash() {
+  const m = location.hash.slice(1).match(/^(catch-page|session-page|catch-editor)-([a-d])$/);
+  if (!m) return;
+  const p = Object.keys(PLACES).find(k => PLACES[k][0] === m[1]), v = m[2].toUpperCase();
+  if (PLACES[p][2][v]) { st.place = p; st.v[p] = v; }
+}
+function setHash() { const h = `#${PLACES[st.place][0]}-${st.v[st.place].toLowerCase()}`; if (location.hash !== h) { try { history.replaceState(null, '', h); } catch (e) { /* the frame may refuse */ } } }
+
+const group = (name, label, opts, cur) => `<div class="opt"><span>${label}</span><div class="ch" role="radiogroup" aria-label="${label}">${opts.map(([v, l]) => `<label><input type="radio" id="o-${name}-${v}" name="${name}" value="${v}"${v === cur ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>`;
+function optionsHtml() {
+  return group('place', 'Place', Object.entries(PLACES).map(([k, p]) => [k, p[1]]), st.place)
+    + group('cs', 'Sample catch', Object.entries(CASES).map(([k, c]) => [k, c.name]), st.cs)
+    + `<p class="small">${CASES[st.cs].sub}</p>`
+    + group('units', 'Unit system', [['imperial', 'Imperial'], ['metric', 'Metric']], st.units)
+    + (st.place === 'editor' ? '' : group('theme', 'Theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]), st.theme)
+      + group('card', 'Card style', [['tint', 'Tint'], ['outline', 'Outline'], ['accent', 'Accent']], st.card)
+      + group('icons', 'Icon style', [['line', 'Line'], ['duo', 'Two-tone'], ['colour', 'Colour']], st.icons));
+}
+function stored() {
+  const c = mainCatch(), cs = caseOf(c), m = val(c, 'moon'), got = { ...c.got, moon: { name: m.name, lit: m.lit } };
+  return { catch: `${c.sp}, ${c.date}${c.time ? ' ' + c.time : ''}`, found_metric: got, typed_metric: c.typed || {},
+    weather: { source: c.got.sky ? 'open-meteo' : null, failed: cs.fail || null, looked_up: c.got.sky ? cs.at : null },
+    water: { gauge_on_location: cs.gauge ? cs.gauge.id : null, failed: cs.gauge && cs.fail ? cs.fail : null },
+    visitors_see: shown(c, true) };
+}
+
+function render() {
+  const focusId = document.activeElement && document.activeElement.id;
+  const P = PLACES[st.place], v = P[2][st.v[st.place]];
+  document.body.classList.toggle('phone', st.phone);
+  $('#frame').classList.toggle('phone', st.phone);
+  $('#view').innerHTML = st.place === 'catch' ? catchPage() : st.place === 'session' ? sessionPage() : editorPage();
+  document.body.style.background = st.phone ? '' : st.place === 'editor' ? '#f0f0f1' : THEMES[st.theme].base;
+  $('#vlabel').textContent = `${P[1]} · ${st.v[st.place]} ${v.name}`;
+  $('#about').innerHTML = v.desc;
+  $('#opts').innerHTML = optionsHtml();
+  $('#data').textContent = JSON.stringify(stored(), null, 2);
+  $('#phone').setAttribute('aria-pressed', String(st.phone));
+  if (focusId) { const el = document.getElementById(focusId); if (el) el.focus(); }
+  setHash();
+  try { window.claude?.hot?.snapshot?.(() => ({ st, typed: typedMap() })); } catch (e) { /* no hot reload here */ }
+}
+const step = n => { const ks = Object.keys(PLACES[st.place][2]); st.v[st.place] = ks[(ks.indexOf(st.v[st.place]) + n + ks.length) % ks.length]; st.open = false; st.row = null; render(); };
+
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+$('#phone').addEventListener('click', () => { st.phone = !st.phone; render(); });
+$('#optbtn').addEventListener('click', e => { const p = $('#panel'); p.hidden = !p.hidden; e.currentTarget.setAttribute('aria-expanded', String(!p.hidden)); });
+$('#panel').addEventListener('change', e => { const n = e.target.name; if (!n || !(n in st)) return; st[n] = e.target.value; st.open = false; st.row = null; render(); });
+addEventListener('hashchange', () => { readHash(); render(); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+document.addEventListener('click', e => {
+  if (e.target.closest('a[href="#"]')) { e.preventDefault(); return; }
+  const b = e.target.closest('#view [data-act]');
+  if (!b) return;
+  const c = mainCatch(), k = b.dataset.k;
+  switch (b.dataset.act) {
+    case 'correct': st.open = true; break;
+    case 'done': st.open = false; break;
+    case 'row': st.row = k; break;
+    case 'rowdone': st.row = null; break;
+    case 'revert': if (c.typed) delete c.typed[k]; break;
+    default: return;
+  }
+  render();
+});
+// Typing a correction: kept in metric, as creel would store it.
+document.addEventListener('change', e => {
+  const el = e.target.closest('#view [data-k]');
+  if (!el) return;
+  const c = mainCatch(), k = el.dataset.k, p = el.dataset.p, raw = el.value.trim();
+  c.typed = c.typed || {};
+  if (k === 'sky') { if (raw) c.typed.sky = raw; else delete c.typed.sky; }
+  else if (k === 'wind' || k === 'pres') {
+    const base = { ...(val(c, k) || {}) };
+    if (p === 's' || p === 'h') base[p] = raw === '' ? undefined : fromDisp(k === 'wind' ? 'wind' : 'pres', +raw);
+    else base[p] = raw === '' ? undefined : p === 'd' ? +raw : raw;
+    if (Object.values(base).every(x => x === undefined)) delete c.typed[k]; else c.typed[k] = base;
+  } else if (raw === '') delete c.typed[k];
+  else c.typed[k] = fromDisp(k === 'air' || k === 'water' ? 'temp' : k, +raw);
+  if (k in c.typed && JSON.stringify(c.typed[k]) === JSON.stringify(c.got[k])) delete c.typed[k];
+  render();
+});
+
+function start(d) {
+  try {
+    if (d && d.st) Object.assign(st, d.st);
+    if (d && d.typed) for (const c of ALL) if (d.typed[c.id]) c.typed = d.typed[c.id];
+  } catch (e) { /* start fresh */ }
+  // For checking a view from a file: ?cs=lake&units=metric&phone=1&open=1&row=water&panel=0
+  const q = new URLSearchParams(location.search);
+  for (const k of ['cs', 'units', 'theme', 'card', 'icons', 'row']) if (q.get(k)) st[k] = q.get(k);
+  if (q.get('phone')) st.phone = true;
+  if (q.get('open')) st.open = true;
+  readHash();
+  if (q.get('panel') === '0' || innerWidth < 900) { $('#panel').hidden = true; $('#optbtn').setAttribute('aria-expanded', 'false'); }
+  render();
+}
+const hot = window.claude?.hot;
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}
+</script>
+</body>
+</html>
