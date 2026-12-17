@@ -159,6 +159,9 @@ test.describe( 'Photo import: Fill in', () => {
 		const publish = app.getByRole( 'button', { name: 'Publish', exact: true } );
 		const next = app.getByRole( 'button', { name: 'Next ›' } );
 		const more = app.locator( 'details.creel-import-more' );
+		// Script errors on the way, such as a removed map's still measuring itself.
+		const errors = [];
+		page.on( 'pageerror', ( error ) => errors.push( error.message ) );
 
 		await test.step( 'Groups\' Next opens Fill in at the first catch', async () => {
 			await admin.visitAdminPage( 'edit.php', 'post_type=creel_catch&page=creel-import' );
@@ -316,6 +319,10 @@ test.describe( 'Photo import: Fill in', () => {
 			await press( next );
 			await expect( page ).toHaveURL( /[?&]page=creel-finish/ );
 			await expect( page.getByRole( 'heading', { level: 1, name: 'Finish catches' } ) ).toBeVisible();
+		} );
+
+		await test.step( 'No script errors on the way', async () => {
+			expect( errors ).toEqual( [] );
 		} );
 	} );
 } );

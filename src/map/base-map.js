@@ -53,8 +53,11 @@ export function createMap(
 	}
 	letPageScroll( element, look.wheelZoom );
 
-	// Leaflet measures its element once. Boxes that open, close or change width need it to measure again.
-	new window.ResizeObserver( () => map.invalidateSize() ).observe( element );
+	// Leaflet measures its element once. Boxes that open, close or change width need it to measure
+	// again, until the map is removed: a removed map can't measure, and throws.
+	const resized = new window.ResizeObserver( () => map.invalidateSize() );
+	resized.observe( element );
+	map.on( 'unload', () => resized.disconnect() );
 
 	return map;
 }
