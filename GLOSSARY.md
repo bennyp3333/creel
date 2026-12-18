@@ -45,7 +45,7 @@ Fishing sessions shown together on a page of the angler's site, as cards: the la
 _Avoid_: Trip list, feed, list of sessions (that's wp-admin's list)
 
 **Catches page**:
-The page of the angler's site that lists every published catch, which visitors filter by species, location, year, sun stage and moon phase, sort by date or size, and page through with Load more. What they pick is kept in the page's address, so a filtered list can be shared, and carried to the map. A catch that hides where it was made is listed like any other, but at no location. creel makes it once, when the plugin is first activated, at /catches/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same list takes its place.
+The page of the angler's site that lists every published catch, which visitors filter by species, location, year, sun stage and moon phase, sort newest first, oldest first or Biggest (every fish by its weight, weighed or estimated), and page through with Load more. What they pick is kept in the page's address, so a filtered list can be shared, and carried to the map. A catch that hides where it was made is listed like any other, but at no location. creel makes it once, when the plugin is first activated, at /catches/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same list takes its place.
 _Avoid_: Archive, gallery, catch database
 
 **Map page**:
@@ -99,8 +99,12 @@ _Avoid_: Screenshot, frame grab
 ### Catch details
 
 **Size**:
-A catch's length and weight, either of which may be missing. Where one figure stands for the fish, such as in its title, it's the length, or the weight when there's no length.
+A catch's length and weight, either of which may be missing. Its length is always total length: from the nose to the tip of the tail, with the tail lobes pinched together. Where one figure stands for the fish, such as in its title, it's the length, or the weight when there's no length.
 _Avoid_: Measurements, dimensions
+
+**Size estimate**:
+A catch's missing length or weight, worked out by its species' formula from the figure the angler took, and shown with a "~" in front, greyed. It's the size of a well-fed fish, so an estimated weight leans heavy and an estimated length leans short. A species with no formula, or a fish too small for its formula, gets none.
+_Avoid_: Calculated size, approximate size
 
 **Unit system**:
 Imperial (inches, pounds and ounces) or Metric (centimetres and kilograms): how a journal shows sizes and conditions and how the angler types them. A journal uses one unit system everywhere, and switching it changes how sizes and conditions read, never the fish.
@@ -280,7 +284,7 @@ _Avoid_: Statistics page, dashboard, leaderboard
 
 **Personal best**:
 A species' heaviest or longest published catch. A species has two, since the heaviest fish isn't always the longest, and either is missing until one of its catches is weighed or measured. A species' page shows its personal bests of all time; one year's view of the Stats page shows that year's.
-_Avoid_: PB, record, biggest (a length and a weight can't be compared)
+_Avoid_: PB, record, biggest (that's the Catches page's sort)
 
 **New species**:
 A species the angler caught for the first time in a given year: its earliest published catch falls in that year.
