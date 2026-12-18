@@ -279,12 +279,12 @@ _Avoid_: Old, archived, imported
 ### Stats
 
 **Stats page**:
-The page of the angler's site that counts their published catches: a totals line (catches, species, fishing sessions and days fished), then each species with how many were caught and its personal bests, most caught first. Visitors narrow it to one year, kept in the page's address. A post can show the same counts for one fixed year, such as in a season recap, and they keep up with the journal. A catch that hides where it was made is counted like any other, since the page shows no locations. creel makes it once, when the plugin is first activated, at /stats/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same counts takes its place.
+The page of the angler's site that counts their published catches: a totals line (catches, species, fishing sessions and days fished), then each species with how many were caught and its best fish (its personal best, or in one year's view that year's biggest), most caught first. Visitors narrow it to one year, kept in the page's address. A post can show the same counts for one fixed year, such as in a season recap, and they keep up with the journal. A catch that hides where it was made is counted like any other, since the page shows no locations. creel makes it once, when the plugin is first activated, at /stats/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same counts takes its place.
 _Avoid_: Statistics page, dashboard, leaderboard
 
 **Personal best**:
-A species' heaviest or longest published catch. A species has two, since the heaviest fish isn't always the longest, and either is missing until one of its catches is weighed or measured. A species' page shows its personal bests of all time; one year's view of the Stats page shows that year's.
-_Avoid_: PB, record, biggest (that's the Catches page's sort)
+A species' one best published catch of all time: the first of its catches in the Biggest sort, unless the angler has set another by hand, such as a big fish they forgot to measure. A hand-set one stands until the angler changes or clears it, and changing the catch's species clears it. Only the current personal best is marked as one; a year's biggest never is.
+_Avoid_: PB, record, heaviest, longest
 
 **New species**:
 A species the angler caught for the first time in a given year: its earliest published catch falls in that year.
