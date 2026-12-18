@@ -157,8 +157,9 @@ final class Catches {
 				'rest_base'        => 'catches',
 				// Visitors comment with WordPress's own comments, under the Discussion settings.
 				'supports'         => array( 'title', 'comments' ),
-				// The Catches page, at /catches/ (see Layouts and Catch_Filters).
-				'has_archive'      => true,
+				// No list of its own: the Catches page is an ordinary Page (see Journal_Pages), and a
+				// catch's address stays /catches/<name>/ whatever that page's is.
+				'has_archive'      => false,
 				'rewrite'          => array(
 					'slug'       => 'catches',
 					'with_front' => false,

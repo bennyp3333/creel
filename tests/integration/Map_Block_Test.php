@@ -169,6 +169,8 @@ final class Map_Block_Test extends Journal_Test_Case {
 	}
 
 	public function test_a_map_shows_a_sessions_a_species_a_locations_featured_or_chosen_catches(): void {
+		// The Catches page, which popups list a square's catches on.
+		$this->activate_fresh_journal();
 		$this->set_privacy( array( 'default_level' => 'approximate' ) );
 		$session    = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
 		$in_session = $this->catch_at(
@@ -252,7 +254,7 @@ final class Map_Block_Test extends Journal_Test_Case {
 			)
 		);
 		$map_page = Starting_Content::map_page();
-		$catches  = get_post_type_archive_link( Catches::POST_TYPE );
+		$catches  = get_permalink( Starting_Content::catches_page() );
 
 		$every = $this->map_page_at( get_permalink( $map_page ) );
 		$this->assertEqualsCanonicalizing( array( $this->cell_of( $walleye ) + array( 'count' => 2 ), $this->cell_of( $older ) + array( 'count' => 1 ) ), $this->counts( $this->map_data( $every ) ) );
@@ -340,7 +342,7 @@ final class Map_Block_Test extends Journal_Test_Case {
 			)
 		);
 		$location = get_term_by( 'name', 'Breakwater Light', Locations::TAXONOMY );
-		$catches  = get_post_type_archive_link( Catches::POST_TYPE );
+		$catches  = get_permalink( Starting_Content::catches_page() );
 		$map_page = get_permalink( Starting_Content::map_page() );
 
 		// Where each map's popups list a square's catches: the Catches page, with the map's filters.

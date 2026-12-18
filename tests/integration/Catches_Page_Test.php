@@ -11,6 +11,7 @@ use Creel\Locations;
 use Creel\Position;
 use Creel\Privacy_Rules;
 use Creel\Square;
+use Creel\Starting_Content;
 
 /**
  * The Catches page, /catches/, lists every published catch as photo cards, which visitors filter
@@ -29,6 +30,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 	public function set_up(): void {
 		parent::set_up();
 		update_option( 'date_format', 'F j, Y' );
+		$this->activate_fresh_journal();
 		$this->sign_in_as( 'administrator' );
 	}
 
@@ -138,7 +140,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 
 	public function test_each_filter_picked_shows_as_a_chip_that_takes_it_away_with_clear_all(): void {
 		$this->seed_journal();
-		$catches_page = get_post_type_archive_link( Catches::POST_TYPE );
+		$catches_page = get_permalink( Starting_Content::catches_page() );
 
 		$page = $this->catches_page( 'species=walleye&location=breakwater-light&year=2026&sort=oldest&pages=2' );
 
@@ -209,7 +211,6 @@ final class Catches_Page_Test extends Journal_Test_Case {
 
 		$catches_page = $this->catches_page( 'year=2024' );
 		$this->assertSame( array( $this->catches['rock bass'] ), $this->listed( $catches_page ) );
-		$this->assertMatchesRegularExpression( '#<h1[^>]*>Catches</h1>#', $catches_page );
 		$this->assertSame( array( $this->catches['rock bass'] ), $this->listed( $this->page_at( get_permalink( $page_id ) . '?year=2024' ) ), 'Nor on a page.' );
 
 		$post_id = self::factory()->post->create( array( 'post_content' => '<!-- wp:creel/catch-list {"source":"all","showFilters":true} /-->' ) );
@@ -222,6 +223,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 
 	public function test_see_these_on_the_map_opens_the_map_page_with_the_same_filters(): void {
 		$this->seed_journal();
+		wp_trash_post( Starting_Content::map_page() );
 		$this->assertStringNotContainsString( 'creel-catch-map-link', $this->catches_page(), 'With no Map page, there\'s no link.' );
 
 		self::factory()->post->create(
@@ -256,7 +258,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		$cell    = Catches::cell( $walleye );
 		$square  = $cell->id();
 		$merged  = Square::from_id( sprintf( '1km-%d-%d-2', $cell->x - $cell->x % 2, $cell->y - $cell->y % 2 ) );
-		$catches = get_post_type_archive_link( Catches::POST_TYPE );
+		$catches = get_permalink( Starting_Content::catches_page() );
 		$this->assertEquals( $cell, Catches::cell( $private ), 'The Location name only catch was made in the same cell.' );
 
 		$page = $this->catches_page( 'square=' . $square );
@@ -449,7 +451,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 	 * @return string The page's HTML.
 	 */
 	private function catches_page( string $query = '' ): string {
-		return $this->page_at( get_post_type_archive_link( Catches::POST_TYPE ) . ( '' !== $query ? '?' . $query : '' ) );
+		return $this->page_at( get_permalink( Starting_Content::catches_page() ) . ( '' !== $query ? '?' . $query : '' ) );
 	}
 
 	/**

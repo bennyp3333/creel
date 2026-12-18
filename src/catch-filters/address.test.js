@@ -37,10 +37,10 @@ describe( 'The address of the filters', () => {
 	test( 'keeps a plain address’s own fields, which the form holds hidden', () => {
 		expect(
 			addressOf( 'https://fish.example/', [
-				[ 'post_type', 'creel_catch' ],
+				[ 'page_id', '12' ],
 				[ 'year', '2025' ],
 			] )
-		).toBe( 'https://fish.example/?post_type=creel_catch&year=2025' );
+		).toBe( 'https://fish.example/?page_id=12&year=2025' );
 	} );
 
 	test( 'writes a slug’s escapes as the page does', () => {

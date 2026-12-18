@@ -256,6 +256,7 @@ final class Plugin {
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );
 		add_action( 'init', array( Patterns::class, 'register' ) );
+		add_filter( 'display_post_states', array( Journal_Pages::class, 'add_states' ), 10, 2 );
 		add_filter( 'the_content', array( Plain_Text::class, 'catch_content' ), 0 );
 
 		// Feeds: fishing sessions in the main feed, each with its catches, and videos as their posters.

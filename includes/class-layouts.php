@@ -31,23 +31,31 @@ final class Layouts {
 	private const NAMES = array(
 		'single-' . Catches::POST_TYPE,
 		'single-' . Sessions::POST_TYPE,
-		'archive-' . Catches::POST_TYPE,
-		'archive-' . Sessions::POST_TYPE,
 		'taxonomy-' . Species::TAXONOMY,
 		'taxonomy-' . Locations::TAXONOMY,
 		self::MAP_PAGE,
 	);
 
 	/**
+	 * Layouts creel no longer has, whose saved versions a site may still hold: the Catches and
+	 * Sessions pages' before they became ordinary pages (see Journal_Pages).
+	 */
+	private const RETIRED = array(
+		'archive-' . Catches::POST_TYPE,
+		'archive-' . Sessions::POST_TYPE,
+	);
+
+	/**
 	 * Deletes the angler's own versions of creel's layouts, saved in the Site Editor for any theme,
-	 * as creel is deleted with its data: without creel they lay out nothing.
+	 * retired layouts' included, as creel is deleted with its data: without creel they lay out
+	 * nothing.
 	 */
 	public static function delete_customised(): void {
 		$customised = get_posts(
 			array(
 				'post_type'      => 'wp_template',
 				'post_status'    => array_values( get_post_stati() ),
-				'post_name__in'  => self::NAMES,
+				'post_name__in'  => array( ...self::NAMES, ...self::RETIRED ),
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
 				'no_found_rows'  => true,
@@ -84,24 +92,6 @@ final class Layouts {
 				'title'       => __( 'Fishing session', 'creel' ),
 				'description' => __( 'The page of one fishing session.', 'creel' ),
 				'content'     => self::markup( 'single-' . Sessions::POST_TYPE ),
-			)
-		);
-
-		register_block_template(
-			'creel//archive-' . Catches::POST_TYPE,
-			array(
-				'title'       => __( 'Catches', 'creel' ),
-				'description' => __( 'The Catches page: every published catch, which visitors filter by species, location and year, and sort.', 'creel' ),
-				'content'     => self::markup( 'archive-' . Catches::POST_TYPE ),
-			)
-		);
-
-		register_block_template(
-			'creel//archive-' . Sessions::POST_TYPE,
-			array(
-				'title'       => __( 'Fishing sessions', 'creel' ),
-				'description' => __( 'The Sessions page: every published fishing session, the newest first, with Load more.', 'creel' ),
-				'content'     => self::markup( 'archive-' . Sessions::POST_TYPE ),
 			)
 		);
 

@@ -39,8 +39,8 @@ final class Lifecycle {
 	 * Runs when creel is activated. Refuses multisite's network activation, because creel is
 	 * one journal per site. Otherwise gives Administrators and Editors creel's permissions, gives a
 	 * fresh install its starting settings and the newest data version, registers creel's addresses,
-	 * makes the Gear page and the gear types the first time, and starts any upgrade the journal's
-	 * data is missing.
+	 * makes the gear types and whichever of the Catches, Sessions, Map and Gear pages it hasn't made
+	 * before, and starts any upgrade the journal's data is missing.
 	 *
 	 * @param bool $network_wide Whether creel is being activated for a whole multisite network.
 	 */
@@ -63,7 +63,7 @@ final class Lifecycle {
 		self::register_types();
 		self::rebuild_addresses();
 
-		// The gear types and the Gear page, made on the first activation only.
+		// The gear types and the pages, each made once only.
 		Starting_Content::make();
 
 		// A journal left by an older creel is upgraded, as on the first page load after an update,

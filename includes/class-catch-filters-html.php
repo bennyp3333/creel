@@ -69,7 +69,7 @@ final class Catch_Filters_Html {
 	 * @param Filtered_Catches $found   The catches, through the filters.
 	 * @param int              $on_map  How many of them are on the map.
 	 * @param string           $base    The address the filters apply to: the map's page's.
-	 * @param string           $listing The Catches page's address listing them.
+	 * @param string           $listing The Catches page's address listing them, or '' for none.
 	 */
 	public static function map_html( Filtered_Catches $found, int $on_map, string $base, string $listing ): string {
 		$not_on_map = $found->total - $on_map;
@@ -89,7 +89,10 @@ final class Catch_Filters_Html {
 		$html  = self::form_start( $found, $base, __( 'Filter the map', 'creel' ), __( 'Hide', 'creel' ) );
 		$html .= '<div class="creel-catch-filters-row">' . self::dropdowns( $found ) . '</div>';
 		$html .= '<p class="creel-catch-total"><span class="creel-catch-total-count">' . esc_html( $count ) . '</span>';
-		$html .= ' <a class="creel-map-list-link" href="' . esc_url( $listing ) . '">' . esc_html__( 'List them →', 'creel' ) . '</a></p>';
+		if ( '' !== $listing ) {
+			$html .= ' <a class="creel-map-list-link" href="' . esc_url( $listing ) . '">' . esc_html__( 'List them →', 'creel' ) . '</a>';
+		}
+		$html .= '</p>';
 
 		return $html . self::form_end( $on_map );
 	}
@@ -138,7 +141,7 @@ final class Catch_Filters_Html {
 		$sheet   = wp_unique_id( 'creel-catch-filters-' );
 
 		// A form sends its fields in place of its address's query, so a plain address's own query,
-		// such as ?post_type=creel_catch, goes in hidden fields.
+		// such as ?page_id=12, goes in hidden fields.
 		$action = strtok( $base, '?' );
 		wp_parse_str( (string) wp_parse_url( $base, PHP_URL_QUERY ), $base_fields );
 

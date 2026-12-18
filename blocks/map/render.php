@@ -10,7 +10,7 @@
  * Every other source makes an overview map (see Catch_Source): every catch (the default), featured
  * ones, a fishing session's, a species', a location's or chosen ones. It shades the cells its
  * catches fall in, never their positions, even for one Exact catch, and prints nothing when none
- * of them shows where it was made. On the Map page (see Catches_Page::is_map_page()), a map of
+ * of them shows where it was made. On the Map page (see Journal_Pages), a map of
  * every catch has the Catches page's filters over it, kept in the page's address, and shows them
  * even when they leave no catch on it; it prints nothing only when no catch is published. Popups
  * on a map of every catch, a species' or a location's link to the square's catches on the
@@ -71,11 +71,14 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 		return;
 	}
 
-	$creel_found = 'all' === $creel_from->source && Creel\Map_Look::NO_FILTERS !== $creel_look->filters && Creel\Catches_Page::is_map_page() ? Creel\Public_View::filtered_catches( Creel\Catches_Page::filters_of_request()->for_map(), 0 ) : null;
+	$creel_found = 'all' === $creel_from->source && Creel\Map_Look::NO_FILTERS !== $creel_look->filters && Creel\Journal_Pages::is_current( Creel\Journal_Pages::MAP ) ? Creel\Public_View::filtered_catches( Creel\Catches_Page::filters_of_request()->for_map(), 0 ) : null;
 	// A journal with no published catch has nothing to filter, and shows what an empty map does.
 	$creel_has_filters = $creel_found && $creel_found->years;
-	$creel_list        = $creel_from->listing_filters( $creel_found ? $creel_found->filters : new Creel\Catch_Filters() )?->address( Creel\Catches_Page::address() ) ?? '';
-	$creel_data        = Creel\Map_Data::of( $creel_found ? $creel_found->catches : $creel_from->catches( true, 0 ), $creel_list );
+	// The Catches page's address listing the map's catches, or none when there's no Catches page.
+	$creel_catches         = Creel\Journal_Pages::address( Creel\Journal_Pages::CATCHES );
+	$creel_listing_filters = '' !== $creel_catches ? $creel_from->listing_filters( $creel_found ? $creel_found->filters : new Creel\Catch_Filters() ) : null;
+	$creel_list            = $creel_listing_filters?->address( $creel_catches ) ?? '';
+	$creel_data            = Creel\Map_Data::of( $creel_found ? $creel_found->catches : $creel_from->catches( true, 0 ), $creel_list );
 	if ( $creel_has_filters && ! $creel_data ) {
 		$creel_data = Creel\Map_Data::none( $creel_list );
 	}

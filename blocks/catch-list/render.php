@@ -37,7 +37,7 @@ if ( $creel_found && $creel_found->years ) {
 	wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
 	?>
 	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'has-filters' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-		<?php echo Creel\Catch_Filters_Html::html( $creel_found, (string) ( $attributes['display'] ?? 'cards' ), (string) ( $attributes['cardShape'] ?? '3:4' ), Creel\Catches_Page::base_address(), Creel\Catches_Page::map_address() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
+		<?php echo Creel\Catch_Filters_Html::html( $creel_found, (string) ( $attributes['display'] ?? 'cards' ), (string) ( $attributes['cardShape'] ?? '3:4' ), Creel\Catches_Page::base_address(), Creel\Journal_Pages::address( Creel\Journal_Pages::MAP ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
 	</div>
 	<?php
 	return;

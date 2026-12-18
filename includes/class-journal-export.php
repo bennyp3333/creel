@@ -72,10 +72,7 @@ final class Journal_Export {
 			'data_version' => Upgrades::data_version(),
 			'release'      => Plugin::release(),
 			'settings'     => Settings::to_move(),
-			'pages'        => array(
-				'gear_page' => Starting_Content::gear_page(),
-				'map_page'  => Starting_Content::map_page(),
-			),
+			'pages'        => Starting_Content::made_pages(),
 		);
 		self::print_item(
 			array(

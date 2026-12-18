@@ -85,8 +85,6 @@ final class Lifecycle_Test extends Journal_Test_Case {
 			'the session'  => get_permalink( $session_id ),
 			'the species'  => get_term_link( Species::named( 'Smallmouth Bass' ) ),
 			'the location' => get_term_link( $location_id ),
-			'Catches'      => home_url( '/catches/' ),
-			'Sessions'     => home_url( '/sessions/' ),
 		);
 		foreach ( $addresses as $page => $address ) {
 			$this->assertSame( 200, $this->request_page( $address )['status'], "With creel on, {$page} page answers." );
@@ -101,7 +99,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->assertSame( 'publish', get_post_status( $session_id ), 'The session is kept.' );
 	}
 
-	public function test_switched_off_the_map_and_gear_pages_stay_but_creels_blocks_print_nothing(): void {
+	public function test_switched_off_creels_pages_stay_but_its_blocks_print_nothing(): void {
 		$this->activate_fresh_journal();
 		$this->sign_in_as( 'administrator' );
 		$this->publish_catch(
@@ -123,8 +121,14 @@ final class Lifecycle_Test extends Journal_Test_Case {
 
 		$this->switch_creel_off();
 
-		$this->assertSame( '', $this->post_content( $this->page_as_visitor( Starting_Content::gear_page() ) ), 'The Gear page is empty.' );
-		$this->assertSame( '', $this->post_content( $this->page_as_visitor( Starting_Content::map_page() ) ), 'The Map page is empty.' );
+		foreach ( array(
+			'Catches'  => Starting_Content::catches_page(),
+			'Sessions' => Starting_Content::sessions_page(),
+			'Map'      => Starting_Content::map_page(),
+			'Gear'     => Starting_Content::gear_page(),
+		) as $page => $page_id ) {
+			$this->assertSame( '', $this->post_content( $this->page_as_visitor( $page_id ) ), "The {$page} page is empty." );
+		}
 		$this->assertSame( '', $this->post_content( $this->page_holding( $every_block ) ), 'None of creel\'s blocks prints anything.' );
 	}
 
@@ -149,12 +153,13 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->assertSame( array(), $this->creels_jobs(), 'No job of creel\'s is left to run.' );
 		$this->assertSame( 'publish', get_post_status( $catch_id ) );
 		$this->assertSame( 'publish', get_post_status( $gear_id ) );
-		$this->assertSame( 'publish', get_post_status( Starting_Content::gear_page() ) );
-		$this->assertSame( 'publish', get_post_status( Starting_Content::map_page() ) );
+		foreach ( Starting_Content::made_pages() as $page_id ) {
+			$this->assertSame( 'publish', get_post_status( $page_id ) );
+		}
 		$this->assertSame( $settings, get_option( Settings::OPTION ), 'creel\'s settings are kept.' );
 	}
 
-	public function test_switched_on_again_creels_pages_come_back_and_the_map_and_gear_pages_are_never_made_again(): void {
+	public function test_switched_on_again_creels_pages_come_back_and_none_it_made_is_made_again(): void {
 		$this->activate_fresh_journal();
 		$location_id = Locations::create( 'Breakwater Light' );
 		$catch_id    = $this->publish_catch(
@@ -183,7 +188,9 @@ final class Lifecycle_Test extends Journal_Test_Case {
 			$this->assertSame( 200, $this->request_page( $address )['status'], "Back on, {$page} page answers." );
 		}
 		$this->assertStringContainsString( 'Smallmouth Bass', $this->page_as_visitor( $catch_id ) );
-		$this->assertCount( 1, $this->pages_titled( 'Gear' ), 'The Gear page isn\'t made again.' );
+		foreach ( array( 'Catches', 'Sessions', 'Gear' ) as $title ) {
+			$this->assertCount( 1, $this->pages_titled( $title ), "The {$title} page isn't made again." );
+		}
 		$this->assertCount( 0, $this->pages_titled( 'Map' ), 'The Map page the angler deleted stays deleted.' );
 	}
 
@@ -254,7 +261,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->assertSame( array(), $this->files_waiting(), 'Unfinished uploads are deleted.' );
 		$this->assertSame( array(), $this->creels_jobs(), 'No job of creel\'s is left to run.' );
 		$this->assertFalse( get_option( Lifecycle::RELEASE_OPTION ), 'The release creel\'s addresses were last built on is forgotten.' );
-		foreach ( array( $catch_id, $session_id, $gear_id, Starting_Content::gear_page(), Starting_Content::map_page() ) as $post_id ) {
+		foreach ( array( $catch_id, $session_id, $gear_id, ...array_values( Starting_Content::made_pages() ) ) as $post_id ) {
 			$this->assertSame( 'publish', get_post_status( $post_id ), 'The journal is kept.' );
 		}
 		$this->assertSame( $settings, get_option( Settings::OPTION ), 'creel\'s settings are kept.' );
@@ -310,6 +317,14 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $layout->get_status() );
 		$map_layout = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//creel-map-page', array( 'content' => '<!-- wp:post-content /-->' ) );
 		$this->assertSame( 200, $map_layout->get_status() );
+		// And one of a layout creel no longer has, the Catches page's before it was an ordinary page.
+		$retired_layout = self::factory()->post->create(
+			array(
+				'post_type'    => 'wp_template',
+				'post_name'    => 'archive-creel_catch',
+				'post_content' => '<!-- wp:post-content /-->',
+			)
+		);
 		// A post that mentions the catch.
 		$post_id = self::factory()->post->create( array( 'post_content' => '<!-- wp:paragraph --><p>The <a href="' . esc_url( get_permalink( $catch_id ) ) . '">big one</a>.</p><!-- /wp:paragraph -->' ) );
 		$this->settings_screen();
@@ -318,8 +333,10 @@ final class Lifecycle_Test extends Journal_Test_Case {
 			$this->assertGreaterThan( 0, $rows, "The journal should hold {$kind}." );
 		}
 		$pages = array(
-			'Gear' => Starting_Content::gear_page(),
-			'Map'  => Starting_Content::map_page(),
+			'Catches'  => Starting_Content::catches_page(),
+			'Sessions' => Starting_Content::sessions_page(),
+			'Map'      => Starting_Content::map_page(),
+			'Gear'     => Starting_Content::gear_page(),
 		);
 		$this->switch_creel_off();
 
@@ -329,6 +346,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->assertNull( get_comment( $comment_id ), 'The catches\' comments are deleted with them.' );
 		$this->assertNull( get_post( $layout->get_data()['wp_id'] ), 'The angler\'s own version of creel\'s layout is deleted.' );
 		$this->assertNull( get_post( $map_layout->get_data()['wp_id'] ), 'So is their own Map page layout.' );
+		$this->assertNull( get_post( $retired_layout ), 'And their own version of a layout creel no longer has.' );
 		foreach ( $pages as $page => $page_id ) {
 			$this->assertSame( 'trash', get_post_status( $page_id ), "The {$page} page goes to the Trash." );
 		}

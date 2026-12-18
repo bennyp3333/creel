@@ -11,9 +11,10 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * creel's block patterns, from patterns/, which the angler inserts and then edits as their own:
- * Journal home, the blocks of a home page for the journal, which is also offered as a new page
- * starts.
+ * creel's block patterns, which the angler inserts and then edits as their own, and which are also
+ * offered as a new page starts: Journal home (patterns/), the blocks of a home page for the
+ * journal, and a pattern for each of the Catches, Sessions, Map and Gear pages, holding what creel
+ * makes it with (see Journal_Pages), so the angler can get one back.
  */
 final class Patterns {
 
@@ -42,5 +43,22 @@ final class Patterns {
 				'filePath'      => plugin_dir_path( __DIR__ ) . 'patterns/journal-home.php',
 			)
 		);
+
+		foreach ( Journal_Pages::pages() as $page => $as_made ) {
+			register_block_pattern(
+				'creel/' . str_replace( '_', '-', $page ),
+				array(
+					'title'         => $as_made['pattern_title'],
+					'description'   => $as_made['pattern_about'],
+					'content'       => $as_made['blocks'],
+					'categories'    => array( self::CATEGORY ),
+					'keywords'      => array( 'fishing', 'page', $as_made['title'] ),
+					// Offered as a new page starts, as well as in the inserter.
+					'blockTypes'    => array( 'core/post-content' ),
+					'postTypes'     => array( 'page' ),
+					'viewportWidth' => 1200,
+				)
+			);
+		}
 	}
 }

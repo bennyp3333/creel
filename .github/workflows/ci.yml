@@ -285,7 +285,6 @@ jobs:
             creel/blocks/like/block.json creel/blocks/like/render.php creel/blocks/like/style.css \
             creel/templates/single-creel_catch.html creel/templates/single-creel_session.html \
             creel/templates/taxonomy-creel_location.html creel/templates/taxonomy-creel_species.html \
-            creel/templates/archive-creel_catch.html creel/templates/archive-creel_session.html \
             creel/templates/creel-map-page.html \
             creel/patterns/journal-home.php \
             creel/data/species-list.json; do

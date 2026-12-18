@@ -16,9 +16,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * It goes: catches and fishing sessions (the Trash included, with their comments and likes);
  * gear, species, locations, and bait and tackle types; creel's settings and per-user preferences;
- * the angler's own versions of creel's layouts; mentions; and creel's notes on each file. The Map
- * and Gear pages go to the Trash. Every photo and video, poster and kept original stays in the
- * Media Library, as an ordinary file attached to nothing.
+ * the angler's own versions of creel's layouts; mentions; and creel's notes on each file. The
+ * Catches, Sessions, Map and Gear pages creel made go to the Trash. Every photo and video, poster
+ * and kept original stays in the Media Library, as an ordinary file attached to nothing.
  *
  * Each data layer deletes its records. What's left of creel's notes and settings goes last, by the
  * names creel gives all it stores (ADR 0001): `_creel_` meta, and `creel_` options and transients.

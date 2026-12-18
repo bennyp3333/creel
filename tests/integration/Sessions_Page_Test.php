@@ -7,6 +7,7 @@
  */
 
 use Creel\Sessions;
+use Creel\Starting_Content;
 
 /**
  * The Sessions page, /sessions/, lists the published fishing sessions as cards, the newest first,
@@ -16,6 +17,7 @@ final class Sessions_Page_Test extends Journal_Test_Case {
 
 	public function set_up(): void {
 		parent::set_up();
+		$this->activate_fresh_journal();
 		$this->sign_in_as( 'administrator' );
 	}
 
@@ -26,11 +28,10 @@ final class Sessions_Page_Test extends Journal_Test_Case {
 		}
 		Sessions::create( array( 'local_date' => '2026-06-20' ) );
 		$newest_first = array_reverse( $sessions );
-		$address      = get_post_type_archive_link( Sessions::POST_TYPE );
+		$address      = get_permalink( Starting_Content::sessions_page() );
 		$this->assertSame( home_url( '/sessions/' ), $address );
 
 		$first = $this->page_at( $address );
-		$this->assertMatchesRegularExpression( '#<h1[^>]*>Fishing sessions</h1>#', $first );
 		$this->assertSame( array_slice( $newest_first, 0, 12 ), $this->listed( $first ) );
 		$this->assertSame( $address . '?pages=2#creel-session-' . $sessions[0], $this->load_more( $first ), 'It goes to the first session it adds.' );
 

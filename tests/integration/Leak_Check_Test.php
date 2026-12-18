@@ -147,6 +147,20 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $session_lists_page;
 
 	/**
+	 * The Catches page, as activation made it.
+	 *
+	 * @var int
+	 */
+	private int $catches_page;
+
+	/**
+	 * The Sessions page, as activation made it.
+	 *
+	 * @var int
+	 */
+	private int $sessions_page;
+
+	/**
 	 * The Map page, as activation made it.
 	 *
 	 * @var int
@@ -302,8 +316,12 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function seed_journal(): void {
 		$this->owner = $this->sign_in_as( 'administrator' );
-		// The Gear page, made as a fresh journal's activation makes it.
+		// The Catches, Sessions, Map and Gear pages, made as a fresh journal's activation makes them.
 		$this->activate_fresh_journal();
+		$this->catches_page = Starting_Content::catches_page();
+		$this->assertGreaterThan( 0, $this->catches_page, 'Activation should make the Catches page.' );
+		$this->sessions_page = Starting_Content::sessions_page();
+		$this->assertGreaterThan( 0, $this->sessions_page, 'Activation should make the Sessions page.' );
 		$this->gear_page = Starting_Content::gear_page();
 		$this->assertGreaterThan( 0, $this->gear_page, 'Activation should make the Gear page.' );
 		$this->map_page = Starting_Content::map_page();
@@ -1322,7 +1340,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// The Catches page lists every published catch with its cover, through any filters, sorts and
 		// pages, and offers only the species, locations and years the public sees: a filter for one
 		// it doesn't picks nothing.
-		$catches_page                = get_post_type_archive_link( Catches::POST_TYPE );
+		$catches_page                = get_permalink( $this->catches_page );
 		$outputs['the Catches page'] = array(
 			'page'  => $catches_page,
 			'shows' => array( ...$titles, 'Breakwater Light', 'creel-catch-filters' ),
@@ -1343,12 +1361,11 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( array( 'Location name only', 'Hidden' ) as $name ) {
 			$outputs[ "the Catches page, in the {$name} catch's square" ] = array( 'page' => $catches_page . '?square=' . Catches::cell( $this->published[ $name ] )->id() );
 		}
-		foreach ( array( 'the catches, by address', 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species', 'the Catches page, in one map square', 'the Catches page, in the Location name only catch\'s square', 'the Catches page, in the Hidden catch\'s square' ) as $output ) {
+		foreach ( array( 'the catches, by address', "GET /wp/v2/pages/{$this->catches_page}", 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species', 'the Catches page, in one map square', 'the Catches page, in the Location name only catch\'s square', 'the Catches page, in the Hidden catch\'s square' ) as $output ) {
 			foreach ( array_keys( $this->published ) as $name ) {
 				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}
 		}
-		$outputs['the catches, by address']['shows'][] = 'creel-catch-filters';
 
 		// Session lists show published sessions, each with its cover, the start of its story and its
 		// catches' species, but no location while it's Hidden: the page of them, wherever WordPress
@@ -1364,7 +1381,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'feed'  => home_url( '/?s=session-list&feed=rss2' ),
 			'shows' => $session_titles,
 		);
-		$sessions_page                                = get_post_type_archive_link( Sessions::POST_TYPE );
+		$sessions_page                                = get_permalink( $this->sessions_page );
 		$outputs['the Sessions page']                 = array(
 			'page'  => $sessions_page,
 			'shows' => $session_cards,
@@ -1373,8 +1390,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'page'  => $sessions_page . '?pages=2',
 			'shows' => $session_cards,
 		);
-		array_push( $outputs['the sessions, by address']['shows'], ...$session_cards );
-		foreach ( array( 'the page of Session lists', 'the search for Session lists', 'the search feed for Session lists', 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->session_lists_page}", 'the Sessions page', 'the Sessions page, paged', 'the sessions, by address' ) as $output ) {
+		foreach ( array( 'the page of Session lists', 'the search for Session lists', 'the search feed for Session lists', 'GET /wp/v2/pages', "GET /wp/v2/pages/{$this->session_lists_page}", "GET /wp/v2/pages/{$this->sessions_page}", 'the Sessions page', 'the Sessions page, paged', 'the sessions, by address' ) as $output ) {
 			$this->may_hold[ $output ][] = 'the Exact catch\'s photo';
 		}
 
@@ -1483,7 +1499,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$published_records                    = array( ...array_values( $this->published ), ...array_values( $this->published_sessions ), $this->every_block_post );
 		$outputs['the likes of every record'] = array(
 			'rest'   => '/creel/v1/likes',
-			'params' => array( 'ids' => implode( ',', array( ...$published_records, ...array_values( $this->unpublished ), ...array_values( $this->unpublished_sessions ), ...array_values( $this->gear ), $this->gear_page, $this->map_page ) ) ),
+			'params' => array( 'ids' => implode( ',', array( ...$published_records, ...array_values( $this->unpublished ), ...array_values( $this->unpublished_sessions ), ...array_values( $this->gear ), $this->catches_page, $this->sessions_page, $this->gear_page, $this->map_page ) ) ),
 			'shows'  => array_map( static fn( int $record_id ): string => "\"{$record_id}\":0", $published_records ),
 		);
 
@@ -1769,7 +1785,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->every_block_post, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->catches_page, $this->sessions_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->every_block_post, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

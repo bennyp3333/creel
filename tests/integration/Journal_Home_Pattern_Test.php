@@ -6,9 +6,7 @@
  * @license GPL-2.0-or-later
  */
 
-use Creel\Catches;
 use Creel\Patterns;
-use Creel\Sessions;
 use Creel\Starting_Content;
 
 /**
@@ -47,8 +45,8 @@ final class Journal_Home_Pattern_Test extends Journal_Test_Case {
 
 		$this->assertSame(
 			array(
-				'Catches'  => get_post_type_archive_link( Catches::POST_TYPE ),
-				'Sessions' => get_post_type_archive_link( Sessions::POST_TYPE ),
+				'Catches'  => get_permalink( Starting_Content::catches_page() ),
+				'Sessions' => get_permalink( Starting_Content::sessions_page() ),
 				'Map'      => get_permalink( Starting_Content::map_page() ),
 			),
 			$this->links( $pattern['content'] )

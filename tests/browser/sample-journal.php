@@ -580,7 +580,7 @@ file_put_contents(
 			// newest that isn't, which follows them; the oldest's address; the locations shown and
 			// Hidden; and the Map page.
 			'catchesPage'  => array(
-				'url'            => (string) get_post_type_archive_link( Catches::POST_TYPE ),
+				'url'            => (string) get_permalink( Starting_Content::catches_page() ),
 				'year'           => $catches_page_year,
 				'count'          => count( $catches_page_catches ),
 				'perPage'        => 24,
@@ -595,7 +595,7 @@ file_put_contents(
 			),
 			// The Sessions page, and how many sessions it shows before Load more.
 			'sessionsPage' => array(
-				'url'     => (string) get_post_type_archive_link( Sessions::POST_TYPE ),
+				'url'     => (string) get_permalink( Starting_Content::sessions_page() ),
 				'perPage' => 12,
 			),
 			// The Map page, and a page mapping the six catches in one square, with their newest four,

@@ -110,8 +110,9 @@ final class Sessions {
 				// the angler picks WordPress's featured image (see Public_View::session_cover()). Visitors
 				// comment with WordPress's own comments, under the Discussion settings.
 				'supports'         => array( 'title', 'editor', 'thumbnail', 'comments' ),
-				// The Sessions page, /sessions/ (see Sessions_Page).
-				'has_archive'      => true,
+				// No list of its own: the Sessions page is an ordinary Page (see Journal_Pages), and a
+				// session's address stays /sessions/<date>/ whatever that page's is.
+				'has_archive'      => false,
 				'rewrite'          => array(
 					'slug'       => 'sessions',
 					'with_front' => false,

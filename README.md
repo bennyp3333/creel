@@ -146,6 +146,14 @@ Check that your server gives creel what the install script would:
 - **A timer for scheduled jobs:** `define( 'DISABLE_WP_CRON', true );` in `wp-config.php`, and a cron job or systemd timer running `wp cron event run --due-now` every minute as the web server's user. creel makes videos' web versions in scheduled jobs, which never run inside a page load, and which a quiet site would otherwise run hours late.
 - **`wp-content/uploads/creel-originals/` never served.** It holds videos as they were uploaded, with where they were filmed (nginx: `location ^~ /wp-content/uploads/creel-originals/ { deny all; }`).
 
+### creel's pages and your menu
+
+When it's first activated, creel makes four ordinary Pages: Catches (`/catches/`), Sessions (`/sessions/`), Map (`/map/`) and Gear (`/gear/`), with Page Order 1 to 4. A menu that lists your Pages, such as the one a block theme makes by itself (a Page List block), shows them after your own pages, in that order. Pages › All Pages labels them "— Catches Page", "— Sessions Page", "— Map Page" and "— Gear Page".
+
+They're yours to rename, move, edit or delete: creel never makes one again, and never edits a menu. Any published Page holding the same block counts as that page: a Catch list of every catch with its filters shown is the Catches page, a Session list of the latest sessions with Load more is the Sessions page, a Map of every catch is the Map page, and a Gear list is the Gear page. Links to them, such as a map popup's "See all N in the list" and the Journal home pattern's buttons, follow whichever Page that is, and are left out when there's none. To get one back, add a new Page and pick it (Catches page, Sessions page, Map page or Gear page) in the "Choose a pattern" window; give a Map page the Map page template. Catches and sessions keep their own addresses, `/catches/<name>/` and `/sessions/<date>/`, whatever these pages' addresses are.
+
+**A menu you built by hand,** a Navigation block holding its own links, doesn't change when Pages are added. To add creel's pages to it, edit it in Appearance › Editor › Navigation, or select it in your site's header, then add a Page Link for each page, finding it by its title. Or add a Page List, which lists every published Page.
+
 ### Moving a journal to another site
 
 **To copy the whole site,** use WP-CLI. Everything comes across as it is, including users, creel's settings and kept video originals. On the old site, run `wp db export journal.sql`. Copy `journal.sql` and `wp-content/uploads/` (with `creel-originals/`) to the new site, then on the new site:
@@ -174,7 +182,7 @@ On the install script's machine, follow [Backups, moving and restoring](#backups
 
 creel's settings come with the journal. If creel on the new site isn't set up yet, it takes them, and a notice says so. Otherwise, a notice lists the settings that differ, with **Use imported settings** and **Keep these**. Until you choose, each privacy setting uses whichever value is more private. "Delete all creel data when creel is deleted" never moves: each site keeps its own.
 
-If creel's Map and Gear pages on the new site are still as creel made them, the moved pages take their place at `/map/` and `/gear/`. If you've changed them, they stay, and the moved pages get other addresses, such as `/map-2/`.
+If creel's Catches, Sessions, Map and Gear pages on the new site are still as creel made them, the moved pages take their place at `/catches/`, `/sessions/`, `/map/` and `/gear/`. If you've changed them, they stay, and the moved pages get other addresses, such as `/map-2/`.
 
 A file from a newer creel is refused before anything is imported: update creel on the new site to that release first. A file from an older creel is imported, then upgraded as after an update. WP-CLI's `wp export` leaves out creel's settings and kept originals, so export from Tools › Export.
 
@@ -192,9 +200,9 @@ The Like button needs no sign-in. Each browser remembers what it liked, and cree
 
 ### Switching creel off and deleting it
 
-Deactivating creel hides your journal without harming it. Catch, session, species and location pages, `/catches/` and `/sessions/` show "Page not found". The Map and Gear pages stay, but empty, as creel's blocks print nothing; the block editor offers to keep or remove them. creel's background jobs pause. Activating it again brings everything back and carries on any job that was paused.
+Deactivating creel hides your journal without harming it. Catch, session, species and location pages show "Page not found". The Catches, Sessions, Map and Gear pages stay, but empty, as creel's blocks print nothing; the block editor offers to keep or remove them. creel's background jobs pause. Activating it again brings everything back and carries on any job that was paused.
 
-Deleting creel on the Plugins screen keeps your journal, so installing creel again picks it up. It removes only creel's code, unfinished uploads and its scheduled jobs. To delete the journal too, first tick **Delete all creel data when creel is deleted** in Settings › creel › Data. Deleting creel then deletes catches and sessions (the Trash included, with their comments and likes), gear, species, locations, bait and tackle types, creel's settings, its permissions and your own versions of its layouts. It also removes creel's notes, such as likes and mentions, from your posts, and moves the Map and Gear pages to the Trash. Every photo and video, poster and kept video original stays in the Media Library as an ordinary file. Your posts and pages themselves are never touched. Back up first: this can't be undone.
+Deleting creel on the Plugins screen keeps your journal, so installing creel again picks it up. It removes only creel's code, unfinished uploads and its scheduled jobs. To delete the journal too, first tick **Delete all creel data when creel is deleted** in Settings › creel › Data. Deleting creel then deletes catches and sessions (the Trash included, with their comments and likes), gear, species, locations, bait and tackle types, creel's settings, its permissions and your own versions of its layouts. It also removes creel's notes, such as likes and mentions, from your posts, and moves the Catches, Sessions, Map and Gear pages creel made to the Trash. Every photo and video, poster and kept video original stays in the Media Library as an ordinary file. Your posts and pages themselves are never touched. Back up first: this can't be undone.
 
 ## Development
 

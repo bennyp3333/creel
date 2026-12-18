@@ -11,11 +11,11 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The Sessions page: a Session list of the latest sessions with Load more, as creel's layout for
- * /sessions/ has it. Load more is a real link to the same address with one more page of sessions
- * (pages=2, then 3…), as the Catches page's is, so it works without JavaScript; with it,
- * src/catch-filters.js fetches that address and swaps the list in. Here are how many pages the
- * address asks for, and the address Load more links to.
+ * The Sessions page: a Session list of the latest sessions with Load more (see Journal_Pages).
+ * Load more is a real link to the same address with one more page of sessions (pages=2, then
+ * 3…), as the Catches page's is, so it works without JavaScript; with it, src/catch-filters.js
+ * fetches that address and swaps the list in. Here are how many pages the address asks for, and
+ * the address Load more links to.
  */
 final class Sessions_Page {
 
@@ -31,20 +31,13 @@ final class Sessions_Page {
 
 	/**
 	 * The address Load more links to on the page being drawn: the page's own, or else the Sessions
-	 * page's, asking for one more page of sessions.
+	 * page's (or the address being drawn, when there's none), asking for one more page of sessions.
 	 *
 	 * @param int $pages How many pages of sessions it shows, from 2.
 	 */
 	public static function more_address( int $pages ): string {
-		$base = is_singular() ? (string) get_permalink( get_queried_object_id() ) : self::address();
+		$base = is_singular() ? (string) get_permalink( get_queried_object_id() ) : Journal_Pages::address( Journal_Pages::SESSIONS );
 
 		return $base . ( str_contains( $base, '?' ) ? '&' : '?' ) . 'pages=' . $pages;
-	}
-
-	/**
-	 * The Sessions page's own address.
-	 */
-	public static function address(): string {
-		return (string) get_post_type_archive_link( Sessions::POST_TYPE );
 	}
 }

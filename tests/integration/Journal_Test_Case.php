@@ -951,11 +951,11 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 
 	/**
 	 * Activates creel as on a site that has never had it, so it makes what a fresh journal starts
-	 * with, such as the Gear and Map pages.
+	 * with, such as the Catches, Sessions, Map and Gear pages.
 	 */
 	protected function activate_fresh_journal(): void {
 		// What an earlier activation made, such as the test suite's own, wasn't there on a fresh site.
-		foreach ( array( Starting_Content::gear_page(), Starting_Content::map_page() ) as $page_id ) {
+		foreach ( Starting_Content::made_pages() as $page_id ) {
 			if ( $page_id ) {
 				wp_delete_post( $page_id, true );
 			}

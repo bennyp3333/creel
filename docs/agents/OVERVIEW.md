@@ -48,6 +48,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-plugin.php       Plugin::boot(); release(), creel.php's Version
   class-declared-changes.php  the three-step save's hand-off
   class-lifecycle.php, class-starting-content.php   (de)activate, uninstall; once Starting_Content::make()
+  class-journal-pages.php  Catches, Sessions, Map, Gear pages: as made, patterns, found by block
   class-journal-deletion.php  deleting creel's data (Settings › creel › Data ticked)
   class-journal-{export,import}.php, class-{imported-ids,block-choices}.php   moving a journal: export additions, import fixes
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
@@ -121,12 +122,12 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-map-{data,html,picture}.php   a Map's printed cells and newest four; its frame and legend; its editor picture
   class-map-look.php     a map's look: class-map-settings.php's under a block's; class-base-map{,s}.php, class-base-map-filters.php
   class-catch-filters.php  the Catches and Map pages' filters: address, matching, sorts (pure); -html.php their forms, chips, Load more;
-                         class-catches-page.php its request, the Map page, year= hook; class-catch-summary/filtered-catches.php
+                         class-catches-page.php its request, year= hook; class-catch-summary/filtered-catches.php
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
 blocks/                PHP-only blocks, a folder each (block.json + render.php, some with style.css), listed in Blocks::BLOCKS
 templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
-                       archive-creel_{catch,session}.html (/catches/, /sessions/); creel-map-page.html (pages)
+                       creel-map-page.html (pages)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
 data/species-list.json the species list: built by bin/species-list/, never edited by hand
 src/                   JavaScript built by @wordpress/scripts into build/ (entries in package.json's build and start scripts);
@@ -220,12 +221,12 @@ Run these from the repo root after `composer install` and `npm install`.
 - **CI certifies with Pebble via `/etc/letsencrypt/cli.ini`,** not a script switch.
 - **CI's integration jobs have no `build/`** (creel's missing-build notice shows): a notice test looks for its own notice's ID, never for none.
 - **WordPress newer than the PC's 7.0 escapes differently** (heading `id`s, `&#38;`): match patterns allowing attributes, entities decoded.
-- **WordPress's test case** unregisters meta keys after each test, drops creel's query vars (`set_up()` re-adds) and sitemaps (`request_sitemap()`), deletes posts (not options) across classes: Gear or Map page tests call `activate_fresh_journal()`.
+- **WordPress's test case** unregisters meta keys after each test, drops creel's query vars (`set_up()` re-adds) and sitemaps (`request_sitemap()`), deletes posts (not options) across classes: page tests call `activate_fresh_journal()`.
 - **Requests in tests** need what real ones set: `request_page()`, `request_feed()`, `catch_list()`; admin screen tests remove `admin_init`'s header actions, set `pagenow`.
 - **`go_to()` lets private query vars through,** unlike a visitor's request, hence `Gear::refuse_front_end_addresses()`.
 - **`wp_send_json()` ends PHP outside admin-ajax:** use `admin_ajax()`.
 - **WordPress's defaults hide gaps:** `register_setting()`'s a missing option (`Settings::seed()` passes `false`); a REST list's objects get none (the route fills them).
-- **Activation runs on activate, not on update:** an older site gets the Gear or Map page on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
+- **Activation runs on activate, not on update:** an older site gets new pages on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
 - **A rewrite build keeps permastructs' rules in `extra_rules_top` for the request,** so `deactivate()` deletes `rewrite_rules`.
 - **A block's Site Editor preview has no post:** blocks show what goes where (`Output_Context::is_editor_preview()`).
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
