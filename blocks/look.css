@@ -1,0 +1,91 @@
+/**
+ * The public look every one of creel's card blocks shares (see Look):
+ * the cards in their card styles, and creel's icons in the icon style.
+ *
+ * Every tint, line and hairline is mixed from the text colour, so a card
+ * reads on light and dark styles alike. The block's own colour, border,
+ * padding and type settings go on top.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+/* A card: Tint, the default, a faint tint of the text colour, no border. */
+.creel-card {
+	box-sizing: border-box;
+	container-type: inline-size;
+	border-radius: 16px;
+	background-color: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+/* Outline: see-through, with a hairline in the text colour. */
+.creel-card.is-style-outline {
+	background-color: transparent;
+	border: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+}
+
+/*
+ * A card's header, such as Catch facts' species, in the heading font, with the
+ * card's top corners (each box between them inherits the card's).
+ */
+.creel-card .creel-card-head {
+	border-radius: inherit;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+	font-family: var(--creel-heading-font, inherit);
+	font-weight: var(--creel-heading-weight, 500);
+}
+
+/*
+ * Accent: the header filled with the theme's accent colour, its text in the
+ * theme's base colour. A theme without them gets a deeper tint.
+ */
+.creel-card.is-style-accent .creel-card-head {
+	--creel-deeper-tint: color-mix(in srgb, currentcolor 14%, transparent);
+	background-color: var(--creel-accent, var(--creel-deeper-tint));
+	color: var(--creel-on-accent, inherit);
+}
+
+/*
+ * Its links too, unless the block has a link colour of its own (WordPress's
+ * wp-elements- class).
+ */
+.creel-card.is-style-accent:not([class*="wp-elements-"]) .creel-card-head a {
+	color: inherit;
+}
+
+/* Icons on a picked background, or an Accent header, take the text colour. */
+.creel-card.has-background .creel-icon,
+.creel-card.is-style-accent .creel-card-head .creel-icon {
+	--creel-icon-colour: currentcolor;
+}
+
+/*
+ * creel's icons (see Icons): lines and dots in the icon colour, or Colour's
+ * ink, and fill regions in the icon style's fill, or each icon's own colours.
+ */
+.creel-icon {
+	flex: none;
+	width: 1em;
+	height: 1em;
+	overflow: visible;
+	vertical-align: -0.15em;
+	color: var(--creel-icon-colour, currentcolor);
+	fill: none;
+	stroke: var(--creel-icon-ink, currentcolor);
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.creel-icon .f {
+	fill: var(--creel-icon-fill, var(--creel-icon-c1));
+}
+
+.creel-icon .f2 {
+	fill: var(--creel-icon-fill, var(--creel-icon-c2));
+}
+
+.creel-icon .d {
+	fill: var(--creel-icon-ink, currentcolor);
+	stroke: none;
+}

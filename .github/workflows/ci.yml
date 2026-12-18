@@ -269,7 +269,8 @@ jobs:
             creel/build/like.asset.php creel/build/data-settings.asset.php \
             creel/build/licenses/leaflet.txt creel/build/licenses/exifreader.txt \
             creel/build/licenses/leaflet.heat.txt creel/build/licenses/simpleheat.txt creel/build/licenses/leaflet.markercluster.txt \
-            creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php \
+            creel/blocks/look.css \
+            creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/catch-facts/style.css \
             creel/blocks/map/block.json creel/blocks/map/render.php creel/blocks/map/style.css \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php \
             creel/blocks/session-details/block.json creel/blocks/session-details/render.php \

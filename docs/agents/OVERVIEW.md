@@ -110,6 +110,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-updater.php      updates from GitHub releases
   -- output
   class-blocks.php, class-layouts.php, class-patterns.php   register blocks/, templates/, patterns/; story_html()
+  class-look.php, class-icons.php   card styles, icon style (blocks/look.css)
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php        the main feed's sessions: catches, link, video posters
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
@@ -199,13 +200,13 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Tooling:** `gh`, `package.json`'s and `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 
 ## Workflow
-- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets: `/dispatch <spec>` (`.claude/skills/dispatch/`) runs them all, or `/mattpocock-skills:implement`, one per session.
+- **Pipeline:** mattpocock-skills ([`next-steps.md`](../../next-steps.md)). `/dispatch <spec>` (`.claude/skills/dispatch/`) builds them all, `/mattpocock-skills:implement` one.
 - **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one after #122.
-- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close it on push, before CI). Close it once CI is green.
+- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N", which close it on push; close it once CI is green.
 
 ## Gotchas
-- **Two `gh` accounts are logged in:** "not found" usually means the wrong one (`gh auth switch --user bennyp3333`).
-- **CI lists the zip's required files** (`ci.yml`): add each new built entry, block or layout; a new top file or folder joins `bin/build-zip.sh`. A bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops its licence), or `licenses/` if it has none.
+- **Two `gh` accounts:** "not found" usually means the wrong one (`gh auth switch --user bennyp3333`).
+- **CI lists the zip's required files** (`ci.yml`): add each new built entry, block or layout; a new top file or folder joins `bin/build-zip.sh`. A bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops licences), or `licenses/` if it has none.
 - **Plugin Check:** CI skips page checks (no published catch), `plugin_updater`; each WordPress major fails it (bump `readme.txt`'s `Tested up to`); no `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit`.
 - **PHPCompatibility 9.3.5** misreads a multi-condition `match` arm then a ternary as chained (use a helper).
 - **Newest PHP deprecates a constant named `NAMESPACE`, and `getConstant()` of a missing one;** tests make deprecations errors.

@@ -50,6 +50,10 @@ final class Settings_Screen {
 		add_settings_section( 'creel-general', __( 'General', 'creel' ), '__return_null', self::PAGE );
 		add_settings_field( 'creel-units', __( 'Units', 'creel' ), array( self::class, 'render_units_field' ), self::PAGE, 'creel-general' );
 
+		add_settings_section( 'creel-look', __( 'Look', 'creel' ), array( self::class, 'render_look_intro' ), self::PAGE );
+		add_settings_field( 'creel-icon-style', __( 'Icon style', 'creel' ), array( self::class, 'render_icon_style_field' ), self::PAGE, 'creel-look' );
+		add_settings_field( 'creel-icon-colour', __( 'Icon colour', 'creel' ), array( self::class, 'render_icon_colour_field' ), self::PAGE, 'creel-look' );
+
 		add_settings_section( 'creel-privacy', __( 'Privacy', 'creel' ), array( self::class, 'render_privacy_intro' ), self::PAGE );
 		add_settings_field( 'creel-default-level', __( 'Default privacy level', 'creel' ), array( self::class, 'render_default_level_field' ), self::PAGE, 'creel-privacy' );
 		add_settings_field( 'creel-cell-size', __( 'Cell size', 'creel' ), array( self::class, 'render_cell_size_field' ), self::PAGE, 'creel-privacy' );
@@ -115,6 +119,77 @@ final class Settings_Screen {
 				</label><br>
 			<?php endforeach; ?>
 			<p class="description"><?php esc_html_e( 'Sizes are typed and shown in these units. Switching changes only how they\'re shown: creel keeps every size in metric.', 'creel' ); ?></p>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Says what the Look section decides, and where each block's card style is picked.
+	 */
+	public static function render_look_intro(): void {
+		?>
+		<p><?php esc_html_e( 'How the icons on creel\'s blocks look, across the site. Each block\'s card style (Tint, Outline or Accent) is picked on the block, in the editor.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Icon style field: Line, Two-tone or Colour, each with a few icons drawn in it.
+	 */
+	public static function render_icon_style_field(): void {
+		// The icons' drawing, in the theme's colours.
+		wp_enqueue_style( Look::STYLE );
+		wp_enqueue_global_styles_css_custom_properties();
+
+		$colour  = Look::icon_colour();
+		$choices = array(
+			Icons::LINE     => __( 'Line', 'creel' ),
+			Icons::TWO_TONE => __( 'Two-tone: lines over a faint tint', 'creel' ),
+			Icons::COLOUR   => __( 'Colour: each icon in its own colours, the same on every site', 'creel' ),
+		);
+		?>
+		<fieldset>
+			<legend class="screen-reader-text"><?php esc_html_e( 'Icon style', 'creel' ); ?></legend>
+			<?php foreach ( $choices as $style => $label ) : ?>
+				<label>
+					<input type="radio" name="<?php echo esc_attr( Settings::OPTION ); ?>[icon_style]" value="<?php echo esc_attr( $style ); ?>" <?php checked( Settings::icon_style(), $style ); ?>>
+					<span style="<?php echo esc_attr( 'font-size:1.25em;vertical-align:middle;' . Look::icon_properties( $style, $colour ) ); ?>">
+						<?php echo Icons::svg( 'fish' ) . Icons::svg( 'ruler' ) . Icons::svg( 'calendar' ) . Icons::svg( 'pin' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- creel's own drawings. ?>
+					</span>
+					<?php echo esc_html( $label ); ?>
+				</label><br>
+			<?php endforeach; ?>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Prints the Icon colour field: the theme's accent, or another colour of its palette, each
+	 * with a swatch.
+	 */
+	public static function render_icon_colour_field(): void {
+		$palette = Look::palette();
+		$accent  = Look::accent();
+		$picked  = array_key_exists( Settings::icon_colour(), $palette ) ? Settings::icon_colour() : '';
+		$choices = array(
+			'' => null === $accent
+				? array( __( 'The text colour, as the theme has no accent colour', 'creel' ), 'currentColor' )
+				/* translators: %s: the name of a colour of the theme's, such as Accent. */
+				: array( sprintf( __( 'The theme\'s accent: %s', 'creel' ), $palette[ $accent ]['name'] ), $palette[ $accent ]['colour'] ),
+		);
+		foreach ( $palette as $slug => $colour ) {
+			$choices[ $slug ] = array( $colour['name'], $colour['colour'] );
+		}
+		?>
+		<fieldset aria-describedby="creel-icon-colour-help">
+			<legend class="screen-reader-text"><?php esc_html_e( 'Icon colour', 'creel' ); ?></legend>
+			<?php foreach ( $choices as $slug => list( $label, $swatch ) ) : ?>
+				<label>
+					<input type="radio" name="<?php echo esc_attr( Settings::OPTION ); ?>[icon_colour]" value="<?php echo esc_attr( (string) $slug ); ?>" <?php checked( $picked, (string) $slug ); ?>>
+					<span style="<?php echo esc_attr( 'display:inline-block;width:1.1em;height:1.1em;border-radius:50%;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25);background:' . $swatch ); ?>"></span>
+					<?php echo esc_html( $label ); ?>
+				</label><br>
+			<?php endforeach; ?>
+			<p class="description" id="creel-icon-colour-help"><?php esc_html_e( 'Line and Two-tone icons take this colour. On a block with a background colour picked, icons take the block\'s text colour instead.', 'creel' ); ?></p>
 		</fieldset>
 		<?php
 	}

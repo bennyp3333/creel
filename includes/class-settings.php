@@ -150,6 +150,14 @@ final class Settings {
 		if ( '' !== $disclosure ) {
 			$settings['disclosure'] = $disclosure;
 		}
+		if ( in_array( $input['icon_style'] ?? null, Icons::STYLES, true ) ) {
+			$settings['icon_style'] = $input['icon_style'];
+		}
+		// A colour of the theme's palette, or '' for the theme's accent.
+		$icon_colour = $input['icon_colour'] ?? null;
+		if ( is_string( $icon_colour ) && ( '' === $icon_colour || array_key_exists( $icon_colour, Look::palette() ) ) ) {
+			$settings['icon_colour'] = $icon_colour;
+		}
 		if ( in_array( $input['video_quality'] ?? null, Video_Quality::QUALITIES, true ) ) {
 			$settings['video_quality'] = $input['video_quality'];
 		}
@@ -390,6 +398,43 @@ final class Settings {
 	}
 
 	/**
+	 * How creel's blocks draw their icons: Icons::LINE, Icons::TWO_TONE (the default) or Icons::COLOUR.
+	 */
+	public static function icon_style(): string {
+		return self::icon_style_in( self::saved() );
+	}
+
+	/**
+	 * The icon style some settings give.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function icon_style_in( array $settings ): string {
+		$style = $settings['icon_style'] ?? null;
+
+		return in_array( $style, Icons::STYLES, true ) ? $style : Icons::TWO_TONE;
+	}
+
+	/**
+	 * The icon colour picked for Line and Two-tone: a colour of the theme's palette, by slug, or ''
+	 * for the theme's accent. Look::icon_colour() gives it as CSS.
+	 */
+	public static function icon_colour(): string {
+		return self::icon_colour_in( self::saved() );
+	}
+
+	/**
+	 * The icon colour some settings give.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function icon_colour_in( array $settings ): string {
+		$colour = $settings['icon_colour'] ?? '';
+
+		return is_string( $colour ) ? $colour : '';
+	}
+
+	/**
 	 * The label after every affiliate link, such as "(paid link)": never empty.
 	 */
 	public static function paid_link_label(): string {
@@ -571,6 +616,8 @@ final class Settings {
 
 		return array(
 			'units'                  => self::units_in( $settings ),
+			'icon_style'             => self::icon_style_in( $settings ),
+			'icon_colour'            => self::icon_colour_in( $settings ),
 			'default_level'          => $privacy->default_level,
 			'cell_size'              => $privacy->cell_size,
 			'exact_period_days'      => $privacy->exact_period_days,
@@ -597,6 +644,8 @@ final class Settings {
 	private static function names(): array {
 		return array(
 			'units'                  => __( 'Units', 'creel' ),
+			'icon_style'             => __( 'Icon style', 'creel' ),
+			'icon_colour'            => __( 'Icon colour', 'creel' ),
 			'default_level'          => __( 'Default privacy level', 'creel' ),
 			'cell_size'              => __( 'Cell size', 'creel' ),
 			'exact_period_days'      => __( 'Exact period', 'creel' ),

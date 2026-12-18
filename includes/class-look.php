@@ -1,0 +1,245 @@
+<?php
+/**
+ * Look class.
+ *
+ * @package Creel
+ * @license GPL-2.0-or-later
+ */
+
+namespace Creel;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The public look every one of creel's card blocks shares (decided in #90):
+ * - the card styles, as block styles: Tint (the default), Outline and Accent;
+ * - the shared stylesheet, blocks/look.css: the cards, and creel's icons (see Icons);
+ * - the icon style and icon colour Settings › creel sets, printed once a page as CSS custom
+ *   properties, with the theme's accent, base and heading font that the cards take.
+ *
+ * Every tint, line and hairline is mixed from the text colour, so a card reads on light and dark
+ * styles alike.
+ */
+final class Look {
+
+	/**
+	 * The shared stylesheet's handle, which each card block's block.json lists in its style.
+	 */
+	public const STYLE = 'creel-look';
+
+	/**
+	 * Tint, the default card style: a faint tint of the text colour, with no border.
+	 */
+	public const TINT = 'tint';
+
+	/**
+	 * Outline: see-through, with a hairline in the text colour.
+	 */
+	public const OUTLINE = 'outline';
+
+	/**
+	 * Accent: the card's header filled with the theme's accent colour, its text in the theme's base colour.
+	 */
+	public const ACCENT = 'accent';
+
+	/**
+	 * creel's blocks drawn as cards, which offer the card styles. Each wraps itself in .creel-card,
+	 * with its header in .creel-card-head.
+	 */
+	public const CARD_BLOCKS = array( 'creel/catch-facts' );
+
+	/**
+	 * The palette colours that are a theme's accent, the first a theme has.
+	 */
+	private const ACCENTS = array( 'accent-1', 'accent', 'primary' );
+
+	/**
+	 * The palette colours that are a theme's base, the background its text sits on: the first a theme has.
+	 */
+	private const BASES = array( 'base', 'background' );
+
+	/**
+	 * Registers the shared stylesheet and the card styles. Hooked to init.
+	 */
+	public static function register(): void {
+		wp_register_style( self::STYLE, plugins_url( 'blocks/look.css', __DIR__ ), array(), Plugin::release() );
+
+		$styles = array(
+			self::TINT    => _x( 'Tint', 'card style', 'creel' ),
+			self::OUTLINE => _x( 'Outline', 'card style', 'creel' ),
+			self::ACCENT  => _x( 'Accent', 'card style', 'creel' ),
+		);
+		foreach ( self::CARD_BLOCKS as $block ) {
+			foreach ( $styles as $name => $label ) {
+				register_block_style(
+					$block,
+					array(
+						'name'       => $name,
+						'label'      => $label,
+						'is_default' => self::TINT === $name,
+					)
+				);
+			}
+		}
+	}
+
+	/**
+	 * Puts the look's custom properties on the page with the shared stylesheet, wherever a card
+	 * block loads it: on the site and in the editors. Hooked to enqueue_block_assets.
+	 */
+	public static function add_custom_properties(): void {
+		// Set rather than added to, so they're printed once however often this runs.
+		wp_styles()->add_data( self::STYLE, 'after', array( self::custom_properties() ) );
+	}
+
+	/**
+	 * The look's CSS custom properties, on the page's root:
+	 * - the icon style and colour (see icon_properties());
+	 * - --creel-accent and --creel-on-accent, the theme's accent and base colours, which the Accent
+	 *   card style fills its header and colours its text with, each when the theme has it;
+	 * - --creel-heading-font and --creel-heading-weight, the theme's headings', which a card's
+	 *   header takes, when the theme sets them.
+	 */
+	public static function custom_properties(): string {
+		$palette    = self::palette();
+		$properties = array( self::icon_properties( Settings::icon_style(), self::icon_colour_in( $palette ) ) );
+
+		foreach ( array(
+			'--creel-accent'    => self::ACCENTS,
+			'--creel-on-accent' => self::BASES,
+		) as $property => $slugs ) {
+			$slug = self::first_in_palette( $slugs, $palette );
+			if ( null !== $slug ) {
+				$properties[] = $property . ':' . self::preset( $slug );
+			}
+		}
+
+		$heading = wp_get_global_styles( array( 'elements', 'heading', 'typography' ) );
+		foreach ( array(
+			'fontFamily' => '--creel-heading-font',
+			'fontWeight' => '--creel-heading-weight',
+		) as $setting => $property ) {
+			$value = self::css_value( $heading[ $setting ] ?? null );
+			if ( '' !== $value ) {
+				$properties[] = $property . ':' . $value;
+			}
+		}
+
+		return ':root{' . implode( ';', $properties ) . '}';
+	}
+
+	/**
+	 * An icon style's custom properties, which creel's icons are drawn in (see blocks/look.css):
+	 * - --creel-icon-colour: Line's and Two-tone's lines, dots and tint;
+	 * - --creel-icon-ink: Colour's lines and dots, or initial for the icon colour's;
+	 * - --creel-icon-fill: the fill regions' paint, none for Line, or initial for each icon's own.
+	 *
+	 * @param string $style  An icon style: Icons::LINE, Icons::TWO_TONE or Icons::COLOUR.
+	 * @param string $colour The icon colour, as CSS.
+	 * @return string The declarations, without braces.
+	 */
+	public static function icon_properties( string $style, string $colour ): string {
+		$ink  = Icons::COLOUR === $style ? Icons::COLOUR_INK : 'initial';
+		$fill = array(
+			Icons::LINE   => 'none',
+			Icons::COLOUR => 'initial',
+		)[ $style ] ?? 'color-mix(in srgb,currentColor 24%,transparent)';
+
+		return "--creel-icon-colour:{$colour};--creel-icon-ink:{$ink};--creel-icon-fill:{$fill}";
+	}
+
+	/**
+	 * The icon colour, as CSS: the palette colour picked in Settings › creel, or the theme's
+	 * accent by default, or if the theme no longer has the colour picked. On a theme with no
+	 * accent, the text colour.
+	 */
+	public static function icon_colour(): string {
+		return self::icon_colour_in( self::palette() );
+	}
+
+	/**
+	 * The theme's accent colour: the first of accent-1, accent and primary its palette has.
+	 *
+	 * @return string|null Its slug, or null for a theme with none of these.
+	 */
+	public static function accent(): ?string {
+		return self::first_in_palette( self::ACCENTS, self::palette() );
+	}
+
+	/**
+	 * The theme's palette, with the angler's own colours from the Site Editor's Styles after it.
+	 *
+	 * @return array<string, array{name: string, colour: string}> Each colour's name and value, by slug, in order.
+	 */
+	public static function palette(): array {
+		$origins = wp_get_global_settings( array( 'color', 'palette' ) );
+		$palette = array();
+		foreach ( array( 'theme', 'custom' ) as $origin ) {
+			foreach ( is_array( $origins[ $origin ] ?? null ) ? $origins[ $origin ] : array() as $colour ) {
+				$slug = $colour['slug'] ?? null;
+				if ( is_string( $slug ) && '' !== $slug && ! isset( $palette[ $slug ] ) ) {
+					$palette[ $slug ] = array(
+						'name'   => (string) ( $colour['name'] ?? $slug ),
+						'colour' => (string) ( $colour['color'] ?? '' ),
+					);
+				}
+			}
+		}
+
+		return $palette;
+	}
+
+	/**
+	 * The icon colour in a palette, as CSS (see icon_colour()).
+	 *
+	 * @param array<string, array{name: string, colour: string}> $palette The theme's palette (see palette()).
+	 */
+	private static function icon_colour_in( array $palette ): string {
+		$picked = Settings::icon_colour();
+		$slug   = array_key_exists( $picked, $palette ) ? $picked : self::first_in_palette( self::ACCENTS, $palette );
+
+		return null === $slug ? 'currentColor' : self::preset( $slug );
+	}
+
+	/**
+	 * The first of some colours a palette has.
+	 *
+	 * @param array<int, string>                                 $slugs   The colours' slugs, in order.
+	 * @param array<string, array{name: string, colour: string}> $palette The theme's palette (see palette()).
+	 * @return string|null Its slug, or null for a palette with none of them.
+	 */
+	private static function first_in_palette( array $slugs, array $palette ): ?string {
+		$first = current( array_intersect( $slugs, array_keys( $palette ) ) );
+
+		return false === $first ? null : $first;
+	}
+
+	/**
+	 * A palette colour, as the CSS custom property WordPress prints it as on every page, so it
+	 * follows the style the site is in.
+	 *
+	 * @param string $slug The colour's slug.
+	 */
+	private static function preset( string $slug ): string {
+		return 'var(--wp--preset--color--' . _wp_to_kebab_case( $slug ) . ')';
+	}
+
+	/**
+	 * A theme.json value as CSS, such as var:preset|font-family|besley as
+	 * var(--wp--preset--font-family--besley). Anything that could end the declaration is left out.
+	 *
+	 * @param mixed $value The value from theme.json.
+	 * @return string The CSS, or '' for none.
+	 */
+	private static function css_value( mixed $value ): string {
+		if ( ! is_string( $value ) && ! is_int( $value ) ) {
+			return '';
+		}
+		$value = trim( (string) $value );
+		if ( str_starts_with( $value, 'var:' ) ) {
+			$value = 'var(--wp--' . str_replace( '|', '--', substr( $value, 4 ) ) . ')';
+		}
+
+		return preg_match( '/[;{}<>\\\\]/', $value ) ? '' : $value;
+	}
+}

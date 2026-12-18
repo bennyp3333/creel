@@ -3,6 +3,10 @@
  * Renders the Catch facts block: the species, size, whether it was released or kept, the date
  * and time, and the location (unless it's Hidden) of the catch whose page it's on.
  *
+ * It's one card, in the card style picked on the block (see Look): the species heads it with the
+ * fish icon, then come rows of icon, label and value. It stays one description list, each icon
+ * inside its term.
+ *
  * The date and time are shown as the clock read where the fish was caught, wherever the visitor or
  * the site is.
  * In an editor's preview with no catch, such as the Site Editor's, it shows what goes where instead.
@@ -18,83 +22,73 @@ defined( 'ABSPATH' ) || exit;
 
 $creel_catch = Creel\Public_View::catch( (int) ( $block->context['postId'] ?? 0 ) );
 
+// The card's header, the species, and its rows: each an icon, a label and a value, as HTML.
+$creel_species = '';
+$creel_rows    = array();
+
 if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
-	?>
-	<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-		<dl>
-			<dt><?php esc_html_e( 'Species', 'creel' ); ?></dt>
-			<dd><?php esc_html_e( 'The species of the catch', 'creel' ); ?></dd>
-			<dt><?php esc_html_e( 'Length', 'creel' ); ?></dt>
-			<dd><?php esc_html_e( 'Its length, if measured', 'creel' ); ?></dd>
-			<dt><?php esc_html_e( 'Weight', 'creel' ); ?></dt>
-			<dd><?php esc_html_e( 'Its weight, if weighed', 'creel' ); ?></dd>
-			<dt><?php esc_html_e( 'Kept or released', 'creel' ); ?></dt>
-			<dd><?php esc_html_e( 'Released or Kept, if recorded', 'creel' ); ?></dd>
-			<dt><?php esc_html_e( 'Date', 'creel' ); ?></dt>
-			<dd><?php esc_html_e( 'The day it was caught', 'creel' ); ?></dd>
-			<dt><?php esc_html_e( 'Time', 'creel' ); ?></dt>
-			<dd><?php esc_html_e( 'The time it was caught, if known', 'creel' ); ?></dd>
-			<dt><?php esc_html_e( 'Location', 'creel' ); ?></dt>
-			<dd><?php esc_html_e( 'Where it was caught, unless its privacy level is Hidden', 'creel' ); ?></dd>
-		</dl>
-	</div>
-	<?php
+	$creel_species = esc_html__( 'The species of the catch', 'creel' );
+	$creel_rows    = array(
+		array( 'ruler', __( 'Length', 'creel' ), esc_html__( 'Its length, if measured', 'creel' ) ),
+		array( 'weight', __( 'Weight', 'creel' ), esc_html__( 'Its weight, if weighed', 'creel' ) ),
+		array( 'released', __( 'Kept or released', 'creel' ), esc_html__( 'Released or Kept, if recorded', 'creel' ) ),
+		array( 'calendar', __( 'Date', 'creel' ), esc_html__( 'The day it was caught', 'creel' ) ),
+		array( 'clock', __( 'Time', 'creel' ), esc_html__( 'The time it was caught, if known', 'creel' ) ),
+		array( 'pin', __( 'Location', 'creel' ), esc_html__( 'Where it was caught, unless its privacy level is Hidden', 'creel' ) ),
+	);
+} elseif ( ! $creel_catch || ( ! $creel_catch->species && '' === $creel_catch->local_date ) ) {
 	return;
-}
+} else {
+	// The stored date and time are already that clock's, so they're formatted without conversion.
+	$creel_as_stored = new DateTimeZone( 'UTC' );
+	$creel_units     = Creel\Settings::units();
 
-if ( ! $creel_catch || ( ! $creel_catch->species && '' === $creel_catch->local_date ) ) {
-	return;
+	if ( $creel_catch->species ) {
+		// A draft's preview names a species that has no page yet.
+		$creel_species = Creel\Public_View::species( $creel_catch->species->term_id )
+			? '<a href="' . esc_url( get_term_link( $creel_catch->species ) ) . '">' . esc_html( $creel_catch->species->name ) . '</a>'
+			: esc_html( $creel_catch->species->name );
+	}
+	if ( null !== $creel_catch->length_cm ) {
+		$creel_rows[] = array( 'ruler', __( 'Length', 'creel' ), esc_html( Creel\Units::length( $creel_catch->length_cm, $creel_units ) ) );
+	}
+	if ( null !== $creel_catch->weight_kg ) {
+		$creel_rows[] = array( 'weight', __( 'Weight', 'creel' ), esc_html( Creel\Units::weight( $creel_catch->weight_kg, $creel_units ) ) );
+	}
+	if ( '' !== $creel_catch->kept_or_released ) {
+		$creel_rows[] = array( 'kept' === $creel_catch->kept_or_released ? 'kept' : 'released', __( 'Kept or released', 'creel' ), esc_html( Creel\Catches::kept_or_released_choices()[ $creel_catch->kept_or_released ] ?? '' ) );
+	}
+	if ( '' !== $creel_catch->local_date ) {
+		$creel_rows[] = array( 'calendar', __( 'Date', 'creel' ), '<time datetime="' . esc_attr( $creel_catch->local_date ) . '">' . esc_html( wp_date( get_option( 'date_format' ), strtotime( $creel_catch->local_date . ' UTC' ), $creel_as_stored ) ) . '</time>' );
+	}
+	if ( '' !== $creel_catch->local_time ) {
+		$creel_rows[] = array( 'clock', __( 'Time', 'creel' ), '<time datetime="' . esc_attr( $creel_catch->local_time ) . '">' . esc_html( wp_date( get_option( 'time_format' ), strtotime( '1970-01-01 ' . $creel_catch->local_time . ' UTC' ), $creel_as_stored ) ) . '</time>' );
+	}
+	if ( $creel_catch->location ) {
+		// A draft's preview names a location that has no page yet.
+		$creel_rows[] = array(
+			'pin',
+			__( 'Location', 'creel' ),
+			Creel\Public_View::location( $creel_catch->location->term_id )
+				? '<a href="' . esc_url( get_term_link( $creel_catch->location ) ) . '">' . esc_html( $creel_catch->location->name ) . '</a>'
+				: esc_html( $creel_catch->location->name ),
+		);
+	}
 }
-
-// The stored date and time are already that clock's, so they're formatted without conversion.
-$creel_as_stored = new DateTimeZone( 'UTC' );
-$creel_units     = Creel\Settings::units();
 ?>
-<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+<div <?php echo get_block_wrapper_attributes( array( 'class' => 'creel-card' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 	<dl>
-		<?php if ( $creel_catch->species ) : ?>
-			<dt><?php esc_html_e( 'Species', 'creel' ); ?></dt>
-			<?php if ( Creel\Public_View::species( $creel_catch->species->term_id ) ) : ?>
-				<dd><a href="<?php echo esc_url( get_term_link( $creel_catch->species ) ); ?>"><?php echo esc_html( $creel_catch->species->name ); ?></a></dd>
-			<?php else : ?>
-				<?php // A draft's preview names a species that has no page yet. ?>
-				<dd><?php echo esc_html( $creel_catch->species->name ); ?></dd>
-			<?php endif; ?>
+		<?php if ( '' !== $creel_species ) : ?>
+			<div class="creel-card-head">
+				<dt><?php echo Creel\Icons::svg( 'fish', __( 'Species', 'creel' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Icons::svg() escapes the label. ?></dt>
+				<dd><?php echo $creel_species; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?></dd>
+			</div>
 		<?php endif; ?>
-
-		<?php if ( null !== $creel_catch->length_cm ) : ?>
-			<dt><?php esc_html_e( 'Length', 'creel' ); ?></dt>
-			<dd><?php echo esc_html( Creel\Units::length( $creel_catch->length_cm, $creel_units ) ); ?></dd>
-		<?php endif; ?>
-
-		<?php if ( null !== $creel_catch->weight_kg ) : ?>
-			<dt><?php esc_html_e( 'Weight', 'creel' ); ?></dt>
-			<dd><?php echo esc_html( Creel\Units::weight( $creel_catch->weight_kg, $creel_units ) ); ?></dd>
-		<?php endif; ?>
-
-		<?php if ( '' !== $creel_catch->kept_or_released ) : ?>
-			<dt><?php esc_html_e( 'Kept or released', 'creel' ); ?></dt>
-			<dd><?php echo esc_html( Creel\Catches::kept_or_released_choices()[ $creel_catch->kept_or_released ] ?? '' ); ?></dd>
-		<?php endif; ?>
-
-		<?php if ( '' !== $creel_catch->local_date ) : ?>
-			<dt><?php esc_html_e( 'Date', 'creel' ); ?></dt>
-			<dd><time datetime="<?php echo esc_attr( $creel_catch->local_date ); ?>"><?php echo esc_html( wp_date( get_option( 'date_format' ), strtotime( $creel_catch->local_date . ' UTC' ), $creel_as_stored ) ); ?></time></dd>
-		<?php endif; ?>
-
-		<?php if ( '' !== $creel_catch->local_time ) : ?>
-			<dt><?php esc_html_e( 'Time', 'creel' ); ?></dt>
-			<dd><time datetime="<?php echo esc_attr( $creel_catch->local_time ); ?>"><?php echo esc_html( wp_date( get_option( 'time_format' ), strtotime( '1970-01-01 ' . $creel_catch->local_time . ' UTC' ), $creel_as_stored ) ); ?></time></dd>
-		<?php endif; ?>
-
-		<?php if ( $creel_catch->location ) : ?>
-			<dt><?php esc_html_e( 'Location', 'creel' ); ?></dt>
-			<?php if ( Creel\Public_View::location( $creel_catch->location->term_id ) ) : ?>
-				<dd><a href="<?php echo esc_url( get_term_link( $creel_catch->location ) ); ?>"><?php echo esc_html( $creel_catch->location->name ); ?></a></dd>
-			<?php else : ?>
-				<?php // A draft's preview names a location that has no page yet. ?>
-				<dd><?php echo esc_html( $creel_catch->location->name ); ?></dd>
-			<?php endif; ?>
-		<?php endif; ?>
+		<?php foreach ( $creel_rows as list( $creel_icon, $creel_label, $creel_value ) ) : ?>
+			<div class="creel-fact">
+				<dt><?php echo Creel\Icons::svg( $creel_icon ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?><span><?php echo esc_html( $creel_label ); ?></span></dt>
+				<dd><?php echo $creel_value; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?></dd>
+			</div>
+		<?php endforeach; ?>
 	</dl>
 </div>

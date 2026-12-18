@@ -249,7 +249,9 @@ final class Plugin {
 		add_action( 'init', array( Likes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Like_Routes::class, 'register' ) );
 
-		// Public pages: blocks, and the layouts and patterns made from them.
+		// Public pages: blocks in the public look, and the layouts and patterns made from them.
+		add_action( 'init', array( Look::class, 'register' ) );
+		add_action( 'enqueue_block_assets', array( Look::class, 'add_custom_properties' ) );
 		add_action( 'init', array( Blocks::class, 'register' ) );
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );

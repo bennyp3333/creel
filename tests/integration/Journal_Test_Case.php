@@ -47,6 +47,13 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	private array $old_site_answers = array();
 
 	/**
+	 * The theme.json filter a test gave the theme (theme_json()), while it has one.
+	 *
+	 * @var callable|null
+	 */
+	private $theme_json = null;
+
+	/**
 	 * Starts each test as a request starts on a site.
 	 */
 	public function set_up(): void {
@@ -72,6 +79,11 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		if ( false !== $this->path ) {
 			putenv( 'PATH=' . $this->path ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Gives back the path a test hid ffmpeg from.
 			$this->path = false;
+		}
+		if ( $this->theme_json ) {
+			remove_filter( 'wp_theme_json_data_theme', $this->theme_json );
+			wp_clean_theme_json_cache();
+			$this->theme_json = null;
 		}
 		parent::tear_down();
 	}
@@ -1090,10 +1102,63 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @return string The section's HTML.
 	 */
 	protected function section( string $block, string $html ): string {
-		$found = preg_match( '#<div[^>]*class="[^"]*wp-block-creel-' . preg_quote( $block, '#' ) . '\b.*?</div>#s', $html, $section );
+		// The section's div, up to the </div> that closes it, past any divs inside it.
+		$found = preg_match( '#<div[^>]*class="[^"]*wp-block-creel-' . preg_quote( $block, '#' ) . '\b[^>]*>(?<inside>(?:[^<]++|<(?!/?div\b)|<div\b[^>]*>(?&inside)</div>)*+)</div>#s', $html, $section );
 		$this->assertSame( 1, $found, "The page should have a {$block} section." );
 
 		return $section[0];
+	}
+
+	/**
+	 * Gives the theme these settings and styles in its theme.json, over any a test gave it before.
+	 *
+	 * @param array<string, mixed> $theme_json The theme.json's settings and styles.
+	 */
+	protected function theme_json( array $theme_json ): void {
+		if ( $this->theme_json ) {
+			remove_filter( 'wp_theme_json_data_theme', $this->theme_json );
+		}
+		$this->theme_json = static fn( WP_Theme_JSON_Data $theme ): WP_Theme_JSON_Data => $theme->update_with( array( 'version' => 3 ) + $theme_json );
+		add_filter( 'wp_theme_json_data_theme', $this->theme_json );
+		wp_clean_theme_json_cache();
+	}
+
+	/**
+	 * A theme palette of these colours, by slug, each named after its slug, such as Accent-1 name.
+	 *
+	 * @param string ...$slugs The colours' slugs.
+	 * @return array<string, mixed> The theme.json settings giving the theme the palette.
+	 */
+	protected function palette_of( string ...$slugs ): array {
+		$palette = array_map(
+			static fn( string $slug ): array => array(
+				'slug'  => $slug,
+				'name'  => ucfirst( $slug ) . ' name',
+				'color' => '#' . substr( md5( $slug ), 0, 6 ),
+			),
+			$slugs
+		);
+
+		return array( 'settings' => array( 'color' => array( 'palette' => $palette ) ) );
+	}
+
+	/**
+	 * The CSS custom properties of creel's public look a page prints (see Look), checking it prints
+	 * them once.
+	 *
+	 * @param string $html The page.
+	 * @return array<string, string> Each property's value, by name, such as --creel-icon-fill.
+	 */
+	protected function look_properties( string $html ): array {
+		$this->assertSame( 1, preg_match_all( '#<style[^>]*\bid=[\'"]creel-look-inline-css[\'"][^>]*>(.*?)</style>#s', $html, $styles ), 'The page should print creel\'s look once.' );
+		$this->assertSame( 1, preg_match( '#:root\s*\{([^}]*)\}#', $styles[1][0], $root ), 'The look should be custom properties of the page.' );
+		$properties = array();
+		foreach ( array_filter( array_map( 'trim', explode( ';', $root[1] ) ) ) as $declaration ) {
+			list( $name, $value ) = array_map( 'trim', explode( ':', $declaration, 2 ) );
+			$properties[ $name ]  = $value;
+		}
+
+		return $properties;
 	}
 
 	/**
@@ -1166,6 +1231,10 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 
 		// A site's index.php turns themes on for page requests. The test suite doesn't.
 		add_filter( 'wp_using_themes', '__return_true' );
+
+		// Each request prints creel's look afresh, as a visitor's does, though the test suite keeps
+		// what an earlier request printed (other styles stay printed, as tests match their classes).
+		wp_styles()->done = array_values( array_diff( wp_styles()->done, array( Creel\Look::STYLE ) ) );
 
 		add_filter( 'wp_redirect', array( Redirect_Exception::class, 'raise' ), PHP_INT_MAX, 2 );
 

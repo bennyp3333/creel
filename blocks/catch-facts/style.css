@@ -1,0 +1,105 @@
+/**
+ * Catch facts: a card (blocks/look.css) headed by the species, large with the
+ * fish icon, then rows of icon, label and value, in two columns when the
+ * block is wide enough, so it reflows in a sidebar or on a phone.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+/* The list passes the card's corners on to the species' header. */
+.wp-block-creel-catch-facts dl {
+	display: grid;
+	border-radius: inherit;
+	grid-template-columns: minmax(0, 1fr);
+	column-gap: 2rem;
+	margin: 0;
+	padding: 0 1.25rem 0.5rem;
+}
+
+.wp-block-creel-catch-facts dl:not(:has(> .creel-card-head)) {
+	padding-top: 0.5rem;
+}
+
+@container (min-width: 30rem) {
+
+	.wp-block-creel-catch-facts dl {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.wp-block-creel-catch-facts dd {
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* The species, across the card. */
+.wp-block-creel-catch-facts .creel-card-head {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	gap: 0.9rem;
+	margin: 0 -1.25rem;
+	padding: 1rem 1.25rem;
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-catch-facts.is-style-accent .creel-card-head {
+	border-bottom-color: transparent;
+}
+
+.wp-block-creel-catch-facts .creel-card-head dt {
+	display: flex;
+}
+
+.wp-block-creel-catch-facts .creel-card-head .creel-icon {
+	font-size: 2rem;
+}
+
+.wp-block-creel-catch-facts .creel-card-head dd {
+	font-size: 1.5em;
+	line-height: 1.2;
+}
+
+/* A row: the icon and label, then the value at the far end. */
+.wp-block-creel-catch-facts .creel-fact {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	min-width: 0;
+	padding: 0.65rem 0;
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-catch-facts .creel-fact dt {
+	display: flex;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: 0.65rem;
+	min-width: 0;
+}
+
+.wp-block-creel-catch-facts .creel-fact dt span {
+	opacity: 0.75;
+}
+
+.wp-block-creel-catch-facts .creel-fact .creel-icon {
+	font-size: 1.25em;
+}
+
+.wp-block-creel-catch-facts .creel-fact dd {
+	font-weight: 600;
+	text-align: right;
+}
+
+/* No hairline under a column's last row: the last, or the last two. */
+.wp-block-creel-catch-facts .creel-fact:last-child {
+	border-bottom: 0;
+}
+
+@container (min-width: 30rem) {
+
+	.wp-block-creel-catch-facts :nth-last-child(-n + 2 of .creel-fact) {
+		border-bottom: 0;
+	}
+}
