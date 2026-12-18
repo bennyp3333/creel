@@ -9,6 +9,7 @@
 use Creel\Catches;
 use Creel\Settings;
 use Creel\Upgrade_Notices;
+use Creel\Upgrade_Status;
 use Creel\Upgrades;
 
 /**
@@ -164,6 +165,20 @@ final class Data_Upgrades_Test extends Journal_Test_Case {
 		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
 		$this->assertSame( $this->this_release(), Settings::data_version_release() );
 		$this->assertSame( array(), Test_Upgrade_Step::$started, 'A fresh journal has nothing in an older shape, so no step should start.' );
+	}
+
+	public function test_before_creels_first_step_a_fresh_install_is_at_data_version_1_and_current(): void {
+		// As creel's first release, with any later steps filtered away.
+		add_filter( 'creel_upgrade_steps', '__return_empty_array', 99 );
+		delete_option( 'creel_settings' );
+
+		$this->in_wp_admin();
+		do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );
+		$this->start_a_request();
+
+		$this->assertSame( 1, Upgrades::code_version() );
+		$this->assertSame( 1, Settings::data_version() );
+		$this->assertSame( Upgrade_Status::CURRENT, Upgrades::status()->state );
 	}
 
 	public function test_an_older_creel_keeps_working_on_data_a_newer_one_upgraded_and_warns_on_every_wp_admin_screen(): void {

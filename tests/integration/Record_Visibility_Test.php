@@ -7,11 +7,6 @@
  * @license GPL-2.0-or-later
  */
 
-use Creel\Catches;
-use Creel\Sessions;
-use Creel\Settings;
-use Creel\Upgrades;
-
 /**
  * A catch or fishing session is a draft or published. WordPress offers its posts a password or
  * Private besides, which creel doesn't: a privacy level is how a catch keeps where it was made to
@@ -33,7 +28,7 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Given a password in the Publish box, as an edit screen from before creel hid its Visibility sends it.
+	 * Given a password in the Publish box, as its hidden Visibility sends it if used.
 	 *
 	 * @dataProvider records
 	 *
@@ -57,7 +52,7 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Made Private in the Publish box, as an edit screen from before creel hid its Visibility sends it.
+	 * Made Private in the Publish box, as its hidden Visibility sends it if used.
 	 *
 	 * @dataProvider records
 	 *
@@ -73,7 +68,7 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Given a password or ticked Private in Quick Edit, as a list from before creel hid them sends it.
+	 * Given a password or ticked Private in Quick Edit, as its hidden fields send them if used.
 	 *
 	 * @dataProvider records
 	 *
@@ -133,45 +128,8 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( '<option value="private">', $forms );
 	}
 
-	public function test_after_an_update_a_record_with_a_password_or_private_is_a_draft_with_none(): void {
-		$this->sign_in_as( 'administrator' );
-		$given_password = $this->published( 'catch' );
-		$made_private   = $this->publish_session(
-			array(
-				'local_date' => '2026-07-04',
-				'title'      => 'Dam & spillway',
-				'story'      => 'Lunch above the dam. <iframe src="https://example.com/map"></iframe>',
-			)
-		);
-		$trashed        = $this->published( 'catch' );
-		$left_as_it_was = $this->published( 'catch' );
-		$this->journal_at_data_version( 1 );
-		$this->lock_as_an_older_creel_did( $given_password, 'password' );
-		$this->lock_as_an_older_creel_did( $made_private, 'private' );
-		wp_trash_post( $trashed );
-		$this->lock_as_an_older_creel_did( $trashed, 'password' );
-		// The first page load after the update, and WP-Cron after it, with no one signed in.
-		wp_set_current_user( 0 );
-
-		$this->start_a_request();
-		$this->run_background_jobs();
-
-		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
-		$this->assertSame( 'draft', $this->status_of( $given_password ) );
-		$this->assertSame( '', get_post_field( 'post_password', $given_password, 'raw' ) );
-		$this->assertSame( 'draft', $this->status_of( $made_private ) );
-		$this->assertSame( 'trash', $this->status_of( $trashed ), 'A record in the Trash stays there.' );
-		$this->assertSame( '', get_post_field( 'post_password', $trashed, 'raw' ) );
-		$this->assertSame( 'publish', $this->status_of( $left_as_it_was ) );
-		$this->assertSame( 'Rock Bass', Catches::get( $given_password )->species->name, 'The catch is otherwise as it was.' );
-		$this->assertSame( 'Dam & spillway', Sessions::get( $made_private )->title, 'The session is otherwise as it was.' );
-		$this->assertStringContainsString( '<iframe src="https://example.com/map"></iframe>', Sessions::get( $made_private )->story );
-		$this->assertSame( 1, get_term_by( 'name', 'Rock Bass', Catches::SPECIES )->count, 'Its species counts its published catches again: the one left as it was.' );
-	}
-
 	/**
-	 * A record's status as saved, as wp-admin shows it: public outputs see one that has a password
-	 * as a draft.
+	 * A record's status as saved.
 	 *
 	 * @param int $record_id The record's ID.
 	 */

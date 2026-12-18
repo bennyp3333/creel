@@ -50,7 +50,7 @@ Do these before writing the spec. Several cleanups give the code shared pieces t
 
 Cleanups, in this order:
 
-- [ ] #105: Remove the upgrade step written for test data, and start at data version 1.
+- [x] #105: Remove the upgrade step written for test data, and start at data version 1.
 - [ ] #106: Split Settings into the settings screen and the settings, and move the data version to Upgrades. It waits on #105.
 - [ ] #107: Write the three-step save's hand-off once, for catches, sessions and gear.
 - [ ] #108: Write the rule for terms visitors may not see once, for locations and species.

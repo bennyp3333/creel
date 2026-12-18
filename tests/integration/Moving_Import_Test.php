@@ -555,19 +555,19 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
 	}
 
-	public function test_a_record_an_older_creel_let_wordpress_give_a_password_or_private_is_imported_as_a_draft_with_none(): void {
+	public function test_a_record_a_file_gives_a_password_or_private_is_imported_as_a_draft_with_none(): void {
 		$this->sign_in_as( 'administrator' );
-		$catch_id   = $this->publish_catch(
+		$this->publish_catch(
 			array(
 				'species'    => 'Walleye',
 				'local_date' => '2026-06-14',
 				'notes'      => 'Under the old bridge.',
 			)
 		);
-		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
-		$this->lock_as_an_older_creel_did( $catch_id, 'password' );
-		$this->lock_as_an_older_creel_did( $session_id, 'private' );
-		$file = $this->export_journal();
+		$this->publish_session( array( 'local_date' => '2026-06-14' ) );
+		// As a file edited by hand would: creel's own export never gives either.
+		$file = $this->with_field( $this->export_journal(), Catches::POST_TYPE, 'wp:post_password', 'trout' );
+		$file = $this->with_field( $file, Sessions::POST_TYPE, 'wp:status', 'private' );
 		$this->move_to_fresh_site( $file );
 
 		$this->import_journal( $file );
@@ -807,6 +807,28 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$found = preg_match( '#<a\s[^>]*href="([^"]+)"[^>]*>\s*' . preg_quote( $text, '#' ) . '\s*</a>#', $notices, $link );
 
 		return $found ? $link[1] : '';
+	}
+
+	/**
+	 * An export file with one field of each item of a post type changed, as editing it by hand would.
+	 *
+	 * @param string $file      The file.
+	 * @param string $post_type The items' post type.
+	 * @param string $field     The field's tag, such as wp:status.
+	 * @param string $value     Its new value.
+	 * @return string The file, changed.
+	 */
+	private function with_field( string $file, string $post_type, string $field, string $value ): string {
+		$changed = (string) preg_replace_callback(
+			'#<item>.*?</item>#s',
+			static fn( array $item ): string => str_contains( $item[0], "<wp:post_type><![CDATA[{$post_type}]]></wp:post_type>" )
+				? (string) preg_replace( "#<{$field}>.*?</{$field}>#s", "<{$field}><![CDATA[{$value}]]></{$field}>", $item[0] )
+				: $item[0],
+			$file
+		);
+		$this->assertNotSame( $file, $changed, "The file should hold a {$post_type} with a {$field}." );
+
+		return $changed;
 	}
 
 	/**

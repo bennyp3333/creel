@@ -432,8 +432,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			),
 			'trash'
 		);
-		// Catches WordPress's Visibility hides, as a site can hold them from before creel kept such
-		// a catch a draft, until its upgrade makes them drafts: nothing of them is public either.
+		// Catches given WordPress's Password protected or Private, which creel keeps a draft with no
+		// password: nothing of them is public either.
 		$this->seed_catch(
 			'Password protected',
 			array(
@@ -499,8 +499,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			new Position( 24.1931357, -35.6721357 ),
 			'trash'
 		);
-		// And sessions WordPress's Visibility hides, as such catches, each holding a published catch,
-		// whose page never names it.
+		// And sessions given a password or Private, kept drafts as those catches are, each holding a
+		// published catch, whose page never names it.
 		$this->seed_session(
 			'Password protected',
 			array(
@@ -1498,8 +1498,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 *
 	 * @param string               $name   What the catch is, such as Exact.
 	 * @param array<string, mixed> $fields Its fields, as Catches::create() takes them.
-	 * @param string               $status publish, draft, trash, password (published with a
-	 *                                     password) or private.
+	 * @param string               $status publish, draft, trash, password or private (published,
+	 *                                     then given a password or Private: see ask_for_a_lock()).
 	 */
 	private function seed_catch( string $name, array $fields, string $status = 'publish' ): void {
 		$fields  += array(
@@ -1542,7 +1542,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			wp_trash_post( $catch_id );
 		}
 		if ( in_array( $status, array( 'password', 'private' ), true ) ) {
-			$this->lock_as_an_older_creel_did( $catch_id, $status );
+			$this->ask_for_a_lock( $catch_id, $status );
 		}
 
 		$this->secrets['a private note']                  = $this->pattern_for( 'behind the old mill' );
@@ -1572,8 +1572,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 * @param array<string, mixed> $fields   Its fields, as Sessions::create() takes them.
 	 * @param int[]                $catches  The catches it holds.
 	 * @param Position             $photo_at Where its photo says it was taken.
-	 * @param string               $status   publish, draft, trash, password (published with a
-	 *                                       password) or private.
+	 * @param string               $status   publish, draft, trash, password or private (published,
+	 *                                       then given a password or Private: see ask_for_a_lock()).
 	 */
 	private function seed_session( string $name, array $fields, array $catches, Position $photo_at, string $status = 'publish' ): void {
 		$fields    += array(
@@ -1607,7 +1607,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			wp_trash_post( $session_id );
 		}
 		if ( in_array( $status, array( 'password', 'private' ), true ) ) {
-			$this->lock_as_an_older_creel_did( $session_id, $status );
+			$this->ask_for_a_lock( $session_id, $status );
 		}
 
 		$this->secrets['a session\'s private note'] = $this->pattern_for( 'spare reel' );
@@ -1686,6 +1686,19 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function seeded_catches(): array {
 		return $this->published + $this->unpublished;
+	}
+
+	/**
+	 * Saves a published catch or session asking for WordPress's Password protected or Private, as
+	 * its Visibility, Quick Edit or WP-CLI asks for them. creel keeps it a draft with no password
+	 * instead (Record_Visibility), so nothing of it is public.
+	 *
+	 * @param int    $record_id The record's ID.
+	 * @param string $lock      password or private.
+	 */
+	private function ask_for_a_lock( int $record_id, string $lock ): void {
+		$asked = 'password' === $lock ? array( 'post_password' => 'trout' ) : array( 'post_status' => 'private' );
+		$this->assertSame( $record_id, wp_update_post( array( 'ID' => $record_id ) + $asked ), "The record should save, asked for {$lock}." );
 	}
 
 	/**

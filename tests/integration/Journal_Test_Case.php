@@ -973,22 +973,6 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Gives a published catch or session WordPress's Password protected or Private straight into
-	 * the database, as an older creel let WordPress save it: creel now keeps a record given either
-	 * a draft as it saves it (Record_Visibility).
-	 *
-	 * @param int    $record_id The record's ID.
-	 * @param string $lock      password or private.
-	 */
-	protected function lock_as_an_older_creel_did( int $record_id, string $lock ): void {
-		global $wpdb;
-
-		$fields = 'password' === $lock ? array( 'post_password' => 'trout' ) : array( 'post_status' => 'private' );
-		$wpdb->update( $wpdb->posts, $fields, array( 'ID' => $record_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- As an older creel left it.
-		clean_post_cache( $record_id );
-	}
-
-	/**
 	 * Runs creel's background jobs that are due, as WP-Cron does on a later page load, until none
 	 * is left: a job may schedule the next.
 	 */
