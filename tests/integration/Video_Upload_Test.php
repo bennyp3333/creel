@@ -239,7 +239,7 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'administrator' );
 		$catch_id = Catches::create( array() );
 
-		update_option( 'creel_settings', Creel\Settings::sanitize( array( 'video_size_limit' => '1' ) ) );
+		update_option( 'creel_settings', Creel\Settings::to_save( array( 'video_size_limit' => '1' ) ) );
 		$response = $this->start_upload( $this->samsung_clip()->bytes() . str_repeat( "\0", 1000000 ), '20260614_073213.mp4', array( 'record' => $catch_id ) );
 
 		$this->assertSame( 1, Creel\Settings::video_size_limit() );

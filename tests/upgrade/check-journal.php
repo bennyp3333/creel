@@ -21,7 +21,6 @@ use Creel\Locations;
 use Creel\Mentions;
 use Creel\Public_View;
 use Creel\Sessions;
-use Creel\Settings;
 use Creel\Shop_Link;
 use Creel\Species;
 use Creel\Upgrade_Status;
@@ -56,7 +55,7 @@ $expect = static function ( string $what, mixed $expected, mixed $found, array &
 };
 
 // The upgrade finished.
-$expect( 'The data version', Upgrades::code_version(), Settings::data_version(), $problems );
+$expect( 'The data version', Upgrades::code_version(), Upgrades::data_version(), $problems );
 $expect( 'Where the data stands', Upgrade_Status::CURRENT, Upgrades::status()->state, $problems );
 
 $private = array();
@@ -374,4 +373,4 @@ foreach ( $page_shows as $url => $shows ) {
 if ( $problems ) {
 	WP_CLI::error( "The journal made by creel {$journal['release']} isn't right after the update:\n- " . implode( "\n- ", $problems ) );
 }
-WP_CLI::success( sprintf( 'The journal made by creel %s upgraded to data version %d, and its pages work.', $journal['release'], Settings::data_version() ) );
+WP_CLI::success( sprintf( 'The journal made by creel %s upgraded to data version %d, and its pages work.', $journal['release'], Upgrades::data_version() ) );

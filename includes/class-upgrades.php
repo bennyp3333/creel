@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  * Upgrades a journal's stored data after creel is updated, so a release can change how data is
  * stored without stranding what's already there.
  *
- * The journal's data version (Settings::data_version()) says what shape its data is in. This
+ * The journal's data version (data_version()) says what shape its data is in. This
  * creel's code expects the highest version in steps(). On the first page load after any kind of
  * update (creel's updater, a zip upload or WP-CLI), and on activation, a journal at a lower version
  * runs the missing steps in order, by themselves: as much as one batch of records in that request,
@@ -29,6 +29,12 @@ final class Upgrades {
 	 * The WP-Cron job that carries an upgrade on in the background.
 	 */
 	public const JOB = 'creel_upgrade_journal';
+
+	/**
+	 * The option that holds the journal's data version and the release of creel that set it. It's
+	 * loaded on every page, where check() reads it.
+	 */
+	private const DATA_VERSION = 'creel_data_version';
 
 	/**
 	 * The option that holds the upgrade underway: the step, the last record it upgraded, how many
@@ -79,12 +85,32 @@ final class Upgrades {
 	}
 
 	/**
+	 * The journal's data version: the shape creel's stored data is in. It's a whole number, separate
+	 * from creel's release number, and goes up by one with each step. A journal with none stored is
+	 * at version 1.
+	 */
+	public static function data_version(): int {
+		$version = self::stored_data_version()['version'] ?? 1;
+
+		// A whole number, though a copy of the option may hold it as text.
+		return is_numeric( $version ) ? max( 1, (int) $version ) : 1;
+	}
+
+	/**
+	 * Marks a fresh journal as at the newest data version, since it has nothing in an older shape. A
+	 * journal that has a data version keeps it. Called on activation, on a site creel has never run on.
+	 */
+	public static function mark_fresh_journal(): void {
+		add_option( self::DATA_VERSION, self::data_version_record( self::code_version() ), '', true );
+	}
+
+	/**
 	 * Starts the upgrade a journal at a lower data version needs, or keeps it going. A failed
 	 * upgrade waits for Try again. Hooked to wp_loaded, so it runs on every request, and called on
 	 * activation.
 	 */
 	public static function check(): void {
-		if ( Settings::data_version() >= self::code_version() ) {
+		if ( self::data_version() >= self::code_version() ) {
 			return;
 		}
 
@@ -104,13 +130,13 @@ final class Upgrades {
 	 * @param int $version The imported records' data version.
 	 */
 	public static function take_older_records( int $version ): void {
-		if ( $version >= Settings::data_version() ) {
+		if ( $version >= self::data_version() ) {
 			return;
 		}
 
 		// An upgrade underway starts again, from the older version.
 		delete_option( self::STATE );
-		Settings::set_data_version( max( 1, $version ) );
+		self::set_data_version( max( 1, $version ) );
 		self::check();
 	}
 
@@ -126,7 +152,7 @@ final class Upgrades {
 	 * Carries a failed upgrade on from the record it stopped at, as a page load starts one.
 	 */
 	public static function try_again(): void {
-		if ( Settings::data_version() >= self::code_version() ) {
+		if ( self::data_version() >= self::code_version() ) {
 			return;
 		}
 
@@ -146,9 +172,9 @@ final class Upgrades {
 	 * Where the journal's data stands.
 	 */
 	public static function status(): Upgrade_Status {
-		$stored = Settings::data_version();
+		$stored = self::data_version();
 		if ( $stored > self::code_version() ) {
-			return new Upgrade_Status( Upgrade_Status::NEWER, newer_release: Settings::data_version_release() );
+			return new Upgrade_Status( Upgrade_Status::NEWER, newer_release: self::data_version_release() );
 		}
 		if ( self::code_version() === $stored ) {
 			return new Upgrade_Status( Upgrade_Status::CURRENT );
@@ -201,10 +227,10 @@ final class Upgrades {
 
 		try {
 			// A run left over from an upgrade that has finished meanwhile finds nothing to do.
-			if ( Settings::data_version() >= self::code_version() ) {
+			if ( self::data_version() >= self::code_version() ) {
 				return;
 			}
-			$state = self::state() ?? self::start_step( Settings::data_version() + 1 );
+			$state = self::state() ?? self::start_step( self::data_version() + 1 );
 
 			$started = microtime( true );
 			$done    = 0;
@@ -266,7 +292,7 @@ final class Upgrades {
 		}
 
 		if ( count( $records ) < $limit ) {
-			Settings::set_data_version( $state['step'] );
+			self::set_data_version( $state['step'] );
 			if ( $state['step'] >= self::code_version() ) {
 				delete_option( self::STATE );
 
@@ -406,7 +432,49 @@ final class Upgrades {
 	private static function state(): ?array {
 		$state = get_option( self::STATE );
 
-		return is_array( $state ) && Settings::data_version() + 1 === ( $state['step'] ?? null ) ? $state : null;
+		return is_array( $state ) && self::data_version() + 1 === ( $state['step'] ?? null ) ? $state : null;
+	}
+
+	/**
+	 * The release of creel that last set the data version, such as 0.6.0, or '' if none has.
+	 */
+	private static function data_version_release(): string {
+		$release = self::stored_data_version()['release'] ?? '';
+
+		return is_string( $release ) ? $release : '';
+	}
+
+	/**
+	 * Records that the journal's data is now at a data version, set by this release of creel.
+	 *
+	 * @param int $version The data version.
+	 */
+	private static function set_data_version( int $version ): void {
+		update_option( self::DATA_VERSION, self::data_version_record( $version ), true );
+	}
+
+	/**
+	 * The data version and the release that set it, as the option holds them, or none.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function stored_data_version(): array {
+		$stored = get_option( self::DATA_VERSION );
+
+		return is_array( $stored ) ? $stored : array();
+	}
+
+	/**
+	 * What the data version option holds for a data version set by this release of creel.
+	 *
+	 * @param int $version The data version.
+	 * @return array{version: int, release: string}
+	 */
+	private static function data_version_record( int $version ): array {
+		return array(
+			'version' => $version,
+			'release' => Plugin::release(),
+		);
 	}
 
 	/**

@@ -38,8 +38,9 @@ final class Lifecycle {
 	/**
 	 * Runs when creel is activated. Refuses multisite's network activation, because creel is
 	 * one journal per site. Otherwise gives Administrators and Editors creel's permissions, gives a
-	 * fresh install its starting settings, registers creel's addresses, makes the Gear page and the
-	 * gear types the first time, and starts any upgrade the journal's data is missing.
+	 * fresh install its starting settings and the newest data version, registers creel's addresses,
+	 * makes the Gear page and the gear types the first time, and starts any upgrade the journal's
+	 * data is missing.
 	 *
 	 * @param bool $network_wide Whether creel is being activated for a whole multisite network.
 	 */
@@ -53,7 +54,10 @@ final class Lifecycle {
 		}
 
 		Permissions::grant();
-		Settings::seed( Upgrades::code_version() );
+		$fresh = Settings::seed();
+		if ( $fresh ) {
+			Upgrades::mark_fresh_journal();
+		}
 
 		// WordPress activates a plugin after init has run, so creel's types aren't registered yet.
 		self::register_types();

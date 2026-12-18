@@ -69,7 +69,7 @@ final class Journal_Export {
 		}
 
 		$journal = array(
-			'data_version' => Settings::data_version(),
+			'data_version' => Upgrades::data_version(),
 			'release'      => Plugin::release(),
 			'settings'     => Settings::to_move(),
 			'pages'        => array(

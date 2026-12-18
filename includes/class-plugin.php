@@ -260,8 +260,8 @@ final class Plugin {
 		add_filter( 'wp_video_shortcode', array( Feeds::class, 'video_as_poster' ), 20, 2 );
 
 		// Settings › creel.
-		add_action( 'admin_menu', array( Settings::class, 'add_page' ) );
-		add_action( 'admin_init', array( Settings::class, 'register' ) );
+		add_action( 'admin_menu', array( Settings_Screen::class, 'add_page' ) );
+		add_action( 'admin_init', array( Settings_Screen::class, 'register' ) );
 		add_action( 'update_option_' . Settings::OPTION, array( Settings::class, 'after_change' ), 10, 2 );
 		add_action( 'add_option_' . Settings::OPTION, array( Settings::class, 'after_first_save' ), 10, 2 );
 
@@ -289,8 +289,8 @@ final class Plugin {
 		add_filter( 'wp_import_existing_post', array( Journal_Import::class, 'note_existing' ) );
 		add_filter( 'wp_import_post_meta', array( Journal_Import::class, 'note_post' ), 10, 3 );
 		add_action( 'import_end', array( Journal_Import::class, 'finish' ) );
-		add_action( 'admin_notices', array( Settings::class, 'render_imported_notice' ) );
-		add_action( 'admin_post_' . Settings::CHOOSE, array( Settings::class, 'choose_imported' ) );
+		add_action( 'admin_notices', array( Settings_Screen::class, 'render_imported_notice' ) );
+		add_action( 'admin_post_' . Settings_Screen::CHOOSE, array( Settings_Screen::class, 'choose_imported' ) );
 
 		// Addresses: rebuilt once after any update, since an update doesn't activate creel again.
 		add_action( 'wp_loaded', array( Lifecycle::class, 'rebuild_addresses_after_update' ) );

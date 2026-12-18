@@ -212,7 +212,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->run_background_jobs();
 
 		$this->assertSame( array_fill_keys( $catch_ids, 1 ), $step->upgrades(), 'The upgrade has finished.' );
-		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
+		$this->assertSame( Upgrades::code_version(), Upgrades::data_version() );
 		$this->assertSame( $catch_ids, array_values( array_filter( $catch_ids, static fn( int $catch_id ): bool => '1km' === Catches::cell( $catch_id )?->size ) ), 'Every catch\'s cell is made at the new size.' );
 		$this->assertNotFalse( wp_next_scheduled( Uploads::CLEAN_UP ), 'The unfinished upload will be deleted.' );
 	}

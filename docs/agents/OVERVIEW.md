@@ -52,7 +52,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-journal-{export,import}.php, class-{imported-ids,block-choices}.php   moving a journal: export additions, import fixes
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
   class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type; is_answering_rest()
-  class-settings.php     Settings › creel (one creel_settings option): units, privacy, paid links, videos, maps, data, data version
+  class-settings{,-screen}.php   the settings (creel_settings) for every reader; Settings › creel, its sanitize, the import notice
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
@@ -103,7 +103,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-import-routes.php  creel/v1/import/: merge, split, move, delete, sessions, Fill in's prefill
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
-  class-upgrades.php     the data version, steps(), background batches (WP-Cron), failure and try_again(), status()
+  class-upgrades.php     the data version (creel_data_version), steps(), background batches (WP-Cron), failure and try_again(), status()
   class-{,catch-}upgrade-step.php, class-upgrade-{status,notices}.php   a step, one through every catch; the status; the notice
   class-lock.php         the options-table lock that upgrade batches and web versions take
   class-updater.php      updates from GitHub releases

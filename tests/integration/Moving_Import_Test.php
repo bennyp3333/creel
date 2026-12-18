@@ -13,6 +13,7 @@ use Creel\Plugin;
 use Creel\Position;
 use Creel\Sessions;
 use Creel\Settings;
+use Creel\Settings_Screen;
 use Creel\Starting_Content;
 use Creel\Story_Files;
 use Creel\Upgrades;
@@ -540,7 +541,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$step = new Test_Upgrade_Step();
 		$this->creel_with_one_more_step( $step );
 		$this->move_to_fresh_site( $file );
-		$this->assertSame( Upgrades::code_version(), Settings::data_version(), 'The fresh site starts at its creel\'s data version.' );
+		$this->assertSame( Upgrades::code_version(), Upgrades::data_version(), 'The fresh site starts at its creel\'s data version.' );
 
 		$this->import_journal( $file );
 		$this->run_background_jobs();
@@ -552,7 +553,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 			)
 		);
 		$this->assertSame( array( $moved[0] => 1 ), $step->upgrades(), 'The imported catch is upgraded once.' );
-		$this->assertSame( Upgrades::code_version(), Settings::data_version() );
+		$this->assertSame( Upgrades::code_version(), Upgrades::data_version() );
 	}
 
 	public function test_a_record_a_file_gives_a_password_or_private_is_imported_as_a_draft_with_none(): void {
@@ -681,7 +682,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 
 		$this->sign_in_as( 'editor' );
 		try {
-			$this->follow_admin_link( add_query_arg( '_wpnonce', wp_create_nonce( Settings::CHOOSE ), $use ) );
+			$this->follow_admin_link( add_query_arg( '_wpnonce', wp_create_nonce( Settings_Screen::CHOOSE ), $use ) );
 			$this->fail( 'An editor can\'t change creel\'s settings.' );
 		} catch ( WPDieException $refused ) {
 			$this->assertSame( 'You can\'t change creel\'s settings.', html_entity_decode( $refused->getMessage(), ENT_QUOTES ) );

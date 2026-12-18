@@ -9,6 +9,7 @@
 use Creel\Catches;
 use Creel\Plugin;
 use Creel\Settings;
+use Creel\Upgrades;
 use Creel\Web_Versions;
 
 /**
@@ -36,7 +37,7 @@ final class Moving_Export_Test extends Journal_Test_Case {
 
 		$journal = $this->journal_item( $this->export_journal() );
 
-		$this->assertSame( Settings::data_version(), $journal['data_version'] );
+		$this->assertSame( Upgrades::data_version(), $journal['data_version'] );
 		$this->assertSame( Plugin::release(), $journal['release'] );
 		$this->assertSame( 'metric', $journal['settings']['units'] );
 		$this->assertSame( '5km', $journal['settings']['cell_size'] );

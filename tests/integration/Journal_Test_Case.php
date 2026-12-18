@@ -969,7 +969,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @param int $version The data version the journal's data is in.
 	 */
 	protected function journal_at_data_version( int $version ): void {
-		update_option( 'creel_settings', array( 'data_version' => $version ) + (array) get_option( 'creel_settings', array() ) );
+		update_option( 'creel_data_version', array( 'version' => $version ) + (array) get_option( 'creel_data_version', array() ) );
 	}
 
 	/**
