@@ -52,9 +52,9 @@ Cleanups, in this order:
 
 - [x] #105: Remove the upgrade step written for test data, and start at data version 1.
 - [x] #106: Split Settings into the settings screen and the settings, and move the data version to Upgrades. It waits on #105.
-- [ ] #107: Write the three-step save's hand-off once, for catches, sessions and gear.
-- [ ] #108: Write the rule for terms visitors may not see once, for locations and species.
-- [ ] #109: Answer "who will see this output?" in one place.
+- [x] #107: Write the three-step save's hand-off once, for catches, sessions and gear.
+- [x] #108: Write the rule for terms visitors may not see once, for locations and species.
+- [x] #109: Answer "who will see this output?" in one place.
 
 #107, #108 and #109 can go in any order.
 
