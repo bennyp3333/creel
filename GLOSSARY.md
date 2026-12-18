@@ -57,7 +57,7 @@ The page of the angler's site that lists every published fishing session, the ne
 _Avoid_: Archive, trip log
 
 **Journal home**:
-A home page for the angler's site that creel offers to start from: a landscape photo the angler picks, behind the site's title, then the featured catches, the latest three fishing sessions, and links to the Catches, Sessions and Map pages. Once inserted it's the angler's own page, which creel never changes.
+A home page for the angler's site that creel offers to start from: a landscape photo the angler picks, behind the site's title, then the featured catches, the latest four fishing sessions, and links to the Catches, Sessions, Map and Stats pages. Once inserted it's the angler's own page, which creel never changes.
 _Avoid_: Front page template, dashboard
 
 **Cover**:
@@ -271,6 +271,24 @@ _Avoid_: Single catch, standalone catch, orphan catch
 **Back-filled**:
 Said of a fishing session or catch first published more than 30 days after it was fished, such as last season's trips entered from old photos. It's on the site like any other, but it never goes out in the feed.
 _Avoid_: Old, archived, imported
+
+### Stats
+
+**Stats page**:
+The page of the angler's site that counts their published catches: a totals line (catches, species, fishing sessions and days fished), then each species with how many were caught and its personal bests, most caught first. Visitors narrow it to one year, kept in the page's address. A post can show the same counts for one fixed year, such as in a season recap, and they keep up with the journal. A catch that hides where it was made is counted like any other, since the page shows no locations. creel makes it once, when the plugin is first activated, at /stats/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same counts takes its place.
+_Avoid_: Statistics page, dashboard, leaderboard
+
+**Personal best**:
+A species' heaviest or longest published catch. A species has two, since the heaviest fish isn't always the longest, and either is missing until one of its catches is weighed or measured. A species' page shows its personal bests of all time; one year's view of the Stats page shows that year's.
+_Avoid_: PB, record, biggest (a length and a weight can't be compared)
+
+**New species**:
+A species the angler caught for the first time in a given year: its earliest published catch falls in that year.
+_Avoid_: Lifer, first catch
+
+**Days fished**:
+The days on which the angler had a published fishing session or a published catch, each counted once however many sessions it held.
+_Avoid_: Trips, outings, sessions (a day can hold several)
 
 ### Look
 
