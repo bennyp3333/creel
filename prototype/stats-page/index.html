@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel Stats page prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's Stats page: three layouts (rows in a card, a table, species tiles) of a totals line, a year switch and a species table of counts and personal bests, plus the same numbers as a line on a species' page and as a block with a fixed year in a post. Computer and phone widths, imperial or metric units, made-up sample catches and drawn photos.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #117, "Stats page: how should it look?" (map #86).
+
+  Plan: three variants of the Stats block (A rows in a card, B a table, C species tiles), switchable from the
+  bar at the bottom (or ?variant=A|B|C&page=stats|species|post&year=…&width=…&journal=…&species=…&links=…
+  &units=…&style=…&icons=…&theme=…; ← and → cycle). Each variant also draws the new line in Species
+  details on a species' page, and the block with a fixed year in a post.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the earlier prototypes, in the
+  look #90 settled: the Tint, Outline and Accent card styles, Two-tone icons by default, every tint and line
+  mixed from the text colour. The species are real; every catch, size and count is made up, and the photos
+  are drawn. Layout is in container queries, as the real block would be.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;overflow-x:clip}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{--pad:32px;margin:0 auto;max-width:var(--frame,none);background:var(--wp--preset--color--base);color:var(--wp--preset--color--contrast);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:16rem;container:site/inline-size}
+#site[data-width=phone]{--frame:390px;--pad:16px;box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#site a{color:inherit;text-decoration:underline;text-underline-offset:.15em}
+#site a:hover{text-decoration:none}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:1.25rem var(--pad)}
+.hdr b{font-weight:500}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:1rem}
+#site .hdr a{text-decoration:none}
+#site .hdr a[aria-current]{text-decoration:underline}
+main{padding:0 var(--pad);margin-top:2.5rem}
+main>*{max-width:640px;margin:0 auto}
+main>*+*{margin-top:1.6rem}
+main>.wide{max-width:1280px}
+main h1{font-family:var(--hfont);font-weight:500;font-size:clamp(1.75rem,5cqi,2.4rem);line-height:1.1}
+main>p{margin-bottom:0}
+.ftr{max-width:1280px;margin:4rem auto 0;padding:1.25rem var(--pad) 0;font-size:.85rem;opacity:.7}
+.phd{border:1.5px dashed color-mix(in srgb,currentColor 25%,transparent);border-radius:12px;padding:1.5rem 1rem;text-align:center;font-size:.9rem;opacity:.65}
+
+/* ---- Shared by every variant: what a creel block brings (#90) ---- */
+.blk{container-type:inline-size;--creel-accent:var(--wp--preset--color--accent-1,currentColor);--line:color-mix(in srgb,currentColor 16%,transparent);--tint:color-mix(in srgb,currentColor 6%,transparent);--well:color-mix(in srgb,currentColor 7%,transparent);font-variant-numeric:tabular-nums}
+.blk p,.blk h2,.blk dl,.blk dd,.blk figure{margin:0}
+.blk ul{list-style:none;margin:0;padding:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.ic .d{fill:currentColor;stroke:none}
+[data-icons=duo] .blk .ic{color:var(--creel-accent)}
+[data-icons=duo] .blk .ic :is(.f,.f2){fill:color-mix(in srgb,var(--creel-accent) 24%,transparent)}
+[data-icons=colour] .blk .ic{stroke:#263238;stroke-width:1.4}
+[data-icons=colour] .blk .ic .f{fill:var(--c1)}
+[data-icons=colour] .blk .ic .f2{fill:var(--c2)}
+[data-icons=colour] .blk .ic .d{fill:#263238}
+.dash{opacity:.45}
+.thumb{width:3.25rem;height:3.25rem;border-radius:10px;flex:none;display:grid;place-items:center;background:var(--well);overflow:hidden}
+.thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.thumb .ic{font-size:1.5rem}
+
+/* Card styles: Tint (default), Outline, Accent (its header filled with the accent colour) */
+.card{border-radius:16px;overflow:hidden}
+[data-style=tint] .card{background:var(--tint)}
+[data-style=outline] .card,[data-style=accent] .card{border:1px solid var(--line)}
+.ch{display:flex;align-items:center;gap:.6rem}
+.card>.ch{padding:.85rem 1.1rem;border-bottom:1px solid var(--line)}
+.card>h2.ch{font-family:var(--hfont);font-weight:500;font-size:1.3rem;line-height:1.2}
+.card>h2.ch .ic{font-size:1.4rem}
+[data-style=accent] .card>.ch{background:var(--creel-accent);color:var(--wp--preset--color--base);border-bottom:0}
+[data-style=accent] .card>.ch .ic{--creel-accent:currentColor}
+
+/* ---- A: rows in a card ---- */
+.blk.vA>*+*{margin-top:1.25rem}
+.chips{display:flex;flex-wrap:wrap;gap:.4rem}
+.chips button{font:inherit;font-size:.92rem;color:inherit;background:none;border:1px solid var(--line);border-radius:999px;padding:.3rem .95rem;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--wp--preset--color--contrast);color:var(--wp--preset--color--base);border-color:transparent}
+@container (max-width:30rem){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:calc(-1*var(--pad));padding-inline:var(--pad)}.chips button{flex:none}}
+.tot .cells{display:grid;grid-template-columns:repeat(4,1fr)}
+.tot .cells>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:.35rem;padding:.9rem 1.1rem 1rem}
+.tot .cells>div+div{border-left:1px solid var(--line)}
+.tot dd{font-family:var(--hfont);font-weight:500;font-size:2rem;line-height:1}
+.tot dt{display:flex;align-items:center;gap:.4rem;font-size:.85rem;line-height:1.25}
+.tot dt span{opacity:.75}
+.tot dt .ic{font-size:1.15rem}
+@container (max-width:30rem){.tot .cells{grid-template-columns:1fr 1fr}.tot .cells>div:nth-child(3){border-left:0}.tot .cells>div:nth-child(n+3){border-top:1px solid var(--line)}}
+.tot .newl{display:flex;align-items:center;gap:.5rem;padding:.7rem 1.1rem;border-top:1px solid var(--line);font-weight:600}
+.tot .newl .ic{font-size:1.25rem}
+.srows>li{display:flex;align-items:center;gap:.9rem;padding:.75rem 1.1rem}
+.srows>li+li{border-top:1px solid var(--line)}
+.srows .bd{flex:1}
+.srows .nm{font-weight:600;line-height:1.3}
+.newp{display:inline-block;vertical-align:.15em;margin-left:.45rem;padding:.1em .55em;border-radius:999px;background:var(--creel-accent);color:var(--wp--preset--color--base);font-size:.68rem;font-weight:700;letter-spacing:.04em;line-height:1.4;text-transform:uppercase}
+.bests{font-size:.85rem;margin-top:.15rem;line-height:1.4}
+.bests .l{opacity:.72}
+.bests .pr{white-space:nowrap}
+.srows .n{flex:none;min-width:3.5rem;text-align:right;line-height:1.1}
+.srows .n b{display:block;font-family:var(--hfont);font-weight:500;font-size:1.6rem}
+.srows .n span{font-size:.75rem;opacity:.72}
+.sline{font-size:1rem}
+
+/* ---- B: a table ---- */
+.blk.vB>*+*{margin-top:1rem}
+.ysel{display:inline-flex;align-items:center;gap:.55rem;font-size:.95rem}
+.selw{position:relative;display:inline-block}
+.selw select{font:inherit;color:inherit;background:var(--wp--preset--color--base);border:1px solid var(--line);border-radius:999px;padding:.3rem 2.1rem .3rem .95rem;appearance:none;cursor:pointer}
+.selw::after{content:"";position:absolute;right:.95rem;top:50%;width:.4em;height:.4em;border-right:2px solid;border-bottom:2px solid;transform:translateY(-70%) rotate(45deg);opacity:.6;pointer-events:none}
+.totl{font-size:1.05rem}
+.totl b{font-weight:600}
+.totl .nw{color:var(--creel-accent);font-weight:600}
+.st{width:100%;border-collapse:collapse}
+.st th{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-align:right;padding:.7rem 1.1rem;white-space:nowrap}
+.st th span:not(.ph){opacity:.75}
+.st thead tr{border-bottom:1px solid var(--line)}
+[data-style=accent] .st thead tr{background:var(--creel-accent);color:var(--wp--preset--color--base);border-bottom:0}
+[data-style=accent] .st th span{opacity:1}
+.st td{padding:.6rem 1.1rem;text-align:right;white-space:nowrap}
+.st :is(th,td):first-child{text-align:left;white-space:normal}
+.st th.cc,.st td.cc{text-align:left;width:9rem}
+.st tbody tr+tr{border-top:1px solid var(--line)}
+.st .sp{display:flex;align-items:center;gap:.75rem}
+.st .thumb{width:2.5rem;height:2.5rem;border-radius:8px}
+.st .thumb .ic{font-size:1.2rem}
+.st .nm{display:block;font-weight:600;line-height:1.25}
+.st .newk{display:block;font-size:.68rem;font-weight:700;letter-spacing:.07em;line-height:1.5;text-transform:uppercase;color:var(--creel-accent)}
+.st .cw{display:flex;align-items:center;gap:.6rem}
+.st .cn{min-width:1.6em;text-align:right;font-weight:600}
+.st .bar{flex:1;height:5px;border-radius:3px;background:var(--line)}
+.st .bar i{display:block;height:100%;border-radius:inherit;background:var(--creel-accent)}
+.st .ph,.st .lv{display:none}
+@container (max-width:32rem){
+  .st{font-size:.95rem}
+  .st th,.st td{padding-inline:.65rem}
+  .st :is(th,td):first-child{padding-left:.9rem}
+  .st :is(th,td):last-child{padding-right:.9rem}
+  .st .l,.st .pc,.st .bar{display:none}
+  .st .ph,.st .lv{display:block}
+  .st th.cc,.st td.cc{width:auto;text-align:right}
+  .st .cw{justify-content:flex-end}
+  .st .thumb{width:2rem;height:2rem;border-radius:7px}
+  .st .sp{gap:.55rem}
+}
+.scells{width:fit-content;max-width:100%;display:grid;grid-template-columns:repeat(3,auto);justify-content:start}
+.scells>div{padding:.7rem 1.3rem .75rem 1.1rem}
+.scells>div+div{border-left:1px solid var(--line)}
+.scells dt{font-size:.72rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;opacity:.72}
+.scells dd{font-weight:600;line-height:1.3}
+
+/* ---- C: species tiles, wide on a computer ---- */
+.blk.vC>*+*{margin-top:1.5rem}
+.tabs{display:flex;gap:1.6rem;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;font:inherit;font-size:1rem;color:inherit;background:none;border:0;border-bottom:3px solid transparent;padding:.4rem 0 .55rem;margin-bottom:-1px;opacity:.72;cursor:pointer}
+.tabs button[aria-pressed=true]{border-bottom-color:var(--creel-accent);opacity:1;font-weight:600}
+.sent{font-family:var(--hfont);font-size:clamp(1.2rem,3.4cqi,1.65rem);line-height:1.4;max-width:46rem}
+.sent b{font-weight:600;color:var(--creel-accent)}
+.sgrid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr))}
+@container (max-width:30rem){.sgrid{grid-template-columns:1fr 1fr;gap:.6rem}}
+.stile{display:flex;flex-direction:column}
+.stile .pic{position:relative;aspect-ratio:1;display:grid;place-items:center;background:var(--well);overflow:hidden}
+.stile .pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.stile .pic>.ic{font-size:3.5rem;margin-bottom:2rem}
+.rib{position:absolute;top:.65rem;left:0;padding:.2rem .75rem .2rem .65rem;border-radius:0 999px 999px 0;background:var(--creel-accent);color:var(--wp--preset--color--base);font-size:.7rem;font-weight:700;letter-spacing:.07em;line-height:1.5;text-transform:uppercase}
+.stile .cbig{position:absolute;right:0;bottom:0;left:0;padding:2rem .85rem .6rem;background:linear-gradient(transparent,rgb(0 0 0/.62));color:#fff;line-height:1}
+.stile .cbig b{font-family:var(--hfont);font-size:2.1rem;font-weight:500}
+.stile .cbig span{font-size:.8rem;margin-left:.3rem}
+.stile .tb{padding:.7rem .85rem .9rem}
+.stile .nm{font-weight:600;line-height:1.3}
+.stile .pbs{display:grid;gap:.15rem;margin-top:.35rem;font-size:.88rem}
+.stile .pbs li{display:flex;align-items:center;gap:.45rem}
+.stile .pbs .ic{font-size:1.05rem}
+@container (max-width:30rem){.stile .tb{padding:.55rem .65rem .7rem}.stile .cbig b{font-size:1.7rem}.stile .pbs{font-size:.82rem}}
+.schips{display:flex;flex-wrap:wrap;gap:.45rem}
+.schips li{display:inline-flex;align-items:center;gap:.45rem;padding:.3rem .9rem .3rem .7rem;border:1px solid var(--line);border-radius:999px;font-size:.95rem}
+[data-style=tint] .schips li{background:var(--tint);border-color:transparent}
+.schips .ic{font-size:1.15rem}
+
+/* ---- The species page: Species details ---- */
+.blk.sd>*+*{margin-top:1rem}
+.sd figure img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+#bar button,#bar select{font:inherit;font-size:15px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:34px;padding:0 12px;cursor:pointer}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#bar label[hidden]{display:none}
+#bar .seg{display:inline-flex;background:#2b2b2b;border-radius:999px;padding:2px}
+#bar .seg button{min-height:30px;background:none}
+#bar .seg button[aria-pressed=true]{background:#fff;color:#111}
+#vlabel{min-width:11em;text-align:center;font-weight:600}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:49;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#went{font-weight:600}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff;border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="site" data-width="pc">
+  <header class="hdr"><b>My fishing journal</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a><a href="#" id="nav-stats">Stats</a></nav></header>
+  <main id="page"></main>
+  <footer class="ftr">Sample catches and numbers, made up for this prototype. The photos are drawn.</footer>
+</div>
+
+<aside id="note">
+  <h2>Prototype: the Stats page</h2>
+  <p>How should the Stats page look? Flip between the three layouts with ← and →. Each one also draws the new line on a <b>species' page</b> and the block in a <b>post with a fixed year</b>: pick them under Page.</p>
+  <p id="vdesc"></p>
+  <ul>
+    <li><b>Pick a year</b> on the page. In one year's view, species first caught that year are marked New and the totals add "new species". 2023 is this journal's first year, so every species is New then.</li>
+    <li><b>Count links:</b> with "To the Catches page", each species' count (and the catches total) opens the Catches page filtered to that species and year. Click one, or a personal best: the line below says where it would go.</li>
+    <li><b>Journal:</b> "First months" is a new journal, 7 catches of 3 species in one year.</li>
+    <li><b>Species page:</b> Bluegill was never weighed and Common carp never measured. See how each line copes.</li>
+    <li>Mix and match freely: "A's rows with C's tabs" is a fine answer.</li>
+  </ul>
+  <p id="went"></p>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button type="button" id="prev" aria-label="Previous layout">←</button><span id="vlabel" aria-live="polite"></span><button type="button" id="next" aria-label="Next layout">→</button>
+  <label>Page <select data-k="page"><option value="stats">Stats page</option><option value="species">Species page</option><option value="post">Post (fixed year)</option></select></label>
+  <span class="seg" id="width" role="group" aria-label="Width"><button type="button" data-w="pc">PC</button><button type="button" data-w="phone">Phone</button></span>
+  <label>Journal <select data-k="journal"><option value="lot">4 years, 18 species</option><option value="little">First months, 3 species</option></select></label>
+  <label id="species-l">Species <select data-k="species" id="species"></select></label>
+  <label>Count links <select data-k="links"><option value="on">To the Catches page</option><option value="off">None</option></select></label>
+  <label>Units <select data-k="units"><option value="imp">Imperial</option><option value="met">Metric</option></select></label>
+  <label>Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
+  <label>Icons <select data-k="icons"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour</option></select></label>
+  <label>Theme <select data-k="theme" id="theme"></select></label>
+  <button type="button" id="help" aria-controls="note" aria-expanded="true" title="About this prototype">?</button>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const FONTS = { Inter: '"Inter", system-ui, sans-serif', Besley: '"Besley", Georgia, serif' };
+// Ipsum's palette and two of its own style variations.
+const THEMES = {
+  ipsum:   { name: 'Ipsum (the dev site)', base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { name: 'Ipsum: Sunrise + Besley', base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { name: 'Ipsum: Evening (dark)', base: '#000000', contrast: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+
+// Icons on a 24 grid, as drafted for #90. "f" and "f2" are what filled styles fill, "d" a dot always solid.
+// species, weight and star are new here.
+const ICONS = {
+  fish: '<path class="f" d="M2.5 12c2.3-3.7 5.6-5.6 9.2-5.6 3.1 0 5.6 1.8 7 4.1L22 8.2v7.6l-3.3-2.3c-1.4 2.3-3.9 4.1-7 4.1-3.6 0-6.9-1.9-9.2-5.6z"/><path class="f2" d="M10.5 6.6 12.6 3.6l2.2 3.4"/><path d="M9.6 9.3c.9 1.8.9 3.6 0 5.4"/><circle class="d" cx="6.2" cy="11.2" r="1.1"/>',
+  species: '<path class="f" d="M2 8c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L15.5 5.5v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8C5.9 11.8 3.6 10.5 2 8z"/><path class="f2" d="M8.5 16.5c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L22 14v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8-2.5 0-4.8-1.3-6.4-3.8z"/><circle class="d" cx="4.9" cy="7.5" r=".85"/><circle class="d" cx="11.4" cy="16" r=".85"/>',
+  ruler: '<rect class="f" x="2" y="8" width="20" height="8" rx="1.6"/><path d="M6 8v3.2M10 8v4.6M14 8v3.2M18 8v4.6"/>',
+  weight: '<circle cx="12" cy="3.4" r="1.6"/><rect class="f" x="8" y="5" width="8" height="10.5" rx="2.2"/><path d="M12 7.8v4.6M12 15.5v2.6a2.3 2.3 0 1 1-2.8 2.2"/>',
+  calendar: '<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>',
+  dawn: '<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 8V3M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>',
+  star: '<path class="f" d="M11 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z"/><path class="f2" d="M18.5 14.5c.3 2 1.2 3 3 3.2-1.8.3-2.7 1.2-3 3.2-.3-2-1.2-3-3-3.2 1.8-.3 2.7-1.2 3-3.2z"/>',
+};
+const ICOL = { fish: ['#4fb3bf', '#2f8f9b'], species: ['#4fb3bf', '#ffa726'], ruler: ['#f6c344'], weight: ['#b0bec5'], calendar: ['#ffffff', '#ef5350'], dawn: ['#ffb74d'], star: ['#ffca28', '#ffe082'] };
+const ic = n => { const [c1, c2 = c1] = ICOL[n]; return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${ICONS[n]}</svg>`; };
+
+// Drawn "photos" of a fish on a pale ground: square for thumbs and tiles, 3:2 for a species' page.
+const uri = s => 'data:image/svg+xml;utf8,' + encodeURIComponent(s);
+const BODY = 'M28 60 C52 32 102 34 122 58 C102 86 52 88 28 60 Z';
+function fishArt([top, side, belly, fin, mark], square) {
+  const marks = mark === 'spots' ? [[58, 48], [72, 44], [86, 47], [100, 45], [78, 56], [94, 55], [64, 57], [110, 52]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.9" fill="${top}" opacity=".8"/>`).join('')
+    : mark === 'bars' ? [56, 68, 80, 92, 104].map(x => `<path d="M${x} 38q3 14 0 30" stroke="${top}" stroke-width="4.5" opacity=".45" fill="none"/>`).join('')
+    : mark === 'stripe' ? `<path d="M36 60C66 55 98 55 122 58" stroke="${top}" stroke-width="4" opacity=".55" fill="none"/>` : '';
+  const vb = square ? 'width="480" height="480" viewBox="23 -11 130 130"' : 'width="960" height="642" viewBox="0 0 160 107"';
+  return uri(`<svg xmlns="http://www.w3.org/2000/svg" ${vb}><defs><linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d7e8ef"/><stop offset="1" stop-color="#7fa9bb"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset=".55" stop-color="${side}"/><stop offset="1" stop-color="${belly}"/></linearGradient><clipPath id="k"><path d="${BODY}"/></clipPath></defs><rect x="-60" y="-60" width="280" height="240" fill="url(#w)"/><g transform="rotate(-6 80 54) translate(0 -6)"><path d="M120 58 L148 38 L141 60 L148 82 Z" fill="${fin}"/><path d="M70 40 L86 26 L96 42 Z" fill="${fin}" opacity=".85"/><path d="${BODY}" fill="url(#b)"/><g clip-path="url(#k)">${marks}</g><circle cx="44" cy="55" r="4.5" fill="#fff"/><circle cx="44" cy="55" r="2.2" fill="#222"/></g></svg>`);
+}
+
+// ---- Sample journal: real species, made-up catches. ----
+// name, scientific name, other names, catches in 2023..2026, typical length (in), oz per in³, share measured, share weighed, photo colours
+const YEARS = [2023, 2024, 2025, 2026];
+const SPECIES = [
+  ['Smallmouth bass', 'Micropterus dolomieu', ['Bronzeback', 'Smallie'], [14, 18, 16, 21], 15, .0105, .9, .5, ['#5f5030', '#a88a50', '#ece3c6', '#6d5a36', 'bars']],
+  ['Rainbow trout', 'Oncorhynchus mykiss', ['Rainbow', 'Bow'], [10, 12, 9, 11], 16, .007, .95, .6, ['#6f8f5a', '#d98a8a', '#eef0e6', '#6f8f5a', 'spots']],
+  ['Yellow perch', 'Perca flavescens', ['Perch'], [9, 7, 11, 8], 9, .0085, .8, .3, ['#4f6a2a', '#d8c24a', '#f5f0d0', '#e07a2a', 'bars']],
+  ['Largemouth bass', 'Micropterus salmoides', ['Bucketmouth'], [6, 9, 7, 10], 15, .011, .9, .6, ['#4f6b35', '#8fa65e', '#eef0d8', '#4f6b35', 'stripe']],
+  ['Bluegill', 'Lepomis macrochirus', ['Bream'], [8, 6, 5, 7], 7, .0125, .7, 0, ['#3f5a4a', '#7a8a5a', '#e8a04a', '#3f5a4a', 'bars']],
+  ['Brown trout', 'Salmo trutta', [], [5, 4, 6, 6], 15, .0075, .9, .5, ['#6b5a2e', '#c8a050', '#f3e7c4', '#7a6630', 'spots']],
+  ['Walleye', 'Sander vitreus', ['Pickerel'], [3, 5, 4, 6], 18, .006, .9, .5, ['#6b6a3a', '#b8a860', '#f2efe0', '#6b6a3a', null]],
+  ['Northern pike', 'Esox lucius', ['Jackfish'], [2, 3, 4, 3], 25, .0048, .9, .4, ['#3d5a35', '#7f9a55', '#eef0de', '#6b7a3a', 'spots']],
+  ['Rock bass', 'Ambloplites rupestris', ['Goggle-eye'], [4, 2, 3, 2], 8, .015, .8, .3, null],
+  ['Black crappie', 'Pomoxis nigromaculatus', ['Speck'], [0, 3, 2, 4], 10, .0105, .8, .4, ['#4a4f4a', '#b8bcb0', '#f0f0ea', '#4a4f4a', 'spots']],
+  ['Common carp', 'Cyprinus carpio', [], [0, 1, 3, 2], 27, .0087, 0, .9, ['#7a6630', '#c8a050', '#efe0b0', '#8a5a3a', null]],
+  ['Steelhead', 'Oncorhynchus mykiss', [], [0, 0, 2, 3], 27, .0068, .9, .6, ['#5a7a8a', '#d9a0a8', '#f0f2f0', '#5a7a8a', 'spots']],
+  ['Brook trout', 'Salvelinus fontinalis', ['Speckled trout'], [2, 0, 1, 1], 10, .0085, .9, .4, ['#4a5d3a', '#c27a4a', '#f0a060', '#d0603a', 'spots']],
+  ['Channel catfish', 'Ictalurus punctatus', [], [0, 0, 3, 1], 22, .0072, .9, .6, ['#6a7a85', '#9aa8b0', '#eef0f0', '#6a7a85', null]],
+  ['Lake trout', 'Salvelinus namaycush', ['Laker'], [0, 0, 0, 2], 26, .0064, .9, .5, ['#55606a', '#9aa4a0', '#eef0ea', '#55606a', 'spots']],
+  ['Freshwater drum', 'Aplodinotus grunniens', ['Sheepshead'], [0, 0, 0, 1], 18, .0085, 1, 1, null],
+  ['Muskellunge', 'Esox masquinongy', ['Muskie'], [0, 0, 0, 1], 41, .005, 1, 1, ['#6a7040', '#a8a868', '#efeedc', '#8a6a3a', 'bars']],
+  ['Pumpkinseed', 'Lepomis gibbosus', ['Sunfish'], [1, 0, 0, 0], 6.5, .016, 1, 0, null],
+];
+const LITTLE = { 'Rainbow trout': [0, 0, 0, 4], 'Smallmouth bass': [0, 0, 0, 2], 'Bluegill': [0, 0, 0, 1] };
+// Fishing sessions and days fished per year; the last few sessions of a year are blank.
+const SESS = { lot: { 2023: [38, 34, 3], 2024: [41, 37, 3], 2025: [44, 39, 3], 2026: [52, 45, 3] }, little: { 2026: [3, 3, 0] } };
+const DESC = 'Mostly on small spinners in the faster water below the riffles, and a few from the lake when the ice goes out.';
+
+const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const slugify = s => s.toLowerCase().replace(/[^a-z]+/g, '-');
+
+function journal(kind) {
+  const rnd = rng(kind === 'lot' ? 7 : 3);
+  const rows = kind === 'lot' ? SPECIES : SPECIES.filter(s => LITTLE[s[0]]).map(s => { const c = [...s]; c[3] = LITTLE[s[0]]; return c; });
+  const sessions = [];
+  for (const [y, [n, d, blank]] of Object.entries(SESS[kind])) {
+    const days = new Set();
+    while (days.size < d) days.add(91 + Math.floor(rnd() * 229));
+    const list = [...days];
+    for (let i = 0; i < n; i++) { const doy = i < d ? list[i] : list[Math.floor(rnd() * d)]; sessions.push({ year: +y, doy, key: `${y}-${doy}`, blank: i >= n - blank }); }
+  }
+  const sp = rows.map(([name, sci, other, counts, , , , , col]) => ({ name, slug: slugify(name), sci, other, first: YEARS[counts.findIndex(n => n > 0)], photo: col && fishArt(col, true), photo3: col && fishArt(col, false) }));
+  const catches = [];
+  rows.forEach(([, , , counts, L, a, pm, pw], i) => counts.forEach((n, yi) => {
+    const year = YEARS[yi], pool = sessions.filter(s => s.year === year && !s.blank);
+    for (let k = 0; k < n; k++) {
+      const ses = pool[Math.floor(rnd() * pool.length)], len0 = L * (.72 + .5 * rnd());
+      const len = rnd() < pm ? Math.round(len0 * 4) / 4 : null;
+      const wt = rnd() < pw ? Math.max(2, Math.round(a * len0 ** 3 * (.86 + .28 * rnd()))) : null;
+      catches.push({ sp: sp[i], year, key: ses.key, date: new Date(year, 0, ses.doy), len, wt });
+    }
+  }));
+  const years = YEARS.filter(y => catches.some(c => c.year === y)).reverse();
+  return { sp, sessions, catches, years };
+}
+const JOURNALS = { lot: journal('lot'), little: journal('little') };
+
+// What the Stats block counts (#101): published catches and fishing sessions, in one year or all time.
+function stats(J, year) {
+  const cs = J.catches.filter(c => !year || c.year === year), ss = J.sessions.filter(s => !year || s.year === year);
+  const by = new Map();
+  for (const c of cs) { if (!by.has(c.sp)) by.set(c.sp, []); by.get(c.sp).push(c); }
+  // Ties between personal bests: the earlier catch wins.
+  const best = (l, k) => l.filter(c => c[k] != null).sort((a, b) => b[k] - a[k] || a.date - b.date)[0] || null;
+  const rows = [...by].map(([sp, l]) => ({ sp, n: l.length, heavy: best(l, 'wt'), long: best(l, 'len'), isNew: !!year && sp.first === year }))
+    .sort((a, b) => b.n - a.n || a.sp.name.localeCompare(b.sp.name));
+  const days = new Set([...ss.map(s => s.key), ...cs.map(c => c.key)]);
+  return { year, catches: cs.length, species: rows.length, sessions: ss.length, days: days.size, newN: rows.filter(r => r.isNew).length, rows, max: rows.length ? rows[0].n : 1 };
+}
+
+// ---- Formatting, in the journal's unit system ----
+const st = { variant: 'A', page: 'stats', year: '', width: 'pc', journal: 'lot', species: 'rainbow-trout', links: 'on', units: 'imp', style: 'tint', icons: 'duo', theme: 'ipsum' };
+const N = n => n.toLocaleString('en-US');
+const fmtW = oz => st.units === 'imp' ? (oz < 16 ? `${oz} oz` : `${Math.floor(oz / 16)} lb${oz % 16 ? ` ${oz % 16} oz` : ''}`) : `${(oz / 35.274).toFixed(2)} kg`;
+const fmtL = inch => st.units === 'imp' ? `${inch.toFixed(2)} in` : `${(inch * 2.54).toFixed(1)} cm`;
+const fmtD = d => d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+const yl = y => y ? String(y) : 'All time';
+
+// Links: the prototype goes nowhere, and says where each would go.
+const go = (where, inner, title) => `<a href="#" data-go="${esc(where)}"${title ? ` title="${esc(title)}"` : ''}>${inner}</a>`;
+const spLink = sp => go(`${sp.name}'s species page, /species/${sp.slug}/`, sp.name);
+const pb = (c, k) => c ? go(`the catch page of the ${k === 'wt' ? 'heaviest' : 'longest'} ${c.sp.name}, caught ${fmtD(c.date)}`, k === 'wt' ? fmtW(c.wt) : fmtL(c.len), `Caught ${fmtD(c.date)}`) : '<span class="dash" title="None weighed or measured">—</span>';
+const countLink = (sp, y, inner) => st.links === 'on' ? go(`the Catches page, /catches/?species=${sp.slug}${y ? `&year=${y}` : ''}`, inner) : inner;
+const totalLink = (y, inner) => st.links === 'on' ? go(`the Catches page, /catches/${y ? `?year=${y}` : ''}`, inner) : inner;
+const thumb = sp => `<span class="thumb">${sp.photo ? `<img src="${sp.photo}" alt="">` : ic('fish')}</span>`;
+const yopts = J => ['', ...J.years];
+
+// ---- The three layouts ----
+const VARIANTS = {
+  A: {
+    name: 'Rows in a card',
+    desc: '<b>A · Rows in a card.</b> In the content column. The year switch is a row of chips; on a phone it scrolls sideways. The totals are four big numbers in a card headed by the year. Each species is a row: its photo, its name with its personal bests on a line beneath, and the count big on the right, which fits all five parts on a phone. "New" is a pill after the name. On a species\' page, the line is the plain text #101 drafted, after "Also called".',
+    stats: (J, s, fixed) => `<div class="blk vA">
+      ${fixed ? '' : `<div class="chips" role="group" aria-label="Year">${yopts(J).map(y => `<button type="button" data-year="${y}" aria-pressed="${String(y) === String(s.year)}">${yl(y)}</button>`).join('')}</div>`}
+      <div class="card tot"><h2 class="ch">${ic('calendar')}${yl(s.year)}</h2>
+        <dl class="cells">${[['fish', totalLink(s.year, N(s.catches)), 'catches'], ['species', N(s.species), 'species'], ['dawn', N(s.sessions), 'fishing sessions'], ['calendar', N(s.days), 'days fished']].map(([i, n, l]) => `<div><dt>${ic(i)}<span>${l}</span></dt><dd>${n}</dd></div>`).join('')}</dl>
+        ${s.newN ? `<p class="newl">${ic('star')}${s.newN} new species</p>` : ''}</div>
+      <div class="card"><h2 class="ch">${ic('fish')}Species</h2><ul class="srows">${s.rows.map(r => `<li>${thumb(r.sp)}<div class="bd"><p class="nm">${spLink(r.sp)}${r.isNew ? '<span class="newp">New</span>' : ''}</p><p class="bests"><span class="pr"><span class="l">Heaviest</span> ${pb(r.heavy, 'wt')} ·</span> <span class="pr"><span class="l">Longest</span> ${pb(r.long, 'len')}</span></p></div><p class="n">${countLink(r.sp, s.year, `<b>${r.n}</b>`)}<span>caught</span></p></li>`).join('')}</ul></div>
+    </div>`,
+    slot: 'names',
+    line: (sp, r) => `<p class="sline">${countLink(sp, 0, `${r.n} caught`)}${r.heavy ? ` · heaviest ${pb(r.heavy, 'wt')}` : ''}${r.long ? ` · longest ${pb(r.long, 'len')}` : ''}</p>`,
+  },
+  B: {
+    name: 'A table',
+    desc: '<b>B · A table.</b> In the content column. The year switch is a drop-down, like the Catches page\'s filters. The totals are one plain line. The species are a real table with headings, and the count carries a bar for how it compares with the most caught. On a phone the photo shrinks, the bars go, and heaviest and longest stack in one Bests column. "New" is a word under the name. On a species\' page, the line is three labelled figures in a card, under the photo.',
+    stats: (J, s, fixed) => `<div class="blk vB">
+      ${fixed ? '' : `<label class="ysel">Year <span class="selw"><select data-yearsel>${yopts(J).map(y => `<option value="${y}"${String(y) === String(s.year) ? ' selected' : ''}>${yl(y)}</option>`).join('')}</select></span></label>`}
+      <p class="totl">${fixed ? `In ${s.year}: ` : ''}${totalLink(s.year, `<b>${N(s.catches)}</b> catches`)} · <b>${N(s.species)}</b> species · <b>${N(s.sessions)}</b> fishing sessions · <b>${N(s.days)}</b> days fished${s.newN ? ` · <span class="nw">${s.newN} new species</span>` : ''}</p>
+      <div class="card"><table class="st"><thead><tr><th scope="col"><span>Species</span></th><th scope="col" class="cc"><span>Caught</span></th><th scope="col"><span class="pc">Heaviest</span><span class="ph">Bests</span></th><th scope="col" class="l"><span>Longest</span></th></tr></thead>
+        <tbody>${s.rows.map(r => `<tr><td><span class="sp">${thumb(r.sp)}<span><span class="nm">${spLink(r.sp)}</span>${r.isNew ? '<span class="newk">New</span>' : ''}</span></span></td><td class="cc"><span class="cw"><span class="cn">${countLink(r.sp, s.year, r.n)}</span><span class="bar"><i style="width:${Math.max(4, r.n / s.max * 100)}%"></i></span></span></td><td>${pb(r.heavy, 'wt')}<span class="lv">${pb(r.long, 'len')}</span></td><td class="l">${pb(r.long, 'len')}</td></tr>`).join('')}</tbody></table></div>
+    </div>`,
+    slot: 'photo',
+    line: (sp, r) => `<dl class="card scells"><div><dt>Caught</dt><dd>${countLink(sp, 0, r.n)}</dd></div><div><dt>Heaviest</dt><dd>${pb(r.heavy, 'wt')}</dd></div><div><dt>Longest</dt><dd>${pb(r.long, 'len')}</dd></div></dl>`,
+  },
+  C: {
+    name: 'Species tiles',
+    wide: true,
+    desc: '<b>C · Species tiles.</b> Wide on a computer. The year switch is a row of tabs. The totals read as a sentence. Each species is a tile: a square photo with the count over a dark fade at its foot, then the name and the personal bests beside a scale and a ruler. Two to a row on a phone. "New" is a ribbon on the photo. On a species\' page, the line is three chips under the title, before the photo.',
+    stats: (J, s, fixed) => `<div class="blk vC">
+      ${fixed ? '' : `<div class="tabs" role="group" aria-label="Year">${yopts(J).map(y => `<button type="button" data-year="${y}" aria-pressed="${String(y) === String(s.year)}">${yl(y)}</button>`).join('')}</div>`}
+      <p class="sent">${s.year ? `In ${s.year}` : 'All time'}: ${totalLink(s.year, `<b>${N(s.catches)}</b> catches`)} of <b>${N(s.species)}</b> species${s.newN ? `, <b>${s.newN}</b> of them new` : ''}, over <b>${N(s.sessions)}</b> fishing sessions on <b>${N(s.days)}</b> days.</p>
+      <ul class="sgrid">${s.rows.map(r => `<li class="card stile"><div class="pic">${r.sp.photo ? `<img src="${r.sp.photo}" alt="">` : ic('fish')}${r.isNew ? '<span class="rib">New</span>' : ''}<p class="cbig">${countLink(r.sp, s.year, `<b>${r.n}</b>`)}<span>caught</span></p></div><div class="tb"><p class="nm">${spLink(r.sp)}</p><ul class="pbs"><li>${ic('weight')}<span class="sr">Heaviest:</span>${pb(r.heavy, 'wt')}</li><li>${ic('ruler')}<span class="sr">Longest:</span>${pb(r.long, 'len')}</li></ul></div></li>`).join('')}</ul>
+    </div>`,
+    slot: 'top',
+    line: (sp, r) => `<ul class="schips"><li>${ic('fish')}${countLink(sp, 0, `${r.n} caught`)}</li>${r.heavy ? `<li>${ic('weight')}<span class="sr">Heaviest:</span>${pb(r.heavy, 'wt')}</li>` : ''}${r.long ? `<li>${ic('ruler')}<span class="sr">Longest:</span>${pb(r.long, 'len')}</li>` : ''}</ul>`,
+  },
+};
+const KEYS = Object.keys(VARIANTS);
+
+const q = new URLSearchParams(location.search);
+for (const k in st) if (q.get(k) != null) st[k] = q.get(k);
+if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!THEMES[st.theme]) st.theme = 'ipsum';
+if (!JOURNALS[st.journal]) st.journal = 'lot';
+$('#theme').innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
+let went = '';
+
+function draw() {
+  const t = THEMES[st.theme], site = $('#site'), v = VARIANTS[st.variant], J = JOURNALS[st.journal];
+  for (const [k, c] of Object.entries({ base: t.base, contrast: t.contrast, 'accent-1': t.a1 })) site.style.setProperty('--wp--preset--color--' + k, c);
+  site.style.setProperty('--bfont', FONTS[t.font]);
+  site.style.setProperty('--hfont', FONTS[t.font]);
+  Object.assign(site.dataset, { width: st.width, icons: st.icons, style: st.style });
+  document.body.style.background = st.width === 'pc' ? t.base : '#cfd3d7';
+  if (st.year && !J.years.includes(+st.year)) st.year = '';
+  if (!J.sp.some(s => s.slug === st.species)) st.species = J.sp.find(s => s.slug === 'rainbow-trout') ? 'rainbow-trout' : J.sp[0].slug;
+
+  let html, s, address;
+  if (st.page === 'stats') {
+    s = stats(J, +st.year || 0);
+    html = `<h1${v.wide ? ' class="wide"' : ''}>Stats</h1><div${v.wide ? ' class="wide"' : ''}>${v.stats(J, s, false)}</div>`;
+    address = '/stats/' + (st.year ? `?year=${st.year}` : '');
+  } else if (st.page === 'species') {
+    const sp = J.sp.find(x => x.slug === st.species), r = stats(J, 0).rows.find(x => x.sp === sp), line = v.line(sp, r), at = k => v.slot === k ? line : '';
+    html = `<h1>${sp.name}</h1><div class="blk sd">${at('top')}${sp.photo3 ? `<figure><img src="${sp.photo3}" alt="${sp.name}"></figure>` : ''}${at('photo')}<p><i>${sp.sci}</i></p>${sp.other.length ? `<p>Also called: ${sp.other.join(', ')}</p>` : ''}${at('names')}<p>${DESC}</p></div>
+      <div class="phd">The map of this species' catches</div><div class="phd">The list of this species' catches, as cards</div>`;
+    s = stats(J, 0);
+    address = `/species/${sp.slug}/`;
+  } else {
+    const y = J.years[0];
+    s = stats(J, y);
+    html = `<h1>${y}: the season in numbers</h1><p>Another year on the water. Here's how it added up, and these numbers keep up if I log a late catch.</p>${v.stats(J, s, true)}<p>Next year: more early mornings, and fewer days off the water in August.</p>`;
+    address = `/${y}-the-season-in-numbers/ (Stats block, Year: ${y})`;
+  }
+  $('#page').innerHTML = html;
+  $('#nav-stats').toggleAttribute('aria-current', st.page === 'stats');
+
+  $('#vlabel').textContent = `${st.variant} · ${v.name}`;
+  $('#species').innerHTML = J.sp.slice().sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${x.slug}">${x.name}</option>`).join('');
+  $('#species-l').hidden = st.page !== 'species';
+  for (const sel of document.querySelectorAll('#bar select[data-k]')) sel.value = st[sel.dataset.k];
+  for (const b of document.querySelectorAll('#width button')) b.setAttribute('aria-pressed', String(b.dataset.w === st.width));
+  $('#vdesc').innerHTML = v.desc;
+  $('#went').textContent = went ? `That link would open ${went}.` : '';
+  const pageName = { stats: 'Stats page', species: 'species page', post: 'post' }[st.page];
+  $('#state').textContent = `variant ${st.variant} (${v.name}) · ${pageName} · ${st.width === 'pc' ? 'PC' : 'phone (390px)'}${st.page === 'stats' ? ` · ${v.wide ? 'wide (1280px)' : 'content column (640px)'}` : ''} · address ${address} · ${yl(s.year)}: ${s.catches} catches, ${s.species} species, ${s.sessions} sessions, ${s.days} days fished${s.year ? `, ${s.newN} new species` : ''} · years with catches: ${J.years.join(', ')} · count links ${st.links} · units ${st.units === 'imp' ? 'imperial' : 'metric'} · style ${st.style} · icons ${st.icons} · theme ${t.name}`;
+  try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact frame keeps no query string */ }
+}
+
+const step = n => { st.variant = KEYS[(KEYS.indexOf(st.variant) + n + KEYS.length) % KEYS.length]; went = ''; draw(); };
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+for (const sel of document.querySelectorAll('#bar select[data-k]')) sel.addEventListener('change', e => { st[e.target.dataset.k] = e.target.value; went = ''; draw(); });
+$('#width').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) { st.width = b.dataset.w; draw(); } });
+$('#help').addEventListener('click', e => { const n = $('#note'); n.hidden = !n.hidden; e.currentTarget.setAttribute('aria-expanded', String(!n.hidden)); });
+$('#page').addEventListener('click', e => {
+  const y = e.target.closest('[data-year]'), a = e.target.closest('a[data-go]');
+  if (y) { st.year = y.dataset.year; went = ''; draw(); }
+  if (a) { went = a.dataset.go; draw(); }
+});
+$('#page').addEventListener('change', e => { if (e.target.matches('[data-yearsel]')) { st.year = e.target.value; went = ''; draw(); } });
+document.addEventListener('click', e => { if (e.target.closest('a[href="#"]')) e.preventDefault(); });
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px')).observe($('#bar'));
+if (innerWidth < 900 || q.get('help') === '0') { $('#note').hidden = true; $('#help').setAttribute('aria-expanded', 'false'); }
+
+draw();
+// Test only: ?cut=<px> pulls the page up, to screenshot its foot in a headless browser.
+if (q.get('cut')) $('#site').style.marginTop = -Number(q.get('cut')) + 'px';
+}
+</script>
+</body>
+</html>
