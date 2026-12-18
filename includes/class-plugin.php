@@ -122,6 +122,10 @@ final class Plugin {
 		add_filter( 'post_row_actions', array( Gear_List_Screen::class, 'add_row_actions' ), 10, 2 );
 		add_filter( 'display_post_states', array( Gear_List_Screen::class, 'add_states' ), 10, 2 );
 		add_action( 'admin_post_' . Gear_List_Screen::RETIRE, array( Gear_List_Screen::class, 'set_retired' ) );
+		add_action( 'load-edit.php', array( Gear_List_Screen::class, 'forget_in_use' ) );
+		add_action( 'load-edit.php', array( Gear_List_Screen::class, 'keep_in_use_out_of_trash' ) );
+		add_filter( 'wp_redirect', array( Gear_List_Screen::class, 'add_in_use_to_address' ) );
+		add_action( 'admin_notices', array( Gear_List_Screen::class, 'render_in_use_notice' ) );
 
 		// The edit screens of catches and sessions say why one asked to be published is a draft.
 		add_filter( 'redirect_post_location', array( Publish_Notice::class, 'flag_refused_publish' ), 10, 2 );

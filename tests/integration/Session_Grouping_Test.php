@@ -167,7 +167,7 @@ final class Session_Grouping_Test extends Journal_Test_Case {
 		$this->assertNotSame( 0, $session_id );
 		$this->assertSame( $session_id, Catches::get( $catches[1] )->session );
 		$this->assertStringStartsWith( admin_url( 'edit.php?post_type=creel_catch' ), $back_to );
-		$notices = $this->catch_list_notices( $back_to );
+		$notices = $this->list_notices( $back_to );
 		$this->assertStringContainsString( '2 catches grouped into a new draft session', $notices );
 		// As a browser reads it: WordPress newer than 7.0 writes the link's & as &#38;, 7.0 as &amp;.
 		$this->assertStringContainsString( "post.php?post={$session_id}&action=edit\">Edit the session</a>", html_entity_decode( $notices, ENT_QUOTES | ENT_HTML5 ) );
@@ -183,7 +183,7 @@ final class Session_Grouping_Test extends Journal_Test_Case {
 
 		$this->assertSame( $session_id, Catches::get( $catch_id )->session );
 		$this->assertSame( '07:10', Sessions::get( $session_id )->start_time );
-		$this->assertStringContainsString( '1 catch added to the session', $this->catch_list_notices( $back_to ) );
+		$this->assertStringContainsString( '1 catch added to the session', $this->list_notices( $back_to ) );
 	}
 
 	public function test_only_those_who_may_edit_sessions_group_catches(): void {

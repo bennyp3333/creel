@@ -685,10 +685,19 @@ final class Gear {
 	}
 
 	/**
-	 * Takes away the right to delete a gear item a catch uses (see Catches::gear_in_use()), so the
-	 * catches keep their history: its row on the Gear screen has no Trash link, and WordPress's
-	 * routes refuse it. Retiring it takes it out of the pick lists and the Gear page instead.
-	 * Hooked to map_meta_cap.
+	 * Whether a post is a gear item in use: one a catch uses (see Catches::gear_in_use()), which
+	 * can't be deleted, only retired.
+	 *
+	 * @param int $post_id The post's ID.
+	 */
+	public static function is_in_use( int $post_id ): bool {
+		return self::POST_TYPE === get_post_type( $post_id ) && Catches::gear_in_use( $post_id );
+	}
+
+	/**
+	 * Takes away the right to delete a gear item in use, so the catches keep their history: its
+	 * row on the Gear screen has no Trash link, and WordPress's routes refuse it. Retiring it
+	 * takes it out of the pick lists and the Gear page instead. Hooked to map_meta_cap.
 	 *
 	 * @param string[] $caps    The capabilities the user needs.
 	 * @param string   $cap     The capability asked for.
@@ -697,11 +706,11 @@ final class Gear {
 	 * @return string[] The capabilities the user needs.
 	 */
 	public static function refuse_deleting_in_use( array $caps, string $cap, int $user_id, array $args ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The hook passes them in this order.
-		if ( 'delete_post' !== $cap || ! isset( $args[0] ) || self::POST_TYPE !== get_post_type( (int) $args[0] ) ) {
+		if ( 'delete_post' !== $cap || ! isset( $args[0] ) ) {
 			return $caps;
 		}
 
-		return Catches::gear_in_use( (int) $args[0] ) ? array( 'do_not_allow' ) : $caps;
+		return self::is_in_use( (int) $args[0] ) ? array( 'do_not_allow' ) : $caps;
 	}
 
 	/**
@@ -713,7 +722,7 @@ final class Gear {
 	 * @return mixed False to refuse, or what WordPress was going to do.
 	 */
 	public static function refuse_removing_in_use( mixed $check, \WP_Post $post ): mixed {
-		return self::POST_TYPE === $post->post_type && Catches::gear_in_use( $post->ID ) ? false : $check;
+		return self::is_in_use( $post->ID ) ? false : $check;
 	}
 
 	/**

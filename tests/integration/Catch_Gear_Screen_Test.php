@@ -383,7 +383,7 @@ final class Catch_Gear_Screen_Test extends Journal_Test_Case {
 		$this->assertSame( array( $tackle ), Catches::get( $ticked[1] )->gear->tackle, 'Setting the combo leaves the tackle.' );
 		$this->assertTrue( Catches::get( $left )->gear->is_empty() );
 		$this->assertTrue( Catches::get( $trashed )->gear->is_empty(), 'A catch in the Trash is left alone.' );
-		$this->assertStringContainsString( 'Combo 4 set as the combo of 2 catches.', $this->catch_list_notices( $back_to ) );
+		$this->assertStringContainsString( 'Combo 4 set as the combo of 2 catches.', $this->list_notices( $back_to ) );
 	}
 
 	public function test_setting_a_bait_or_tackle_in_bulk_replaces_only_that_field(): void {
@@ -404,14 +404,14 @@ final class Catch_Gear_Screen_Test extends Journal_Test_Case {
 		$back_to = $this->bulk_action( 'creel_set_bait-' . $paddle, array( $catch_id ) );
 		$this->assertSame( $paddle, Catches::get( $catch_id )->gear->bait );
 		$this->assertCount( 2, Catches::get( $catch_id )->gear->tackle );
-		$this->assertStringContainsString( 'Paddle Shad set as the bait of 1 catch.', $this->catch_list_notices( $back_to ) );
+		$this->assertStringContainsString( 'Paddle Shad set as the bait of 1 catch.', $this->list_notices( $back_to ) );
 
 		$back_to = $this->bulk_action( 'creel_set_tackle-' . $sinker, array( $catch_id ) );
 		$gear    = Catches::get( $catch_id )->gear;
 		$this->assertSame( array( $sinker ), $gear->tackle, 'The tackle picked becomes the catch\'s only tackle.' );
 		$this->assertSame( $paddle, $gear->bait );
 		$this->assertSame( $combo, $gear->combo );
-		$this->assertStringContainsString( 'Split Shot set as the terminal tackle of 1 catch.', $this->catch_list_notices( $back_to ) );
+		$this->assertStringContainsString( 'Split Shot set as the terminal tackle of 1 catch.', $this->list_notices( $back_to ) );
 	}
 
 	public function test_gear_not_of_the_actions_kind_is_never_set_in_bulk(): void {
@@ -421,7 +421,7 @@ final class Catch_Gear_Screen_Test extends Journal_Test_Case {
 		$back_to = $this->bulk_action( 'creel_set_combo-' . $this->gear( 'Glow Grub', 'bait' ), array( $catch_id ) );
 
 		$this->assertTrue( Catches::get( $catch_id )->gear->is_empty() );
-		$this->assertStringContainsString( 'No gear was set: that item is no longer in your gear.', $this->catch_list_notices( $back_to ) );
+		$this->assertStringContainsString( 'No gear was set: that item is no longer in your gear.', $this->list_notices( $back_to ) );
 	}
 
 	public function test_only_those_who_may_edit_catches_set_their_gear_in_bulk(): void {

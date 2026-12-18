@@ -846,13 +846,13 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The notices at the top of the catch list WordPress goes back to.
+	 * The notices at the top of the list WordPress goes back to, such as the catch list.
 	 *
-	 * @param string $url The list's address.
+	 * @param string $url The list's address, with its post_type.
 	 */
-	protected function catch_list_notices( string $url ): string {
+	protected function list_notices( string $url ): string {
 		wp_parse_str( (string) wp_parse_url( $url, PHP_URL_QUERY ), $_GET );
-		set_current_screen( 'edit-' . Catches::POST_TYPE );
+		set_current_screen( 'edit-' . $_GET['post_type'] );
 		ob_start();
 		do_action( 'admin_notices' );
 		$_GET = array();
