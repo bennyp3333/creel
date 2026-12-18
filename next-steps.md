@@ -62,7 +62,7 @@ Fixes, any time before the spec:
 
 - [x] #110: Map page: fit the map to the window, below the site header.
 - [x] #111: Publishing a catch: offer to publish its draft fishing session too.
-- [ ] #114: Gear list: bulk Move to Trash stops on an error page when a ticked item is in use.
+- [x] #114: Gear list: bulk Move to Trash stops on an error page when a ticked item is in use.
 
 ## 4. Write the spec and the build tickets (one session, no `/clear` in between)
 
