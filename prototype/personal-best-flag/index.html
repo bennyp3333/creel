@@ -673,7 +673,7 @@ function draw() {
   for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
   $('#vdesc').innerHTML = VARIANTS[st.variant].desc;
   $('#state').textContent = `variant ${st.variant} (${VARIANTS[st.variant].name}) · ${p.name} · trophy ${st.trophy}` + (show.icons ? ` · icons ${st.icons}` : ' · all three icon styles') + (show.style ? ` · card style ${st.style}` : '') + ` · icon colour ${st.ic}` + (show.onphoto ? ` · on photos ${st.onphoto}` : '') + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + (show.cols ? ` · ${st.cols} columns` : '') + (show.year ? ` · ${st.year === 'all' ? 'all time' : st.year}` : '');
-  history.replaceState(null, '', '?' + new URLSearchParams(st));
+  try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
   document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
 }
 const step = n => { st.variant = KEYS[(KEYS.indexOf(st.variant) + n + KEYS.length) % KEYS.length]; draw(); };
