@@ -8,8 +8,8 @@
 <!--
   PROTOTYPE, throwaway: never merged. Wayfinder ticket #117, "Stats page: how should it look?" (map #86).
 
-  Plan: three variants of the Stats block (A rows in a card, B a table, C species tiles), switchable from the
-  bar at the bottom (or ?variant=A|B|C&page=stats|species|post&year=…&width=…&journal=…&species=…&links=…
+  Plan: three variants of the Stats block (A rows in a card, B a table, C species tiles), plus the owner's
+  Picked, switchable from the bar at the bottom (or ?variant=A|B|C|Picked&sel=header|above&page=stats|species|post&year=…&width=…&journal=…&species=…&links=…
   &units=…&style=…&icons=…&theme=…; ← and → cycle). Each variant also draws the new line in Species
   details on a species' page, and the block with a fixed year in a post.
 
@@ -178,6 +178,20 @@ main>p{margin-bottom:0}
 [data-style=tint] .schips li{background:var(--tint);border-color:transparent}
 .schips .ic{font-size:1.15rem}
 
+/* ---- Picked: A's totals card, the year drop-down, B's table ---- */
+.blk.vP>*+*{margin-top:1.25rem}
+.card>.ch .ysel{font-size:inherit;gap:.6rem}
+.card>.ch .ysel .ic{font-size:1.4rem}
+.card>.ch .selw select{font-family:var(--hfont);font-size:1.3rem;font-weight:500;line-height:1.2;padding:.15rem 2.1rem .15rem .7rem;margin-left:-.1rem;background:transparent}
+[data-style=accent] .card>.ch select{border-color:color-mix(in srgb,currentColor 45%,transparent)}
+.ch select option{color:CanvasText;background:Canvas}
+.icells>div{display:grid;grid-template-columns:auto auto;column-gap:.6rem;align-items:center}
+.icells dt{display:contents}
+.icells dt .ic{grid-row:1/3;font-size:1.6rem}
+.icells dt span,.icells dd{grid-column:2}
+.scells dd{white-space:nowrap}
+@container (max-width:30rem){.scells>div{padding:.6rem .85rem .65rem}.icells>div{display:block}.icells dt{display:flex;align-items:center;gap:.35rem}.icells dt .ic{font-size:1.05rem}}
+
 /* ---- The species page: Species details ---- */
 .blk.sd>*+*{margin-top:1rem}
 .sd figure img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover}
@@ -228,6 +242,7 @@ main>p{margin-bottom:0}
   <label>Page <select data-k="page"><option value="stats">Stats page</option><option value="species">Species page</option><option value="post">Post (fixed year)</option></select></label>
   <span class="seg" id="width" role="group" aria-label="Width"><button type="button" data-w="pc">PC</button><button type="button" data-w="phone">Phone</button></span>
   <label>Journal <select data-k="journal"><option value="lot">4 years, 18 species</option><option value="little">First months, 3 species</option></select></label>
+  <label id="sel-l">Drop-down <select data-k="sel"><option value="header">In the totals card's header</option><option value="above">Above the totals</option></select></label>
   <label id="species-l">Species <select data-k="species" id="species"></select></label>
   <label>Count links <select data-k="links"><option value="on">To the Catches page</option><option value="off">None</option></select></label>
   <label>Units <select data-k="units"><option value="imp">Imperial</option><option value="met">Metric</option></select></label>
@@ -346,7 +361,7 @@ function stats(J, year) {
 }
 
 // ---- Formatting, in the journal's unit system ----
-const st = { variant: 'A', page: 'stats', year: '', width: 'pc', journal: 'lot', species: 'rainbow-trout', links: 'on', units: 'imp', style: 'tint', icons: 'duo', theme: 'ipsum' };
+const st = { variant: 'Picked', sel: 'header', page: 'stats', year: '', width: 'pc', journal: 'lot', species: 'rainbow-trout', links: 'on', units: 'imp', style: 'tint', icons: 'duo', theme: 'ipsum' };
 const N = n => n.toLocaleString('en-US');
 const fmtW = oz => st.units === 'imp' ? (oz < 16 ? `${oz} oz` : `${Math.floor(oz / 16)} lb${oz % 16 ? ` ${oz % 16} oz` : ''}`) : `${(oz / 35.274).toFixed(2)} kg`;
 const fmtL = inch => st.units === 'imp' ? `${inch.toFixed(2)} in` : `${(inch * 2.54).toFixed(1)} cm`;
@@ -401,12 +416,30 @@ const VARIANTS = {
     slot: 'top',
     line: (sp, r) => `<ul class="schips"><li>${ic('fish')}${countLink(sp, 0, `${r.n} caught`)}</li>${r.heavy ? `<li>${ic('weight')}<span class="sr">Heaviest:</span>${pb(r.heavy, 'wt')}</li>` : ''}${r.long ? `<li>${ic('ruler')}<span class="sr">Longest:</span>${pb(r.long, 'len')}</li>` : ''}</ul>`,
   },
+  Picked: {
+    name: 'Picked',
+    desc: '<b>Picked.</b> The owner\'s picks: A\'s totals card, the year as a drop-down (in the card\'s header, or above it: switch under Drop-down), and B\'s table, with each count linking to the Catches page. On a species\' page, B\'s three figures in a card under the photo, with the chips\' icons.',
+    stats: (J, s, fixed) => {
+      const sel = `<span class="selw"><select data-yearsel>${yopts(J).map(y => `<option value="${y}"${String(y) === String(s.year) ? ' selected' : ''}>${yl(y)}</option>`).join('')}</select></span>`;
+      const head = fixed ? `<h2 class="ch">${ic('calendar')}${yl(s.year)}</h2>` : st.sel === 'header' ? `<div class="ch"><label class="ysel">${ic('calendar')}<span class="sr">Year</span>${sel}</label></div>` : '';
+      return `<div class="blk vP">
+      ${!fixed && st.sel === 'above' ? `<label class="ysel">Year ${sel}</label>` : ''}
+      <div class="card tot">${head}
+        <dl class="cells">${[['fish', totalLink(s.year, N(s.catches)), 'catches'], ['species', N(s.species), 'species'], ['dawn', N(s.sessions), 'fishing sessions'], ['calendar', N(s.days), 'days fished']].map(([i, n, l]) => `<div><dt>${ic(i)}<span>${l}</span></dt><dd>${n}</dd></div>`).join('')}</dl>
+        ${s.newN ? `<p class="newl">${ic('star')}${s.newN} new species</p>` : ''}</div>
+      <div class="card"><table class="st"><thead><tr><th scope="col"><span>Species</span></th><th scope="col" class="cc"><span>Caught</span></th><th scope="col"><span class="pc">Heaviest</span><span class="ph">Bests</span></th><th scope="col" class="l"><span>Longest</span></th></tr></thead>
+        <tbody>${s.rows.map(r => `<tr><td><span class="sp">${thumb(r.sp)}<span><span class="nm">${spLink(r.sp)}</span>${r.isNew ? '<span class="newk">New</span>' : ''}</span></span></td><td class="cc"><span class="cw"><span class="cn">${countLink(r.sp, s.year, r.n)}</span><span class="bar"><i style="width:${Math.max(4, r.n / s.max * 100)}%"></i></span></span></td><td>${pb(r.heavy, 'wt')}<span class="lv">${pb(r.long, 'len')}</span></td><td class="l">${pb(r.long, 'len')}</td></tr>`).join('')}</tbody></table></div>
+    </div>`;
+    },
+    slot: 'photo',
+    line: (sp, r) => `<dl class="card scells icells"><div><dt>${ic('fish')}<span>Caught</span></dt><dd>${countLink(sp, 0, r.n)}</dd></div><div><dt>${ic('weight')}<span>Heaviest</span></dt><dd>${pb(r.heavy, 'wt')}</dd></div><div><dt>${ic('ruler')}<span>Longest</span></dt><dd>${pb(r.long, 'len')}</dd></div></dl>`,
+  },
 };
 const KEYS = Object.keys(VARIANTS);
 
 const q = new URLSearchParams(location.search);
 for (const k in st) if (q.get(k) != null) st[k] = q.get(k);
-if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!VARIANTS[st.variant]) st.variant = 'Picked';
 if (!THEMES[st.theme]) st.theme = 'ipsum';
 if (!JOURNALS[st.journal]) st.journal = 'lot';
 $('#theme').innerHTML = Object.entries(THEMES).map(([k, t]) => `<option value="${k}">${t.name}</option>`).join('');
@@ -442,15 +475,16 @@ function draw() {
   $('#page').innerHTML = html;
   $('#nav-stats').toggleAttribute('aria-current', st.page === 'stats');
 
-  $('#vlabel').textContent = `${st.variant} · ${v.name}`;
+  $('#vlabel').textContent = st.variant === 'Picked' ? v.name : `${st.variant} · ${v.name}`;
   $('#species').innerHTML = J.sp.slice().sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${x.slug}">${x.name}</option>`).join('');
   $('#species-l').hidden = st.page !== 'species';
+  $('#sel-l').hidden = st.variant !== 'Picked' || st.page !== 'stats';
   for (const sel of document.querySelectorAll('#bar select[data-k]')) sel.value = st[sel.dataset.k];
   for (const b of document.querySelectorAll('#width button')) b.setAttribute('aria-pressed', String(b.dataset.w === st.width));
   $('#vdesc').innerHTML = v.desc;
   $('#went').textContent = went ? `That link would open ${went}.` : '';
   const pageName = { stats: 'Stats page', species: 'species page', post: 'post' }[st.page];
-  $('#state').textContent = `variant ${st.variant} (${v.name}) · ${pageName} · ${st.width === 'pc' ? 'PC' : 'phone (390px)'}${st.page === 'stats' ? ` · ${v.wide ? 'wide (1280px)' : 'content column (640px)'}` : ''} · address ${address} · ${yl(s.year)}: ${s.catches} catches, ${s.species} species, ${s.sessions} sessions, ${s.days} days fished${s.year ? `, ${s.newN} new species` : ''} · years with catches: ${J.years.join(', ')} · count links ${st.links} · units ${st.units === 'imp' ? 'imperial' : 'metric'} · style ${st.style} · icons ${st.icons} · theme ${t.name}`;
+  $('#state').textContent = `variant ${st.variant}${st.variant === 'Picked' ? ` (drop-down ${st.sel === 'header' ? 'in the card header' : 'above the totals'})` : ` (${v.name})`} · ${pageName} · ${st.width === 'pc' ? 'PC' : 'phone (390px)'}${st.page === 'stats' ? ` · ${v.wide ? 'wide (1280px)' : 'content column (640px)'}` : ''} · address ${address} · ${yl(s.year)}: ${s.catches} catches, ${s.species} species, ${s.sessions} sessions, ${s.days} days fished${s.year ? `, ${s.newN} new species` : ''} · years with catches: ${J.years.join(', ')} · count links ${st.links} · units ${st.units === 'imp' ? 'imperial' : 'metric'} · style ${st.style} · icons ${st.icons} · theme ${t.name}`;
   try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact frame keeps no query string */ }
 }
 
