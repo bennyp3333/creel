@@ -60,7 +60,7 @@ Cleanups, in this order:
 
 Fixes, any time before the spec:
 
-- [ ] #110: Map page: fit the map to the window, below the site header.
+- [x] #110: Map page: fit the map to the window, below the site header.
 - [ ] #111: Publishing a catch: offer to publish its draft fishing session too.
 - [ ] #114: Gear list: bulk Move to Trash stops on an error page when a ticked item is in use.
 
