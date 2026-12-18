@@ -10,7 +10,7 @@
   look in each icon style?" (map #86).
 
   Plan: three variants of the personal best flag (A the trophy alone, B the trophy and words,
-  C the trophy on a ribbon), switchable from the bar at the bottom (or ?variant=A|B|C&page=…&trophy=…
+  C the trophy on a ribbon), plus Picked, the owner's mix of C and A, switchable from the bar at the bottom (or ?variant=Picked|A|B|C&page=…&trophy=…
   &icons=…&style=…&ic=…&onphoto=…&theme=…&width=…&cols=…&year=…; ← and → cycle). "Side by side"
   shows the variant in all three icon styles at once; the other pages put it where it shows.
 
@@ -142,6 +142,7 @@ main>.total{margin-top:.75rem}
 .fh{display:flex;align-items:center;gap:.9rem;padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
 [data-style=accent] .fh{background:var(--accent);color:var(--base);border-bottom:0;--creel-icon:var(--base);--creel-icon-on:var(--accent)}
 [data-style=accent] .facts>.pb-hang{--creel-icon:var(--base);--creel-icon-on:var(--accent)}
+[data-variant=Picked] [data-style=accent] .facts>.pb-hang .rib,[data-variant=Picked][data-style=accent] .facts>.pb-hang .rib{background:var(--creel-icon)}
 .fh>.ic{font-size:2rem}
 .fh .sp{font-family:var(--hfont);font-weight:500;font-size:1.4rem;line-height:1.2}
 .fh .fhn{padding-right:2.6rem}
@@ -503,14 +504,16 @@ const img = key => `<img src="${photo(key)}" alt="" loading="lazy">`;
 
 // ---- The flag, per variant. ctx: card, row, facts, cell, admin, tick, head ----
 const VARIANTS = {
+  Picked: { name: 'Picked', desc: '<b>Picked.</b> The owner\'s picks: the ribbon where it hangs over the edge of a card or box (catch cards and Catch facts), and the plain trophy everywhere else (List rows, the Stats page, All Catches and the editor tick), where a ribbon would be too tall for the line. The cup. On Stats, the trophy heads the Best column in All time. On an Accent header the ribbon turns the page\'s colour in every icon style, Colour too, so it isn\'t blue on blue.' },
   A: { name: 'Trophy alone', desc: '<b>A, the trophy alone.</b> Just the trophy, at text size, with "Personal best" for screen readers and as a tooltip. On the cards it sits bare over the dark fade, a little bigger than the date. Catch facts adds the words, as #120 asked.' },
   B: { name: 'Trophy and words', desc: '<b>B, the trophy and words.</b> "Personal best" written out beside the trophy wherever it fits: a frosted chip on the cards, where Kept or Released was; a tinted chip after a List row\'s title and in Catch facts; a line under a Stats cell; a post state in All Catches, like "— Draft". On a small card the words drop and the trophy stays.' },
   C: { name: 'Ribbon', desc: '<b>C, a ribbon.</b> The trophy on a solid ribbon in the icon colour, hanging from the top edge of the card and of Catch facts, and as a small ribbon after titles and in tables. Solid, so it reads on any photo. In Colour it\'s a blue first-prize ribbon on every site; on an Accent header it turns the page\'s colour.' },
 };
 const KEYS = Object.keys(VARIANTS);
+const ribbonAt = ctx => st.variant === 'C' || (st.variant === 'Picked' && (ctx === 'card' || ctx === 'facts'));
 const SR = 'role="img" aria-label="Personal best" title="Personal best"';
 function flag(ctx) {
-  const t = ic('trophy'), v = st.variant;
+  const t = ic('trophy'), v = st.variant === 'Picked' ? (ribbonAt(ctx) ? 'C' : 'A') : st.variant;
   if (v === 'A') return ctx === 'facts' ? `<span class="pbA pb-facts">${t}<span>Personal best</span></span>` : `<span class="pbA pb-${ctx}" ${SR}>${t}</span>`;
   if (v === 'B') return ctx === 'admin' ? `<span class="pbB pb-admin">— ${t} Personal best</span>` : `<span class="pbB pb-${ctx}">${t}<span class="w">Personal best</span></span>`;
   if (ctx === 'facts') return '<span class="pbC-w">Personal best</span>';
@@ -521,7 +524,7 @@ const mark = () => st.variant === 'C' ? `<span class="pbC pbmark"><span class="r
 
 // ---- Pieces ----
 function card(c) {
-  const pb = !!c.pb, C_ = st.variant === 'C';
+  const pb = !!c.pb, C_ = ribbonAt('card');
   return `<li class="card-c"><a class="link" href="#"><span class="cover">${img(c.photo)}</span>
     <span class="over"><span class="top"><span>${shortDate(c.date)}</span>${pb && !C_ ? flag('card') : ''}</span>
     <span class="foot"><span class="name one">${c.sp}</span>${sizeOf(c) ? `<span class="sub one">${sizeOf(c)}</span>` : ''}<span class="sub one">${c.loc}</span></span></span>
@@ -530,7 +533,7 @@ function card(c) {
 const cards = (list, cols, extra = '') => `<ul class="cards ${extra}" style="--cols:${cols}">${list.map(card).join('')}</ul>`;
 const row = c => `<li><a class="row" href="#"><span class="th">${img(c.photo)}</span><span class="rt"><span><b>${madeTitle(c)}</b>${c.pb ? flag('row') : ''}</span><small>${shortDate(c.date)} · ${c.loc}</small></span></a></li>`;
 function facts(c, short) {
-  const C_ = st.variant === 'C';
+  const C_ = ribbonAt('facts');
   const rows = [
     ['ruler', 'Length', c.len != null ? `${c.len} in` : '—'],
     ['weight', 'Weight', c.wt != null ? (c.est === 'w' ? `<span class="est">~${lbOz(c.wt)}</span>` : lbOz(c.wt)) : '—'],
@@ -590,7 +593,7 @@ const PAGES = {
     const withStyle = (style, fn) => Object.assign(fn, { style });
     const pb = CATCHES[0];
     return `<h1 class="ttl wide">Personal best flag, side by side</h1>
-    <p class="meta wide">${st.variant}, ${VARIANTS[st.variant].name}: the flag in each icon style, in each place it shows. Card style and the rest come from the bar.</p>
+    <p class="meta wide">${st.variant === 'Picked' ? 'Picked' : `${st.variant}, ${VARIANTS[st.variant].name}`}: the flag in each icon style, in each place it shows. Card style and the rest come from the bar.</p>
     <div class="mxg wide"><div></div>${S.map(s => `<div class="mh">${SN[s]}</div>`).join('')}
       ${rowOf('Catch card', 'about 4 columns, a light photo', () => cards([pb], 1))}
       ${rowOf('Small cards', '6 columns or a phone', () => cards([CATCHES[3], CATCHES[7]], 2))}
@@ -648,10 +651,10 @@ const PAGES = {
 };
 
 // ---- State, bar and drawing ----
-const st = { variant: 'A', page: 'matrix', trophy: 'cup', icons: 'duo', style: 'tint', ic: 'accent', onphoto: 'white', theme: 'ipsum', width: 'pc', cols: '4', year: 'all' };
+const st = { variant: 'Picked', page: 'matrix', trophy: 'cup', icons: 'duo', style: 'tint', ic: 'accent', onphoto: 'white', theme: 'ipsum', width: 'pc', cols: '4', year: 'all' };
 const q = new URLSearchParams(location.search);
 for (const k of Object.keys(st)) if (q.has(k)) st[k] = q.get(k);
-if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!VARIANTS[st.variant]) st.variant = 'Picked';
 if (!PAGES[st.page]) st.page = 'matrix';
 
 function draw() {
@@ -667,12 +670,12 @@ function draw() {
   (p.site ? $('#page') : $('#wpage')).innerHTML = p.draw();
   document.body.style.background = st.theme === 'evening' ? '#2a2a2a' : '#cfd3d7';
   // bar
-  $('#vlabel').textContent = `${st.variant} (${VARIANTS[st.variant].name})`;
+  $('#vlabel').textContent = st.variant === 'Picked' ? 'Picked' : `${st.variant} (${VARIANTS[st.variant].name})`;
   for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
-  const show = { icons: st.page !== 'matrix', style: !['cards', 'admin', 'editor'].includes(st.page), onphoto: st.variant !== 'C' && ['matrix', 'cards', 'species'].includes(st.page), width: st.page !== 'matrix', cols: st.page === 'cards' && st.width !== 'phone', year: st.page === 'stats' };
+  const show = { icons: st.page !== 'matrix', style: !['cards', 'admin', 'editor'].includes(st.page), onphoto: !['C', 'Picked'].includes(st.variant) && ['matrix', 'cards', 'species'].includes(st.page), width: st.page !== 'matrix', cols: st.page === 'cards' && st.width !== 'phone', year: st.page === 'stats' };
   for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
   $('#vdesc').innerHTML = VARIANTS[st.variant].desc;
-  $('#state').textContent = `variant ${st.variant} (${VARIANTS[st.variant].name}) · ${p.name} · trophy ${st.trophy}` + (show.icons ? ` · icons ${st.icons}` : ' · all three icon styles') + (show.style ? ` · card style ${st.style}` : '') + ` · icon colour ${st.ic}` + (show.onphoto ? ` · on photos ${st.onphoto}` : '') + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + (show.cols ? ` · ${st.cols} columns` : '') + (show.year ? ` · ${st.year === 'all' ? 'all time' : st.year}` : '');
+  $('#state').textContent = `variant ${st.variant === 'Picked' ? 'Picked' : `${st.variant} (${VARIANTS[st.variant].name})`} · ${p.name} · trophy ${st.trophy}` + (show.icons ? ` · icons ${st.icons}` : ' · all three icon styles') + (show.style ? ` · card style ${st.style}` : '') + ` · icon colour ${st.ic}` + (show.onphoto ? ` · on photos ${st.onphoto}` : '') + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + (show.cols ? ` · ${st.cols} columns` : '') + (show.year ? ` · ${st.year === 'all' ? 'all time' : st.year}` : '');
   try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
   document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
 }
