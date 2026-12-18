@@ -305,9 +305,11 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		update_user_meta( $owner, 'edit_creel_catch_per_page', 50 );
 		update_user_meta( $owner, 'manageedit-creel_catchcolumnshidden', array( 'date' ) );
 		update_user_meta( $owner, 'closedpostboxes_creel_session', array( 'creel-story' ) );
-		// The angler's own version of a layout, saved in the Site Editor.
+		// The angler's own versions of layouts, saved in the Site Editor.
 		$layout = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//single-creel_catch', array( 'content' => '<!-- wp:paragraph --><p>My own catch page</p><!-- /wp:paragraph -->' ) );
 		$this->assertSame( 200, $layout->get_status() );
+		$map_layout = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//creel-map-page', array( 'content' => '<!-- wp:post-content /-->' ) );
+		$this->assertSame( 200, $map_layout->get_status() );
 		// A post that mentions the catch.
 		$post_id = self::factory()->post->create( array( 'post_content' => '<!-- wp:paragraph --><p>The <a href="' . esc_url( get_permalink( $catch_id ) ) . '">big one</a>.</p><!-- /wp:paragraph -->' ) );
 		$this->settings_screen();
@@ -326,6 +328,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->assertSame( array_fill_keys( array_keys( $this->creels_rows() ), 0 ), $this->creels_rows(), 'Nothing of creel\'s is left.' );
 		$this->assertNull( get_comment( $comment_id ), 'The catches\' comments are deleted with them.' );
 		$this->assertNull( get_post( $layout->get_data()['wp_id'] ), 'The angler\'s own version of creel\'s layout is deleted.' );
+		$this->assertNull( get_post( $map_layout->get_data()['wp_id'] ), 'So is their own Map page layout.' );
 		foreach ( $pages as $page => $page_id ) {
 			$this->assertSame( 'trash', get_post_status( $page_id ), "The {$page} page goes to the Trash." );
 		}
@@ -569,7 +572,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 			'notes on terms'                    => $count( "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE meta_key LIKE '\\_creel\\_%'" ),
 			'preferences'                       => $count( "SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE meta_key LIKE '\\_creel\\_%' OR meta_key LIKE '%creel\\_catch%' OR meta_key LIKE '%creel\\_session%'" ),
 			'settings'                          => $count( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE 'creel\\_%' OR option_name LIKE '\\_%transient\\_creel\\_%' OR option_name LIKE '\\_%transient\\_timeout\\_creel\\_%'" ),
-			'layouts'                           => $count( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'wp_template' AND post_name LIKE '%creel\\_%'" ),
+			'layouts'                           => $count( "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_type = 'wp_template' AND ( post_name LIKE '%creel\\_%' OR post_name LIKE 'creel-%' )" ),
 		);
 	}
 

@@ -49,7 +49,7 @@ The page of the angler's site that lists every published catch, which visitors f
 _Avoid_: Archive, gallery, catch database
 
 **Map page**:
-The page of the angler's site that fills the screen with an overview map of every published catch that shows where it was made, with the Catches page's filters over it, carried between the two pages in the address. creel makes it once, when the plugin is first activated, at /map/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same map takes its place.
+The page of the angler's site that shows the site's header, then an overview map of every published catch that shows where it was made, filling the rest of the window, with the Catches page's filters over it, carried between the two pages in the address. It has no title or footer, so the page doesn't scroll. creel makes it once, when the plugin is first activated, at /map/, with the Map page layout as its template; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same map takes its place.
 _Avoid_: Heatmap, catch map
 
 **Sessions page**:

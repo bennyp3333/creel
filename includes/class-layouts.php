@@ -20,6 +20,12 @@ defined( 'ABSPATH' ) || exit;
 final class Layouts {
 
 	/**
+	 * The Map page layout's name: a page's template, which the Map page creel makes has and any
+	 * page can pick.
+	 */
+	public const MAP_PAGE = 'creel-map-page';
+
+	/**
 	 * The names of creel's layouts, which a theme's own templates for them share too.
 	 */
 	private const NAMES = array(
@@ -29,6 +35,7 @@ final class Layouts {
 		'archive-' . Sessions::POST_TYPE,
 		'taxonomy-' . Species::TAXONOMY,
 		'taxonomy-' . Locations::TAXONOMY,
+		self::MAP_PAGE,
 	);
 
 	/**
@@ -113,6 +120,16 @@ final class Layouts {
 				'title'       => __( 'Location', 'creel' ),
 				'description' => __( 'The page of one location. A Hidden location has none.', 'creel' ),
 				'content'     => self::markup( 'taxonomy-' . Locations::TAXONOMY ),
+			)
+		);
+
+		register_block_template(
+			'creel//' . self::MAP_PAGE,
+			array(
+				'title'       => __( 'Map page', 'creel' ),
+				'description' => __( 'The site\'s header, then the page\'s map filling the rest of the window, with no title or footer, so the page doesn\'t scroll.', 'creel' ),
+				'content'     => self::markup( self::MAP_PAGE ),
+				'post_types'  => array( 'page' ),
 			)
 		);
 	}

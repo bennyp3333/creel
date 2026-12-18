@@ -51,6 +51,46 @@ final class Map_Block_Test extends Journal_Test_Case {
 		$this->assertCount( 0, $this->map_pages(), 'A Map page the angler deleted stays deleted.' );
 	}
 
+	public function test_the_map_page_shows_the_site_header_then_its_map_with_no_title_or_footer(): void {
+		$this->activate_fresh_journal();
+		$this->catch_at( 12.3456789, -45.6789123, array( 'privacy_level' => 'approximate' ) );
+
+		$html = $this->map_page_at( get_permalink( Starting_Content::map_page() ) );
+
+		$this->assertMatchesRegularExpression(
+			'#<header[^>]*>.*wp-block-site-title.*</header>\s*<main[^>]*\bcreel-map-page\b[^>]*>.*wp-block-creel-map.*</main>\s*</div>#s',
+			$html,
+			'The site\'s header, then the page\'s map, and nothing after it.'
+		);
+		$this->assertStringNotContainsString( 'creel test theme footer', $html, 'There\'s no footer.' );
+		$this->assertStringNotContainsString( 'wp-block-post-title', $html, 'There\'s no "Map" heading.' );
+	}
+
+	public function test_any_page_can_pick_the_map_page_layout_in_the_editors_template_panel_but_a_post_cant(): void {
+		$this->activate_fresh_journal();
+		$this->catch_at( 12.3456789, -45.6789123, array( 'privacy_level' => 'approximate' ) );
+		$map     = '<!-- wp:creel/map {"fillScreen":true,"align":"full"} /-->';
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'Where I fish',
+				'post_content' => $map,
+			)
+		);
+		$post_id = self::factory()->post->create( array( 'post_content' => $map ) );
+		$this->sign_in_as( 'administrator' );
+
+		// What the page editor's Template panel sends.
+		$picked = $this->rest( 'POST', "/wp/v2/pages/{$page_id}", array( 'template' => 'creel-map-page' ) );
+
+		$this->assertSame( 200, $picked->get_status() );
+		$html = $this->map_page_at( get_permalink( $page_id ) );
+		$this->assertMatchesRegularExpression( '#<main[^>]*\bcreel-map-page\b[^>]*>.*wp-block-creel-map#s', $html );
+		$this->assertMatchesRegularExpression( '#<title>Where I fish\b#', $html );
+		$this->assertStringNotContainsString( 'Where I fish', (string) strstr( $html, '<body' ), 'The page keeps its title only in the browser tab.' );
+		$this->assertSame( 400, $this->rest( 'POST', "/wp/v2/posts/{$post_id}", array( 'template' => 'creel-map-page' ) )->get_status(), 'It\'s a layout for pages.' );
+	}
+
 	public function test_the_map_of_every_catch_shades_the_cells_of_exact_and_approximate_catches_never_their_positions(): void {
 		$this->activate_fresh_journal();
 		$this->set_privacy( array( 'default_level' => 'exact' ) );

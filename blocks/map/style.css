@@ -1,7 +1,8 @@
 /**
- * The Map block on the site and in the editors: its size, an overview
- * map's legend and a map of every catch's filters over it, and the editors'
- * still picture. The live map's own look is in src/map/map.css.
+ * The Map block on the site and in the editors: its size, the Map page
+ * layout that fits it to the window, an overview map's legend and a map of
+ * every catch's filters over it, and the editors' still picture. The live
+ * map's own look is in src/map/map.css.
  *
  * License: GPL-2.0-or-later
  */
@@ -14,6 +15,46 @@
 .creel-map-picture.is-full-screen {
 	height: 100vh;
 	height: 100svh;
+}
+
+/*
+ * The Map page layout (templates/creel-map-page.html): the site's header,
+ * then the page's full-screen map filling the rest of the window, less the
+ * admin bar when it shows, so the page doesn't scroll. Each box from the
+ * layout's main area down to the map grows into the room the header leaves:
+ * a map inside another block keeps the window's height instead.
+ */
+.page-template-creel-map-page .wp-site-blocks {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	height: calc(100vh - var(--wp-admin--admin-bar--height, 0px));
+	height: calc(100svh - var(--wp-admin--admin-bar--height, 0px));
+}
+
+.wp-site-blocks > .creel-map-page,
+.wp-site-blocks > .creel-map-page > .entry-content,
+.creel-map-page > .entry-content > .wp-block-creel-map.is-full-screen,
+.creel-map-page > .entry-content > .is-full-screen > .creel-map-frame {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	min-height: 0;
+}
+
+/* The page's other blocks keep the width they have outside a flex box. */
+.wp-site-blocks > .creel-map-page > .entry-content > :not(.alignfull) {
+	box-sizing: border-box;
+	width: 100%;
+}
+
+/*
+ * In a frame that grows, a full-screen map fills it instead, down to the Map
+ * block's least height (block.json's): a window too short scrolls.
+ */
+.creel-map-frame > .creel-map.is-full-screen {
+	flex: 1 1 0;
+	min-height: 120px;
 }
 
 /* Bottom left, above the credit line and Leaflet's panes (z-index 400-1000). */

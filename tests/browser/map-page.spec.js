@@ -1,10 +1,10 @@
 /**
- * The Map page and overview maps, as a visitor sees them at a PC's size and a phone's: soft
- * shading of the squares catches fall in, never their exact spots, a legend, zooming that stops
- * at level 15, and a square's popup that opens its newest catches. The Map page's filters carry
- * over to the Catches page and back, and a popup lists its square's catches there. Its tests
- * filter the sample journal's map catches apart by their year, which no other test's catches
- * share.
+ * The Map page and overview maps, as a visitor sees them at a PC's size and a phone's: the site's
+ * header, then the map filling the rest of the window, soft shading of the squares catches fall
+ * in, never their exact spots, a legend, zooming that stops at level 15, and a square's popup
+ * that opens its newest catches. The Map page's filters carry over to the Catches page and back,
+ * and a popup lists its square's catches there. Its tests filter the sample journal's map
+ * catches apart by their year, which no other test's catches share.
  *
  * License: GPL-2.0-or-later
  */
@@ -26,8 +26,29 @@ function squaresOf( page ) {
 	return page.locator( '.creel-map path.leaflet-interactive' );
 }
 
+/**
+ * Checks that the page shows the site's header, then its map down to the window's foot, with no
+ * "Map" heading or footer, so the page doesn't scroll.
+ *
+ * @param {import('@playwright/test').Page} page The Map page.
+ */
+async function expectHeaderThenMapFillingWindow( page ) {
+	const header = await page.locator( 'header.wp-block-template-part' ).boundingBox();
+	const map = await page.locator( '.wp-block-creel-map .creel-map' ).boundingBox();
+	const viewport = page.viewportSize();
+
+	expect( map.y ).toBeCloseTo( header.y + header.height, 0 );
+	expect( map.y + map.height ).toBeCloseTo( viewport.height, 0 );
+	expect( map.width ).toBeCloseTo( viewport.width, 0 );
+	await expect( page.getByRole( 'heading', { name: 'Map', exact: true } ) ).toHaveCount( 0 );
+	await expect( page.locator( 'footer' ) ).toHaveCount( 0 );
+	expect(
+		await page.evaluate( () => document.documentElement.scrollHeight ),
+	).toBe( viewport.height );
+}
+
 test.describe( 'The Map page', () => {
-	test( 'fills the screen with shading and a legend, and stops zooming in at level 15', async ( {
+	test( 'fills the window below the site header with shading and a legend, and stops zooming in at level 15', async ( {
 		page,
 		journal,
 		press,
@@ -43,9 +64,7 @@ test.describe( 'The Map page', () => {
 		await expect( page.locator( '.creel-map-legend' ) ).toHaveText(
 			'Fewer More · Each square is about 1 km. Catches are never shown at their exact spot.',
 		);
-		expect( ( await map.boundingBox() ).height ).toBe(
-			page.viewportSize().height,
-		);
+		await expectHeaderThenMapFillingWindow( page );
 
 		// Zoom in until the button turns off: the map starts at level 13 at most.
 		const zoomIn = map.getByRole( 'button', { name: 'Zoom in' } );
@@ -245,5 +264,22 @@ test.describe( 'The Map page', () => {
 		await expect( filters ).toBeHidden();
 		await press( button );
 		await expect( filters ).toBeVisible();
+	} );
+} );
+
+test.describe( 'The Map page, to the signed-in owner', () => {
+	test.use( { storageState: process.env.STORAGE_STATE_PATH } );
+
+	test( 'fills the window below the admin bar and the site header', async ( {
+		page,
+		journal,
+	} ) => {
+		await page.goto( journal.map.url );
+		await expect( page.locator( '#wpadminbar' ) ).toBeVisible();
+		await expect( page.locator( '.wp-block-creel-map .creel-map' ) ).toHaveClass(
+			/leaflet-container/,
+		);
+
+		await expectHeaderThenMapFillingWindow( page );
 	} );
 } );

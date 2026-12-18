@@ -17,7 +17,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **Repo:** GitHub `bennyp3333/creel`, branch `main`; issues in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4 (the install script's Debian 12, until June 2028).
-- **Dev site:** Local at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx. No home server yet.
+- **Dev site:** Local at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
   - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips `.git` copies); `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP lacks the PATH).
 - **Nextcloud** syncs the working copy, bar `node_modules/`, `vendor/`, `build/` (`%APPDATA%\Nextcloud\sync-exclude.lst`).
 - **PC tools:** PHP 8.4 (winget), Composer 2, Node 24.
@@ -45,7 +45,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, (de)activation hooks, Plugin::boot()
 uninstall.php          deleting creel; runs without creel loaded
 includes/              PHP classes in the Creel namespace, one per file (autoload.php: Creel\Foo_Bar is class-foo-bar.php)
-  class-plugin.php       Plugin::boot(), every hook; release(), creel.php's Version
+  class-plugin.php       Plugin::boot(); release(), creel.php's Version
   class-declared-changes.php  the three-step save's hand-off
   class-lifecycle.php, class-starting-content.php   (de)activate, uninstall; once Starting_Content::make()
   class-journal-deletion.php  deleting creel's data (Settings › creel › Data ticked)
@@ -125,7 +125,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
 blocks/                PHP-only blocks, a folder each (block.json + render.php, some with style.css), listed in Blocks::BLOCKS
 templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
-                       archive-creel_{catch,session}.html (/catches/, /sessions/)
+                       archive-creel_{catch,session}.html (/catches/, /sessions/); creel-map-page.html (pages)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
 data/species-list.json the species list: built by bin/species-list/, never edited by hand
 src/                   JavaScript built by @wordpress/scripts into build/ (entries in package.json's build and start scripts);

@@ -94,6 +94,9 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 		wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
 	}
 	$creel_classes = 'is-overview';
+	if ( null === Creel\Map_Html::height( $attributes ) ) {
+		$creel_classes .= ' is-full-screen';
+	}
 	if ( $creel_has_filters ) {
 		$creel_classes .= Creel\Map_Look::FILTERS_BUTTON === $creel_look->filters ? ' has-filters is-filters-hidden' : ' has-filters';
 	}
