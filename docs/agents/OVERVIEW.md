@@ -4,10 +4,10 @@ Last verified: 2026-12-16
 A map, not documentation: where things are, not how features behave. Under 25 KB; a task edits only its lines (a new file one line, a real surprise one gotcha).
 
 ## What it does
-creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's fishing sessions, catches, gear and catch maps, on their own site. Not multi-user or social.
+creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's sessions, catches, gear and catch maps. Not multi-user or social.
 
 ## Where the truth lives
-- **What to build:** issue #36, the first-release spec, split into build tickets #37 to #77. The map #86 (first release, round 2) charts the next spec.
+- **What to build:** spec #36 (first release), built as tickets #37 to #77; the map #86 charts round 2's spec.
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not the words it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour and history:** the code and its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
@@ -17,16 +17,15 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **Repo:** GitHub `bennyp3333/creel`, branch `main`; issues in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4 (the install script's Debian 12, until June 2028).
-- **Dev site:** Local at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
+- **Dev site:** Local at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx. No home server yet.
   - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips `.git` copies); `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP lacks the PATH).
-  - No home server yet.
 - **Nextcloud** syncs the working copy, bar `node_modules/`, `vendor/`, `build/` (`%APPDATA%\Nextcloud\sync-exclude.lst`).
 - **PC tools:** PHP 8.4 (winget), Composer 2, Node 24.
 
 ## How it fits together
 - **Storage** is WordPress-native (ADR 0001): catches and sessions public post types, gear a private one, species and locations taxonomies (`creel_*`), files attachments; meta `_creel_*`, options and transients `creel_*`, the names uninstall deletes.
 - **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, and `Likes` (counts only). Every read and write goes through it; nothing else touches its meta.
-  - A post type saves in three steps: screens and routes call `declare_changes()`, `wp_insert_post_data` derives the post fields (not during an import), and `save_post_<type>` writes the meta.
+  - A post type saves in three steps through `Declared_Changes`: screens and routes call `declare_changes()`, `wp_insert_post_data` derives post fields (not during an import), `save_post_<type>` writes meta.
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
 - **Public code reads only through `Public_View`.** It applies the privacy rules (`Privacy_Rules`) and gives `Public_*` read models.
 - **Every hook is added in `Plugin::boot()`,** bar `creel.php`'s (de)activation hooks.
@@ -47,6 +46,7 @@ creel.php              plugin header, CREEL_FILE/CREEL_DIR, autoloader, (de)acti
 uninstall.php          deleting creel; runs without creel loaded
 includes/              PHP classes in the Creel namespace, one per file (autoload.php: Creel\Foo_Bar is class-foo-bar.php)
   class-plugin.php       Plugin::boot(), every hook; release(), creel.php's Version
+  class-declared-changes.php  the three-step save's hand-off
   class-lifecycle.php, class-starting-content.php   (de)activate, uninstall; once Starting_Content::make()
   class-journal-deletion.php  deleting creel's data (Settings › creel › Data ticked)
   class-journal-{export,import}.php, class-{imported-ids,block-choices}.php   moving a journal: export additions, import fixes

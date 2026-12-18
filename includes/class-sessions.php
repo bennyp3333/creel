@@ -56,20 +56,6 @@ final class Sessions {
 	private const MEDIA_KEY = '_creel_media';
 
 	/**
-	 * Changes declared for saves that WordPress is about to make, by session ID (0 for a new session).
-	 *
-	 * @var array<int, array<string, mixed>>
-	 */
-	private static array $declared = array();
-
-	/**
-	 * The changes of the save in progress, written once WordPress has saved the post.
-	 *
-	 * @var array<string, mixed>|null
-	 */
-	private static ?array $saving = null;
-
-	/**
 	 * Lets the Discussion setting that closes comments on posts older than so many days close them
 	 * on old sessions too, as WordPress does only for posts. Hooked to close_comments_for_post_types.
 	 *
@@ -824,7 +810,7 @@ final class Sessions {
 	 */
 	public static function declare_changes( int $session_id, array $changes ): void {
 		unset( $changes['story'] );
-		self::$declared[ $session_id ] = $changes;
+		Declared_Changes::declare( self::POST_TYPE, $session_id, $changes );
 	}
 
 	/**
@@ -836,14 +822,11 @@ final class Sessions {
 	 * @return array<string, mixed> The post fields to save.
 	 */
 	public static function derive_post_fields( array $data, array $postarr ): array {
-		if ( self::POST_TYPE !== $data['post_type'] || in_array( $data['post_status'], array( 'trash', 'auto-draft' ), true ) || Journal_Import::is_underway() ) {
+		$changes = Declared_Changes::take( self::POST_TYPE, $data, $postarr );
+		if ( null === $changes ) {
 			return $data;
 		}
-
 		$session_id = (int) ( $postarr['ID'] ?? 0 );
-		$changes    = self::$declared[ $session_id ] ?? array();
-		unset( self::$declared[ $session_id ] );
-		self::$saving = $changes;
 
 		$fields = self::fields_after( $session_id, $changes );
 
@@ -879,12 +862,10 @@ final class Sessions {
 	 * @param int $session_id The session's ID.
 	 */
 	public static function write_declared_changes( int $session_id ): void {
-		if ( null === self::$saving ) {
+		$changes = Declared_Changes::hand_over( self::POST_TYPE );
+		if ( null === $changes ) {
 			return;
 		}
-
-		$changes      = self::$saving;
-		self::$saving = null;
 
 		foreach ( self::META_KEYS as $field => $meta_key ) {
 			if ( ! array_key_exists( $field, $changes ) ) {

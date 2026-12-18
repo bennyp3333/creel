@@ -128,20 +128,6 @@ final class Catches {
 	);
 
 	/**
-	 * Changes declared for saves that WordPress is about to make, by catch ID (0 for a new catch).
-	 *
-	 * @var array<int, array<string, mixed>>
-	 */
-	private static array $declared = array();
-
-	/**
-	 * The changes of the save in progress, written once WordPress has saved the post.
-	 *
-	 * @var array<string, mixed>|null
-	 */
-	private static ?array $saving = null;
-
-	/**
 	 * Lets the Discussion setting that closes comments on posts older than so many days close them
 	 * on old catches too, as WordPress does only for posts. Hooked to close_comments_for_post_types.
 	 *
@@ -902,7 +888,7 @@ final class Catches {
 	 * @param array<string, mixed> $changes  The fields that change, as create() takes them.
 	 */
 	public static function declare_changes( int $catch_id, array $changes ): void {
-		self::$declared[ $catch_id ] = $changes;
+		Declared_Changes::declare( self::POST_TYPE, $catch_id, $changes );
 	}
 
 	/**
@@ -914,13 +900,11 @@ final class Catches {
 	 * @return array<string, mixed> The post fields to save.
 	 */
 	public static function derive_post_fields( array $data, array $postarr ): array {
-		if ( self::POST_TYPE !== $data['post_type'] || in_array( $data['post_status'], array( 'trash', 'auto-draft' ), true ) || Journal_Import::is_underway() ) {
+		$changes = Declared_Changes::take( self::POST_TYPE, $data, $postarr );
+		if ( null === $changes ) {
 			return $data;
 		}
-
 		$catch_id = (int) ( $postarr['ID'] ?? 0 );
-		$changes  = self::$declared[ $catch_id ] ?? array();
-		unset( self::$declared[ $catch_id ] );
 
 		// Quick Edit and bulk edit give WordPress the species to save, by name. A name another
 		// species uses is that species, which WordPress wouldn't find (see Species::named()).
@@ -929,10 +913,9 @@ final class Catches {
 			$given_slug  = self::species_given( $given )['slug'];
 			$stored_slug = self::fields_after( $catch_id, array() )['species_slug'];
 			if ( $given_slug !== $stored_slug ) {
-				$changes['species'] = $given;
+				$changes = Declared_Changes::add( self::POST_TYPE, array( 'species' => $given ) );
 			}
 		}
-		self::$saving = $changes;
 
 		$fields = self::fields_after( $catch_id, $changes );
 
@@ -974,12 +957,10 @@ final class Catches {
 	 * @param int $catch_id The catch's ID.
 	 */
 	public static function write_declared_changes( int $catch_id ): void {
-		if ( null === self::$saving ) {
+		$changes = Declared_Changes::hand_over( self::POST_TYPE );
+		if ( null === $changes ) {
 			return;
 		}
-
-		$changes      = self::$saving;
-		self::$saving = null;
 
 		foreach ( self::META_KEYS as $field => $meta_key ) {
 			if ( ! array_key_exists( $field, $changes ) ) {

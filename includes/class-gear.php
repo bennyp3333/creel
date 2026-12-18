@@ -89,20 +89,6 @@ final class Gear {
 	private const IN_CATALOG = array( 'publish', 'future', 'draft', 'pending', 'private' );
 
 	/**
-	 * Changes declared for saves that WordPress is about to make, by item ID (0 for a new item).
-	 *
-	 * @var array<int, array<string, mixed>>
-	 */
-	private static array $declared = array();
-
-	/**
-	 * The changes of the save in progress, written once WordPress has saved the post.
-	 *
-	 * @var array<string, mixed>|null
-	 */
-	private static ?array $saving = null;
-
-	/**
 	 * Registers the gear post type, its types and its meta. Hooked to init.
 	 */
 	public static function register(): void {
@@ -754,7 +740,7 @@ final class Gear {
 	 * @param array<string, mixed> $changes The fields that change, as create() takes them.
 	 */
 	public static function declare_changes( int $gear_id, array $changes ): void {
-		self::$declared[ $gear_id ] = $changes;
+		Declared_Changes::declare( self::POST_TYPE, $gear_id, $changes );
 	}
 
 	/**
@@ -766,14 +752,10 @@ final class Gear {
 	 * @return array<string, mixed> The post's fields.
 	 */
 	public static function derive_post_fields( array $data, array $postarr ): array {
-		if ( self::POST_TYPE !== $data['post_type'] || in_array( $data['post_status'], array( 'trash', 'auto-draft' ), true ) ) {
+		$changes = Declared_Changes::take( self::POST_TYPE, $data, $postarr );
+		if ( null === $changes ) {
 			return $data;
 		}
-
-		$gear_id = (int) ( $postarr['ID'] ?? 0 );
-		$changes = self::$declared[ $gear_id ] ?? array();
-		unset( self::$declared[ $gear_id ] );
-		self::$saving = $changes;
 
 		if ( isset( $changes['name'] ) ) {
 			$data['post_title'] = wp_slash( trim( $changes['name'] ) );
@@ -789,12 +771,10 @@ final class Gear {
 	 * @param int $gear_id The item's ID.
 	 */
 	public static function write_declared_changes( int $gear_id ): void {
-		if ( null === self::$saving ) {
+		$changes = Declared_Changes::hand_over( self::POST_TYPE );
+		if ( null === $changes ) {
 			return;
 		}
-
-		$changes      = self::$saving;
-		self::$saving = null;
 
 		if ( isset( $changes['kind'] ) ) {
 			update_post_meta( $gear_id, self::META_KEYS['kind'], $changes['kind'] );
