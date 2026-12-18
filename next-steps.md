@@ -66,12 +66,13 @@ Fixes, any time before the spec:
 
 ## 4. Write the spec and the build tickets (one session, no `/clear` in between)
 
-- [ ] Run `/mattpocock-skills:to-spec` and point it at the map (#86). It posts the spec as a GitHub issue.
-- [ ] Run `/mattpocock-skills:to-tickets` in the **same session**. It splits the spec into small build tickets, notes which wait on which, and shows you the list to adjust before it posts anything.
+- [x] Run `/mattpocock-skills:to-spec` and point it at the map (#86). It posts the spec as a GitHub issue: [Spec: creel's first release, round 2](https://github.com/bennyp3333/creel/issues/122) (#122).
+- [x] Run `/mattpocock-skills:to-tickets` in the **same session**. It splits the spec into small build tickets, notes which wait on which, and shows you the list to adjust before it posts anything. Posted as #123 to #161, sub-issues of #122.
 
-## 5. Build (one ticket per session)
+## 5. Build
 
-- [ ] Run `/mattpocock-skills:implement <ticket>`, taking the lowest-numbered open `ready-for-agent` ticket that isn't waiting on another. Run `/clear` between tickets.
+- [ ] Run `/clear`, then `/dispatch 122`. It builds the tickets #123 to #161 one at a time, each in a fresh subagent, and lands each on main once CI is green. It asks you once at the start for a go-ahead to push and close tickets, then sends a push notification only when it needs you. Keep VS Code open, the PC awake, and your hands off the working copy while it runs. If the session ends, run `/dispatch 122` again: it carries on from the next open ticket.
+- [ ] Or, one ticket at a time: run `/mattpocock-skills:implement <ticket>`, taking the lowest-numbered open `ready-for-agent` ticket from #123 to #161 that isn't waiting on another (never the spec, #122). Run `/clear` between tickets.
 - [ ] Optionally, at the end of a build session, run `/mattpocock-skills:retro` **before** clearing. It suggests changes to the setup so the next build goes better.
 
 ## 6. Try it, then release

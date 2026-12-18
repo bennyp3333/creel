@@ -7,7 +7,7 @@ A map, not documentation: where things are, not how features behave. Under 25 KB
 creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's sessions, catches, gear and catch maps. Not multi-user or social.
 
 ## Where the truth lives
-- **What to build:** spec #36 (first release), built as tickets #37 to #77; the map #86 charts round 2's spec.
+- **What to build:** spec #36 (first release), built as tickets #37 to #77; round 2: spec #122 (map #86).
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not the words it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour and history:** the code and its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
@@ -199,8 +199,8 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Tooling:** `gh`, `package.json`'s and `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 
 ## Workflow
-- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets: `/mattpocock-skills:implement`, one per session.
-- **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one after #36 (`gh issue list --label ready-for-agent --search "sort:created-asc"`).
+- **Pipeline:** the mattpocock-skills pipeline ([`next-steps.md`](../../next-steps.md)). Build tickets: `/dispatch <spec>` (`.claude/skills/dispatch/`) runs them all, or `/mattpocock-skills:implement`, one per session.
+- **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one after #122.
 - **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close it on push, before CI). Close it once CI is green.
 
 ## Gotchas
