@@ -43,7 +43,7 @@ $creel_look = Creel\Map_Look::of( Creel\Settings::maps(), $attributes );
 if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	$creel_from = Creel\Catch_Source::of( $attributes, $block, 'all' );
 
-	if ( Creel\Blocks::is_editor_preview() ) {
+	if ( Creel\Output_Context::is_editor_preview() ) {
 		$creel_data = Creel\Map_Data::of( $creel_from->catches( true, 0 ), '' );
 		$creel_note = '';
 		// In a layout, such as the Site Editor's species layout, there's no session, species or
@@ -83,7 +83,7 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	if ( ! $creel_data ) {
 		return;
 	}
-	if ( Creel\Blocks::is_feed_or_rest() ) {
+	if ( Creel\Output_Context::is_feed_or_rest() ) {
 		echo Creel\Map_Html::link( (int) ( $block->context['postId'] ?? 0 ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it.
 		return;
 	}
@@ -113,7 +113,7 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 
 $creel_catch = Creel\Public_View::catch( (int) ( $block->context['postId'] ?? 0 ) );
 
-if ( Creel\Blocks::is_editor_preview() ) {
+if ( Creel\Output_Context::is_editor_preview() ) {
 	// With no catch, as in the Site Editor's catch layout, the picture shows every catch, and says
 	// what each catch's page shows.
 	if ( $creel_catch ) {
@@ -161,7 +161,7 @@ if ( $creel_catch->position ) {
 } else {
 	return;
 }
-if ( Creel\Blocks::is_feed_or_rest() ) {
+if ( Creel\Output_Context::is_feed_or_rest() ) {
 	echo Creel\Map_Html::link( $creel_catch->id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it.
 	return;
 }

@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
 $creel_catch_id = (int) ( $block->context['postId'] ?? 0 );
 $creel_catch    = Creel\Catches::POST_TYPE === get_post_type( $creel_catch_id ) ? Creel\Public_View::catch( $creel_catch_id ) : null;
 
-if ( ! $creel_catch && Creel\Blocks::is_editor_preview() ) {
+if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 	?>
 	<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<h2><?php esc_html_e( 'Fishing session', 'creel' ); ?></h2>

@@ -20,6 +20,11 @@ defined( 'ABSPATH' ) || exit;
 final class Video_Routes {
 
 	/**
+	 * Whether its routes answer only creel's editors (see Output_Context).
+	 */
+	public const EDITORS_ONLY = true;
+
+	/**
 	 * Registers the route. Hooked to rest_api_init.
 	 */
 	public static function register(): void {

@@ -46,7 +46,7 @@ if ( $creel_found && $creel_found->years ) {
 $creel_catches = $creel_from->catches( $creel_newest, $creel_count );
 
 if ( ! $creel_catches ) {
-	if ( Creel\Blocks::is_editor_preview() ) {
+	if ( Creel\Output_Context::is_editor_preview() ) {
 		$creel_hint = match ( true ) {
 			// A session, species or location chosen that visitors see no catches of.
 			'session' === $creel_source && $creel_named  => __( 'Visitors see no catches here: the fishing session chosen isn\'t published, or none of its catches are.', 'creel' ),

@@ -38,7 +38,7 @@ $creel_sessions = $creel_chosen
 $creel_next = $creel_paged && count( $creel_sessions ) > $creel_count * $creel_pages ? array_pop( $creel_sessions )->id : 0;
 
 if ( ! $creel_sessions ) {
-	if ( Creel\Blocks::is_editor_preview() ) {
+	if ( Creel\Output_Context::is_editor_preview() ) {
 		?>
 		<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 			<p>

@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
 
 $creel_catch = Creel\Public_View::catch( (int) ( $block->context['postId'] ?? 0 ) );
 
-if ( ! $creel_catch && Creel\Blocks::is_editor_preview() ) {
+if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 	?>
 	<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<p><?php esc_html_e( 'The catch\'s photos and videos, in the angler\'s order. The first photo is its cover.', 'creel' ); ?></p>

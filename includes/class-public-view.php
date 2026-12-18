@@ -57,15 +57,15 @@ final class Public_View {
 
 	/**
 	 * What the public would see of a catch that isn't published, in a list, for an editor's preview
-	 * of a block that names it (Blocks::is_editor_preview()), so they see which catch it is. Visitors
-	 * never get it, and nor do users who may not edit catches.
+	 * of a block that names it (Output_Context::is_editor_preview()), so they see which catch it is.
+	 * Visitors never get it, and nor do users who may not edit catches.
 	 *
 	 * @param int $catch_id The catch's ID.
 	 * @return Public_Catch|null The catch, or null if there's no such catch, it's published, or it
 	 *                           isn't asked for in such a preview by one of creel's editors.
 	 */
 	public static function unpublished_catch( int $catch_id ): ?Public_Catch {
-		if ( ! Blocks::is_editor_preview() || ! Permissions::is_editor_of( Catches::POST_TYPE ) || 'publish' === get_post_status( $catch_id ) ) {
+		if ( ! Output_Context::is_editor_preview() || ! Permissions::is_editor_of( Catches::POST_TYPE ) || 'publish' === get_post_status( $catch_id ) ) {
 			return null;
 		}
 
@@ -355,15 +355,15 @@ final class Public_View {
 
 	/**
 	 * What the public would see of a fishing session that isn't published, in a list, for an
-	 * editor's preview of a block that names it (Blocks::is_editor_preview()), so they see which
-	 * session it is. Visitors never get it, and nor do users who may not edit sessions.
+	 * editor's preview of a block that names it (Output_Context::is_editor_preview()), so they see
+	 * which session it is. Visitors never get it, and nor do users who may not edit sessions.
 	 *
 	 * @param int $session_id The session's ID.
 	 * @return Public_Session|null The session, or null if there's no such session, it's published,
 	 *                             or it isn't asked for in such a preview by one of creel's editors.
 	 */
 	public static function unpublished_session( int $session_id ): ?Public_Session {
-		if ( ! Blocks::is_editor_preview() || ! Permissions::is_editor_of( Sessions::POST_TYPE ) || 'publish' === get_post_status( $session_id ) ) {
+		if ( ! Output_Context::is_editor_preview() || ! Permissions::is_editor_of( Sessions::POST_TYPE ) || 'publish' === get_post_status( $session_id ) ) {
 			return null;
 		}
 
@@ -491,7 +491,7 @@ final class Public_View {
 	 * @return int The featured image's attachment ID.
 	 */
 	public static function show_session_cover( int $thumbnail_id, \WP_Post $post ): int {
-		return Sessions::POST_TYPE === $post->post_type && ! Rest_Lockdown::is_answering_editors() ? self::session_cover( $post->ID ) : $thumbnail_id;
+		return Sessions::POST_TYPE === $post->post_type && ! Output_Context::is_editors_only_rest() ? self::session_cover( $post->ID ) : $thumbnail_id;
 	}
 
 	/**
@@ -692,7 +692,7 @@ final class Public_View {
 			&& ! wp_doing_cron()
 			&& ! ( defined( 'WP_CLI' ) && WP_CLI )
 			&& ! ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST )
-			&& ! Rest_Lockdown::is_answering_editors();
+			&& ! Output_Context::is_editors_only_rest();
 	}
 
 	/**
@@ -773,9 +773,9 @@ final class Public_View {
 	 * not its parts now. Its shop links are for creel's gear blocks only, which label them
 	 * (Gear_Html).
 	 *
-	 * In an editor's preview of the block (Blocks::is_editor_preview()), gear that isn't published
-	 * shows too, marked so, so the angler sees which item it is. Visitors never get it, and nor do
-	 * users who may not edit gear.
+	 * In an editor's preview of the block (Output_Context::is_editor_preview()), gear that isn't
+	 * published shows too, marked so, so the angler sees which item it is. Visitors never get it, and
+	 * nor do users who may not edit gear.
 	 *
 	 * @param array<int, mixed> $items The card's items, as its block saves them: each an array with
 	 *                                 the item's id and, for a combo, its parts by part (rod, reel,
@@ -812,7 +812,7 @@ final class Public_View {
 	 */
 	private static function card_gear( int $gear_id ): ?Gear_Fields {
 		$shown = 'publish' === get_post_status( $gear_id )
-			|| ( Blocks::is_editor_preview() && Permissions::is_editor_of( Gear::POST_TYPE ) );
+			|| ( Output_Context::is_editor_preview() && Permissions::is_editor_of( Gear::POST_TYPE ) );
 
 		return $gear_id && $shown ? Gear::get( $gear_id ) : null;
 	}

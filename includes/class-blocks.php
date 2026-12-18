@@ -26,13 +26,6 @@ final class Blocks {
 	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'gear-card', 'species-details', 'catch-list', 'session-list', 'posts', 'like' );
 
 	/**
-	 * Whether the request being answered is an editor's preview of one of creel's blocks.
-	 *
-	 * @var bool
-	 */
-	private static bool $previewing = false;
-
-	/**
 	 * The sessions whose story is being drawn, by ID, so a story that holds the Notes block doesn't
 	 * draw itself again inside itself.
 	 *
@@ -50,28 +43,12 @@ final class Blocks {
 	}
 
 	/**
-	 * Whether a block is being drawn for an editor's preview, such as the Site Editor's while the
-	 * angler arranges a layout. A preview there has no catch, so creel's blocks show what goes where.
-	 */
-	public static function is_editor_preview(): bool {
-		return self::$previewing;
-	}
-
-	/**
-	 * Whether a block is being drawn for a feed or a REST answer, such as WordPress's posts route,
-	 * rather than a page: a reader there gets it apart from the page, with none of creel's scripts
-	 * or styles. An editor's preview isn't one: it shows a block as the page will.
-	 */
-	public static function is_feed_or_rest(): bool {
-		return ! self::$previewing && ( is_feed() || Rest_Lockdown::is_answering_rest() );
-	}
-
-	/**
 	 * Whether a gear block may print shop links: on a page, but never in a feed or a REST answer
-	 * (see is_feed_or_rest()), where a reader would see them without their labels and disclosure.
+	 * (see Output_Context::is_feed_or_rest()), where a reader would see them without their labels and
+	 * disclosure.
 	 */
 	public static function may_show_shop_links(): bool {
-		return ! self::is_feed_or_rest();
+		return ! Output_Context::is_feed_or_rest();
 	}
 
 	/**
@@ -92,32 +69,5 @@ final class Blocks {
 		} finally {
 			unset( self::$stories_being_drawn[ $session->id ] );
 		}
-	}
-
-	/**
-	 * Notes when WordPress starts answering a request for a preview of one of creel's blocks.
-	 * Hooked to rest_request_before_callbacks.
-	 *
-	 * @param mixed            $response The response so far, passed through.
-	 * @param array            $handler  The route's handler (unused).
-	 * @param \WP_REST_Request $request  The request.
-	 * @return mixed The response, unchanged.
-	 */
-	public static function note_preview_start( mixed $response, array $handler, \WP_REST_Request $request ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The hook passes them in this order.
-		self::$previewing = str_starts_with( $request->get_route(), '/wp/v2/block-renderer/creel/' );
-
-		return $response;
-	}
-
-	/**
-	 * Notes when WordPress has answered a request. Hooked to rest_request_after_callbacks.
-	 *
-	 * @param mixed $response The response, passed through.
-	 * @return mixed The response, unchanged.
-	 */
-	public static function note_preview_end( mixed $response ): mixed {
-		self::$previewing = false;
-
-		return $response;
 	}
 }

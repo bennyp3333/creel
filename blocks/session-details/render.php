@@ -18,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
 
 $creel_session = Creel\Public_View::session( (int) ( $block->context['postId'] ?? 0 ) );
 
-if ( ! $creel_session && Creel\Blocks::is_editor_preview() ) {
+if ( ! $creel_session && Creel\Output_Context::is_editor_preview() ) {
 	?>
 	<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<dl>

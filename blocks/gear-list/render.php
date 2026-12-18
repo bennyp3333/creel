@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 $creel_list = Creel\Public_View::gear_list();
 
 if ( $creel_list->is_empty() ) {
-	if ( Creel\Blocks::is_editor_preview() ) {
+	if ( Creel\Output_Context::is_editor_preview() ) {
 		?>
 		<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 			<p><?php esc_html_e( 'The gear you fish with, from Gear in wp-admin, with its shop links: Combos first, then baits and terminal tackle by type, then rods, reels and lines not in a combo, then other gear. Retired gear isn\'t shown.', 'creel' ); ?></p>

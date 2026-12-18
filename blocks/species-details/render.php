@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 $creel_term    = get_queried_object();
 $creel_species = $creel_term instanceof WP_Term && Creel\Species::TAXONOMY === $creel_term->taxonomy ? Creel\Public_View::species( $creel_term->term_id ) : null;
 
-if ( ! $creel_species && Creel\Blocks::is_editor_preview() ) {
+if ( ! $creel_species && Creel\Output_Context::is_editor_preview() ) {
 	?>
 	<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<p><?php esc_html_e( 'The species\' photo', 'creel' ); ?></p>

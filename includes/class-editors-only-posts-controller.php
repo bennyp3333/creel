@@ -19,6 +19,11 @@ defined( 'ABSPATH' ) || exit;
 final class Editors_Only_Posts_Controller extends \WP_REST_Posts_Controller {
 
 	/**
+	 * Whether its routes answer only creel's editors (see Output_Context).
+	 */
+	public const EDITORS_ONLY = true;
+
+	/**
 	 * Lets only creel's editors list records.
 	 *
 	 * @param \WP_REST_Request $request The request.

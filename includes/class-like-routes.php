@@ -33,6 +33,12 @@ final class Like_Routes {
 	private const ROUTE = '/likes';
 
 	/**
+	 * Whether its routes answer only creel's editors (see Output_Context): no, every visitor's
+	 * browser asks them.
+	 */
+	public const EDITORS_ONLY = false;
+
+	/**
 	 * Registers the routes. Hooked to rest_api_init.
 	 */
 	public static function register(): void {
@@ -80,15 +86,6 @@ final class Like_Routes {
 				),
 			)
 		);
-	}
-
-	/**
-	 * Whether a REST route is one of the likes routes, which answer anyone.
-	 *
-	 * @param string $route The route, such as /creel/v1/likes/12.
-	 */
-	public static function is_route( string $route ): bool {
-		return 1 === preg_match( '#^' . preg_quote( '/' . Upload_Routes::REST_NAMESPACE . self::ROUTE, '#' ) . '(?:/\d+)?$#', $route );
 	}
 
 	/**

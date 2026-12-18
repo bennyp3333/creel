@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 $creel_card = Creel\Public_View::gear_card( (array) ( $attributes['items'] ?? array() ) );
 
 if ( $creel_card->is_empty() ) {
-	if ( Creel\Blocks::is_editor_preview() ) {
+	if ( Creel\Output_Context::is_editor_preview() ) {
 		?>
 		<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 			<p><?php esc_html_e( 'The gear you choose shows here, with its photos, notes and shop links. Search for them in this block\'s settings. Retired gear can\'t be chosen.', 'creel' ); ?></p>

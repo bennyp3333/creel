@@ -27,14 +27,6 @@ final class Rest_Lockdown {
 	private const PREFIX = 'creel_';
 
 	/**
-	 * For each REST request being answered, innermost last, whether it answers only creel's editors.
-	 * A response embeds other requests, each answered in turn.
-	 *
-	 * @var bool[]
-	 */
-	private static array $answering = array();
-
-	/**
 	 * Gives each of creel's post types a REST route that answers only its editors. Hooked to
 	 * register_post_type_args.
 	 *
@@ -203,53 +195,6 @@ final class Rest_Lockdown {
 			__( 'Only the journal\'s editors can see this.', 'creel' ),
 			array( 'status' => rest_authorization_required_code() )
 		);
-	}
-
-	/**
-	 * Notes when WordPress starts answering a REST request, and whether the route answers only
-	 * creel's editors: creel's own routes but the public likes routes, and the routes of creel's
-	 * types. Hooked to rest_request_before_callbacks.
-	 *
-	 * @param mixed            $response The response so far, passed through.
-	 * @param array            $handler  The route's handler.
-	 * @param \WP_REST_Request $request  The request.
-	 * @return mixed The response, unchanged.
-	 */
-	public static function note_answer_start( mixed $response, array $handler, \WP_REST_Request $request ): mixed {
-		$controller        = is_array( $handler['callback'] ?? null ) ? $handler['callback'][0] : null;
-		self::$answering[] = $controller instanceof Editors_Only_Posts_Controller
-			|| $controller instanceof Editors_Only_Terms_Controller
-			|| ( str_starts_with( $request->get_route(), '/' . Upload_Routes::REST_NAMESPACE . '/' ) && ! Like_Routes::is_route( $request->get_route() ) );
-
-		return $response;
-	}
-
-	/**
-	 * Notes when WordPress has answered a REST request. Hooked to rest_request_after_callbacks.
-	 *
-	 * @param mixed $response The response, passed through.
-	 * @return mixed The response, unchanged.
-	 */
-	public static function note_answer_end( mixed $response ): mixed {
-		array_pop( self::$answering );
-
-		return $response;
-	}
-
-	/**
-	 * Whether the REST request being answered is to a route that answers only creel's editors, which
-	 * read and write records as they are, rather than as the public sees them.
-	 */
-	public static function is_answering_editors(): bool {
-		return (bool) end( self::$answering );
-	}
-
-	/**
-	 * Whether a REST request is being answered, by any route: what's drawn now is data for a
-	 * program, not a page for a reader.
-	 */
-	public static function is_answering_rest(): bool {
-		return (bool) self::$answering || wp_is_serving_rest_request();
 	}
 
 	/**

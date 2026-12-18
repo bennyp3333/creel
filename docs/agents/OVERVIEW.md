@@ -31,8 +31,8 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **Every hook is added in `Plugin::boot()`,** bar `creel.php`'s (de)activation hooks.
 - **wp-admin** uses classic edit screens (no block editor), one screen class each.
 - **REST: visitors get pages, not data.**
-  - creel's own `creel/v1` routes are for editors, bar the public likes routes (`Like_Routes`).
-  - Feeds and REST get no shop links, and Maps as links (`Blocks::is_feed_or_rest()`).
+  - `creel/v1` routes are for editors, bar the likes routes; each class says (`EDITORS_ONLY`).
+  - Feeds and REST get no shop links, Maps as links (`Output_Context::is_feed_or_rest()`).
 - **Public output** is PHP-only blocks (`blocks/<name>/`) placed in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block or attribute that may be saved in content is never renamed or removed.
 - **The leak check** (`tests/integration/Leak_Check_Test.php`) seeds a journal with every kind of private data and requests every public output.
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
@@ -51,7 +51,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-journal-deletion.php  deleting creel's data (Settings › creel › Data ticked)
   class-journal-{export,import}.php, class-{imported-ids,block-choices}.php   moving a journal: export additions, import fixes
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
-  class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type; is_answering_rest()
+  class-rest-lockdown.php, class-editors-only-{posts,terms}-controller.php   editors-only REST for every creel_ type
   class-settings{,-screen}.php   the settings (creel_settings) for every reader; Settings › creel, its sanitize, the import notice
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
@@ -109,8 +109,8 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-lock.php         the options-table lock that upgrade batches and web versions take
   class-updater.php      updates from GitHub releases
   -- output
-  class-blocks.php, class-layouts.php, class-patterns.php   register blocks/, templates/, patterns/; is_editor_preview(),
-                         story_html(), is_feed_or_rest(), may_show_shop_links()
+  class-blocks.php, class-layouts.php, class-patterns.php   register blocks/, templates/, patterns/; story_html()
+  class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php        the main feed's sessions: catches, link, video posters
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
@@ -208,7 +208,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **CI lists the zip's required files** (`ci.yml`): add each new built entry, block or layout; a new top file or folder joins `bin/build-zip.sh`. A bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops its licence), or `licenses/` if it has none.
 - **Plugin Check:** CI skips page checks (no published catch), `plugin_updater`; each WordPress major fails it (bump `readme.txt`'s `Tested up to`); no `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit`.
 - **PHPCompatibility 9.3.5** misreads a multi-condition `match` arm then a ternary as chained (use a helper).
-- **The newest PHP deprecates a class constant named `NAMESPACE`,** and the tests turn deprecations into errors.
+- **Newest PHP deprecates a constant named `NAMESPACE`, and `getConstant()` of a missing one;** tests make deprecations errors.
 - **Git Bash rewrites leading-slash arguments** for Windows programs (or set `MSYS_NO_PATHCONV=1`).
 - **Local's PHP writes 17-digit JSON floats:** tests match a shorter prefix.
 - **`@wordpress/scripts` builds an imported `style.css` as `style-<entry>.css`:** name it otherwise.
@@ -226,7 +226,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **WordPress's defaults hide gaps:** `register_setting()`'s a missing option (`Settings::seed()` passes `false`); a REST list's objects get none (the route fills them).
 - **Activation runs on activate, not on update:** an older site gets the Gear or Map page on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
 - **A rewrite build keeps permastructs' rules in `extra_rules_top` for the request,** so `deactivate()` deletes `rewrite_rules`.
-- **A block's Site Editor preview has no post.** Blocks check `Blocks::is_editor_preview()` and show what goes where.
+- **A block's Site Editor preview has no post:** blocks show what goes where (`Output_Context::is_editor_preview()`).
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
 - **A trashed post's attachments keep its old status,** so `Catches::status_of_file()` trashes a catch's photos with it. A file with no parent is public.

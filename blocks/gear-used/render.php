@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
 $creel_catch_id = (int) ( $block->context['postId'] ?? 0 );
 $creel_used     = Creel\Catches::POST_TYPE === get_post_type( $creel_catch_id ) ? Creel\Public_View::gear_used( $creel_catch_id ) : null;
 
-if ( ( ! $creel_used || $creel_used->is_empty() ) && Creel\Blocks::is_editor_preview() ) {
+if ( ( ! $creel_used || $creel_used->is_empty() ) && Creel\Output_Context::is_editor_preview() ) {
 	?>
 	<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<h2><?php esc_html_e( 'Gear used', 'creel' ); ?></h2>

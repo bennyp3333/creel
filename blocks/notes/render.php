@@ -33,7 +33,7 @@ if ( $creel_session ) {
 	return;
 }
 
-if ( ! $creel_catch && Creel\Blocks::is_editor_preview() ) {
+if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 	$creel_notes = __( 'The catch\'s notes, or the fishing session\'s story, as the angler wrote them.', 'creel' );
 } elseif ( $creel_catch && '' !== trim( $creel_catch->notes ) ) {
 	$creel_notes = $creel_catch->notes;

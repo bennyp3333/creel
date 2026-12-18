@@ -48,7 +48,7 @@ final class Catches_Page {
 	 * The filters the address of the page being drawn holds, or none in an editor's preview.
 	 */
 	public static function filters_of_request(): Catch_Filters {
-		if ( Blocks::is_editor_preview() ) {
+		if ( Output_Context::is_editor_preview() ) {
 			return new Catch_Filters();
 		}
 		$address = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_url( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';

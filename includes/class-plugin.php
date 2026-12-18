@@ -40,8 +40,10 @@ final class Plugin {
 		add_filter( 'rest_attachment_query', array( Rest_Lockdown::class, 'leave_out_of_media_list' ) );
 		add_filter( 'rest_comment_query', array( Rest_Lockdown::class, 'leave_out_of_comment_list' ) );
 		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'refuse_media_to_non_editors' ), 10, 3 );
-		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'note_answer_start' ), 10, 3 );
-		add_filter( 'rest_request_after_callbacks', array( Rest_Lockdown::class, 'note_answer_end' ) );
+
+		// Who will see the output being made: a page's visitor, a feed's or REST's reader, an editor.
+		add_filter( 'rest_request_before_callbacks', array( Output_Context::class, 'note_answer_start' ), 10, 3 );
+		add_filter( 'rest_request_after_callbacks', array( Output_Context::class, 'note_answer_end' ) );
 
 		// WordPress's own public outputs see locations and species as Public_View gives them.
 		foreach ( array( Public_Terms::locations(), Public_Terms::species() ) as $public_terms ) {
@@ -246,8 +248,6 @@ final class Plugin {
 		// Public pages: blocks, and the layouts and patterns made from them.
 		add_action( 'init', array( Blocks::class, 'register' ) );
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );
-		add_filter( 'rest_request_before_callbacks', array( Blocks::class, 'note_preview_start' ), 10, 3 );
-		add_filter( 'rest_request_after_callbacks', array( Blocks::class, 'note_preview_end' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );
 		add_action( 'init', array( Patterns::class, 'register' ) );
 		add_filter( 'the_content', array( Plain_Text::class, 'catch_content' ), 0 );

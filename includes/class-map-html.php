@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
 final class Map_Html {
 
 	/**
-	 * A map as a feed or a REST answer gives it (see Blocks::is_feed_or_rest()): a link to see it in
-	 * the post it's in, as a reader there gets no script to draw it.
+	 * A map as a feed or a REST answer gives it (see Output_Context::is_feed_or_rest()): a link to
+	 * see it in the post it's in, as a reader there gets no script to draw it.
 	 *
 	 * @param int $post_id The post the map is in, or 0 for the one being shown.
 	 * @return string The link's HTML, or '' with no post.

@@ -19,9 +19,9 @@
 defined( 'ABSPATH' ) || exit;
 
 $creel_record_id = (int) ( $block->context['postId'] ?? 0 );
-$creel_preview   = Creel\Blocks::is_editor_preview();
+$creel_preview   = Creel\Output_Context::is_editor_preview();
 
-if ( ! $creel_preview && ( Creel\Blocks::is_feed_or_rest() || null === Creel\Public_View::likes( $creel_record_id ) ) ) {
+if ( ! $creel_preview && ( Creel\Output_Context::is_feed_or_rest() || null === Creel\Public_View::likes( $creel_record_id ) ) ) {
 	return;
 }
 
