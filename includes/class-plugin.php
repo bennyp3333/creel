@@ -43,16 +43,14 @@ final class Plugin {
 		add_filter( 'rest_request_before_callbacks', array( Rest_Lockdown::class, 'note_answer_start' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( Rest_Lockdown::class, 'note_answer_end' ) );
 
-		// WordPress's own public outputs see locations as Public_View gives them.
-		add_filter( 'request', array( Public_Locations::class, 'refuse_unseen_addresses' ) );
+		// WordPress's own public outputs see locations and species as Public_View gives them.
+		foreach ( array( Public_Terms::locations(), Public_Terms::species() ) as $public_terms ) {
+			add_filter( 'request', array( $public_terms, 'refuse_unseen_addresses' ) );
+			add_filter( 'terms_clauses', array( $public_terms, 'leave_unseen_out_of_term_queries' ), 10, 3 );
+		}
 		add_action( 'pre_get_posts', array( Public_Locations::class, 'leave_hidden_catches_out_of_lists' ) );
 		add_filter( 'get_the_terms', array( Public_Locations::class, 'show_records_locations' ), 10, 3 );
-		add_filter( 'terms_clauses', array( Public_Locations::class, 'leave_unseen_out_of_term_queries' ), 10, 3 );
-
-		// And species: one exists publicly once a catch of it is published.
-		add_filter( 'request', array( Species_Visibility::class, 'refuse_unseen_addresses' ) );
 		add_action( 'template_redirect', array( Species_Visibility::class, 'redirect_merged_addresses' ) );
-		add_filter( 'terms_clauses', array( Species_Visibility::class, 'leave_unseen_out_of_term_queries' ), 10, 3 );
 		add_filter( 'get_post_status', array( Species_Visibility::class, 'status_of_photo' ), 10, 2 );
 
 		// The Catches page's filters are its own, never WordPress's date archive.

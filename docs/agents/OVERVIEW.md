@@ -1,5 +1,5 @@
 # creel: Overview
-Last verified: 2026-12-16
+Last verified: 2026-12-18
 
 A map, not documentation: where things are, not how features behave. Under 25 KB; a task edits only its lines (a new file one line, a real surprise one gotcha).
 
@@ -70,10 +70,10 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-species{,-fields}.php   the species data layer (duplicates, named(), merge()) and read model
   class-species-list.php, class-species-routes.php   reads data/species-list.json; creel/v1/species
   class-species-screen.php  Catches › Species (Add species, Merge into)
-  class-species-visibility.php  as Public_Locations, for species (public once a catch is); merged addresses' redirects
+  class-species-visibility.php  merged species' redirects; species photos' status
   -- locations
   class-locations.php    the location data layer: level, by_distance(), suggestion(), merge(), the delete guard
-  class-public-locations.php  WordPress's own outputs see only public locations
+  class-public-locations.php  locations in records' terms and lists by location
   class-location-screen.php, class-location-routes.php   Catches › Locations (level, Merge into); the suggest route
   -- gear
   class-gear{,-fields}.php   the gear data layer (kinds, types, named(), shops(), the delete guard) and read model
@@ -86,6 +86,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
   class-public-{catch,session,species,post}.php   its read models
   class-privacy-{rules,settings}.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, squares (pure; ADR 0003)
+  class-public-terms.php  unseen locations and species: no address, not in term lists
   class-record-visibility.php  catches, sessions: draft or published, never password or Private
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
@@ -239,7 +240,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **In wp-admin, `creel_settings` writes pass the form's sanitize:** creel's own use `Settings::write()`.
 - **Drafts' slugs aren't kept apart,** so a draft session has no date address until published.
 - **The location taxonomy is on catches and sessions,** so term lookups return both. `Catches::get()` gives null for a session.
-- **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Locations` and `Species_Visibility` refuse unseen terms in `request` and `terms_clauses`.
+- **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Terms` hooks `request` and `terms_clauses`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
 - **Browser tests:** Finish catches' run last (Publish all ready publishes every test's drafts); all sign in once (two at once can drop one); `@phone`/`@pc` tags or `testIgnore` pick a device.

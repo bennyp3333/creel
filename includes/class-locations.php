@@ -26,7 +26,7 @@ final class Locations {
 
 	/**
 	 * The term query argument that asks for every location as it is, wherever the query runs.
-	 * Public outputs otherwise list only the locations the public can see (Public_Locations).
+	 * Public outputs otherwise list only the locations the public can see (Public_Terms).
 	 */
 	public const EVERY_LOCATION = 'creel_every_location';
 

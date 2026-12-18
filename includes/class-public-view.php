@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  * leaves it out of its catches. A session at a Hidden location gives no location. What it gives never depends on
  * who's reading, so the logged-in owner gets exactly what visitors get, and a page cache can never
  * store more than visitors may see. A species is seen once a catch of it is published. WordPress's
- * own outputs see locations and species through here too (see Public_Locations and
+ * own outputs see locations and species through here too (see Public_Terms, Public_Locations and
  * Species_Visibility).
  */
 final class Public_View {

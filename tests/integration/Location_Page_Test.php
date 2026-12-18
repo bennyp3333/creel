@@ -11,7 +11,8 @@ use Creel\Locations;
 /**
  * A location's page at /locations/<slug>/ uses creel's location layout, which the angler can edit
  * in the Site Editor. It exists only while the location shows where catches were made: not while
- * it's Hidden, and not until one of its published catches shows where it was made.
+ * it's Hidden, and not until one of its published catches shows where it was made. Every other
+ * address naming such a location is "not found" too (Public_Terms_Test).
  */
 final class Location_Page_Test extends Journal_Test_Case {
 
@@ -26,15 +27,10 @@ final class Location_Page_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'The breakwall and the boat launch.', $page['html'] );
 	}
 
-	public function test_a_hidden_location_has_no_page_and_no_feed(): void {
-		$location_id = Locations::create( 'Secret Pond', array( 'privacy_level' => 'hidden' ) );
-		$this->catch_at( $location_id );
+	public function test_a_hidden_location_has_no_page(): void {
+		$this->catch_at( Locations::create( 'Secret Pond', array( 'privacy_level' => 'hidden' ) ) );
 
-		foreach ( array( '/locations/secret-pond/', '/locations/secret-pond/feed/', '/?creel_location=secret-pond', '/?taxonomy=creel_location&term=secret-pond' ) as $address ) {
-			$page = $this->request_page( home_url( $address ) );
-			$this->assertSame( 404, $page['status'], "{$address} should be not found." );
-			$this->assertStringNotContainsStringIgnoringCase( 'secret', $page['html'], "{$address} should say nothing of the location." );
-		}
+		$this->assertSame( 404, $this->request_page( home_url( '/locations/secret-pond/' ) )['status'] );
 	}
 
 	public function test_a_location_goes_by_a_hidden_site_default(): void {

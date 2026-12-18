@@ -65,7 +65,7 @@ final class Species {
 
 	/**
 	 * The term query argument that asks for every species as it is, wherever the query runs.
-	 * Public outputs otherwise list only the species the public can see (Species_Visibility).
+	 * Public outputs otherwise list only the species the public can see (Public_Terms).
 	 */
 	public const EVERY_SPECIES = 'creel_every_species';
 
@@ -130,7 +130,7 @@ final class Species {
 					'separate_items_with_commas' => null,
 				),
 				'description'       => __( 'The kinds of fish the angler has caught.', 'creel' ),
-				// A species is seen publicly only once a catch of it is published (Species_Visibility).
+				// A species is seen publicly only once a catch of it is published (Public_Terms).
 				'public'            => true,
 				'show_ui'           => true,
 				'show_admin_column' => true,

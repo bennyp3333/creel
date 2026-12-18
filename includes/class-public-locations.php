@@ -11,48 +11,16 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * WordPress's own public outputs see locations only as Public_View gives them: a location's page,
- * its feeds, the terms a catch shows (the Post Terms block, post classes), lists of terms (Tag
- * Cloud, Terms List, Terms Query and the like) and sitemaps. A Hidden location's name, and the
- * location of a catch that hides where it was made, appear in none of them.
+ * What WordPress's own public outputs show of records' locations: the terms a catch or session
+ * shows (the Post Terms block, post classes) and the catches listed by location. The location of a
+ * catch that hides where it was made appears in neither. Public_Terms keeps the locations the
+ * public can't see out of every output.
  *
  * It applies only to public outputs: pages, feeds and sitemaps, and REST routes other than those
  * that answer only creel's editors. wp-admin, WP-CLI, WP-Cron, XML-RPC and creel's editor routes
  * see every location as it is, so nothing that edits a journal loses one.
  */
 final class Public_Locations {
-
-	/**
-	 * Answers "not found" at any address that names a location the public can't see: its page, its
-	 * feeds, and any list filtered by it, with no word of the location. Hooked to request.
-	 *
-	 * @param array<string, mixed> $query_vars The request's query variables.
-	 * @return array<string, mixed> The query variables, or a "not found" for one naming such a location.
-	 */
-	public static function refuse_unseen_addresses( array $query_vars ): array {
-		if ( is_admin() ) {
-			return $query_vars;
-		}
-
-		$named = array();
-		if ( isset( $query_vars[ Locations::TAXONOMY ] ) ) {
-			$named = array_merge( $named, (array) $query_vars[ Locations::TAXONOMY ] );
-		}
-		if ( Locations::TAXONOMY === ( $query_vars['taxonomy'] ?? '' ) && isset( $query_vars['term'] ) ) {
-			$named = array_merge( $named, (array) $query_vars['term'] );
-		}
-
-		// A query variable can name several locations, as a,b or a+b.
-		$slugs = preg_split( '/[,+\s]+/', implode( ',', array_map( 'strval', $named ) ), -1, PREG_SPLIT_NO_EMPTY );
-		foreach ( $slugs as $slug ) {
-			$location = get_term_by( 'slug', sanitize_title_for_query( $slug ), Locations::TAXONOMY );
-			if ( ! $location instanceof \WP_Term || ! Public_View::location( $location->term_id ) ) {
-				return array( 'error' => '404' );
-			}
-		}
-
-		return $query_vars;
-	}
 
 	/**
 	 * Keeps WordPress's lists filtered by location, such as a location's page and feed or a Query
@@ -70,7 +38,7 @@ final class Public_Locations {
 		$meta_query = $query->get( 'meta_query' );
 		$query->set( 'meta_query', array( ...( $meta_query ? array( $meta_query ) : array() ), Catches::not_hidden_by_own_level() ) );
 
-		$unseen = self::unseen_location_ids();
+		$unseen = Public_Terms::locations()->unseen_ids();
 		if ( $unseen ) {
 			$tax_query = $query->get( 'tax_query' );
 			$query->set(
@@ -111,38 +79,6 @@ final class Public_Locations {
 	}
 
 	/**
-	 * Leaves the locations the public can't see out of WordPress's term queries, whatever lists them:
-	 * the Tag Cloud, Terms List and Terms Query blocks, sitemaps, the search route, and lookups by
-	 * name. Hooked to terms_clauses.
-	 *
-	 * A record's own terms (object_ids) are read as they are, since WordPress caches them for every
-	 * later reader; showing them goes through show_records_locations(). So are WordPress's lookups
-	 * of one term or a few (get all): term_exists(), get_term_by() and tax queries' own lookups,
-	 * which saving a record depends on, and which list nothing.
-	 *
-	 * @param array<string, string> $clauses    The query's SQL clauses.
-	 * @param string[]|null         $taxonomies The taxonomies asked for, or null for any.
-	 * @param array<string, mixed>  $args       The query's arguments.
-	 * @return array<string, string> The clauses.
-	 */
-	public static function leave_unseen_out_of_term_queries( array $clauses, ?array $taxonomies, array $args ): array {
-		if ( ( $taxonomies && ! in_array( Locations::TAXONOMY, $taxonomies, true ) )
-			|| ! empty( $args['object_ids'] )
-			|| 'all' === ( $args['get'] ?? '' )
-			|| ! empty( $args[ Locations::EVERY_LOCATION ] )
-			|| ! Public_View::is_public_output() ) {
-			return $clauses;
-		}
-
-		$unseen = self::unseen_location_ids();
-		if ( $unseen ) {
-			$clauses['where'] .= ' AND t.term_id NOT IN (' . implode( ',', array_map( 'intval', $unseen ) ) . ')';
-		}
-
-		return $clauses;
-	}
-
-	/**
 	 * Whether a tax query, or any query nested in it, asks about locations.
 	 *
 	 * @param array<int|string, mixed> $queries The tax query's clauses, as WP_Tax_Query holds them.
@@ -158,23 +94,5 @@ final class Public_Locations {
 		}
 
 		return false;
-	}
-
-	/**
-	 * The locations the public can't see.
-	 *
-	 * @return int[] Their term IDs.
-	 */
-	private static function unseen_location_ids(): array {
-		$every = get_terms(
-			array(
-				'taxonomy'                => Locations::TAXONOMY,
-				'hide_empty'              => false,
-				'fields'                  => 'ids',
-				Locations::EVERY_LOCATION => true,
-			)
-		);
-
-		return is_array( $every ) ? array_values( array_diff( array_map( 'intval', $every ), Public_View::shown_location_ids() ) ) : array();
 	}
 }

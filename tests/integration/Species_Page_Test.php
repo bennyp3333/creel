@@ -12,8 +12,8 @@ use Creel\Species;
 /**
  * A species' page at /species/<slug>/ uses creel's species layout, which the angler can edit in
  * the Site Editor: its title and its Species details. A species exists publicly only once one of
- * its catches is published: until then its address is "not found", and lists, sitemaps and feeds
- * leave it out.
+ * its catches is published: until then its page is "not found", and every other public output
+ * leaves it out too (Public_Terms_Test).
  */
 final class Species_Page_Test extends Journal_Test_Case {
 
@@ -81,15 +81,12 @@ final class Species_Page_Test extends Journal_Test_Case {
 				'scientific_name' => 'Ambloplites rupestris',
 			)
 		);
+		$this->assertSame( 404, $this->request_page( home_url( '/species/rock-bass/' ) )['status'], 'A species with no catch should have no page.' );
+
 		$this->catch_of( $species_id, 'draft' );
 		wp_trash_post( $this->catch_of( $species_id ) );
 
-		foreach ( array( '/species/rock-bass/', '/species/rock-bass/feed/', '/?creel_species=rock-bass', '/?creel_species=rock-bass&feed=rss2', '/?taxonomy=creel_species&term=rock-bass' ) as $address ) {
-			$page = $this->request_page( home_url( $address ) );
-			$this->assertSame( 404, $page['status'], "{$address} should be not found." );
-			$this->assertStringNotContainsStringIgnoringCase( 'ambloplites', $page['html'], "{$address} should say nothing of the species." );
-			$this->assertStringNotContainsStringIgnoringCase( 'rock bass', $page['html'], "{$address} should say nothing of the species." );
-		}
+		$this->assertSame( 404, $this->request_page( home_url( '/species/rock-bass/' ) )['status'], 'Nor one with only a draft and a trashed catch.' );
 
 		$this->catch_of( $species_id );
 
@@ -130,32 +127,6 @@ final class Species_Page_Test extends Journal_Test_Case {
 		$facts = $this->section( 'catch-facts', $this->request_page( get_permalink( $catch_id ) )['html'] );
 
 		$this->assertStringContainsString( '<a href="' . home_url( '/species/smallmouth-bass/' ) . '">Smallmouth Bass</a>', $facts );
-	}
-
-	public function test_lists_and_sitemaps_leave_out_species_with_no_published_catch(): void {
-		$seen = Species::create( array( 'name' => 'Smallmouth Bass' ) );
-		$this->catch_of( $seen );
-		$this->catch_of( Species::create( array( 'name' => 'Rock Bass' ) ), 'draft' );
-		Species::create( array( 'name' => 'Glimmerfin Darter' ) );
-		$page_id = self::factory()->post->create(
-			array(
-				'post_type'    => 'page',
-				'post_content' => '<!-- wp:tag-cloud {"taxonomy":"creel_species"} /--><!-- wp:categories {"taxonomy":"creel_species"} /-->'
-					. '<!-- wp:terms-query {"termQuery":{"perPage":10,"taxonomy":"creel_species","order":"asc","orderBy":"name","include":[],"hideEmpty":false,"showNested":false,"inherit":false}} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->',
-			)
-		);
-
-		$lists    = $this->request_page( get_permalink( $page_id ) )['html'];
-		$sitemaps = $this->request_sitemap( home_url( '/?sitemap=taxonomies&sitemap-subtype=creel_species' ) );
-
-		$this->assertStringContainsString( 'Smallmouth Bass', $lists );
-		$this->assertStringContainsString( get_term_link( $seen ), $sitemaps );
-		foreach ( array( 'Rock Bass', 'Glimmerfin' ) as $unseen ) {
-			$this->assertStringNotContainsString( $unseen, $lists );
-		}
-		foreach ( array( 'rock-bass', 'glimmerfin' ) as $unseen ) {
-			$this->assertStringNotContainsString( $unseen, $sitemaps );
-		}
 	}
 
 	public function test_a_merged_species_page_redirects_to_the_species_it_was_merged_into(): void {

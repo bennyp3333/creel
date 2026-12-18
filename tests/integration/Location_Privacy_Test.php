@@ -13,7 +13,8 @@ use Creel\Position;
 /**
  * Each location keeps the site's default privacy level or sets its own, looser or tighter, so a
  * pond can be Hidden while a river is Exact. A catch's own level can still only make it more
- * private, and a Hidden location's name appears nowhere public.
+ * private, and a Hidden location's name appears nowhere public (lists of terms, sitemaps and the
+ * search route: Public_Terms_Test).
  *
  * The positions here are made up, out at sea.
  */
@@ -94,27 +95,6 @@ final class Location_Privacy_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'Secret', $this->request_page( get_permalink( $at_pond ) )['html'] );
 	}
 
-	public function test_lists_of_locations_leave_out_those_the_public_cant_see(): void {
-		$unseen = $this->journal_with_unseen_locations();
-		$list   = '{"perPage":10,"taxonomy":"creel_location","order":"asc","orderBy":"name","include":[],"hideEmpty":false,"showNested":false,"inherit":false}';
-		$chosen = '{"perPage":10,"taxonomy":"creel_location","order":"asc","orderBy":"name","include":[' . implode( ',', $unseen ) . '],"hideEmpty":false,"showNested":false,"inherit":false}';
-		$page   = self::factory()->post->create(
-			array(
-				'post_type'    => 'page',
-				'post_content' => '<!-- wp:tag-cloud {"taxonomy":"creel_location"} /-->'
-					. '<!-- wp:categories {"taxonomy":"creel_location"} /-->'
-					. '<!-- wp:categories {"taxonomy":"creel_location","displayAsDropdown":true} /-->'
-					. '<!-- wp:terms-query {"termQuery":' . $list . '} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->'
-					. '<!-- wp:terms-query {"termQuery":' . $chosen . '} --><div class="wp-block-terms-query"><!-- wp:term-template --><!-- wp:term-name /--><!-- /wp:term-template --></div><!-- /wp:terms-query -->',
-			)
-		);
-
-		$html = $this->request_page( get_permalink( $page ) )['html'];
-
-		$this->assertStringContainsString( 'McKinley Marina', $html, 'The lists should show the locations the public can see.' );
-		$this->assertNothingOfUnseenLocationsIn( $html );
-	}
-
 	public function test_a_location_counts_only_the_catches_the_public_sees(): void {
 		$marina = $this->location( 'McKinley Marina', 'exact' );
 		$this->publish_catch(
@@ -165,42 +145,6 @@ final class Location_Privacy_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'McKinley Marina', $html );
 		$this->assertStringContainsString( 'creel_location-mckinley-marina', $html, 'A post\'s classes should name the location the public can see.' );
 		$this->assertNothingOfUnseenLocationsIn( $html );
-	}
-
-	public function test_the_sitemaps_list_only_locations_the_public_can_see(): void {
-		$this->journal_with_unseen_locations();
-
-		$index = $this->request_sitemap( home_url( '/wp-sitemap.xml' ) );
-		$this->assertSame( 1, preg_match( '#<loc>([^<]*creel_location[^<]*)</loc>#', $index, $sitemap ), 'The index should list the locations\' sitemap.' );
-		$locations = $this->request_sitemap( $sitemap[1] );
-
-		$this->assertSame( 1, substr_count( $locations, '<url>' ) );
-		$this->assertStringContainsString( 'mckinley-marina', $locations );
-	}
-
-	public function test_the_search_route_finds_no_location_the_public_cant_see_even_for_the_owner(): void {
-		$unseen = $this->journal_with_unseen_locations();
-		$this->sign_in_as( 'administrator' );
-
-		$found = $this->rest(
-			'GET',
-			'/wp/v2/search',
-			array(
-				'type'    => 'term',
-				'subtype' => 'creel_location',
-			)
-		)->get_data();
-		$every = $this->rest(
-			'GET',
-			'/wp/v2/locations',
-			array(
-				'per_page' => 100,
-				'context'  => 'edit',
-			)
-		)->get_data();
-
-		$this->assertSame( array( 'McKinley Marina' ), wp_list_pluck( $found, 'title' ) );
-		$this->assertCount( count( $unseen ) + 1, $every, 'The editors\' own route should list every location.' );
 	}
 
 	/**
