@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel personal best flag prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's personal best flag: a trophy icon drawn in three icon styles (Line, Two-tone, Colour), tried as the trophy alone, the trophy with words, and the trophy on a ribbon, on catch cards, list rows, a catch's facts card, a stats table, a species page and two admin screens. A mock-up with made-up sample data and drawn photos.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #121, "Personal best flag: how does the trophy
+  look in each icon style?" (map #86).
+
+  Plan: three variants of the personal best flag (A the trophy alone, B the trophy and words,
+  C the trophy on a ribbon), switchable from the bar at the bottom (or ?variant=A|B|C&page=…&trophy=…
+  &icons=…&style=…&ic=…&onphoto=…&theme=…&width=…&cols=…&year=…; ← and → cycle). "Side by side"
+  shows the variant in all three icon styles at once; the other pages put it where it shows.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the earlier prototypes
+  (#90, #112, #117), rather than the dev site: its photos are the owner's, and the repo is public.
+  Photos are drawn, names and places made up. Icon and card-style rules are those #90 settled.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;overflow-x:clip}
+[hidden]{display:none!important}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{--pad:max(16px,4cqi);--gap:12px;--r:14px;margin:0 auto;max-width:var(--frame,none);background:var(--base);color:var(--fg);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:22rem;container:site/inline-size;--tint:color-mix(in srgb,currentColor 6%,transparent);--line:color-mix(in srgb,currentColor 16%,transparent)}
+#site[data-width=phone]{--frame:390px;--gap:10px;--r:12px;box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#site a{color:inherit}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;padding:1.6rem var(--pad)}
+.hdr b{font-weight:500;font-size:1rem;text-decoration:underline;text-underline-offset:.2em}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.4rem;font-size:.95rem}
+#site .hdr nav a{text-decoration:none}
+main{padding:0 var(--pad)}
+main>*{max-width:640px;margin-left:auto;margin-right:auto}
+main>.wide{max-width:1280px}
+main>*+*{margin-top:1.5rem}
+.ttl{font-family:var(--hfont);font-weight:500;font-size:clamp(1.7rem,4.5cqi,2.3rem);line-height:1.15;margin-bottom:0}
+main>.ttl{margin-top:2.25rem}
+.bh{font-family:var(--hfont);font-weight:500;font-size:1.45rem;line-height:1.2;margin-bottom:0}
+main>.bh{margin-top:2.5rem}
+main p{margin-bottom:0}
+.meta{font-size:.95rem;opacity:.8}
+main>.meta{margin-top:.5rem}
+.photo{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px}
+.filters{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;font-size:1rem}
+.pill{display:inline-flex;align-items:center;gap:.35em;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:1.25em;padding:.3em .95em}
+.pill::after{content:"";width:.38em;height:.38em;margin:-.2em 0 0 .1em;border-right:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+@container site (max-width:599px){.filters .on-pc{display:none}}
+.total{font-size:.9rem}
+main>.total{margin-top:.75rem}
+.ftr{max-width:1280px;margin:4rem auto 0;padding:1.25rem var(--pad) 0;font-size:.85rem;opacity:.7}
+.est{opacity:.62}
+
+/* ---- Icons: the three icon styles #90 settled. --creel-icon is the icon colour from Settings › creel ---- */
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible;vertical-align:-.14em}
+.ic .d{fill:currentColor;stroke:none}
+:is([data-icons=line],[data-icons=duo]) .ic{color:var(--creel-icon)}
+[data-icons=duo] .ic :is(.f,.f2){fill:color-mix(in srgb,currentColor 24%,transparent)}
+[data-icons=colour] .ic{stroke:#263238;stroke-width:1.4}
+[data-icons=colour] .ic .f{fill:var(--c1)}
+[data-icons=colour] .ic .f2{fill:var(--c2)}
+[data-icons=colour] .ic .d{fill:#263238}
+
+/* ---- The flag: A, the trophy alone ---- */
+.pbA{display:inline-flex;align-items:center;gap:.35em;white-space:nowrap;line-height:1.2}
+.pb-card.pbA .ic{font-size:1.6em;filter:drop-shadow(0 1px 2px rgb(0 0 0/.55))}
+.pb-row.pbA,.pb-cell.pbA{margin-left:.35em;vertical-align:-.05em}
+.pb-row.pbA .ic,.pb-cell.pbA .ic{font-size:1.15em}
+.pb-facts{margin-left:.65rem;font-family:var(--bfont);font-size:.85rem;font-weight:600;vertical-align:.3em}
+.pb-facts.pbA .ic{font-size:1.4em}
+.pb-admin.pbA{margin-left:5px;vertical-align:-3px}
+.pb-admin .ic{font-size:17px}
+
+/* ---- The flag: B, the trophy and words ---- */
+.pbB{display:inline-flex;align-items:center;gap:.3em;white-space:nowrap;line-height:1.35;font-weight:600}
+.pb-card.pbB{padding:.12em .62em .12em .45em;border-radius:1em;background:rgb(0 0 0/.42);backdrop-filter:blur(6px)}
+.pb-card.pbB .ic{font-size:1.3em}
+:is(.pb-row,.pb-facts).pbB{margin-left:.55em;padding:.06em .62em .06em .45em;border-radius:1em;background:color-mix(in srgb,var(--creel-icon) 14%,transparent);font-size:.78rem;vertical-align:.12em}
+.pb-facts.pbB{font-size:.82rem;vertical-align:.3em}
+:is(.pb-row,.pb-facts).pbB .ic{font-size:1.3em}
+.pb-cell.pbB{display:flex;justify-content:flex-end;font-size:.78rem;margin-top:.1rem}
+.pb-cell.pbB .ic{font-size:1.25em}
+.pb-admin.pbB{margin-left:.35em;color:#50575e;font-size:14px;vertical-align:-1px}
+.sro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@container card (max-width:11.5rem){.pb-card.pbB{padding:.25em}.pb-card.pbB .w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+
+/* ---- The flag: C, the trophy on a ribbon in the icon colour ---- */
+.pbC{display:inline-block;line-height:0;filter:drop-shadow(0 1px 1.5px rgb(0 0 0/.3));vertical-align:-.32em}
+.rib{display:inline-grid;justify-items:center;align-content:start;background:var(--creel-icon);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%);width:1.2em;height:1.6em;padding-top:.17em}
+.rib .ic{font-size:.86em;vertical-align:0}
+[data-icons] .rib .ic{color:var(--creel-icon-on)}
+[data-icons=duo] .rib .ic :is(.f,.f2){fill:color-mix(in srgb,currentColor 34%,transparent)}
+[data-icons=colour] .rib{background:#1e63c4}
+.pb-row.pbC,.pb-cell.pbC{margin-left:.4em}
+.pb-admin.pbC{margin-left:6px;vertical-align:-5px}
+.pb-admin .rib .ic{font-size:13px}
+.pb-card.pbC{position:absolute;top:0;right:.8em;z-index:2;vertical-align:0}
+.pb-card .rib{width:2.15em;height:3em;padding-top:.45em}
+.pb-card .rib .ic{font-size:1.3em}
+.pb-hang{position:absolute;top:0;right:1.2rem;vertical-align:0}
+.pb-hang .rib{width:2.3rem;height:3.15rem;padding-top:.5rem}
+.pb-hang .rib .ic{font-size:1.3rem}
+.pbC-w{margin-left:.65rem;font-family:var(--bfont);font-size:.85rem;font-weight:600;vertical-align:.3em;white-space:nowrap}
+
+/* ---- Catch list: the overlay cards #112 settled ---- */
+.cards{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:var(--gap,12px)}
+.card-c{position:relative;font-size:var(--fs,.875rem);line-height:1.35;container:card/inline-size}
+#site .card-c .link{display:block;color:inherit;text-decoration:none;border-radius:var(--r,14px)}
+.cover{position:relative;display:block;aspect-ratio:3/4;overflow:hidden;border-radius:var(--r,14px);background:var(--tint)}
+.cover img{display:block;width:100%;height:100%;object-fit:cover}
+.cover::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to top,rgb(0 0 0/.74),rgb(0 0 0/.44) 30%,rgb(0 0 0/0) 56%),linear-gradient(to bottom,rgb(0 0 0/.4),rgb(0 0 0/0) 22%)}
+.over{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:space-between;gap:.5em;padding:.75em .8em .8em;color:#fff}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:.4em;font-size:.85em;font-weight:500;min-height:1.6em}
+.foot{display:flex;flex-direction:column}
+.name{font-weight:650;font-size:1.12em;line-height:1.2;margin-bottom:.1em}
+.sub{font-size:.88em;opacity:.92}
+.one{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:is([data-variant=A],[data-variant=B])[data-onphoto=white] .over{--creel-icon:#fff}
+
+/* ---- Card styles (#90): Tint (default), Outline, Accent header ---- */
+.card{border-radius:16px;overflow:hidden;position:relative}
+[data-style=tint] .card{background:var(--tint)}
+:is([data-style=outline],[data-style=accent]) .card{border:1px solid var(--line)}
+.blk{container-type:inline-size}
+
+/* List display: rows in a card */
+.rows{list-style:none;margin:0;padding:.3rem 0}
+.rows li+li{border-top:1px solid var(--line)}
+#site .row{display:flex;align-items:center;gap:.85rem;padding:.55rem 1rem;color:inherit;text-decoration:none}
+.row .th{flex:none;width:3.5rem;aspect-ratio:1;border-radius:10px;overflow:hidden;background:var(--line)}
+.row .th img{display:block;width:100%;height:100%;object-fit:cover}
+.row .rt{display:flex;flex-direction:column;line-height:1.35;font-size:.95rem}
+.row .rt small{font-size:.86em;opacity:.75}
+@container (min-width:52rem){.rows{display:grid;grid-template-columns:1fr 1fr}.rows li:nth-child(2){border-top:0}}
+
+/* Catch facts: the spec card */
+.fh{display:flex;align-items:center;gap:.9rem;padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
+[data-style=accent] .fh{background:var(--accent);color:var(--base);border-bottom:0;--creel-icon:var(--base);--creel-icon-on:var(--accent)}
+[data-style=accent] .facts>.pb-hang{--creel-icon:var(--base);--creel-icon-on:var(--accent)}
+.fh>.ic{font-size:2rem}
+.fh .sp{font-family:var(--hfont);font-weight:500;font-size:1.4rem;line-height:1.2}
+.fh .fhn{padding-right:2.6rem}
+.frows{display:grid;padding:.2rem 1.2rem .5rem;margin:0}
+@container (min-width:30rem){.frows{grid-template-columns:1fr 1fr;column-gap:2rem}}
+.frow{display:flex;align-items:center;gap:.75rem;padding:.65rem 0;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:0}
+@container (min-width:30rem){.frow:nth-last-child(2):nth-child(odd){border-bottom:0}}
+.frow dt{flex:1;display:flex;align-items:center;gap:.65rem;font-size:.92rem}
+.frow dt span{opacity:.72}
+.frow .ic{font-size:1.25rem}
+.frow dd{margin:0;font-weight:600;text-align:right}
+
+/* Stats page (#117 picked, one Best column since #120) */
+.ch{display:flex;align-items:center;gap:.6rem;padding:.85rem 1.1rem;border-bottom:1px solid var(--line);font-family:var(--hfont);font-weight:500;font-size:1.3rem;line-height:1.2}
+[data-style=accent] .ch{background:var(--accent);color:var(--base);border-bottom:0;--creel-icon:var(--base);--creel-icon-on:var(--accent)}
+.ysel{font:inherit;color:inherit;background:transparent;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:999px;padding:.15rem 1rem;font-size:1.05rem}
+.tcells{display:grid;grid-template-columns:repeat(4,1fr);margin:0}
+.tcells>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:.35rem;padding:.9rem 1.1rem 1rem}
+.tcells>div+div{border-left:1px solid var(--line)}
+.tcells dd{margin:0;font-family:var(--hfont);font-weight:500;font-size:2rem;line-height:1}
+.tcells dt{font-size:.85rem;opacity:.75}
+@container (max-width:30rem){.tcells{grid-template-columns:1fr 1fr}.tcells>div:nth-child(3){border-left:0}.tcells>div:nth-child(n+3){border-top:1px solid var(--line)}}
+.st{width:100%;border-collapse:collapse}
+.st th{font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;text-align:right;padding:.7rem 1.1rem;white-space:nowrap}
+.st th>span{opacity:.75}
+.st th .pbmark{margin-right:.35em}
+.st th .pbmark:not(.pbC) .ic{font-size:1.35em;vertical-align:-.3em}
+.st th .pbC{font-size:1.05em;vertical-align:-.45em;line-height:0}
+.st thead tr{border-bottom:1px solid var(--line)}
+[data-style=accent] .st thead tr{background:var(--accent);color:var(--base);border-bottom:0;--creel-icon:var(--base);--creel-icon-on:var(--accent)}
+[data-style=accent] .st th>span{opacity:1}
+.st td{padding:.6rem 1.1rem;text-align:right;white-space:nowrap;font-size:.95rem}
+.st :is(th,td):first-child{text-align:left;white-space:normal}
+.st th.cc,.st td.cc{text-align:left;width:8.5rem}
+.st tbody tr+tr{border-top:1px solid var(--line)}
+.st .spc{display:flex;align-items:center;gap:.75rem}
+.st .thumb{width:2.5rem;height:2.5rem;border-radius:8px;overflow:hidden;flex:none}
+.st .thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.st .nm{display:block;font-weight:600;line-height:1.25}
+.st .newk{display:block;font-size:.68rem;font-weight:700;letter-spacing:.07em;line-height:1.5;text-transform:uppercase;color:var(--accent)}
+.st .cw{display:flex;align-items:center;gap:.6rem}
+.st .bar{flex:1;height:.4rem;border-radius:1rem;background:var(--line);overflow:hidden}
+.st .bar i{display:block;height:100%;background:var(--accent);border-radius:1rem}
+.st .bst a{text-decoration:none}
+.st .nmz{opacity:.62}
+@container (max-width:30rem){.st .cc{width:auto}.st .bar{display:none}.st td,.st th{padding-left:.6rem;padding-right:.6rem}.st .thumb{display:none}}
+
+/* Species page: two figures in a card */
+.figs{display:grid;grid-template-columns:1fr 1.6fr;margin:0}
+.figs>div{display:grid;grid-template-columns:auto 1fr;column-gap:.85rem;align-items:center;padding:1rem 1.2rem}
+.figs>div+div{border-left:1px solid var(--line)}
+.figs dt{display:contents}
+.figs dt .ic{grid-row:1/3;font-size:2rem}
+.figs dt span{font-size:.85rem;opacity:.75}
+.figs dd{margin:0;font-family:var(--hfont);font-size:1.45rem;font-weight:500;line-height:1.2}
+.figs dd a{text-decoration-thickness:1px;text-underline-offset:.15em}
+@container (max-width:30rem){.figs{grid-template-columns:1fr}.figs>div+div{border-left:0;border-top:1px solid var(--line)}}
+
+/* ---- wp-admin: All Catches and the catch editor ---- */
+.wpa{font:13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;color:#3c434a}
+#wp{display:flex;min-height:100vh;background:#f0f0f1;padding-bottom:22rem;margin:0 auto;max-width:var(--frame,none)}
+#wp[data-width=phone]{--frame:390px;box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#wp .side{width:160px;flex:none;background:#1d2327;color:#f0f0f1;padding-top:10px}
+#wp[data-width=phone] .side{display:none}
+#wp .side a{display:flex;align-items:center;gap:8px;color:#f0f0f1;text-decoration:none;padding:7px 12px;font-size:14px}
+#wp .side .on{background:#2271b1}
+#wp .side .sub{background:#2c3338;padding:4px 0}
+#wp .side .sub a{font-size:13px;color:#c3c4c7;padding:4px 12px 4px 34px}
+#wp .side .sub .cur{color:#fff;font-weight:600}
+#wp .wbody{flex:1;padding:12px 20px}
+#wp[data-width=phone] .wbody{padding:10px 10px}
+.wpa h1{font-size:23px;font-weight:400;margin:4px 0 12px;display:flex;align-items:center;flex-wrap:wrap;gap:10px;line-height:1.3}
+.wpa .pta{font-size:13px;border:1px solid #2271b1;color:#2271b1;border-radius:3px;padding:4px 9px;background:#f6f7f7;line-height:1.3}
+.wpa .subsub{color:#646970;margin:0 0 10px}
+.wpa .subsub a{color:#2271b1;text-decoration:none}
+.wpa .subsub b{color:#000}
+.wlt{width:100%;border-collapse:collapse;background:#fff;border:1px solid #c3c4c7;box-shadow:0 1px 1px rgb(0 0 0/.04)}
+.wlt th{text-align:left;font-weight:400;font-size:14px;padding:8px 10px;border-bottom:1px solid #c3c4c7;color:#2c3338;white-space:nowrap}
+.wlt td{padding:9px 10px;vertical-align:top;color:#50575e}
+.wlt tbody tr:nth-child(odd){background:#f6f7f7}
+.wlt .cb{width:28px;padding-right:0}
+.wlt .cb i{display:block;width:16px;height:16px;border:1px solid #8c8f94;border-radius:3px;background:#fff;margin-top:2px}
+.wlt .cv{width:56px}
+.wlt .cv img{display:block;width:44px;height:44px;border-radius:3px;object-fit:cover}
+.wlt .tt a{font-weight:600;font-size:14px;color:#2271b1;text-decoration:none}
+.wlt .acts{font-size:13px;color:#a7aaad;margin-top:4px;visibility:hidden}
+.wlt .acts a{color:#2271b1;text-decoration:none}
+.wlt tr:hover .acts,.wlt tr:first-child .acts{visibility:visible}
+.wlt .kl{display:none;font-size:13px;color:#646970;margin-top:2px}
+#wp[data-width=phone] .wlt .hp{display:none}
+#wp[data-width=phone] .wlt .kl{display:block}
+.box{background:#fff;border:1px solid #c3c4c7;max-width:560px}
+.box>h2{font-size:14px;margin:0;padding:8px 12px;border-bottom:1px solid #c3c4c7;font-weight:600}
+.box .in{padding:12px;display:grid;gap:12px}
+.box+.box,.cap+.box{margin-top:6px}
+.cap{margin:22px 0 0;font:12px/1.4 ui-monospace,Consolas,monospace;color:#5b4b12;background:#fff3b8;border-radius:4px;padding:3px 8px;width:max-content;max-width:100%}
+.rowf{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end}
+.fld{display:grid;gap:4px;flex:1 1 8em;max-width:12em}
+.fld label{font-weight:600}
+.fld .inp{border:1px solid #8c8f94;border-radius:4px;background:#fff;min-height:30px;padding:4px 8px;font-size:14px;color:#2c3338}
+.fld .inp.ph{color:#8c8f94}
+.tick{display:flex;gap:8px;align-items:center;font-size:13px;line-height:1.35;font-weight:600;color:#1d2327}
+.tick input{margin:0;width:16px;height:16px;accent-color:#2271b1;flex:none}
+.tick input.auto{accent-color:#a7aaad}
+.tick .pbmark .ic{font-size:17px}
+.tick .pbmark.pbC .ic{font-size:12px}
+.help{margin:-6px 0 0 24px;color:#646970;font-size:12px}
+.hint{margin:-4px 0 0 24px;border-left:4px solid #72aee6;background:#f0f6fc;padding:6px 10px;font-size:12px;color:#1d2327}
+.hint a{color:#2271b1}
+
+/* ---- Side by side ---- */
+.mxg{display:grid;grid-template-columns:8.5rem repeat(3,minmax(0,1fr));gap:18px 20px;align-items:start}
+.mxg>.mh{font-size:.78rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;opacity:.7;padding-bottom:.2rem;border-bottom:1px solid var(--line)}
+.mxg>.ml{font-size:.85rem;line-height:1.35;opacity:.8;padding-top:.3rem}
+.mxg>.ml small{display:block;opacity:.75;font-size:.9em}
+.mxg .wpa{background:#f0f0f1;padding:8px;border-radius:4px}
+.mxg .box{max-width:none}
+.mxg .wlt th,.mxg .wlt .hp{display:none}
+.mxg .st th,.mxg .st td{padding-left:.7rem;padding-right:.7rem}
+.mxg .fh{padding:.85rem 1rem}
+.mxg .fh .sp{font-size:1.2rem}
+.mxg .fh>.ic{font-size:1.7rem}
+.mxg .frows{padding:0 1rem .2rem;grid-template-columns:1fr}
+.mxg .frow{font-size:.9rem;padding:.5rem 0}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+#bar button,#bar select{font:inherit;font-size:15px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:34px;padding:0 12px;cursor:pointer}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#vlabel{min-width:11em;text-align:center;font-weight:600}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:49;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff3b8;border-radius:6px;padding:6px 8px}
+</style>
+</head>
+<body>
+<div id="site" data-width="pc">
+  <header class="hdr"><b>creel</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a><a href="#">Stats</a></nav></header>
+  <main id="page"></main>
+  <footer class="ftr">Designed with WordPress</footer>
+</div>
+<div id="wp" class="wpa" data-width="pc" hidden>
+  <nav class="side" aria-label="wp-admin menu">
+    <a href="#">Dashboard</a><a href="#">Posts</a><a href="#">Media</a><a href="#">Pages</a>
+    <a href="#" class="on">Catches</a>
+    <div class="sub"><a href="#" class="cur">All Catches</a><a href="#">Add New Catch</a><a href="#">Photo import</a><a href="#">Species</a><a href="#">Locations</a></div>
+    <a href="#">Sessions</a><a href="#">Gear</a><a href="#">Appearance</a><a href="#">Settings</a>
+  </nav>
+  <div class="wbody" id="wpage"></div>
+</div>
+
+<aside id="note" aria-label="About this prototype">
+  <h2>Personal best flag</h2>
+  <p>How should the trophy that marks a species' personal best look, in each icon style, everywhere it shows? Flip between the variants with ← and →. "Side by side" shows the variant in all three icon styles at once; Page puts it on each page it shows on.</p>
+  <p id="vdesc"></p>
+  <p><b>Look for:</b></p>
+  <ul>
+    <li><b>Light photos</b> (snow, the dock): does the flag read over them? On A and B, try "On photos".</li>
+    <li><b>Small cards:</b> 6 columns, or a phone. B drops its words there and keeps the trophy.</li>
+    <li><b>Accent header:</b> on Catch facts and the Stats table, the trophy turns the page's colour, as other icons do there.</li>
+    <li><b>The drawing:</b> Trophy switches between a cup and a fish on a stand. Which reads better at text size?</li>
+    <li><b>Stats:</b> in All time every Best is a personal best, so the trophy heads the column. In one year it marks the year's biggest only when that's also the all-time best (try Year 2026: Walleye and Northern Pike aren't).</li>
+    <li><b>Dark theme:</b> Theme › Evening.</li>
+  </ul>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="vlabel"></span>
+  <button id="next" aria-label="Next variant">→</button>
+  <label>Page <select data-k="page">
+    <option value="matrix">Side by side</option><option value="cards">Catches (cards)</option><option value="rows">Catches (List rows)</option><option value="catch">Catch page</option><option value="stats">Stats</option><option value="species">Species page</option><option value="admin">All Catches (wp-admin)</option><option value="editor">Catch editor (wp-admin)</option>
+  </select></label>
+  <label>Trophy <select data-k="trophy"><option value="cup">Cup</option><option value="fish">Fish on a stand</option></select></label>
+  <label data-for="icons">Icons <select data-k="icons"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour</option></select></label>
+  <label data-for="style">Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
+  <label>Icon colour <select data-k="ic"><option value="accent">Theme accent</option><option value="gold">Gold (#b8860b)</option><option value="text">Text colour</option></select></label>
+  <label data-for="onphoto">On photos <select data-k="onphoto"><option value="white">White, like the text</option><option value="icon">Icon colour</option></select></label>
+  <label>Theme <select data-k="theme"><option value="ipsum">Ipsum</option><option value="sunrise">Sunrise</option><option value="evening">Evening (dark)</option></select></label>
+  <label data-for="width">Width <select data-k="width"><option value="pc">PC</option><option value="phone">Phone</option></select></label>
+  <label data-for="cols">Columns <select data-k="cols"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+  <label data-for="year">Year <select data-k="year"><option value="all">All time</option><option value="2026">2026</option></select></label>
+  <button id="notebtn" aria-expanded="true">Notes</button>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const FONTS = { Inter: '"Inter", system-ui, sans-serif', Besley: '"Besley", Georgia, serif' };
+const THEMES = {
+  ipsum:   { name: 'Ipsum (the dev site)', base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { name: 'Ipsum: Sunrise + Besley', base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { name: 'Ipsum: Evening (dark)', base: '#000000', contrast: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+
+// ---- Drawn photos, as in the catch cards prototype (#112): no real photo, place or person. ----
+const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const FISH = {
+  brown:      { back: '#5a4a2e', side: '#c3a265', belly: '#f3e9d4', spot: '#33240f' },
+  rainbow:    { back: '#4b5a4a', side: '#c9b8b0', belly: '#f5f1ec', spot: '#2a2f26', stripe: '#d77b86' },
+  coho:       { back: '#4f6370', side: '#bfc9cf', belly: '#f5f7f8', spot: '#2a3640' },
+  perch:      { back: '#4e5a22', side: '#d2c65a', belly: '#f5efd2', spot: '#3b4219', bars: 1 },
+  rock:       { back: '#4a3c26', side: '#9b7b4e', belly: '#d9c6a0', spot: '#2a1e10' },
+  smallmouth: { back: '#46461f', side: '#8d8743', belly: '#d9d1a2', spot: '#36321a', bars: 1 },
+  pike:       { back: '#344624', side: '#7b8a4a', belly: '#e6e2c6', spot: '#e8e0b0' },
+  crappie:    { back: '#3d4436', side: '#b8bca6', belly: '#eef0e6', spot: '#26291f' },
+  walleye:    { back: '#3e3a1d', side: '#a48f4a', belly: '#ece3c4', spot: '#2a2611' },
+  catfish:    { back: '#2e2b27', side: '#6d6658', belly: '#d3cab8', spot: '#1c1a17' },
+};
+const SCENES = {
+  snow:     { sky: ['#eef1f3', '#e0e5e8'], far: '#aeb8bd', hz: .34, ground: ['#fbfcfd', '#eef2f4'], tex: 'snow', fish: 'brown', angle: -60, hand: '#7d848b', sleeve: '#34404c' },
+  snow2:    { sky: ['#f1f3f5', '#e4e8eb'], far: '#9aa59c', hz: .36, water: '#c9d4da', ground: ['#f6f8f9', '#e8edf0'], tex: 'snow', fish: 'rainbow', angle: -50, hand: '#e0b596', sleeve: '#7a2f2a' },
+  overcast: { sky: ['#f3f4f5', '#e9ebec'], far: '#c2c8c4', hz: .42, ground: ['#d8dfe2', '#c4ced3'], tex: 'ripple', fish: 'brown', angle: -62, hand: '#e2b99b', sleeve: '#a9845a' },
+  dock:     { sky: ['#f4f5f6', '#e8eaec'], hz: .28, water: '#cfd9df', ground: ['#e9dec8', '#f4eee2'], tex: 'boards', fish: 'coho', angle: -48, hand: '#e3b898', sleeve: '#5c6670' },
+  beach:    { sky: ['#d8e9f4', '#f2f7fa'], hz: .3, water: '#a9cbdc', ground: ['#efe3c8', '#f9f2e2'], tex: 'sand', fish: 'perch', angle: -40, scale: .75, hand: '#e6bb9b' },
+  beach2:   { sky: ['#e4eff6', '#f6f9fb'], hz: .33, water: '#b9d3df', ground: ['#f1e8d4', '#fbf7ee'], tex: 'sand', fish: 'rock', angle: -35, scale: .7, hand: '#ddb091' },
+  ice:      { sky: ['#eaf0f4', '#f6f9fb'], far: '#8d9a94', hz: .3, ground: ['#f4f8fa', '#ffffff'], tex: 'snow', fish: 'perch', angle: -30, scale: .8, hand: '#5a6b7d', sleeve: '#2e3d4f' },
+  river:    { sky: ['#86bde6', '#cfe5f4'], far: '#4d7838', hz: .38, ground: ['#5d8ca2', '#3d6a80'], tex: 'ripple', fish: 'smallmouth', angle: -62, hand: '#d9a985', sleeve: '#b9783a' },
+  river2:   { sky: ['#9cc8ea', '#d9ecf7'], far: '#3f6a30', hz: .42, ground: ['#6a96a6', '#46707f'], tex: 'ripple', fish: 'smallmouth', angle: -55, hand: '#d6a582', sleeve: '#8fb5d8' },
+  grass:    { sky: ['#a8cfe9', '#dcebf4'], far: '#3b6a2d', hz: .35, ground: ['#6e9b45', '#4b772d'], tex: 'grass', fish: 'pike', angle: -35, scale: 1.05, hand: '#dcab88', sleeve: '#41566b' },
+  grass2:   { sky: ['#b7d6ea', '#e3eef5'], far: '#46733a', hz: .4, ground: ['#7aa253', '#557f35'], tex: 'grass', fish: 'pike', angle: -70, scale: 1.1, hand: '#d4a37f', sleeve: '#6b4a32' },
+  autumn:   { sky: ['#c8d4da', '#e7e1d4'], far: '#b4612a', hz: .4, ground: ['#6b7d84', '#4b5c63'], tex: 'ripple', fish: 'brown', angle: -58, hand: '#d8aa8a', sleeve: '#8a5a2b' },
+  shade:    { sky: ['#6d8a5f', '#9bb08a'], far: '#2a3d25', hz: .45, ground: ['#3e4d33', '#26321f'], tex: 'grass', fish: 'crappie', angle: -45, scale: .8, hand: '#c99a7a', sleeve: '#2f3a44' },
+  dusk:     { sky: ['#2d3150', '#d47a4e'], far: '#1c221f', hz: .46, ground: ['#2c343b', '#151a1f'], tex: 'ripple', fish: 'walleye', angle: -55, hand: '#b98466', sleeve: '#222a33', glow: '#ffcf9a' },
+  night:    { sky: ['#0b101c', '#182033'], far: '#080b0a', hz: .4, ground: ['#131920', '#0a0e12'], tex: 'ripple', fish: 'catfish', angle: -40, hand: '#c08e6e', sleeve: '#1e252d', glow: '#fff3d6' },
+};
+const BODY = 'M-115 0C-95-30-40-40 20-36C60-33 80-20 90-10L122-36C116-14 116 14 122 36L90 10C80 20 60 33 20 36C-40 40-95 30-115 0Z';
+const grad = (id, [a, b]) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
+const NOISE = '<filter id="n" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .16 0"/></filter>';
+
+function texture(kind, top, r) {
+  let s = '';
+  for (let i = 0; i < 26; i++) {
+    const x = r() * 300, y = top + 6 + r() * (400 - top);
+    if (kind === 'ripple') s += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}h${(20 + r() * 50).toFixed(0)}" stroke="#fff" stroke-opacity=".16" stroke-width="2" stroke-linecap="round"/>`;
+    if (kind === 'grass') s += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l${(r() * 8 - 4).toFixed(1)} -14" stroke="#1f3313" stroke-opacity=".35" stroke-width="2"/>`;
+    if (kind === 'sand') s += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1 + r() * 2).toFixed(1)}" fill="#b89f6e" fill-opacity=".35"/>`;
+    if (kind === 'snow') s += `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${(14 + r() * 30).toFixed(0)}" ry="${(3 + r() * 5).toFixed(0)}" fill="#c9d6de" fill-opacity=".35"/>`;
+  }
+  if (kind === 'boards') for (let x = 18; x < 300; x += 38) s += `<path d="M${x} ${top}V400" stroke="#9c8b6a" stroke-opacity=".35" stroke-width="2"/>`;
+  return s;
+}
+
+function fishSvg(o, r) {
+  const f = FISH[o.fish];
+  let spots = '';
+  for (let i = 0; i < 24; i++) spots += `<circle cx="${(-80 + r() * 170).toFixed(1)}" cy="${(-30 + r() * 32).toFixed(1)}" r="${(1.5 + r() * 2.5).toFixed(1)}"/>`;
+  let bars = '';
+  if (f.bars) for (let x = -66; x < 70; x += 22) bars += `<rect x="${x}" y="-40" width="9" height="62" rx="4"/>`;
+  const hand = o.hand ? `${o.sleeve ? `<rect x="-74" y="34" width="52" height="320" rx="20" fill="${o.sleeve}"/>` : ''}<rect x="-72" y="-6" width="46" height="56" rx="18" fill="${o.hand}"/><ellipse cx="-50" cy="-12" rx="9" ry="15" fill="${o.hand}"/>` : '';
+  return `<g transform="translate(150 ${o.fy || 220}) rotate(${o.angle}) scale(${o.scale || 1})">
+    <path d="M-30-30C-10-58 40-58 64-28Z" fill="${f.back}"/>
+    <path d="${BODY}" fill="url(#fb)"/>
+    <g clip-path="url(#fc)">${f.stripe ? `<rect x="-115" y="-6" width="240" height="11" fill="${f.stripe}" opacity=".7"/>` : ''}<g fill="${f.spot}" opacity=".35">${bars}</g><g fill="${f.spot}" opacity=".75">${spots}</g></g>
+    <path d="M-74-24C-64-8-64 10-74 24" fill="none" stroke="${f.spot}" stroke-opacity=".5" stroke-width="2"/>
+    <circle cx="-94" cy="-6" r="5" fill="#f3e6b8"/><circle cx="-94" cy="-6" r="3" fill="#111"/>
+    ${hand}</g>`;
+}
+
+const PHOTOS = {};
+function photo(key) {
+  if (PHOTOS[key]) return PHOTOS[key];
+  const o = SCENES[key], r = rng([...key].reduce((a, c) => a * 31 + c.charCodeAt(0), 7)), f = FISH[o.fish];
+  const hz = o.hz * 400, waterH = o.water ? 46 : 0;
+  let trees = '';
+  if (o.far) {
+    for (let i = 0; i < 28; i++) trees += `<circle cx="${(i * 11.5 + r() * 8 - 4).toFixed(0)}" cy="${(hz - 8 - r() * 24).toFixed(0)}" r="${(10 + r() * 14).toFixed(0)}"/>`;
+    trees = `<g fill="${o.far}">${trees}<rect y="${hz - 10}" width="300" height="12"/></g>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
+    <defs>${grad('s', o.sky)}${grad('g', o.ground)}<linearGradient id="fb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${f.back}"/><stop offset=".45" stop-color="${f.side}"/><stop offset="1" stop-color="${f.belly}"/></linearGradient>
+    <clipPath id="fc"><path d="${BODY}"/></clipPath>${o.glow ? `<radialGradient id="gl"><stop offset="0" stop-color="${o.glow}" stop-opacity=".55"/><stop offset="1" stop-color="${o.glow}" stop-opacity="0"/></radialGradient>` : ''}${NOISE}</defs>
+    <rect width="300" height="400" fill="url(#s)"/>${trees}
+    ${o.water ? `<rect y="${hz}" width="300" height="${waterH}" fill="${o.water}"/>` : ''}
+    <rect y="${hz + waterH}" width="300" height="${400 - hz - waterH}" fill="url(#g)"/>${texture(o.tex, hz + waterH, r)}
+    ${o.glow ? '<circle cx="150" cy="210" r="170" fill="url(#gl)"/>' : ''}
+    ${fishSvg(o, r)}
+    <rect width="300" height="400" filter="url(#n)"/></svg>`;
+  return (PHOTOS[key] = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg));
+}
+
+// ---- Icons on a 24 grid, as drafted for #90. "f" and "f2" are what filled styles fill, "d" a dot always solid. ----
+const ICONS = {
+  fish: '<path class="f" d="M2.5 12c2.3-3.7 5.6-5.6 9.2-5.6 3.1 0 5.6 1.8 7 4.1L22 8.2v7.6l-3.3-2.3c-1.4 2.3-3.9 4.1-7 4.1-3.6 0-6.9-1.9-9.2-5.6z"/><path class="f2" d="M10.5 6.6 12.6 3.6l2.2 3.4"/><path d="M9.6 9.3c.9 1.8.9 3.6 0 5.4"/><circle class="d" cx="6.2" cy="11.2" r="1.1"/>',
+  ruler: '<rect class="f" x="2" y="8" width="20" height="8" rx="1.6"/><path d="M6 8v3.2M10 8v4.6M14 8v3.2M18 8v4.6"/>',
+  weight: '<path class="f" d="M5.2 9.5h13.6l2.2 10.5H3z"/><path d="M9 9.5a3 3 0 1 1 6 0"/>',
+  released: '<path class="f" d="M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0V21H2z"/><path d="M12 3v9.5M8.5 9 12 12.5 15.5 9"/>',
+  calendar: '<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>',
+  pin: '<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>',
+};
+const ICOL = { fish: ['#4fb3bf', '#2f8f9b'], ruler: ['#f6c344'], weight: ['#90a4ae'], released: ['#4aa3df'], calendar: ['#ffffff', '#ef5350'], pin: ['#ef5350'] };
+// The two trophy drawings: a cup, and a fish on a stand. Gold, on a wood base, in Colour.
+const TROPHIES = {
+  cup: '<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>',
+  fish: '<path class="f" d="M2.8 8.6c2-2.9 4.8-4.3 7.8-4.3 2.6 0 4.7 1.4 5.9 3.2l3.2-2.3v6.8l-3.2-2.3c-1.2 1.8-3.3 3.2-5.9 3.2-3 0-5.8-1.4-7.8-4.3z"/><path d="M8.8 6.5c.7 1.4.7 2.8 0 4.2M11.2 12.8v3.7"/><circle class="d" cx="6.2" cy="8" r="1"/><path class="f2" d="M5.7 21l1.1-4.5h8.8l1.1 4.5z"/>',
+};
+const ic = n => {
+  const [svg, [c1, c2 = c1]] = n === 'trophy' ? [TROPHIES[st.trophy], ['#ffca28', '#8d6e63']] : [ICONS[n], ICOL[n]];
+  return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${svg}</svg>`;
+};
+
+// ---- Sample journal: made up. Today is 2026-12-17. pb: 1 creel's pick, 'hand' the angler's pick. ----
+const C = (sp, len, wt, est, date, loc, photo, pb) => ({ sp, len, wt, est, date, loc, photo, pb });
+const CATCHES = [
+  C('Brown Trout', 24.5, 5.6, '', '2026-12-05', 'Harbor breakwall', 'snow', 1),
+  C('Brown Trout', 19.75, 3.0, 'w', '2026-11-28', 'North Branch at Mill Pond Road bridge', 'autumn'),
+  C('Smallmouth Bass', 17.25, 2.6, '', '2026-10-31', 'Cedar Creek', 'river'),
+  C('Coho Salmon', 24, 5.2, '', '2026-10-30', 'Harbor breakwall', 'dock', 1),
+  C('Brown Trout', 16.5, 1.7, 'w', '2026-10-19', 'Cedar Creek', 'overcast'),
+  C('Walleye', 21, 3.4, '', '2026-08-16', 'Long Lake public boat launch', 'dusk'),
+  C('Smallmouth Bass', 19, 3.6, '', '2026-08-15', 'Cedar Creek', 'river2', 1),
+  C('Channel Catfish', 26, 7.8, '', '2026-08-09', 'Riverside Park pier', 'night', 1),
+  C('Yellow Perch', 10.5, .5, 'w', '2026-08-09', 'Riverside Park pier', 'beach'),
+  C('Smallmouth Bass', 15.25, 1.6, 'w', '2026-07-21', 'Cedar Creek', 'river'),
+  C('Northern Pike', null, null, '', '2026-07-07', 'Kettle Moraine State Forest, Northern Unit', 'grass2', 'hand'),
+  C('Walleye', 18, 2.1, 'w', '2026-06-28', 'Long Lake public boat launch', 'dusk'),
+  C('Smallmouth Bass', 14, 1.3, 'w', '2026-05-30', 'Cedar Creek', 'river2'),
+  C('Yellow Perch', 11, .6, 'w', '2026-05-18', 'Pine Lake', 'beach2', 1),
+  C('Northern Pike', 31, 8.5, '', '2026-05-02', 'Kettle Moraine State Forest, Northern Unit', 'grass'),
+  C('Rainbow Trout', 23, 4.4, '', '2026-04-04', 'North Branch at Mill Pond Road bridge', 'snow2', 1),
+];
+const BROWNS = [CATCHES[0], CATCHES[1], CATCHES[4], C('Brown Trout', 20, 3.2, '', '2026-03-14', 'Kettle Moraine State Forest, Northern Unit', 'snow2'), C('Brown Trout', 14.25, 1.1, 'w', '2025-11-02', 'North Branch at Mill Pond Road bridge', 'autumn'), C('Brown Trout', 18, 2.3, 'w', '2025-10-19', 'Cedar Creek', 'river2')];
+// Stats: [all time, 2026]. A year's best carries the flag only when it's also the all-time best.
+const B = (len, wt, est, pb) => ({ len, wt, est, pb });
+const SPECIES = [
+  { sp: 'Smallmouth Bass', photo: 'river2', n: [14, 9], best: [B(19, 3.6), B(19, 3.6, '', 1)] },
+  { sp: 'Brown Trout', photo: 'snow', n: [9, 5], best: [B(24.5, 5.6), B(24.5, 5.6, '', 1)] },
+  { sp: 'Yellow Perch', photo: 'beach', n: [7, 4], best: [B(11, .6, 'w'), B(11, .6, 'w', 1)] },
+  { sp: 'Walleye', photo: 'dusk', n: [5, 2], best: [B(23, 4.4), B(21, 3.4)] },
+  { sp: 'Northern Pike', photo: 'grass2', n: [4, 3], best: [{ nm: 1 }, B(31, 8.5)] },
+  { sp: 'Rainbow Trout', photo: 'snow2', n: [3, 1], best: [B(23, 4.4), B(23, 4.4, '', 1)] },
+  { sp: 'Channel Catfish', photo: 'night', n: [2, 1], best: [B(26, 7.8), B(26, 7.8, '', 1)], isNew: 1 },
+  { sp: 'Coho Salmon', photo: 'dock', n: [2, 1], best: [B(24, 5.2), B(24, 5.2, '', 1)], isNew: 1 },
+  { sp: 'Bluegill', photo: 'beach2', n: [2, 0], best: [B(8, .4, 'w'), null] },
+];
+const TOTALS = { all: [48, 9, 21, 24], 2026: [26, 8, 14, 16] };
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const ymd = d => d.split('-').map(Number);
+const shortDate = d => { const [y, m, day] = ymd(d); return `${MONTHS[m - 1]} ${day}${y !== 2026 ? `, ${y}` : ''}`; };
+const longDate = d => { const [y, m, day] = ymd(d); return `${LONG[m - 1]} ${day}, ${y}`; };
+const lbOz = lb => { const t = Math.round(lb * 16), l = Math.floor(t / 16), o = t % 16; return l ? (o ? `${l} lb ${o} oz` : `${l} lb`) : `${o} oz`; };
+const sizeOf = c => {
+  if (!c || c.nm || (c.len == null && c.wt == null)) return '';
+  const p = [];
+  if (c.len != null) p.push(`${c.len} in`);
+  if (c.wt != null) p.push(c.est === 'w' ? `<span class="est">~${lbOz(c.wt)}</span>` : lbOz(c.wt));
+  return p.join(' · ');
+};
+const madeTitle = c => c.len != null ? `${c.sp} · ${c.len} in` : c.wt != null ? `${c.sp} · ${lbOz(c.wt)}` : c.sp;
+const img = key => `<img src="${photo(key)}" alt="" loading="lazy">`;
+
+// ---- The flag, per variant. ctx: card, row, facts, cell, admin, tick, head ----
+const VARIANTS = {
+  A: { name: 'Trophy alone', desc: '<b>A, the trophy alone.</b> Just the trophy, at text size, with "Personal best" for screen readers and as a tooltip. On the cards it sits bare over the dark fade, a little bigger than the date. Catch facts adds the words, as #120 asked.' },
+  B: { name: 'Trophy and words', desc: '<b>B, the trophy and words.</b> "Personal best" written out beside the trophy wherever it fits: a frosted chip on the cards, where Kept or Released was; a tinted chip after a List row\'s title and in Catch facts; a line under a Stats cell; a post state in All Catches, like "— Draft". On a small card the words drop and the trophy stays.' },
+  C: { name: 'Ribbon', desc: '<b>C, a ribbon.</b> The trophy on a solid ribbon in the icon colour, hanging from the top edge of the card and of Catch facts, and as a small ribbon after titles and in tables. Solid, so it reads on any photo. In Colour it\'s a blue first-prize ribbon on every site; on an Accent header it turns the page\'s colour.' },
+};
+const KEYS = Object.keys(VARIANTS);
+const SR = 'role="img" aria-label="Personal best" title="Personal best"';
+function flag(ctx) {
+  const t = ic('trophy'), v = st.variant;
+  if (v === 'A') return ctx === 'facts' ? `<span class="pbA pb-facts">${t}<span>Personal best</span></span>` : `<span class="pbA pb-${ctx}" ${SR}>${t}</span>`;
+  if (v === 'B') return ctx === 'admin' ? `<span class="pbB pb-admin">— ${t} Personal best</span>` : `<span class="pbB pb-${ctx}">${t}<span class="w">Personal best</span></span>`;
+  if (ctx === 'facts') return '<span class="pbC-w">Personal best</span>';
+  return `<span class="pbC pb-${ctx}" ${SR}><span class="rib">${t}</span></span>`;
+}
+// The mark in front of the editor tick's own words, and at the head of the Stats Best column.
+const mark = () => st.variant === 'C' ? `<span class="pbC pbmark"><span class="rib">${ic('trophy')}</span></span>` : `<span class="pbmark">${ic('trophy')}</span>`;
+
+// ---- Pieces ----
+function card(c) {
+  const pb = !!c.pb, C_ = st.variant === 'C';
+  return `<li class="card-c"><a class="link" href="#"><span class="cover">${img(c.photo)}</span>
+    <span class="over"><span class="top"><span>${shortDate(c.date)}</span>${pb && !C_ ? flag('card') : ''}</span>
+    <span class="foot"><span class="name one">${c.sp}</span>${sizeOf(c) ? `<span class="sub one">${sizeOf(c)}</span>` : ''}<span class="sub one">${c.loc}</span></span></span>
+    ${pb && C_ ? flag('card') : ''}</a></li>`;
+}
+const cards = (list, cols, extra = '') => `<ul class="cards ${extra}" style="--cols:${cols}">${list.map(card).join('')}</ul>`;
+const row = c => `<li><a class="row" href="#"><span class="th">${img(c.photo)}</span><span class="rt"><span><b>${madeTitle(c)}</b>${c.pb ? flag('row') : ''}</span><small>${shortDate(c.date)} · ${c.loc}</small></span></a></li>`;
+function facts(c, short) {
+  const C_ = st.variant === 'C';
+  const rows = [
+    ['ruler', 'Length', c.len != null ? `${c.len} in` : '—'],
+    ['weight', 'Weight', c.wt != null ? (c.est === 'w' ? `<span class="est">~${lbOz(c.wt)}</span>` : lbOz(c.wt)) : '—'],
+    ['calendar', 'Caught', `${shortDate(c.date)}, 7:42 am`],
+    ['pin', 'Location', c.loc],
+    ['released', 'Kept or released', 'Released'],
+  ].slice(0, short ? 2 : 5);
+  return `<div class="blk"><div class="card facts">
+    <div class="fh">${ic('fish')}<div class="fhn"><span class="sp">${c.sp}</span>${c.pb ? flag('facts') : ''}</div></div>
+    <dl class="frows">${rows.map(([i, l, v]) => `<div class="frow"><dt>${ic(i)}<span>${l}</span></dt><dd>${v}</dd></div>`).join('')}</dl>
+    ${c.pb && C_ ? `<span class="pbC pb-hang" ${SR}><span class="rib">${ic('trophy')}</span></span>` : ''}</div></div>`;
+}
+function statsTable(year, only) {
+  const yi = year === 'all' ? 0 : 1;
+  const list = SPECIES.filter(s => s.n[yi] > 0).filter((s, i) => !only || only.includes(s.sp));
+  const max = Math.max(...list.map(s => s.n[yi]));
+  const head = `<thead><tr><th><span>Species</span></th><th class="cc"><span>Caught</span></th><th>${yi === 0 ? mark() : ''}<span>${yi === 0 ? 'Best' : 'Best'}</span></th></tr></thead>`;
+  const body = list.map(s => {
+    const b = s.best[yi];
+    const cell = b.nm ? '<span class="nmz">Not measured</span>' : sizeOf(b);
+    return `<tr><td><span class="spc"><span class="thumb">${img(s.photo)}</span><span><a class="nm" href="#">${s.sp}</a>${yi === 1 && s.isNew ? '<span class="newk">New</span>' : ''}</span></span></td>
+      <td class="cc"><span class="cw"><a href="#">${s.n[yi]}</a><span class="bar"><i style="width:${Math.round(s.n[yi] / max * 100)}%"></i></span></span></td>
+      <td class="bst"><a href="#">${cell}</a>${yi === 1 && b.pb ? flag('cell') : ''}</td></tr>`;
+  }).join('');
+  return `<div class="blk"><div class="card"><table class="st">${head}<tbody>${body}</tbody></table></div></div>`;
+}
+const figures = () => `<div class="blk"><div class="card"><dl class="figs">
+  <div><dt>${ic('fish')}<span>Caught</span></dt><dd><a href="#">9</a></dd></div>
+  <div><dt>${ic('trophy')}<span>Personal best</span></dt><dd><a href="#">24.5 in · 5 lb 10 oz</a></dd></div></dl></div></div>`;
+const ADMIN_ROWS = [CATCHES[0], CATCHES[1], CATCHES[2], CATCHES[3], CATCHES[5], CATCHES[6], CATCHES[10], CATCHES[14]];
+const adminRow = c => `<tr><td class="cb"><i></i></td><td class="cv">${img(c.photo)}</td>
+  <td class="tt"><a href="#">${madeTitle(c)}</a>${c.pb ? flag('admin') : ''}<div class="kl">${shortDate(c.date)} · ${c.loc}</div><div class="acts"><a href="#">Edit</a> | <a href="#">Fill in</a> | <a href="#" style="color:#b32d2e">Trash</a> | <a href="#">View</a></div></td>
+  <td class="hp">${c.sp}</td><td class="hp">${c.loc}</td><td class="hp">${c.date === '2026-08-15' || c.date === '2026-08-16' ? 'Summer smallies' : '—'}</td><td class="hp">${shortDate(c.date)}, 2026<br>7:42 am</td></tr>`;
+const adminTable = rows => `<table class="wlt"><thead><tr><th class="cb"><i></i></th><th class="cv">Cover</th><th>Title</th><th class="hp">Species</th><th class="hp">Location</th><th class="hp">Session</th><th class="hp">Caught</th></tr></thead><tbody>${rows.map(adminRow).join('')}</tbody></table>`;
+// The editor's Size box. state: auto (creel's pick), hand (the angler's pick), hint, none.
+function sizeBox(state, c = CATCHES[0]) {
+  const checked = state === 'auto' || state === 'hand';
+  const help = {
+    auto: 'Your biggest brown trout, so creel marks it. Tick to keep it as your personal best even when a bigger one comes in.',
+    hand: 'Your pick. It stays your personal best until you untick it.',
+    hint: '',
+    none: '',
+  }[state];
+  return `<div class="box"><h2>Size</h2><div class="in">
+    <div class="rowf"><div class="fld"><label>Length (in)</label><span class="inp">${c.len}</span></div><div class="fld"><label>Weight</label><span class="inp">${lbOz(c.wt)}</span></div></div>
+    <label class="tick"><input type="checkbox" ${checked ? 'checked' : ''} class="${state === 'auto' ? 'auto' : ''}" onclick="return false">${mark()}Personal best</label>
+    ${help ? `<p class="help">${help}</p>` : ''}
+    ${state === 'hint' ? '<p class="hint">This fish beats your pick, the <a href="#">Brown Trout · 22 in</a> of April 4. Tick to make this one your personal best.</p>' : ''}
+  </div></div>`;
+}
+
+// ---- Pages ----
+const PAGES = {
+  matrix: { name: 'Side by side', site: true, draw() {
+    const S = ['line', 'duo', 'colour'], SN = { line: 'Line', duo: 'Two-tone', colour: 'Colour' };
+    const rowOf = (label, sub, fn) => `<div class="ml">${label}${sub ? `<small>${sub}</small>` : ''}</div>` + S.map(s => `<div data-icons="${s}" data-style="${fn.style || st.style}">${fn(s)}</div>`).join('');
+    const withStyle = (style, fn) => Object.assign(fn, { style });
+    const pb = CATCHES[0];
+    return `<h1 class="ttl wide">Personal best flag, side by side</h1>
+    <p class="meta wide">${st.variant}, ${VARIANTS[st.variant].name}: the flag in each icon style, in each place it shows. Card style and the rest come from the bar.</p>
+    <div class="mxg wide"><div></div>${S.map(s => `<div class="mh">${SN[s]}</div>`).join('')}
+      ${rowOf('Catch card', 'about 4 columns, a light photo', () => cards([pb], 1))}
+      ${rowOf('Small cards', '6 columns or a phone', () => cards([CATCHES[3], CATCHES[7]], 2))}
+      ${rowOf('List row', 'after the made title', () => `<div class="blk"><div class="card"><ul class="rows">${row(CATCHES[6])}</ul></div></div>`)}
+      ${rowOf('Catch facts', 'Tint', withStyle('tint', () => facts(pb, 1)))}
+      ${rowOf('', 'Outline', withStyle('outline', () => facts(pb, 1)))}
+      ${rowOf('', 'Accent header', withStyle('accent', () => facts(pb, 1)))}
+      ${rowOf('Stats, one year', 'the year\'s biggest, flagged when it\'s also the all-time best', () => statsTable('2026', ['Brown Trout', 'Walleye']))}
+      ${rowOf('Stats, all time', 'the trophy heads Best', () => statsTable('all', ['Brown Trout']))}
+      ${rowOf('Species page', 'its two figures', () => figures())}
+      ${rowOf('All Catches', 'wp-admin', () => `<div class="wpa">${adminTable([pb])}</div>`)}
+      ${rowOf('Editor tick', 'wp-admin: creel\'s pick, then the hint', () => `<div class="wpa">${sizeBox('auto')}${sizeBox('hint', CATCHES[1])}</div>`)}
+    </div>`;
+  } },
+  cards: { name: 'Catches (cards)', site: true, draw() {
+    const cols = st.width === 'phone' ? 2 : +st.cols;
+    return `<h1 class="ttl wide">Catches</h1>
+      <div class="filters wide"><span class="pill">All species</span><span class="pill">All locations</span><span class="pill on-pc">All years</span><span class="pill on-pc">Sun</span><span class="pill on-pc">Moon</span><span class="pill">Newest</span></div>
+      <p class="total wide">48 catches</p>${cards(CATCHES, cols, 'wide')}`;
+  } },
+  rows: { name: 'Catches (List rows)', site: true, draw() {
+    return `<h1 class="ttl wide">Catches</h1><p class="total wide">48 catches · the Catch list set to List display</p>
+      <div class="blk wide"><div class="card"><ul class="rows">${CATCHES.slice(0, 12).map(row).join('')}</ul></div></div>`;
+  } },
+  catch: { name: 'Catch page', site: true, draw() {
+    const c = CATCHES[0];
+    return `<h1 class="ttl">${madeTitle(c)}</h1><p class="meta">${longDate(c.date)} · ${c.loc}</p>
+      <img class="photo" src="${photo(c.photo)}" alt="">
+      <p>First real cold morning of the season. Swung a sculpin pattern along the breakwall rocks and it hit at the end of the drift.</p>
+      ${facts(c)}`;
+  } },
+  stats: { name: 'Stats', site: true, draw() {
+    const t = TOTALS[st.year];
+    return `<h1 class="ttl">Stats</h1>
+      <div class="blk"><div class="card"><div class="ch"><select class="ysel" aria-label="Year" onchange="st.year=this.value;draw()"><option value="all"${st.year === 'all' ? ' selected' : ''}>All time</option><option value="2026"${st.year === '2026' ? ' selected' : ''}>2026</option><option>2025</option></select></div>
+      <dl class="tcells">${['Catches', 'Species', 'Sessions', 'Days fished'].map((l, i) => `<div><dt>${l}</dt><dd>${t[i]}</dd></div>`).join('')}</dl></div></div>
+      ${statsTable(st.year)}`;
+  } },
+  species: { name: 'Species page', site: true, draw() {
+    return `<img class="photo" src="${photo('autumn')}" alt=""><h1 class="ttl">Brown Trout</h1>${figures()}
+      <p>Mostly from the harbor in the cold months, and the North Branch in spring.</p>
+      <h2 class="bh">Catches</h2>${cards(BROWNS, 3)}`;
+  } },
+  admin: { name: 'All Catches (wp-admin)', site: false, draw() {
+    return `<h1>Catches <span class="pta">Add New Catch</span></h1>
+      <p class="subsub"><b>All</b> (48) | <a href="#">Published</a> (45) | <a href="#">Drafts</a> (3)</p>${adminTable(ADMIN_ROWS)}`;
+  } },
+  editor: { name: 'Catch editor (wp-admin)', site: false, draw() {
+    return `<h1>Edit Catch</h1>
+      <p class="cap">1. This fish is creel's pick: greyed and ticked</p>${sizeBox('auto')}
+      <p class="cap">2. The angler ticked it: their pick</p>${sizeBox('hand')}
+      <p class="cap">3. The angler's pick stands, and this fish beats it: the hint</p>${sizeBox('hint', CATCHES[1])}
+      <p class="cap">4. Not a personal best</p>${sizeBox('none', CATCHES[4])}`;
+  } },
+};
+
+// ---- State, bar and drawing ----
+const st = { variant: 'A', page: 'matrix', trophy: 'cup', icons: 'duo', style: 'tint', ic: 'accent', onphoto: 'white', theme: 'ipsum', width: 'pc', cols: '4', year: 'all' };
+const q = new URLSearchParams(location.search);
+for (const k of Object.keys(st)) if (q.has(k)) st[k] = q.get(k);
+if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!PAGES[st.page]) st.page = 'matrix';
+
+function draw() {
+  const t = THEMES[st.theme], p = PAGES[st.page];
+  const icon = { accent: t.a1, gold: '#b8860b', text: t.contrast }[st.ic];
+  for (const root of [$('#site'), $('#wp')]) {
+    root.style.setProperty('--base', t.base); root.style.setProperty('--fg', t.contrast); root.style.setProperty('--accent', t.a1);
+    root.style.setProperty('--bfont', FONTS[t.font]); root.style.setProperty('--hfont', FONTS[t.font]);
+    root.style.setProperty('--creel-icon', icon); root.style.setProperty('--creel-icon-on', t.base);
+    Object.assign(root.dataset, { variant: st.variant, onphoto: st.onphoto, width: st.page === 'matrix' ? 'pc' : st.width, icons: st.page === 'matrix' ? 'mix' : st.icons, style: st.page === 'matrix' ? 'mix' : st.style });
+  }
+  $('#site').hidden = !p.site; $('#wp').hidden = p.site;
+  (p.site ? $('#page') : $('#wpage')).innerHTML = p.draw();
+  document.body.style.background = st.theme === 'evening' ? '#2a2a2a' : '#cfd3d7';
+  // bar
+  $('#vlabel').textContent = `${st.variant} (${VARIANTS[st.variant].name})`;
+  for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
+  const show = { icons: st.page !== 'matrix', style: !['cards', 'admin', 'editor'].includes(st.page), onphoto: st.variant !== 'C' && ['matrix', 'cards', 'species'].includes(st.page), width: st.page !== 'matrix', cols: st.page === 'cards' && st.width !== 'phone', year: st.page === 'stats' };
+  for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
+  $('#vdesc').innerHTML = VARIANTS[st.variant].desc;
+  $('#state').textContent = `variant ${st.variant} (${VARIANTS[st.variant].name}) · ${p.name} · trophy ${st.trophy}` + (show.icons ? ` · icons ${st.icons}` : ' · all three icon styles') + (show.style ? ` · card style ${st.style}` : '') + ` · icon colour ${st.ic}` + (show.onphoto ? ` · on photos ${st.onphoto}` : '') + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + (show.cols ? ` · ${st.cols} columns` : '') + (show.year ? ` · ${st.year === 'all' ? 'all time' : st.year}` : '');
+  history.replaceState(null, '', '?' + new URLSearchParams(st));
+  document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
+}
+const step = n => { st.variant = KEYS[(KEYS.indexOf(st.variant) + n + KEYS.length) % KEYS.length]; draw(); };
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+for (const s of document.querySelectorAll('#bar select[data-k]')) s.onchange = () => { st[s.dataset.k] = s.value; draw(); };
+$('#notebtn').onclick = e => { const n = $('#note'); n.hidden = !n.hidden; e.currentTarget.setAttribute('aria-expanded', String(!n.hidden)); };
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+if (innerWidth < 700) { $('#note').hidden = true; $('#notebtn').setAttribute('aria-expanded', 'false'); }
+addEventListener('resize', () => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'));
+draw();
+</script>
+</body>
+</html>
