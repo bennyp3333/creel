@@ -5,17 +5,24 @@
  *
  * A catch opened from the list is filled in on Fill in's screen (see fill-in-screen.js), whose Next
  * goes down the list; "Go through all" opens the first. "Publish all ready" asks once, then
- * publishes every catch that has a species and a date (see finish.js). The list is read again each
- * time it's shown, so a published catch leaves it, and the menu's count bubble follows it.
+ * publishes every catch that has a species and a date (see finish.js), and their draft fishing
+ * sessions unless the angler unticks "Also publish their fishing sessions". The list is read again
+ * each time it's shown, so a published catch leaves it, and the menu's count bubble follows it.
  *
  * License: GPL-2.0-or-later
  */
-import { Button, Notice, Spinner } from '@wordpress/components';
-import { useEffect, useMemo, useRef, useState } from '@wordpress/element';
+import { Button, Flex, Modal, Notice, Spinner } from '@wordpress/components';
+import {
+	useEffect,
+	useId,
+	useMemo,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { fetchMine } from '../species-picker/sources';
 import { FillInScreen } from './fill-in-screen';
-import { publishAll, readAll } from './finish';
+import { draftSessionsOf, publishAll, readAll } from './finish';
 import { dayName, timeOfDay } from './groups-screen';
 import { createImportRoutes } from './routes';
 
@@ -44,8 +51,11 @@ export function FinishScreen( { settings } ) {
 	const [ fillingIn, setFillingIn ] = useState( null );
 	// The catch Fill in showed last, whose row the list scrolls to.
 	const [ lastShown, setLastShown ] = useState( undefined );
+	// How far Publish all ready is: through the catches, then through their fishing sessions.
 	const [ progress, setProgress ] = useState( null );
 	const [ outcome, setOutcome ] = useState( null );
+	// Whether Publish all ready is asking first.
+	const [ asking, setAsking ] = useState( false );
 	const visited = useRef( new Set() ).current;
 	const rows = useRef( new Map() ).current;
 
@@ -152,25 +162,14 @@ export function FinishScreen( { settings } ) {
 	}
 
 	const ready = ( list ?? [] ).filter( ( each ) => ! each.missing.length );
-	const publishReady = async () => {
+	/**
+	 * Publishes the ready catches, then, if asked, their draft fishing sessions.
+	 *
+	 * @param {boolean} withSessions Whether to publish their draft sessions too.
+	 */
+	const publishReady = async ( withSessions ) => {
+		setAsking( false );
 		const catchIds = ready.map( ( each ) => each.id );
-		if (
-			// eslint-disable-next-line no-alert -- One plain confirmation before publishing them all, as wp-admin asks.
-			! window.confirm(
-				sprintf(
-					/* translators: %d: how many catches are ready, such as 9. */
-					_n(
-						'Publish %d catch? Visitors will see it on your site.',
-						'Publish %d catches? Visitors will see them on your site.',
-						catchIds.length,
-						'creel'
-					),
-					catchIds.length
-				)
-			)
-		) {
-			return;
-		}
 		setOutcome( null );
 		setProgress( { done: 0, total: catchIds.length } );
 		const result = await publishAll(
@@ -178,8 +177,21 @@ export function FinishScreen( { settings } ) {
 			( catchId ) => server.publishCatch( catchId ),
 			( done ) => setProgress( { done, total: catchIds.length } )
 		);
+		const sessionIds = withSessions
+			? draftSessionsOf( ready, result.published )
+			: [];
+		const sessionProgress = ( done ) =>
+			setProgress( { done, total: sessionIds.length, sessions: true } );
+		if ( sessionIds.length ) {
+			sessionProgress( 0 );
+		}
+		const sessions = await publishAll(
+			sessionIds,
+			( sessionId ) => server.publishSession( sessionId ),
+			sessionProgress
+		);
 		setProgress( null );
-		setOutcome( result );
+		setOutcome( { ...result, sessions } );
 		setLastShown( undefined );
 		setList( null );
 		setAttempt( ( now ) => now + 1 );
@@ -252,7 +264,7 @@ export function FinishScreen( { settings } ) {
 							disabled={ ! ready.length || Boolean( progress ) }
 							accessibleWhenDisabled
 							isBusy={ Boolean( progress ) }
-							onClick={ publishReady }
+							onClick={ () => setAsking( true ) }
 						>
 							{ sprintf(
 								/* translators: %d: how many catches have a species and a date, such as 9. */
@@ -264,15 +276,19 @@ export function FinishScreen( { settings } ) {
 							className="creel-import-bar-note"
 							aria-live="polite"
 						>
-							{ progress &&
-								sprintf(
-									/* translators: 1: how many catches are published so far, such as 3. 2: how many are to be, such as 9. */
-									__( 'Publishing: %1$d of %2$d…', 'creel' ),
-									progress.done,
-									progress.total
-								) }
+							{ progress && howFar( progress ) }
 						</span>
 					</div>
+					{ asking && (
+						<PublishDialog
+							count={ ready.length }
+							offerSessions={ ready.some(
+								( each ) => each.session_draft
+							) }
+							onPublish={ publishReady }
+							onCancel={ () => setAsking( false ) }
+						/>
+					) }
 					<ul
 						className="creel-import-finish-list"
 						aria-label={ __( 'Unpublished catches', 'creel' ) }
@@ -416,44 +432,146 @@ function whatsMissing( missing ) {
 }
 
 /**
- * What "Publish all ready" came to.
+ * How far "Publish all ready" is.
  *
- * @param {Object}                       props
- * @param {import('./finish').Published} props.outcome What it came to.
- * @return {Element} A notice.
+ * @param {{done: number, total: number, sessions?: boolean}} progress How many are done of how
+ *                                                                     many, and whether they're
+ *                                                                     the fishing sessions.
+ * @return {string} What the bar says.
  */
-function Outcome( { outcome } ) {
-	const { published, failed } = outcome;
-	const done = sprintf(
-		/* translators: %d: how many catches were published, such as 9. */
-		_n(
-			'%d catch published.',
-			'%d catches published.',
-			published.length,
-			'creel'
-		),
-		published.length
+function howFar( { done, total, sessions } ) {
+	return sessions
+		? sprintf(
+				/* translators: 1: how many fishing sessions are published so far, such as 1. 2: how many are to be, such as 2. */
+				__(
+					'Publishing their fishing sessions: %1$d of %2$d…',
+					'creel'
+				),
+				done,
+				total
+			)
+		: sprintf(
+				/* translators: 1: how many catches are published so far, such as 3. 2: how many are to be, such as 9. */
+				__( 'Publishing: %1$d of %2$d…', 'creel' ),
+				done,
+				total
+			);
+}
+
+/**
+ * The question "Publish all ready" asks first, with "Also publish their fishing sessions", ticked,
+ * when any of the catches is in a draft session.
+ *
+ * @param {Object}                          props
+ * @param {number}                          props.count         How many catches are ready.
+ * @param {boolean}                         props.offerSessions Whether any of them is in a draft session.
+ * @param {(withSessions: boolean) => void} props.onPublish     Publishes them, and their draft sessions if asked.
+ * @param {() => void}                      props.onCancel      Publishes nothing.
+ * @return {Element} The dialog.
+ */
+function PublishDialog( { count, offerSessions, onPublish, onCancel } ) {
+	const [ withSessions, setWithSessions ] = useState( true );
+	const boxId = useId();
+
+	return (
+		<Modal
+			title={ __( 'Publish all ready', 'creel' ) }
+			onRequestClose={ onCancel }
+			size="small"
+		>
+			<p>
+				{ sprintf(
+					/* translators: %d: how many catches are ready, such as 9. */
+					_n(
+						'Publish %d catch? Visitors will see it on your site.',
+						'Publish %d catches? Visitors will see them on your site.',
+						count,
+						'creel'
+					),
+					count
+				) }
+			</p>
+			{ offerSessions && (
+				<p>
+					<span className="creel-import-with-session">
+						<input
+							type="checkbox"
+							id={ boxId }
+							checked={ withSessions }
+							onChange={ ( event ) =>
+								setWithSessions( event.target.checked )
+							}
+						/>
+						<label htmlFor={ boxId }>
+							{ 1 === count
+								? __(
+										'Also publish its fishing session',
+										'creel'
+									)
+								: __(
+										'Also publish their fishing sessions',
+										'creel'
+									) }
+						</label>
+					</span>
+				</p>
+			) }
+			<Flex justify="flex-end">
+				<Button variant="tertiary" onClick={ onCancel }>
+					{ __( 'Cancel', 'creel' ) }
+				</Button>
+				<Button
+					variant="primary"
+					onClick={ () => onPublish( offerSessions && withSessions ) }
+				>
+					{ __( 'Publish', 'creel' ) }
+				</Button>
+			</Flex>
+		</Modal>
 	);
-	if ( ! failed.length ) {
-		return (
-			<Notice status="success" isDismissible={ false }>
-				{ done }
-			</Notice>
-		);
-	}
-	const reasons = [
+}
+
+/**
+ * Why some of those published couldn't be, each reason once.
+ *
+ * @param {Array<{message: string}>} failed Those that couldn't be.
+ * @return {string} The reasons.
+ */
+function reasonsFor( failed ) {
+	return [
 		...new Set(
 			failed.map(
 				( each ) =>
 					each.message || __( 'The site didn’t answer.', 'creel' )
 			)
 		),
-	];
+	].join( ' ' );
+}
 
-	return (
-		<Notice status="warning" isDismissible={ false }>
-			{ done }{ ' ' }
-			{ sprintf(
+/**
+ * What "Publish all ready" came to: the catches, then their fishing sessions, if it published any.
+ *
+ * @param {Object}                                                                  props
+ * @param {import('./finish').Published & {sessions: import('./finish').Published}} props.outcome What it came to.
+ * @return {Element} A notice.
+ */
+function Outcome( { outcome } ) {
+	const { published, failed, sessions } = outcome;
+	const said = [
+		sprintf(
+			/* translators: %d: how many catches were published, such as 9. */
+			_n(
+				'%d catch published.',
+				'%d catches published.',
+				published.length,
+				'creel'
+			),
+			published.length
+		),
+	];
+	if ( failed.length ) {
+		said.push(
+			sprintf(
 				/* translators: 1: how many catches couldn't be published, such as 2. 2: why, as the site says it. */
 				_n(
 					'%1$d couldn’t be: %2$s',
@@ -462,8 +580,48 @@ function Outcome( { outcome } ) {
 					'creel'
 				),
 				failed.length,
-				reasons.join( ' ' )
-			) }
+				reasonsFor( failed )
+			)
+		);
+	}
+	if ( sessions.published.length ) {
+		said.push(
+			sprintf(
+				/* translators: %d: how many fishing sessions were published, such as 2. */
+				_n(
+					'%d fishing session published.',
+					'%d fishing sessions published.',
+					sessions.published.length,
+					'creel'
+				),
+				sessions.published.length
+			)
+		);
+	}
+	if ( sessions.failed.length ) {
+		said.push(
+			sprintf(
+				/* translators: 1: how many fishing sessions couldn't be published, such as 1. 2: why, as the site says it. */
+				_n(
+					'%1$d fishing session stays a draft: %2$s',
+					'%1$d fishing sessions stay drafts: %2$s',
+					sessions.failed.length,
+					'creel'
+				),
+				sessions.failed.length,
+				reasonsFor( sessions.failed )
+			)
+		);
+	}
+
+	return (
+		<Notice
+			status={
+				failed.length || sessions.failed.length ? 'warning' : 'success'
+			}
+			isDismissible={ false }
+		>
+			{ said.join( ' ' ) }
 		</Notice>
 	);
 }

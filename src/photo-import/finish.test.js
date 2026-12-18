@@ -5,7 +5,7 @@
  * License: GPL-2.0-or-later
  */
 import { describe, expect, it } from 'vitest';
-import { publishAll, readAll } from './finish';
+import { draftSessionsOf, publishAll, readAll } from './finish';
 
 /**
  * A route that gives a list in pages, and notes which pages it was asked for.
@@ -114,5 +114,26 @@ describe( 'publishAll', () => {
 			published: [],
 			failed: [ { id: 11, message: '' } ],
 		} );
+	} );
+} );
+
+describe( 'draftSessionsOf', () => {
+	const listed = [
+		{ id: 11, session: 7, session_draft: true },
+		{ id: 12, session: 7, session_draft: true },
+		{ id: 13, session: 8, session_draft: false },
+		{ id: 14, session: 0, session_draft: false },
+		{ id: 15, session: 9, session_draft: true },
+	];
+
+	it( "gives each draft session of the catches published once, in the list's order", () => {
+		expect( draftSessionsOf( listed, [ 11, 12, 13, 14, 15 ] ) ).toEqual( [
+			7, 9,
+		] );
+	} );
+
+	it( "leaves out the sessions of catches that weren't published", () => {
+		expect( draftSessionsOf( listed, [ 12, 13 ] ) ).toEqual( [ 7 ] );
+		expect( draftSessionsOf( listed, [] ) ).toEqual( [] );
 	} );
 } );

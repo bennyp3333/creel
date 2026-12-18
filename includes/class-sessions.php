@@ -29,6 +29,12 @@ final class Sessions {
 	public const POST_TYPE = 'creel_session';
 
 	/**
+	 * The statuses of an unpublished session: a draft, or a session pending review. A Private
+	 * session isn't waiting to be published (see Record_Visibility).
+	 */
+	public const UNPUBLISHED = array( 'draft', 'pending' );
+
+	/**
 	 * Where each field is stored: post meta keys, hidden from WordPress's Custom Fields box.
 	 */
 	private const META_KEYS = array(
@@ -214,6 +220,18 @@ final class Sessions {
 		);
 
 		return is_wp_error( $result ) ? $result : true;
+	}
+
+	/**
+	 * Whether a session is unpublished, waiting to be published: a draft or pending review. A
+	 * session in the Trash has let go of its catches (see let_go_of_catches()).
+	 *
+	 * @param int $session_id The session's ID, or 0 for none.
+	 * @return bool Whether it's a session, and unpublished.
+	 */
+	public static function is_unpublished( int $session_id ): bool {
+		// get_post_type( 0 ) would read the global post.
+		return $session_id && self::POST_TYPE === get_post_type( $session_id ) && in_array( get_post_status( $session_id ), self::UNPUBLISHED, true );
 	}
 
 	/**
@@ -1112,7 +1130,7 @@ final class Sessions {
 		if ( preg_match( '/^' . preg_quote( $local_date, '/' ) . '(-[0-9]+)?$/', $current ) ) {
 			return $current;
 		}
-		if ( in_array( $status, array( 'draft', 'pending' ), true ) ) {
+		if ( in_array( $status, self::UNPUBLISHED, true ) ) {
 			return '';
 		}
 

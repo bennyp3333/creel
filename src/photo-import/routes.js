@@ -29,14 +29,16 @@ const LISTED = [
 	'local_time',
 	'missing',
 	'cover',
+	'session',
+	'session_draft',
 ];
 
 /**
  * Makes the routes.
  *
  * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; readCatch,
- *                  saveCatch, prefill, makePoster, deleteFile, gearName and sessionTitle; and
- *                  publishCatch and unpublishedPage.
+ *                  saveCatch, prefill, makePoster, deleteFile, gearName and sessionTitle;
+ *                  publishCatch and unpublishedPage; and publishSession.
  */
 export function createImportRoutes() {
 	const post = ( path, data ) =>
@@ -95,6 +97,12 @@ export function createImportRoutes() {
 		publishCatch: ( catchId ) =>
 			apiFetch( {
 				path: `/wp/v2/catches/${ catchId }?_fields=id,status`,
+				method: 'POST',
+				data: { status: 'publish' },
+			} ),
+		publishSession: ( sessionId ) =>
+			apiFetch( {
+				path: `/wp/v2/sessions/${ sessionId }?_fields=id,status`,
 				method: 'POST',
 				data: { status: 'publish' },
 			} ),

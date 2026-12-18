@@ -129,6 +129,20 @@ final class Catch_Rest {
 
 		register_rest_field(
 			Catches::POST_TYPE,
+			'session_draft',
+			array(
+				'get_callback' => static fn( array $item ): bool => Sessions::is_unpublished( Catches::get( (int) $item['id'] )->session ),
+				'schema'       => array(
+					'description' => __( 'Whether the catch\'s fishing session is a draft or pending review, which publishing the catch may publish too. False for a catch in no session. Only in the edit context.', 'creel' ),
+					'type'        => 'boolean',
+					'context'     => array( 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
 			'cover',
 			array(
 				'get_callback' => static function ( array $item ): string {

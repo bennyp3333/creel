@@ -3,8 +3,11 @@
  * session, and its fields beside them on a PC or below them on a phone. Species, size, kept or
  * released, location and gear are on the screen; the rest is behind "More", which stays open or
  * closed as the angler last left it, and a missing date or position comes out of it. Next saves
- * the catch and opens the next; Publish saves and publishes it by the publish rule. Each catch is
- * read and saved through WordPress's catches route with creel's fields (see fill-in.js).
+ * the catch and opens the next; Publish saves and publishes it by the publish rule, and its fishing
+ * session too while that's a draft, unless the angler unticks "Also publish its fishing session",
+ * which then stays unticked for that session's catches.
+ * Each catch is read and saved through WordPress's catches route with creel's fields (see
+ * fill-in.js).
  *
  * The shortcuts: a catch opens with its fishing session's carried-over gear and the suggested
  * location (see the prefill route), a combo used earlier in the session brings back its gear,
@@ -86,6 +89,25 @@ function sizeHelp( field ) {
 }
 
 /**
+ * A set of IDs with an ID in it or out of it.
+ *
+ * @param {Set<number>} set   The set, left as it is.
+ * @param {number}      value The ID.
+ * @param {boolean}     isIn  Whether the ID is to be in it.
+ * @return {Set<number>} A new set.
+ */
+function toggled( set, value, isIn ) {
+	const result = new Set( set );
+	if ( isIn ) {
+		result.add( value );
+	} else {
+		result.delete( value );
+	}
+
+	return result;
+}
+
+/**
  * What the top row is given.
  *
  * @typedef {Object} TopRow
@@ -143,6 +165,11 @@ export function FillInScreen( {
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ busy, setBusy ] = useState( false );
 	const [ failure, setFailure ] = useState( '' );
+	// The draft fishing sessions the angler unticked "Also publish its fishing session" for, which
+	// their catches are published without while Fill in is open. For any other, it's ticked.
+	const [ keptDrafts, setKeptDrafts ] = useState( () => new Set() );
+	// Why the catch's fishing session stayed a draft as the catch was published, if it did.
+	const [ sessionRefusal, setSessionRefusal ] = useState( '' );
 	const [ mine, setMine ] = useState( null );
 	const [ gearNames, setGearNames ] = useState( {} );
 	const [ sessionTitles, setSessionTitles ] = useState( {} );
@@ -157,6 +184,7 @@ export function FillInScreen( {
 	const shownCatch = useRef( catchId );
 	shownCatch.current = catchId;
 	const noteId = useId();
+	const sessionBoxId = useId();
 
 	// The catch shown, read from the route each time it opens.
 	useEffect( () => {
@@ -169,6 +197,7 @@ export function FillInScreen( {
 		setPrefill( null );
 		setLoadFailure( '' );
 		setFailure( '' );
+		setSessionRefusal( '' );
 		Promise.all( [
 			server.readCatch( catchId ),
 			// Without it, the catch opens as it is.
@@ -339,6 +368,35 @@ export function FillInScreen( {
 				error?.message || __( 'The site didn’t answer.', 'creel' )
 			);
 			return false;
+		} finally {
+			saving.current = false;
+			setBusy( false );
+		}
+	};
+
+	/**
+	 * Saves and publishes the catch, then its fishing session, if that's a draft and "Also publish
+	 * its fishing session" is ticked. A session that can't be published stays a draft, and the
+	 * screen says why; the catch is published all the same.
+	 */
+	const publish = async () => {
+		const session =
+			answer.session_draft && ! keptDrafts.has( answer.session )
+				? answer.session
+				: 0;
+		if ( ! ( await save( { status: 'publish' } ) ) || ! session ) {
+			return;
+		}
+		// Held like a save, so the angler stays on the catch until the session is done.
+		saving.current = true;
+		setBusy( true );
+		try {
+			await server.publishSession( session );
+			setAnswer( ( now ) => ( { ...now, session_draft: false } ) );
+		} catch ( error ) {
+			setSessionRefusal(
+				error?.message || __( 'The site didn’t answer.', 'creel' )
+			);
 		} finally {
 			saving.current = false;
 			setBusy( false );
@@ -542,6 +600,33 @@ export function FillInScreen( {
 									: __( 'Needs a date', 'creel' ) }
 							</span>
 						) }
+						{ answer.session_draft && (
+							<span className="creel-import-with-session">
+								<input
+									type="checkbox"
+									id={ sessionBoxId }
+									checked={
+										! keptDrafts.has( answer.session )
+									}
+									disabled={ busy }
+									onChange={ ( event ) =>
+										setKeptDrafts(
+											toggled(
+												keptDrafts,
+												answer.session,
+												! event.target.checked
+											)
+										)
+									}
+								/>
+								<label htmlFor={ sessionBoxId }>
+									{ __(
+										'Also publish its fishing session',
+										'creel'
+									) }
+								</label>
+							</span>
+						) }
 						<Button
 							variant="primary"
 							disabled={ missing.length > 0 || busy }
@@ -549,7 +634,7 @@ export function FillInScreen( {
 							aria-describedby={
 								missing.length ? noteId : undefined
 							}
-							onClick={ () => save( { status: 'publish' } ) }
+							onClick={ publish }
 						>
 							{ __( 'Publish', 'creel' ) }
 						</Button>
@@ -559,6 +644,18 @@ export function FillInScreen( {
 			{ failure && (
 				<Notice status="error" isDismissible={ false }>
 					{ failure }
+				</Notice>
+			) }
+			{ sessionRefusal && (
+				<Notice status="warning" isDismissible={ false }>
+					{ sprintf(
+						/* translators: %s: why, as the site says it, such as "A fishing session needs a date to be published." */
+						__(
+							'The catch is published, but its fishing session stays a draft: %s',
+							'creel'
+						),
+						sessionRefusal
+					) }
 				</Notice>
 			) }
 			{ loadFailure && (

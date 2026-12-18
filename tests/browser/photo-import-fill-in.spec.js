@@ -227,12 +227,24 @@ test.describe( 'Photo import: Fill in', () => {
 			await expect( more.getByLabel( 'Title' ) ).toBeVisible();
 		} );
 
-		await test.step( 'Publish saves and publishes it', async () => {
+		await test.step( 'Publish saves and publishes it, and unticked, not its fishing session', async () => {
+			// Groups made its session a draft. Published, it would lead the Sessions page, whose
+			// tests run alongside this one, so it's published only in finish-catches.spec.js.
+			const withSession = app.getByRole( 'checkbox', { name: 'Also publish its fishing session' } );
+			await expect( withSession ).toBeChecked();
+			await press( withSession );
+			await expect( withSession ).not.toBeChecked();
 			await press( publish );
 			await expect( app.getByText( '✓ Published' ) ).toBeVisible();
+			await expect( withSession ).toHaveCount( 0 );
 
 			const [ first ] = await catchesOn( requestUtils, fillInSamples.day );
 			expect( first.status ).toBe( 'publish' );
+			const session = await requestUtils.rest( {
+				path: `/wp/v2/sessions/${ first.session }`,
+				params: { context: 'edit', _fields: 'status' },
+			} );
+			expect( session.status ).toBe( 'draft' );
 			expect( first.title.raw ).toContain( 'Smallmouth Bass' );
 			expect( first.length_cm ).toBeCloseTo( 46.99, 2 );
 			expect( first.weight_kg ).toBeCloseTo( 1.4969, 3 );

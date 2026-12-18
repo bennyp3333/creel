@@ -503,6 +503,8 @@
 .creel-import-publish,
 .creel-import-published {
 	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
 	gap: 8px;
 	align-items: center;
 	margin-left: auto;
@@ -510,6 +512,16 @@
 
 .creel-import-needs {
 	color: #50575e;
+}
+
+.creel-import-with-session {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+}
+
+.creel-import-with-session input[type="checkbox"] {
+	margin: 0;
 }
 
 .creel-import-published {

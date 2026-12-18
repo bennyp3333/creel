@@ -321,7 +321,9 @@ $groups_session['id'] = creel_sample_made( Sessions::create( $groups_session ), 
 // Finish catches' drafts, for each device's Finish catches test: one with no species yet, one
 // ready to publish and one with no date yet, each with a made-up photo for its cover. They're
 // caught long before any other catch, so they lead the list, the PC's before the phone's; the one
-// with no date is told apart by a species of its own.
+// with no date is told apart by a species of its own. The two with a date are each in a draft
+// fishing session of their own, which publishing them offers to publish too; the phone's ready
+// one's session has no date, so it can't be published.
 $finish_days    = array(
 	'PC'         => '2001-05-01',
 	'Galaxy S23' => '2001-05-02',
@@ -330,6 +332,7 @@ $finish_species = array(
 	'PC'         => 'Bluegill',
 	'Galaxy S23' => 'Pumpkinseed',
 );
+$finish_undated = 'Galaxy S23';
 foreach ( $finish_days as $device => $day ) {
 	$caught = array(
 		'local_date' => $day,
@@ -346,6 +349,15 @@ foreach ( $finish_days as $device => $day ) {
 	foreach ( $drafts as $name => $fields ) {
 		$draft_id = creel_sample_made( Catches::create( $fields ), "Finish catches' {$name} draft on {$device}" );
 		creel_sample_file( $draft_id, sanitize_title( "creel-finish-{$device}-{$name}" ) . '.jpg', Sample_Image::jpeg( 400, 300 )->bytes() );
+		if ( ! isset( $fields['local_date'] ) ) {
+			continue;
+		}
+		if ( 'ready' === $name && $finish_undated === $device ) {
+			$undated_id = creel_sample_made( Sessions::create( array() ), "Finish catches' undated fishing session on {$device}" );
+			creel_sample_made( Catches::update( $draft_id, array( 'session' => $undated_id ) ), "Finish catches' {$name} draft in its undated session on {$device}" );
+		} else {
+			creel_sample_made( Sessions::group( array( $draft_id ) ), "Finish catches' {$name} draft's fishing session on {$device}" );
+		}
 	}
 }
 
@@ -610,11 +622,12 @@ file_put_contents(
 				'catches' => $import_catches,
 				'session' => $groups_session,
 			),
-			// The day each device's Finish catches drafts were caught on, and the species of the one
-			// with no date.
+			// The day each device's Finish catches drafts were caught on, the species of the one
+			// with no date, and the device whose ready draft's fishing session has no date.
 			'finish'       => array(
 				'days'    => $finish_days,
 				'species' => $finish_species,
+				'undated' => $finish_undated,
 			),
 		),
 		JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES

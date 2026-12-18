@@ -3,13 +3,13 @@
  * browser test is done (see playwright.config.mjs), as it lists every unpublished catch: the list,
  * oldest first, with what each catch is missing and the menu's count bubble; Go through all, which
  * steps down it on Fill in's screen; the way back to it from the keyboard; and a catch published
- * there leaving it. Each device has its own drafts, made up by tests/browser/sample-journal.php
+ * there, with its draft fishing session, leaving it. Each device has its own drafts, made up by tests/browser/sample-journal.php
  * and caught long before any other catch. Publish all ready is in finish-catches-publish.spec.js.
  *
  * License: GPL-2.0-or-later
  */
 
-import { test, expect, dayOf, numberIn, openFinishCatches } from './fixtures';
+import { test, expect, catchesOn, dayOf, numberIn, openFinishCatches } from './fixtures';
 import { spillingSideways } from './layout';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
@@ -78,6 +78,7 @@ test.describe( 'Finish catches', () => {
 	test( 'goes through the list on Fill in, where a catch published leaves it', async ( {
 		page,
 		press,
+		requestUtils,
 		finishSamples,
 	} ) => {
 		const count = await numberIn( goThrough );
@@ -124,8 +125,19 @@ test.describe( 'Finish catches', () => {
 			await expect( app.getByText( 'Needs a species', { exact: true } ) ).toBeVisible();
 			await species.fill( 'Rock Bass' );
 			await press( app.getByRole( 'option', { name: /^Rock Bass/ } ).first() );
+			// Its fishing session is a draft, so Publish offers to publish it too.
+			const withSession = app.getByRole( 'checkbox', { name: 'Also publish its fishing session' } );
+			await expect( withSession ).toBeChecked();
 			await press( publish );
 			await expect( app.getByText( '✓ Published' ) ).toBeVisible();
+			await expect( withSession ).toHaveCount( 0 );
+			const [ published ] = await catchesOn( requestUtils, finishSamples.day );
+			expect( published.status ).toBe( 'publish' );
+			const session = await requestUtils.rest( {
+				path: `/wp/v2/sessions/${ published.session }`,
+				params: { context: 'edit', _fields: 'status' },
+			} );
+			expect( session.status, 'Its session is published with it.' ).toBe( 'publish' );
 
 			await press( back );
 			await expect( rows ).toHaveCount( count - 1 );
