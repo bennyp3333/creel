@@ -371,6 +371,18 @@ final class Public_View {
 	}
 
 	/**
+	 * When a catch or fishing session the public sees in a list was first published: the moment it
+	 * took its place in the feed (see First_Published).
+	 *
+	 * @param int $record_id The record's ID.
+	 * @return \DateTimeImmutable|null The moment, in UTC, or null if it isn't a published catch or
+	 *                                 session.
+	 */
+	public static function first_published( int $record_id ): ?\DateTimeImmutable {
+		return 'publish' === get_post_status( $record_id ) ? First_Published::of( $record_id ) : null;
+	}
+
+	/**
 	 * What the public would see of a fishing session that isn't published, in a list, for an
 	 * editor's preview of a block that names it (Output_Context::is_editor_preview()), so they see
 	 * which session it is. Visitors never get it, and nor do users who may not edit sessions.
@@ -587,21 +599,48 @@ final class Public_View {
 				);
 			}
 		}
-		foreach ( Story_Files::videos( $story ) as $addresses ) {
-			$video_id  = (int) current( array_filter( array_map( array( Videos::class, 'at' ), $addresses ) ) );
-			$poster_id = $video_id && Web_Versions::is_ready( $video_id ) ? Videos::poster_of( $video_id ) : 0;
-			if ( $poster_id ) {
-				return array(
-					'id'   => $poster_id,
-					'from' => 'video',
-				);
-			}
+		$posters = self::story_posters( $story );
+		if ( $posters ) {
+			return array(
+				'id'   => $posters[0],
+				'from' => 'video',
+			);
 		}
 
 		return array(
 			'id'   => 0,
 			'from' => '',
 		);
+	}
+
+	/**
+	 * Whether a fishing session's story shows its cover already, where the public reads it: the
+	 * photo is placed in it, or it's the poster of a video placed in it (see session_cover()).
+	 *
+	 * @param Public_Session $session The session, as the public sees it.
+	 */
+	public static function story_shows_cover( Public_Session $session ): bool {
+		return $session->cover && in_array( $session->cover, array( ...Story_Files::photos( $session->story ), ...self::story_posters( $session->story ) ), true );
+	}
+
+	/**
+	 * The posters of the videos placed in a story whose web versions are ready, which the public
+	 * sees in their place.
+	 *
+	 * @param string $story The story.
+	 * @return int[] The posters' attachment IDs, in the order their videos are placed.
+	 */
+	private static function story_posters( string $story ): array {
+		$posters = array();
+		foreach ( Story_Files::videos( $story ) as $addresses ) {
+			$video_id  = (int) current( array_filter( array_map( array( Videos::class, 'at' ), $addresses ) ) );
+			$poster_id = $video_id && Web_Versions::is_ready( $video_id ) ? Videos::poster_of( $video_id ) : 0;
+			if ( $poster_id ) {
+				$posters[] = $poster_id;
+			}
+		}
+
+		return $posters;
 	}
 
 	/**

@@ -11,10 +11,10 @@ use Creel\Sessions;
 use Creel\Videos;
 
 /**
- * Fishing sessions join the site's main feed with its posts, at the dates they were fished, so
- * back-dated ones don't flood it. Each carries its story, a short list of its catches and a link to
- * it, and a video in its story shows as its poster, linking to the session. Catches stay out of the
- * main feed.
+ * Fishing sessions join the site's main feed with its posts (when, see Feed_Dates_Test). Each leads
+ * with its cover, unless its story shows it, then carries its story, a short list of its catches and
+ * a link to it, and a video in its story shows as its poster, linking to the session. Under Settings
+ * › Reading's Excerpt, each is a short summary. Catches stay out of the main feed.
  *
  * The catches here are made up, with no positions, and the video is made up too.
  */
@@ -43,26 +43,6 @@ final class Session_Feed_Test extends Journal_Test_Case {
 			$this->assertStringNotContainsString( get_permalink( $catch_id ), $feed, "{$address} leaves catches out." );
 			$this->assertStringNotContainsString( 'Walleye', $feed );
 		}
-	}
-
-	public function test_a_back_dated_session_keeps_the_date_it_was_fished_behind_newer_posts(): void {
-		self::factory()->post->create(
-			array(
-				'post_title' => 'Ice-out plans',
-				'post_date'  => wp_date( 'Y-m-d H:i:s', strtotime( '-1 day' ) ),
-			)
-		);
-		$this->publish_session(
-			array(
-				'local_date' => '2019-05-04',
-				'start_time' => '06:00',
-				'location'   => 'Breakwater Light',
-			)
-		);
-
-		$items = $this->main_feed_items();
-		$this->assertSame( array( 'Ice-out plans', 'Breakwater Light · 4 May 2019' ), array_column( $items, 'title' ), 'Published today, the session still comes after yesterday\'s post.' );
-		$this->assertSame( 'Sat, 04 May 2019 06:00:00 +0000', $items[1]['date'] );
 	}
 
 	public function test_a_sessions_item_carries_its_story_its_catches_and_a_link_to_it(): void {
@@ -127,6 +107,85 @@ final class Session_Feed_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'href="' . get_permalink( $session_id ) . '">See the session →</a>', $content );
 	}
 
+	public function test_a_sessions_item_leads_with_its_cover_unless_its_story_already_shows_that_photo(): void {
+		$this->sign_in_as( 'editor' );
+		$session_id = $this->publish_session(
+			array(
+				'local_date' => '2026-12-11',
+				'story'      => 'Fog until nine.',
+			)
+		);
+		$cover      = $this->add_file_to( $this->catch_photo(), 'misty-dawn.jpg', $session_id );
+		$this->assertTrue( Sessions::update( $session_id, array( 'cover' => $cover ) ) );
+		wp_set_current_user( 0 );
+
+		$content = $this->main_feed_items()[0]['content'];
+		$this->assertMatchesRegularExpression( '#^<p><a href="' . preg_quote( get_permalink( $session_id ), '#' ) . '"><img [^>]*src="' . preg_quote( wp_get_attachment_image_url( $cover, 'large' ), '#' ) . '"[^>]*></a></p>\s*<p>Fog until nine\.#', $content, 'It leads with its cover, linking to the session, then tells its story.' );
+
+		// Placed in the story too, the photo shows once, where the story places it.
+		$this->sign_in_as( 'editor' );
+		$this->assertTrue( Sessions::update( $session_id, array( 'story' => "Fog until nine.\n\n" . $this->placed_in_story( $session_id, $cover ) ) ) );
+		wp_set_current_user( 0 );
+		$content = $this->main_feed_items()[0]['content'];
+		$this->assertStringStartsWith( '<p>Fog until nine.', $content );
+		$this->assertSame( 1, substr_count( $content, '<img' ) );
+		$this->assertStringContainsString( 'wp-image-' . $cover, $content );
+	}
+
+	public function test_under_excerpt_a_sessions_item_is_a_short_summary_of_its_story_and_catches(): void {
+		update_option( 'rss_use_excerpt', '1' );
+		$told    = $this->publish_session(
+			array(
+				'local_date' => '2026-12-11',
+				'location'   => 'Breakwater Light',
+				'story'      => 'Fog until nine, then the bite turned on.',
+			)
+		);
+		$caught  = array(
+			$this->session_catch( 'Walleye', '07:10', array( 'length_cm' => 60.96 ) ),
+			$this->session_catch( 'Yellow Perch', '08:30' ),
+			$this->session_catch( 'Muskellunge', '09:00', array( 'privacy_level' => 'hidden' ) ),
+		);
+		$long    = $this->publish_session(
+			array(
+				'local_date' => '2026-12-10',
+				'location'   => 'Mill Pond',
+			)
+		);
+		$many    = array();
+		$started = strtotime( '2026-12-10 06:00' );
+		foreach ( range( 0, 6 ) as $half_hour ) {
+			$many[] = $this->publish_catch(
+				array(
+					'species'    => 'Bluegill',
+					'local_date' => '2026-12-10',
+					'local_time' => gmdate( 'H:i', $started + $half_hour * 30 * MINUTE_IN_SECONDS ),
+				)
+			);
+		}
+		$blank = $this->publish_session(
+			array(
+				'local_date' => '2026-12-09',
+				'location'   => 'Stony Point',
+			)
+		);
+		$this->assertTrue( Sessions::add_catches( $told, $caught ) );
+		$this->assertTrue( Sessions::add_catches( $long, $many ) );
+
+		$items = array_column( $this->main_feed_items(), null, 'title' );
+		$this->assertSame( 'Fog until nine, then the bite turned on. 2 catches: Walleye · 24 in and Yellow Perch.', $items[ get_the_title( $told ) ]['description'], 'It holds the start of the story and the catches the public sees.' );
+		$this->assertSame( '7 catches: Bluegill, Bluegill, Bluegill, Bluegill, Bluegill, and 2 more.', $items[ get_the_title( $long ) ]['description'] );
+		$this->assertSame( 'No catches.', $items[ get_the_title( $blank ) ]['description'] );
+		foreach ( $items as $title => $item ) {
+			$this->assertSame( '', $item['content'], "{$title} has no full text." );
+		}
+
+		update_option( 'rss_use_excerpt', '0' );
+		$told_item = array_column( $this->main_feed_items(), null, 'title' )[ get_the_title( $told ) ];
+		$this->assertSame( 'Fog until nine, then the bite turned on. 2 catches: Walleye · 24 in and Yellow Perch.', $told_item['description'], 'Under Full text, the item\'s summary is the same.' );
+		$this->assertStringContainsString( 'See the session →', $told_item['content'] );
+	}
+
 	public function test_a_video_in_the_story_shows_as_its_poster_linking_to_the_session(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'editor' );
@@ -148,6 +207,8 @@ final class Session_Feed_Test extends Journal_Test_Case {
 		$this->assertSame( 'IMG', $poster->get_tag() );
 		$this->assertSame( wp_get_attachment_image_url( Videos::poster_of( $video_id ), 'large' ), $poster->get_attribute( 'src' ) );
 		$this->assertSame( 'Watch the video', $poster->get_attribute( 'alt' ) );
+		$this->assertSame( Videos::poster_of( $video_id ), get_post_thumbnail_id( $session_id ), 'The poster is the session\'s cover.' );
+		$this->assertSame( 1, substr_count( $content, '<img' ), 'Its story shows its cover already, so the item doesn\'t lead with it.' );
 
 		self::factory()->post->create(
 			array(
@@ -174,26 +235,5 @@ final class Session_Feed_Test extends Journal_Test_Case {
 				'local_time' => $local_time,
 			)
 		);
-	}
-
-	/**
-	 * The items of the main feed, in RSS 2.0, as a feed reader reads them.
-	 *
-	 * @return array<int, array{title: string, link: string, date: string, content: string}> The
-	 *         items, in order: each one's title, address, date and content as HTML.
-	 */
-	private function main_feed_items(): array {
-		$feed  = simplexml_load_string( $this->request_feed( home_url( '/feed/' ) ) );
-		$items = array();
-		foreach ( $feed->channel->item as $item ) {
-			$items[] = array(
-				'title'   => html_entity_decode( (string) $item->title, ENT_QUOTES | ENT_HTML5 ),
-				'link'    => (string) $item->link,
-				'date'    => (string) $item->pubDate, // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- RSS 2.0's element.
-				'content' => (string) $item->children( 'http://purl.org/rss/1.0/modules/content/' )->encoded,
-			);
-		}
-
-		return $items;
 	}
 }

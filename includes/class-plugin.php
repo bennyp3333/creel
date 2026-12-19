@@ -93,6 +93,9 @@ final class Plugin {
 		add_filter( 'wp_insert_post_data', array( Record_Visibility::class, 'keep_a_draft' ), 9 );
 		add_filter( 'quick_edit_statuses', array( Record_Visibility::class, 'leave_out_private' ), 10, 2 );
 		add_action( 'admin_enqueue_scripts', array( Record_Visibility::class, 'hide_choices' ) );
+		// When each catch and session was first published: its place in the feed.
+		add_action( 'init', array( First_Published::class, 'register' ) );
+		add_action( 'transition_post_status', array( First_Published::class, 'note' ), 10, 3 );
 
 		// Gear: the data layer.
 		add_action( 'init', array( Gear::class, 'register' ) );
@@ -277,9 +280,13 @@ final class Plugin {
 		add_filter( 'wp_video_shortcode_library', array( Story_Html::class, 'video_player' ) );
 		add_filter( 'wp_video_shortcode', array( Story_Html::class, 'link_video' ), 15, 2 );
 
-		// Feeds: fishing sessions in the main feed, each with its catches, and videos as their posters.
+		// Feeds: fishing sessions in the main feed when first published, each with its cover, catches
+		// and summary, and videos as their posters.
 		add_action( 'pre_get_posts', array( Feeds::class, 'add_sessions_to_main_feed' ) );
+		add_filter( 'posts_clauses', array( Feeds::class, 'place_items' ), 10, 2 );
+		add_filter( 'the_posts', array( Feeds::class, 'date_items' ), 10, 2 );
 		add_filter( 'the_content_feed', array( Feeds::class, 'session_item' ) );
+		add_filter( 'the_excerpt_rss', array( Feeds::class, 'session_summary' ) );
 		add_filter( 'wp_video_shortcode', array( Feeds::class, 'video_as_poster' ), 20, 2 );
 
 		// Settings › creel.

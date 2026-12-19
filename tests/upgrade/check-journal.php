@@ -15,6 +15,7 @@
  */
 
 use Creel\Catches;
+use Creel\First_Published;
 use Creel\Gear;
 use Creel\Likes;
 use Creel\Locations;
@@ -137,6 +138,10 @@ foreach ( $journal['catches'] as $name => $made ) {
 	}
 	// Videos, which loaders of releases before them didn't add.
 	$expect( "The {$name} catch's photos and videos", $made['photos'] + ( $made['videos'] ?? 0 ), count( $catch->media ), $problems );
+	// When it was first published, which loaders of releases before it didn't note: none for a draft.
+	if ( array_key_exists( 'first_published', $made ) ) {
+		$expect( "When the {$name} catch was first published", $made['first_published'], First_Published::of( $catch_id )?->format( DATE_ATOM ), $problems );
+	}
 	if ( array_key_exists( 'location', $made ) ) {
 		$expect( "The {$name} catch's location", $made['location'], $catch->location ? Locations::plain_name( $catch->location ) : null, $problems );
 	}
@@ -233,6 +238,10 @@ foreach ( $journal['sessions'] ?? array() as $name => $made ) {
 	// Covers, which loaders of releases before them didn't pick.
 	if ( isset( $made['cover'] ) ) {
 		$expect( "The {$name} session's cover", (int) $made['cover'], $session->cover, $problems );
+	}
+	// When it was first published, which loaders of releases before it didn't note.
+	if ( array_key_exists( 'first_published', $made ) ) {
+		$expect( "When the {$name} session was first published", $made['first_published'], First_Published::of( $session_id )?->format( DATE_ATOM ), $problems );
 	}
 	$expect(
 		"The {$name} session's catches",

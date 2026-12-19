@@ -1296,6 +1296,9 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @return string The feed's XML.
 	 */
 	protected function request_feed( string $url ): string {
+		// The loop's post, which load_template() gives a template, as RDF reads it.
+		global $post;
+
 		$this->go_to( $url );
 		$this->assertTrue( is_feed(), "{$url} should be a feed." );
 
@@ -1316,6 +1319,40 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		@require ABSPATH . WPINC . "/{$template}.php"; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Headers only.
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The items of the main feed, in RSS 2.0, as a feed reader reads them.
+	 *
+	 * @return array<int, array{title: string, link: string, date: string, description: string, content: string}>
+	 *         The items, in order: each one's title, address, date, description (its summary, as
+	 *         text) and content as HTML ('' under Settings › Reading's Excerpt).
+	 */
+	protected function main_feed_items(): array {
+		$feed  = simplexml_load_string( $this->request_feed( home_url( '/feed/' ) ) );
+		$items = array();
+		foreach ( $feed->channel->item as $item ) {
+			$items[] = array(
+				'title'       => html_entity_decode( (string) $item->title, ENT_QUOTES | ENT_HTML5 ),
+				'link'        => (string) $item->link,
+				'date'        => (string) $item->pubDate, // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- RSS 2.0's element.
+				'description' => html_entity_decode( (string) $item->description, ENT_QUOTES | ENT_HTML5 ),
+				'content'     => (string) $item->children( 'http://purl.org/rss/1.0/modules/content/' )->encoded,
+			);
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Waits until the clock has moved on to its next second, so what's done next is stamped later,
+	 * to the second, than what was done before.
+	 */
+	protected function wait_for_the_next_second(): void {
+		$second = time();
+		while ( time() === $second ) {
+			usleep( 10000 );
+		}
 	}
 
 	/**

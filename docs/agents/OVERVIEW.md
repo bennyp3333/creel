@@ -24,7 +24,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 
 ## How it fits together
 - **Storage** is WordPress-native (ADR 0001): catches and sessions public post types, gear a private one, species and locations taxonomies (`creel_*`), files attachments; meta `_creel_*`, options and transients `creel_*`, the names uninstall deletes.
-- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, and `Likes` (counts only). Every read and write goes through it; nothing else touches its meta.
+- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, `Likes` (counts only) and `First_Published`. Every read and write goes through it; nothing else touches its meta.
   - A post type saves in three steps through `Declared_Changes`: screens and routes call `declare_changes()`, `wp_insert_post_data` derives post fields (not during an import), `save_post_<type>` writes meta.
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
 - **Public code reads only through `Public_View`.** It applies the privacy rules (`Privacy_Rules`) and gives `Public_*` read models.
@@ -114,7 +114,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
   class-look.php, class-{,menu-}icons.php   card styles, icon style, gear rows (blocks/look.css); menu icons
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
-  class-feeds.php        the main feed's sessions: catches, link, video posters
+  class-feeds.php, class-first-published.php  the main feed, its dates
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
   class-likes.php, class-like-routes.php   like counts; the public likes routes

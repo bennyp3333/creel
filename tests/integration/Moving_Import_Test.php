@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\First_Published;
 use Creel\Gear;
 use Creel\Mentions;
 use Creel\Plugin;
@@ -89,6 +90,41 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertSame( 'Glow Grub', get_the_title( $moved->gear->bait ) );
 		$this->assertSame( array( '1/4 oz Jig Head', 'Duo Lock Snap' ), array_map( 'get_the_title', $moved->gear->tackle ), 'Tackle keeps its order.' );
 		$this->assertSame( array( 'Tidecaster Rod', 'Driftline 2500 Reel', '20 lb Braid', '12 lb Fluoro Leader' ), array_values( array_map( 'get_the_title', Gear::get( $moved->gear->combo )->parts() ) ), 'The combo keeps its parts.' );
+	}
+
+	public function test_moved_records_keep_when_they_were_first_published_so_the_feed_sends_nothing_again(): void {
+		$this->sign_in_as( 'administrator' );
+		$fished          = wp_date( 'Y-m-d', strtotime( '-2 days' ) );
+		$session_id      = $this->publish_session(
+			array(
+				'local_date' => $fished,
+				'location'   => 'Breakwater Light',
+			)
+		);
+		$catch_id        = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => $fished,
+			)
+		);
+		$first_published = array(
+			get_permalink( $session_id ) => First_Published::of( $session_id ),
+			get_permalink( $catch_id )   => First_Published::of( $catch_id ),
+		);
+		$this->assertNotContains( null, $first_published );
+		// The import is later, to the second.
+		$this->wait_for_the_next_second();
+
+		$this->move_journal();
+
+		foreach ( $first_published as $address => $moment ) {
+			$moved = url_to_postid( $address );
+			$this->assertNotSame( 0, $moved, "{$address} should have moved." );
+			$this->assertEquals( $moment, First_Published::of( $moved ), "{$address} keeps when it was first published." );
+		}
+		wp_set_current_user( 0 );
+		$items = array_column( $this->main_feed_items(), 'date', 'link' );
+		$this->assertSame( reset( $first_published )->format( 'D, d M Y H:i:s +0000' ), $items[ key( $first_published ) ] ?? null, 'The moved session is in the feed where it was, not sent out again.' );
 	}
 
 	public function test_importing_the_file_again_leaves_the_moved_records_as_the_first_import_left_them(): void {

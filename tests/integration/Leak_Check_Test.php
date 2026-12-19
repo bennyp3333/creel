@@ -1087,7 +1087,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			),
 			'the owner\'s author page'     => array( 'page' => get_author_posts_url( $this->owner ) ),
 			'the owner\'s author feed'     => array( 'feed' => get_author_feed_link( $this->owner ) ),
-			'the main feed'                => array( 'feed' => home_url( '/feed/' ) ),
+			'the main feed'                => array(
+				'feed'  => home_url( '/feed/' ),
+				'shows' => $session_titles,
+			),
 			'the main feed in Atom'        => array( 'feed' => home_url( '/feed/atom/' ) ),
 			'the main feed in RSS 0.92'    => array( 'feed' => home_url( '/feed/rss/' ) ),
 			'the main feed in RDF'         => array( 'feed' => home_url( '/feed/rdf/' ) ),

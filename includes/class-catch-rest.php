@@ -143,6 +143,21 @@ final class Catch_Rest {
 
 		register_rest_field(
 			Catches::POST_TYPE,
+			'first_published',
+			array(
+				'get_callback' => static fn( array $item ): ?string => First_Published::of( (int) $item['id'] )?->format( DATE_ATOM ),
+				'schema'       => array(
+					'description' => __( 'When the catch was first published, which places it in the feed, in UTC; null if it never has been. Publishing it again keeps it. Only in the edit context.', 'creel' ),
+					'type'        => array( 'string', 'null' ),
+					'format'      => 'date-time',
+					'context'     => array( 'edit' ),
+					'readonly'    => true,
+				),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
 			'cover',
 			array(
 				'get_callback' => static function ( array $item ): string {

@@ -21,6 +21,7 @@
  */
 
 use Creel\Catches;
+use Creel\First_Published;
 use Creel\Gear;
 use Creel\Likes;
 use Creel\Locations;
@@ -246,13 +247,14 @@ foreach ( $catches as $name => $sample ) {
 	}
 
 	$made[ $name ] = array(
-		'id'        => $catch_id,
-		'published' => $sample['publish'],
-		'fields'    => $sample['fields'],
-		'position'  => $sample['at'] ?? null,
-		'location'  => isset( $sample['location'] ) ? $made_locations[ $sample['location'] ]['name'] : null,
-		'photos'    => $photos,
-		'videos'    => $video_count,
+		'id'              => $catch_id,
+		'published'       => $sample['publish'],
+		'fields'          => $sample['fields'],
+		'position'        => $sample['at'] ?? null,
+		'location'        => isset( $sample['location'] ) ? $made_locations[ $sample['location'] ]['name'] : null,
+		'photos'          => $photos,
+		'videos'          => $video_count,
+		'first_published' => First_Published::of( $catch_id )?->format( DATE_ATOM ),
 	);
 }
 
@@ -338,12 +340,13 @@ foreach ( $sessions as $name => $sample ) {
 	}
 
 	$made_sessions[ $name ] = array(
-		'id'       => $session_id,
-		'fields'   => $sample['fields'],
-		'location' => $made_locations[ $sample['location'] ]['name'],
-		'catches'  => $sample['catches'],
-		'title'    => get_the_title( $session_id ),
-		'cover'    => $cover,
+		'id'              => $session_id,
+		'fields'          => $sample['fields'],
+		'location'        => $made_locations[ $sample['location'] ]['name'],
+		'catches'         => $sample['catches'],
+		'title'           => get_the_title( $session_id ),
+		'cover'           => $cover,
+		'first_published' => First_Published::of( $session_id )?->format( DATE_ATOM ),
 	);
 }
 
