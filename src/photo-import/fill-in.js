@@ -24,9 +24,20 @@ const PER_UNIT = {
 const SIZES = { length: 'length_cm', weight: 'weight_kg' };
 
 /**
- * A combo's parts, as the route names them, which the catch holds its own copy of.
+ * A combo's parts, as the route names them, which the catch holds its own copy of, each with the
+ * kind of gear it's picked from (see Gear::PARTS).
  */
-const PARTS = [ 'rod', 'reel', 'main_line', 'leader' ];
+export const PART_KINDS = {
+	rod: 'rod',
+	reel: 'reel',
+	main_line: 'line',
+	leader: 'line',
+};
+
+/**
+ * The parts, in order.
+ */
+const PARTS = Object.keys( PART_KINDS );
 
 /**
  * The form's fields that the route takes as they are, by the route's name.
@@ -55,7 +66,8 @@ const AS_THEY_ARE = {
  * @property {string}      location       The location's name, or ''.
  * @property {number}      combo          The combo's gear ID, or 0.
  * @property {Parts|null}  parts          The combo's parts as the catch is to hold them, or null
- *                                        for the combo's own, which the site copies onto it.
+ *                                        to leave them to the site, which takes them off with the
+ *                                        combo.
  * @property {number}      bait           The bait's gear ID, or 0.
  * @property {number[]}    tackle         The terminal tackle's gear IDs, in order.
  * @property {string}      notes          The public notes.
@@ -219,18 +231,25 @@ export function prefilled( form, prefill, { carryOver } ) {
 /**
  * What picking a combo changes on the form (combo recall): a combo used earlier in the catch's
  * fishing session brings back the parts, bait and tackle of its latest catch there; another comes
- * with its own parts, which the site copies, and leaves the bait and tackle as they are.
+ * with its own parts, and leaves the bait and tackle as they are. The parts are sent with it, so
+ * the combo held picked again takes back its own parts in place of those changed for the catch.
  *
- * @param {number} combo    The combo picked, or 0 for none.
- * @param {Gear[]} recalled The gear of each combo's latest catch earlier in the session.
+ * @param {number}                                           combo    The combo picked, or 0 for none.
+ * @param {Gear[]}                                           recalled The gear of each combo's latest catch earlier in the session.
+ * @param {Array<{id: number, name: string, parts: Object}>} combos   The combos offered, each with its own parts.
  * @return {Partial<Form>} The changes.
  */
-export function comboChanges( combo, recalled ) {
-	const latest = combo
-		? recalled.find( ( gear ) => gear.combo === combo )
-		: undefined;
+export function comboChanges( combo, recalled, combos ) {
+	if ( ! combo ) {
+		return { combo, parts: null };
+	}
+	const latest = recalled.find( ( gear ) => gear.combo === combo );
+	if ( latest ) {
+		return gearFields( latest );
+	}
+	const own = combos.find( ( item ) => item.id === combo )?.parts;
 
-	return latest ? gearFields( latest ) : { combo, parts: null };
+	return { combo, parts: own ? partsOf( own ) : null };
 }
 
 /**
@@ -388,10 +407,10 @@ function gearFields( gear ) {
 /**
  * A combo's parts as the form holds them.
  *
- * @param {Object} from The route's answer, or gear, with the parts by the route's names.
+ * @param {Object} from The route's answer, gear, or a combo's own parts, with the parts by the route's names.
  * @return {Parts} The parts, 0 for each it lacks.
  */
-function partsOf( from ) {
+export function partsOf( from ) {
 	return Object.fromEntries(
 		PARTS.map( ( part ) => [ part, from[ part ] ?? 0 ] )
 	);

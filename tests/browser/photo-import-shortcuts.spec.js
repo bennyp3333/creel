@@ -1,7 +1,8 @@
 /**
  * Photo import's Fill in shortcuts, signed in as the site's admin, at a PC's size and a phone's:
- * recent-species chips, "Same as previous", gear carried over within the fishing session, and a
- * location named on one catch filled in on the nearby catches after it. The files are made up, with fake
+ * recent-species chips, "Same as previous", gear carried over within the fishing session (a combo's
+ * part changed for one catch included), and a location named on one catch filled in on the nearby
+ * catches after it. The files are made up, with fake
  * GPS, by tests/browser/sample-journal.php, on days of their own and far from every other test's,
  * so only this test's catches are near enough to suggest a location.
  *
@@ -27,6 +28,10 @@ test.describe( 'Photo import: Fill in shortcuts', () => {
 		const location = app.getByLabel( 'Location' );
 		const combo = app.getByLabel( 'Combo' );
 		const bait = app.getByLabel( 'Bait' );
+		const comboLine = app.locator( '.creel-import-combo-line' );
+		const leader = app.getByLabel( 'Leader' );
+		const leaderLabel = app.locator( 'label', { hasText: 'Leader' } );
+		const backToCombo = app.getByRole( 'button', { name: 'Back to Sample Surf Combo’s parts' } );
 		const kept = app.getByRole( 'button', { name: 'Kept', exact: true } );
 		const sameAsPrevious = app.getByRole( 'button', { name: '↺ Same as previous' } );
 		const next = app.getByRole( 'button', { name: 'Next ›' } );
@@ -47,6 +52,28 @@ test.describe( 'Photo import: Fill in shortcuts', () => {
 			await expect( combo ).toHaveValue( 'Sample Surf Combo' );
 			await pickGear( bait, press, 'Sample Paddle Tail' );
 			await expect( bait ).toHaveValue( 'Sample Paddle Tail' );
+		} );
+
+		await test.step( 'A part changed for this catch is marked in the combo line', async () => {
+			await expect( comboLine, 'The combo brings its own parts, none changed.' ).toHaveText(
+				'Sample Surf Rod · Sample Spinning Reel · Sample 15 lb Braid · Change for this catch',
+			);
+			await press( app.getByRole( 'button', { name: 'Change for this catch' } ) );
+			await expect( app.getByLabel( 'Main line' ) ).toHaveValue( 'Sample 15 lb Braid' );
+			await pickGear( leader, press, 'Sample 15 lb Braid' );
+			await expect( leaderLabel ).toHaveText( 'Leader changed' );
+			await expect( app.locator( 'label', { hasText: 'Main line' } ) ).toHaveText( 'Main line' );
+
+			await press( backToCombo );
+			await expect( leader, 'The combo has no leader.' ).toHaveValue( '' );
+			await expect( leaderLabel ).toHaveText( 'Leader' );
+			await expect( backToCombo, 'Nothing differs to go back from.' ).toBeHidden();
+
+			await pickGear( leader, press, 'Sample 15 lb Braid' );
+			await press( app.getByRole( 'button', { name: 'Done', exact: true } ) );
+			await expect( comboLine ).toHaveText(
+				'Sample Surf Rod · Sample Spinning Reel · Sample 15 lb Braid · ● Sample 15 lb Braid (changed) · Change for this catch',
+			);
 			await press( next );
 			await expect( current ).toHaveText( /Fill in: catch 2 of 3/ );
 		} );
@@ -55,6 +82,9 @@ test.describe( 'Photo import: Fill in shortcuts', () => {
 			await expect( location ).toHaveValue( 'Sample Jetty' );
 			await expect( app.getByText( 'Suggested, as one of its catches was made 0.2 km from the pin.' ) ).toBeVisible();
 			await expect( combo ).toHaveValue( 'Sample Surf Combo' );
+			await expect( comboLine, 'The part changed carries over with the combo.' ).toHaveText(
+				'Sample Surf Rod · Sample Spinning Reel · Sample 15 lb Braid · ● Sample 15 lb Braid (changed) · Change for this catch',
+			);
 			await expect( bait ).toHaveValue( 'Sample Paddle Tail' );
 			await expect( species ).toHaveValue( '' );
 			await expect( kept ).toHaveAttribute( 'aria-pressed', 'false' );
@@ -80,6 +110,8 @@ test.describe( 'Photo import: Fill in shortcuts', () => {
 			expect( second.location_name ).toBe( 'Sample Jetty' );
 			expect( second.combo ).toBe( first.combo );
 			expect( second.rod, 'The combo\'s parts come with it.' ).toBe( first.rod );
+			expect( first.leader, 'The leader was changed for the first catch.' ).toBe( first.main_line );
+			expect( second.leader, 'It carried over to the next.' ).toBe( first.leader );
 			expect( second.bait ).toBe( first.bait );
 		} );
 

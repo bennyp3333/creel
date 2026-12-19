@@ -1,16 +1,24 @@
 /**
- * Fill in's fields beyond the species: kept or released, the gear, and the position's pin map.
- * Each shows a part of the form (see fill-in.js) and changes it with set(). The date and time are
- * the when line's (see fill-in-when.js).
+ * Fill in's fields beyond the species: kept or released, the gear with its combo line, and the
+ * position's pin map. Each shows a part of the form (see fill-in.js) and changes it with set().
+ * The date and time are the when line's (see fill-in-when.js).
  *
  * License: GPL-2.0-or-later
  */
 import { Button } from '@wordpress/components';
-import { useEffect, useId, useRef, useState } from '@wordpress/element';
+import {
+	Fragment,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Combobox } from '../combobox/combobox';
 import { leftHolding, matching } from '../combobox/options';
 import { createMap, pinIcon, PIN_ZOOM, L } from '../map/base-map';
+import { comboLine } from './combo-line';
+import { PART_KINDS } from './fill-in';
 
 /**
  * The view of a catch with no pin yet: the whole world.
@@ -59,22 +67,24 @@ export function KeptOrReleased( { value, choices, onChange } ) {
 }
 
 /**
- * The gear: the combo, which brings its rod, reel and lines with it on the server, the bait, and
- * the terminal tackle in order. Each lists the angler's current gear of its kind under it as it's
- * typed (combobox/); an item the catch holds that isn't offered (retired gear) shows by its name
- * all the same. The tackle ends with an empty field that adds an item, and emptying an item's
- * field takes it off. What picking a combo changes is the screen's to say (combo recall).
+ * The gear: the combo, which brings its rod, reel and lines with it on the server, its combo line,
+ * the bait, and the terminal tackle in order. Each lists the angler's current gear of its kind
+ * under it as it's typed (combobox/); an item the catch holds that isn't offered (retired gear)
+ * shows by its name all the same. The tackle ends with an empty field that adds an item, and
+ * emptying an item's field takes it off. What picking a combo changes is the screen's to say
+ * (combo recall).
  *
  * @param {Object}                                            props
  * @param {Object}                                            props.form    The form.
  * @param {(changes: Object) => void}                         props.set     Changes it.
  * @param {(combo: number) => void}                           props.onCombo Takes the combo picked, or 0.
- * @param {Object<string, Array<{id: number, name: string}>>} props.gear    The angler's gear by kind.
+ * @param {Object<string, Array<{id: number, name: string}>>} props.gear    The angler's gear by kind, each combo with its own parts.
  * @param {Object<number, string>}                            props.names   Names of gear the form holds that isn't offered.
  * @return {Element} The gear.
  */
 export function GearFields( { form, set, onCombo, gear, names } ) {
 	const tackle = [ ...form.tackle, 0 ];
+	const combo = comboLine( form, gear, names );
 
 	return (
 		<fieldset className="creel-import-field creel-import-gear">
@@ -88,6 +98,16 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
 				names={ names }
 				onChange={ onCombo }
 			/>
+			{ combo && (
+				<ComboParts
+					// Another combo's parts start shut.
+					key={ form.combo }
+					combo={ combo }
+					gear={ gear }
+					names={ names }
+					onChange={ ( parts ) => set( { parts } ) }
+				/>
+			) }
 			<GearChoice
 				label={ __( 'Bait', 'creel' ) }
 				value={ form.bait }
@@ -140,13 +160,160 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
 }
 
 /**
+ * The combo line, under the Combo field: the catch's parts in one small line, each that differs
+ * from the combo's own marked, then Change for this catch. That opens Rod, Reel, Main line and
+ * Leader, each labelled "changed" when it differs, with Done and "Back to <combo>'s parts". A part
+ * changed is the catch's own, which the next catch in its session carries over.
+ *
+ * @param {Object}                                            props
+ * @param {import('./combo-line').ComboLine}                  props.combo    The combo and its parts, as the line shows them.
+ * @param {Object<string, Array<{id: number, name: string}>>} props.gear     The angler's gear by kind.
+ * @param {Object<number, string>}                            props.names    Names of gear the form holds that isn't offered.
+ * @param {(parts: import('./fill-in').Parts) => void}        props.onChange Takes the catch's parts.
+ * @return {Element} The line, or its fields while they're open.
+ */
+function ComboParts( { combo, gear, names, onChange } ) {
+	const id = useId();
+	const [ open, setOpen ] = useState( false );
+	const opener = useRef();
+	const fields = useRef();
+	const done = useRef();
+	// Whether the focus goes with the line or the fields as they swap, so it isn't lost.
+	const moved = useRef( false );
+	const labels = {
+		rod: __( 'Rod', 'creel' ),
+		reel: __( 'Reel', 'creel' ),
+		main_line: __( 'Main line', 'creel' ),
+		leader: __( 'Leader', 'creel' ),
+	};
+
+	useEffect( () => {
+		if ( moved.current ) {
+			moved.current = false;
+			( open ? fields : opener ).current?.focus();
+		}
+	}, [ open ] );
+
+	const toggle = ( opening ) => {
+		moved.current = true;
+		setOpen( opening );
+	};
+
+	if ( ! open ) {
+		return (
+			<p className="creel-import-combo-line">
+				{ combo.shown.map( ( shown, at ) => (
+					<Fragment key={ shown.part || 'none' }>
+						{ at > 0 && ' · ' }
+						<span
+							className={
+								shown.changed
+									? 'creel-import-part is-changed'
+									: 'creel-import-part'
+							}
+						>
+							{ shown.changed && (
+								<span aria-hidden="true">● </span>
+							) }
+							{ shown.text }
+							{ shown.changed && (
+								<span className="screen-reader-text">
+									{ ' ' }
+									{ __( '(changed)', 'creel' ) }
+								</span>
+							) }
+						</span>
+					</Fragment>
+				) ) }
+				{ ' · ' }
+				<button
+					ref={ opener }
+					type="button"
+					className="button-link creel-import-combo-change"
+					onClick={ () => toggle( true ) }
+				>
+					{ __( 'Change for this catch', 'creel' ) }
+				</button>
+			</p>
+		);
+	}
+
+	return (
+		<div
+			ref={ fields }
+			className="creel-import-parts"
+			role="group"
+			aria-label={ __( 'Parts for this catch', 'creel' ) }
+			aria-describedby={ `${ id }-hint` }
+			tabIndex={ -1 }
+		>
+			{ Object.entries( PART_KINDS ).map( ( [ part, kind ] ) => (
+				<GearChoice
+					key={ part }
+					label={
+						<>
+							{ labels[ part ] }
+							{ combo.changed.includes( part ) && (
+								<>
+									{ ' ' }
+									<em className="creel-import-part-changed">
+										{ __( 'changed', 'creel' ) }
+									</em>
+								</>
+							) }
+						</>
+					}
+					value={ combo.held[ part ] }
+					items={ gear[ kind ] ?? [] }
+					names={ names }
+					onChange={ ( picked ) =>
+						onChange( { ...combo.held, [ part ]: picked } )
+					}
+				/>
+			) ) }
+			<p id={ `${ id }-hint` } className="creel-import-hint">
+				{ __(
+					'For this catch. The next catch in its fishing session starts with them.',
+					'creel'
+				) }
+			</p>
+			<p className="creel-import-parts-foot">
+				<Button
+					ref={ done }
+					variant="secondary"
+					onClick={ () => toggle( false ) }
+				>
+					{ __( 'Done', 'creel' ) }
+				</Button>
+				{ combo.own && combo.changed.length > 0 && (
+					<Button
+						variant="link"
+						onClick={ () => {
+							// The button goes once the parts are the combo's.
+							done.current.focus();
+							onChange( { ...combo.own } );
+						} }
+					>
+						{ sprintf(
+							/* translators: %s: a combo's name, such as Combo 1. */
+							__( 'Back to %s’s parts', 'creel' ),
+							combo.name
+						) }
+					</Button>
+				) }
+			</p>
+		</div>
+	);
+}
+
+/**
  * One gear field. It holds an item only by a pick, or by the item's whole name typed: leaving it
  * with a name that's no item's brings back the one it held, and leaving it empty takes the item
  * off. Enter takes the top match for a name typed, or what the field holds once left, before it
  * means Next.
  *
  * @param {Object}                            props
- * @param {string}                            props.label    Its label.
+ * @param {string|Element}                    props.label    Its label.
  * @param {number}                            props.value    The item chosen, or 0.
  * @param {Array<{id: number, name: string}>} props.items    The items offered.
  * @param {Object<number, string>}            props.names    Names of items held but not offered.

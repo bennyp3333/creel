@@ -1,8 +1,9 @@
 /**
  * Photo import's Fill in step: one catch per screen, its whole photos over the when line (its date,
  * time and session, with Change: see fill-in-when.js), and its fields beside them on a PC or below
- * them on a phone. Species; length, weight and kept or released on one row; location and gear are
- * on the screen. The rest is behind "More", which stays open or closed as the angler last left it,
+ * them on a phone. Species; length, weight and kept or released on one row; location and gear,
+ * with the combo's parts in a line to change for this catch, are on the screen. The rest is behind
+ * "More", which stays open or closed as the angler last left it,
  * and a missing position comes out of it. Next saves the catch and opens the next; Publish saves and publishes it by the publish rule, and its fishing
  * session too while that's a draft, unless the angler unticks "Also publish its fishing session",
  * which then stays unticked for that session's catches.
@@ -274,7 +275,14 @@ export function FillInScreen( {
 
 	// The names of gear the form holds that isn't offered: retired gear, which may also come from
 	// another catch.
-	const gearHeld = form ? [ form.combo, form.bait, ...form.tackle ] : [];
+	const gearHeld = form
+		? [
+				form.combo,
+				...Object.values( form.parts ?? {} ),
+				form.bait,
+				...form.tackle,
+			]
+		: [];
 	useEffect( () => {
 		const offered = new Set(
 			Object.values( settings.gear )
@@ -1044,13 +1052,16 @@ export function FillInScreen( {
 							}
 						/>
 						<GearFields
+							// Each catch's combo line starts shut.
+							key={ catchId }
 							form={ form }
 							set={ set }
 							onCombo={ ( combo ) =>
 								set(
 									comboChanges(
 										combo,
-										prefill?.recalled ?? []
+										prefill?.recalled ?? [],
+										settings.gear.combo
 									)
 								)
 							}

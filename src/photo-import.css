@@ -1126,6 +1126,54 @@
 	margin: 0 0 8px;
 }
 
+/* The combo line: the catch's parts in one small line under the Combo field. */
+.creel-import-combo-line {
+	margin: -4px 0 8px;
+	color: #50575e;
+	font-size: 12px;
+	line-height: 1.5;
+}
+
+.creel-import-combo-line .creel-import-combo-change {
+	font-size: inherit;
+	vertical-align: baseline;
+}
+
+.creel-import-part.is-changed,
+.creel-import-part-changed {
+	color: #8a2424;
+}
+
+.creel-import-part.is-changed > [aria-hidden="true"] {
+	font-size: 9px;
+	vertical-align: 1px;
+}
+
+.creel-import-part-changed {
+	font-style: normal;
+}
+
+/* Its Rod, Reel, Main line and Leader, while they're changed for this catch. */
+.creel-import-parts {
+	margin: 0 0 8px;
+	padding: 10px 10px 0;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #f6f7f7;
+}
+
+.creel-import-parts:focus:not(:focus-visible) {
+	outline: none;
+}
+
+.creel-import-parts-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 16px;
+	align-items: center;
+	margin: 8px 0 10px;
+}
+
 /* Recent species, one tap each, over the search. */
 .creel-import-species-chips {
 	display: flex;

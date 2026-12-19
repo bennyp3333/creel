@@ -412,15 +412,40 @@ describe( 'comboChanges', () => {
 		} );
 	} );
 
+	// The combos offered, each with its own parts.
+	const combos = [
+		{
+			id: 9,
+			name: 'Combo 9',
+			parts: { rod: 1, reel: 2, main_line: 3, leader: 7 },
+		},
+	];
+
 	it( 'takes another combo with its own parts, and leaves the bait and tackle as they are', () => {
-		expect( comboChanges( 9, recalled ) ).toEqual( {
+		expect( comboChanges( 9, recalled, combos ) ).toEqual( {
 			combo: 9,
-			parts: null,
+			parts: { rod: 1, reel: 2, main_line: 3, leader: 7 },
 		} );
-		expect( comboChanges( 0, recalled ) ).toEqual( {
+		expect( comboChanges( 0, recalled, combos ) ).toEqual( {
 			combo: 0,
 			parts: null,
 		} );
+	} );
+
+	it( 'puts back the combo’s own parts, to be saved, when the combo held is picked again', () => {
+		const units = { units: 'imperial' };
+		const changed = formOf(
+			answer( { combo: 9, rod: 1, reel: 2, main_line: 3, leader: 5 } ),
+			units
+		);
+
+		expect(
+			changesOf(
+				changed,
+				{ ...changed, ...comboChanges( 9, [], combos ) },
+				units
+			)
+		).toEqual( { rod: 1, reel: 2, main_line: 3, leader: 7 } );
 	} );
 } );
 

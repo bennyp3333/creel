@@ -163,10 +163,17 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 
 	public function test_the_screen_prints_the_gear_locations_and_units_fill_in_offers(): void {
 		$this->sign_in_as( 'administrator' );
+		$rod     = Gear::create(
+			array(
+				'name' => 'Sample Surf Rod',
+				'kind' => 'rod',
+			)
+		);
 		$combo   = Gear::create(
 			array(
 				'name' => 'Sample Surf Combo',
 				'kind' => 'combo',
+				'rod'  => $rod,
 			)
 		);
 		$retired = Gear::create(
@@ -184,14 +191,31 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 		$this->assertSame(
 			array(
 				array(
-					'id'   => $combo,
-					'name' => 'Sample Surf Combo',
+					'id'    => $combo,
+					'name'  => 'Sample Surf Combo',
+					'parts' => array(
+						'rod'       => $rod,
+						'reel'      => 0,
+						'main_line' => 0,
+						'leader'    => 0,
+					),
 				),
 			),
-			$settings['gear']['combo']
+			$settings['gear']['combo'],
+			'A combo comes with its own parts, which mark the ones a catch changes.'
+		);
+		$this->assertSame(
+			array(
+				array(
+					'id'   => $rod,
+					'name' => 'Sample Surf Rod',
+				),
+			),
+			$settings['gear']['rod'],
+			'A combo\'s parts are changed for a catch from the rods, reels and lines.'
 		);
 		$this->assertNotContains( $retired, array_column( $settings['gear']['bait'], 'id' ), 'Retired gear isn\'t offered.' );
-		$this->assertSame( array( 'combo', 'bait', 'tackle' ), array_keys( $settings['gear'] ) );
+		$this->assertSame( array( 'combo', 'rod', 'reel', 'line', 'bait', 'tackle' ), array_keys( $settings['gear'] ) );
 		$this->assertSame(
 			array(
 				array(

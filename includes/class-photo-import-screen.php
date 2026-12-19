@@ -23,10 +23,11 @@ final class Photo_Import_Screen {
 	public const PAGE = 'creel-import';
 
 	/**
-	 * The kinds of gear Fill in offers for a catch: its combo, bait and terminal tackle. A combo
-	 * brings its rod, reel and lines with it.
+	 * The kinds of gear Fill in offers for a catch: its combo, the rods, reels and lines its parts
+	 * are changed to for the catch, its bait and terminal tackle. A combo brings its own parts with
+	 * it.
 	 */
-	private const GEAR_KINDS = array( 'combo', 'bait', 'tackle' );
+	private const GEAR_KINDS = array( 'combo', 'rod', 'reel', 'line', 'bait', 'tackle' );
 
 	/**
 	 * Adds Import photos to the Catches menu, for creel's catch editors. Hooked to admin_menu.
@@ -95,10 +96,10 @@ final class Photo_Import_Screen {
 	 *                              timeZone (the site's), editUrl (wp-admin's post.php), finishUrl
 	 *                              (Finish catches, which the last catch's Next opens), unpublished
 	 *                              (the statuses Finish catches lists) and the reasons it gives for
-	 *                              files it refuses; and what Fill in offers: the angler's gear and
-	 *                              locations, the unit system, the species list's address, the
-	 *                              privacy levels a catch can have, kept or released, and whether
-	 *                              the user sees exact positions.
+	 *                              files it refuses; and what Fill in offers: the angler's gear (each
+	 *                              combo with its own parts) and locations, the unit system, the
+	 *                              species list's address, the privacy levels a catch can have,
+	 *                              kept or released, and whether the user sees exact positions.
 	 */
 	public static function settings(): array {
 		$labels = Settings::level_labels();
@@ -123,7 +124,7 @@ final class Photo_Import_Screen {
 					static fn( Gear_Fields $item ): array => array(
 						'id'   => $item->id,
 						'name' => $item->name,
-					),
+					) + ( 'combo' === $kind ? array( 'parts' => $item->parts() ) : array() ),
 					Gear::of_kind( $kind )
 				),
 				array_combine( self::GEAR_KINDS, self::GEAR_KINDS )
