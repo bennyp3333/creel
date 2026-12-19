@@ -2,7 +2,9 @@
  * Fill in's photos and videos: each whole, never cropped, in a portrait 3:4 box the angler swipes
  * through, with a strip of thumbnails under it whose order is changed by hold and drag (or the
  * arrow keys): the first photo is the catch's cover, or the first video's poster when it has no
- * photo. A video's slide carries its own controls: where its
+ * photo. Under the box, ‹ and › move the file shown, Make cover puts a photo first, and Remove
+ * deletes it; the strip's + tile adds more, and a catch with none shows a drop area. A video's
+ * slide carries its own controls: where its
  * web version stands (Try again and Remove if creel couldn't make it), play and a scrubber, and
  * its poster with Use this frame. WordPress's Heartbeat brings word of web versions being made.
  *
@@ -11,6 +13,7 @@
 import { Button } from '@wordpress/components';
 import {
 	useEffect,
+	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
@@ -23,7 +26,14 @@ import {
 	changes,
 	heartbeatAsk,
 } from '../catch-photos/web-versions';
+import { mayCancel } from '../uploader/uploader';
+import { stateText } from '../uploader/state-text';
 import { moved } from './fill-in';
+
+/**
+ * The kinds of file the browser's file picker offers, here and on photo import's first screen.
+ */
+export const ACCEPTED = 'image/*,video/*,.heic,.heif';
 
 /**
  * How long a finger holds a thumbnail before it can be dragged, in milliseconds.
@@ -45,8 +55,9 @@ const MOUSE_SLIP = 4;
  * @param {number[]}                                      props.order        Their order in the form, by attachment ID.
  * @param {(order: number[]) => void}                     props.onReorder    Takes a new order.
  * @param {Object}                                        props.videos       The web versions (see useWebVersions()).
- * @param {(file: Object) => void}                        props.onRemove     Removes a video.
+ * @param {(file: Object) => void}                        props.onRemove     Removes a photo or video.
  * @param {(file: Object, time: number) => Promise<void>} props.onMakePoster Makes a frame a video's poster.
+ * @param {Object}                                        props.uploads      The files being added (see useUploads()).
  * @return {Element} The photos.
  */
 export function Photos( {
@@ -56,6 +67,7 @@ export function Photos( {
 	videos,
 	onRemove,
 	onMakePoster,
+	uploads,
 } ) {
 	const shown = order
 		.map( ( id ) => files.find( ( file ) => file.id === id ) )
@@ -63,6 +75,9 @@ export function Photos( {
 	const cover = coverOf( shown );
 	const carousel = useRef();
 	const [ at, setAt ] = useState( 0 );
+	const [ dropping, setDropping ] = useState( false );
+	const showing = Math.min( at, shown.length - 1 );
+	const current = shown[ showing ];
 
 	const goTo = ( index ) => {
 		const box = carousel.current;
@@ -71,10 +86,36 @@ export function Photos( {
 			behavior: 'smooth',
 		} );
 	};
+	const moveTo = ( to ) => {
+		onReorder( moved( order, showing, to ) );
+		goTo( to );
+	};
 
 	return (
-		<div className="creel-import-photos">
-			<div className="creel-import-carousel-wrap">
+		<div
+			className={ `creel-import-photos${
+				dropping ? ' is-dropping' : ''
+			}` }
+			onDragOver={ ( event ) => {
+				if ( event.dataTransfer?.types.includes( 'Files' ) ) {
+					event.preventDefault();
+					setDropping( true );
+				}
+			} }
+			onDragLeave={ () => setDropping( false ) }
+			onDrop={ ( event ) => {
+				if ( event.dataTransfer?.files.length ) {
+					event.preventDefault();
+					setDropping( false );
+					uploads.add( event.dataTransfer.files );
+				}
+			} }
+		>
+			{ ! shown.length && <DropArea onAdd={ uploads.add } /> }
+			<div
+				className="creel-import-carousel-wrap"
+				hidden={ ! shown.length }
+			>
 				<div
 					ref={ carousel }
 					className="creel-import-carousel"
@@ -122,11 +163,6 @@ export function Photos( {
 							) }
 						</div>
 					) ) }
-					{ ! shown.length && (
-						<div className="creel-import-slide is-empty">
-							{ __( 'No photos or videos', 'creel' ) }
-						</div>
-					) }
 				</div>
 				{ shown.length > 1 && (
 					<>
@@ -151,7 +187,50 @@ export function Photos( {
 					</>
 				) }
 			</div>
-			{ shown.length > 1 && (
+			{ current && (
+				<div className="creel-import-photo-tools">
+					<Button
+						variant="secondary"
+						size="compact"
+						label={ __( 'Move earlier', 'creel' ) }
+						showTooltip={ false }
+						disabled={ 0 === showing }
+						accessibleWhenDisabled
+						onClick={ () => moveTo( showing - 1 ) }
+					>
+						‹
+					</Button>
+					<Button
+						variant="secondary"
+						size="compact"
+						label={ __( 'Move later', 'creel' ) }
+						showTooltip={ false }
+						disabled={ showing === shown.length - 1 }
+						accessibleWhenDisabled
+						onClick={ () => moveTo( showing + 1 ) }
+					>
+						›
+					</Button>
+					{ 'video' !== current.kind && cover !== showing && (
+						<Button
+							variant="secondary"
+							size="compact"
+							onClick={ () => moveTo( 0 ) }
+						>
+							{ __( 'Make cover', 'creel' ) }
+						</Button>
+					) }
+					<Button
+						variant="tertiary"
+						size="compact"
+						isDestructive
+						onClick={ () => onRemove( current ) }
+					>
+						{ __( 'Remove', 'creel' ) }
+					</Button>
+				</div>
+			) }
+			{ shown.length > 0 && (
 				<Strip
 					files={ shown }
 					at={ at }
@@ -159,9 +238,164 @@ export function Photos( {
 					onReorder={ ( from, to ) =>
 						onReorder( moved( order, from, to ) )
 					}
+					addTile={ <AddTile onAdd={ uploads.add } /> }
 				/>
 			) }
+			<Uploads uploads={ uploads } />
 		</div>
+	);
+}
+
+/**
+ * Where a catch with no photos or videos takes them: dropped, or picked with Choose files.
+ *
+ * @param {Object}                    props
+ * @param {(files: FileList) => void} props.onAdd Adds the files.
+ * @return {Element} The drop area.
+ */
+function DropArea( { onAdd } ) {
+	const id = useId();
+
+	return (
+		<div className="creel-import-drop">
+			<p className="creel-import-drop-title">
+				{ __( 'Photos and videos', 'creel' ) }
+			</p>
+			<p>
+				{ __( 'Drop them here, or', 'creel' ) }{ ' ' }
+				<label
+					htmlFor={ id }
+					className="components-button is-secondary"
+				>
+					{ __( 'Choose files', 'creel' ) }
+				</label>
+				<FilesInput id={ id } onAdd={ onAdd } />
+			</p>
+			<p className="creel-import-hint">
+				{ __(
+					'A photo that says when and where it was taken fills in the catch’s empty date, time and position.',
+					'creel'
+				) }
+			</p>
+		</div>
+	);
+}
+
+/**
+ * The + tile at the end of the strip, which adds more photos and videos.
+ *
+ * @param {Object}                    props
+ * @param {(files: FileList) => void} props.onAdd Adds the files.
+ * @return {Element} The tile.
+ */
+function AddTile( { onAdd } ) {
+	const id = useId();
+
+	return (
+		<>
+			<FilesInput id={ id } onAdd={ onAdd } />
+			<label htmlFor={ id } className="creel-import-add-tile">
+				<span aria-hidden="true">+</span>
+				<span className="screen-reader-text">
+					{ __( 'Add more photos and videos', 'creel' ) }
+				</span>
+			</label>
+		</>
+	);
+}
+
+/**
+ * The hidden file input a label opens: photos and videos, several at once. It's emptied after
+ * each pick, so the same files can be picked again.
+ *
+ * @param {Object}                    props
+ * @param {string}                    props.id    The input's ID, for its label.
+ * @param {(files: FileList) => void} props.onAdd Adds the files.
+ * @return {Element} The input.
+ */
+function FilesInput( { id, onAdd } ) {
+	return (
+		<input
+			id={ id }
+			type="file"
+			className="screen-reader-text"
+			accept={ ACCEPTED }
+			multiple
+			onChange={ ( event ) => {
+				onAdd( event.target.files );
+				event.target.value = '';
+			} }
+		/>
+	);
+}
+
+/**
+ * The files on their way to the catch, and those it didn't take: each file's name, how far it is,
+ * and Retry or Cancel. A file in, or one the catch already had, leaves the list.
+ *
+ * @param {Object} props
+ * @param {Object} props.uploads The uploads (see useUploads()).
+ * @return {Element|null} The list, or nothing.
+ */
+function Uploads( { uploads } ) {
+	const listed = uploads.items.filter(
+		( item ) => ! [ 'done', 'skipped', 'cancelled' ].includes( item.state )
+	);
+	if ( ! listed.length ) {
+		return null;
+	}
+
+	return (
+		<ul
+			className="creel-import-uploads"
+			aria-label={ __( 'Files being added', 'creel' ) }
+		>
+			{ listed.map( ( item ) => (
+				<li
+					// The uploader only ever adds to its items, so each keeps its place.
+					key={ uploads.items.indexOf( item ) }
+					className="creel-import-upload"
+				>
+					<span className="creel-import-upload-name">
+						{ item.name }
+					</span>
+					{ mayCancel( item ) && 'waiting' !== item.state && (
+						<progress
+							max="100"
+							value={
+								item.size
+									? Math.round(
+											( 100 * item.sent ) / item.size
+										)
+									: 0
+							}
+							aria-label={ __( 'How much is sent', 'creel' ) }
+						/>
+					) }
+					<span className="creel-import-upload-state">
+						{ stateText( item ) }
+					</span>
+					{ 'failed' === item.state && (
+						<Button
+							variant="secondary"
+							size="compact"
+							onClick={ () => uploads.retry( item ) }
+						>
+							{ __( 'Retry', 'creel' ) }
+						</Button>
+					) }
+					{ mayCancel( item ) && (
+						<Button
+							variant="tertiary"
+							size="compact"
+							onClick={ () => uploads.cancel( item ) }
+						>
+							{ __( 'Cancel', 'creel' ) }
+						</Button>
+					) }
+				</li>
+			) ) }
+		</ul>
 	);
 }
 
@@ -173,9 +407,10 @@ export function Photos( {
  * @param {number}                             props.at        The file shown.
  * @param {(index: number) => void}            props.goTo      Shows a file.
  * @param {(from: number, to: number) => void} props.onReorder Moves a file.
+ * @param {Element}                            props.addTile   The + tile, after the thumbnails.
  * @return {Element} The strip.
  */
-function Strip( { files, at, goTo, onReorder } ) {
+function Strip( { files, at, goTo, onReorder, addTile } ) {
 	const strip = useRef();
 	const [ drag, setDrag ] = useState( null );
 	const dragRef = useRef( null );
@@ -183,6 +418,8 @@ function Strip( { files, at, goTo, onReorder } ) {
 	const reorderRef = useRef( onReorder );
 	reorderRef.current = onReorder;
 	const [ focusAt, setFocusAt ] = useState( -1 );
+	// With one file there's no order to change, and no hint on how.
+	const ordered = files.length > 1;
 
 	// After a move by the arrow keys, the thumbnail moved keeps the focus.
 	useLayoutEffect( () => {
@@ -353,62 +590,80 @@ function Strip( { files, at, goTo, onReorder } ) {
 
 	return (
 		<div className="creel-import-strip-wrap">
-			<div
-				ref={ strip }
-				className={ `creel-import-strip${
-					drag ? ' is-dragging' : ''
-				}` }
-				role="group"
-				aria-label={ __( 'Order of the photos and videos', 'creel' ) }
-				onContextMenu={ ( event ) => event.preventDefault() }
-			>
-				{ order.map( ( index, place ) => {
-					const file = files[ index ];
+			<div className="creel-import-strip-row">
+				<div
+					ref={ strip }
+					className={ `creel-import-strip${
+						drag ? ' is-dragging' : ''
+					}` }
+					role="group"
+					aria-label={ __(
+						'Order of the photos and videos',
+						'creel'
+					) }
+					onContextMenu={ ( event ) => event.preventDefault() }
+				>
+					{ order.map( ( index, place ) => {
+						const file = files[ index ];
 
-					return (
-						<button
-							key={ file.id }
-							type="button"
-							className={ `creel-import-thumb${
-								index === at ? ' is-shown' : ''
-							}${ drag?.from === index ? ' is-held' : '' }` }
-							aria-label={ thumbLabel(
-								file,
-								place,
-								files.length
-							) }
-							aria-describedby="creel-import-strip-help"
-							aria-current={ index === at ? 'true' : undefined }
-							onClick={ () => goTo( index ) }
-							onKeyDown={ ( event ) => {
-								const step =
-									{ ArrowLeft: -1, ArrowRight: 1 }[
-										event.key
-									] ?? 0;
-								const to = place + step;
-								if ( step && to >= 0 && to < files.length ) {
-									event.preventDefault();
-									onReorder( place, to );
-									setFocusAt( to );
+						return (
+							<button
+								key={ file.id }
+								type="button"
+								className={ `creel-import-thumb${
+									index === at ? ' is-shown' : ''
+								}${ drag?.from === index ? ' is-held' : '' }` }
+								aria-label={ thumbLabel(
+									file,
+									place,
+									files.length
+								) }
+								aria-describedby={
+									ordered
+										? 'creel-import-strip-help'
+										: undefined
 								}
-							} }
-						>
-							<Thumb file={ file } />
-							{ cover === place && (
-								<span className="creel-import-cover-tag">
-									{ __( 'Cover', 'creel' ) }
-								</span>
-							) }
-						</button>
-					);
-				} ) }
+								aria-current={
+									index === at ? 'true' : undefined
+								}
+								onClick={ () => goTo( index ) }
+								onKeyDown={ ( event ) => {
+									const step =
+										{ ArrowLeft: -1, ArrowRight: 1 }[
+											event.key
+										] ?? 0;
+									const to = place + step;
+									if (
+										step &&
+										to >= 0 &&
+										to < files.length
+									) {
+										event.preventDefault();
+										onReorder( place, to );
+										setFocusAt( to );
+									}
+								} }
+							>
+								<Thumb file={ file } />
+								{ cover === place && (
+									<span className="creel-import-cover-tag">
+										{ __( 'Cover', 'creel' ) }
+									</span>
+								) }
+							</button>
+						);
+					} ) }
+				</div>
+				{ addTile }
 			</div>
-			<p id="creel-import-strip-help" className="creel-import-hint">
-				{ __(
-					'Hold and drag to change the order, or use the arrow keys. The first photo is the cover, or the first video’s poster when there’s no photo.',
-					'creel'
-				) }
-			</p>
+			{ ordered && (
+				<p id="creel-import-strip-help" className="creel-import-hint">
+					{ __(
+						'Hold and drag to change the order, or use the arrow keys. The first photo is the cover, or the first video’s poster when there’s no photo.',
+						'creel'
+					) }
+				</p>
+			) }
 		</div>
 	);
 }

@@ -19,6 +19,11 @@
  * bar, and Finish catches its list, under "‹ Finish catches · 3 of 14". Next goes down the
  * catches, and the last catch's Next goes on to Finish catches.
  *
+ * The catch editor (Add New and Edit catch) opens one catch here under its own bar instead (see
+ * record-editor/catch-bar.js), with Save draft, Publish or Update, Feature, Switch to draft and
+ * Move to Trash, and no Next. Photos and videos added with the + tile or dropped go straight onto
+ * the catch, wherever the screen is.
+ *
  * License: GPL-2.0-or-later
  */
 import { Button, Notice, Spinner } from '@wordpress/components';
@@ -44,6 +49,7 @@ import {
 	prefilled,
 	rebased,
 	sameAsPrevious,
+	withFilesAdded,
 } from './fill-in';
 import {
 	DateAndTime,
@@ -52,6 +58,7 @@ import {
 	PositionField,
 } from './fill-in-fields';
 import { Photos, useWebVersions } from './fill-in-photos';
+import { useUploads } from './fill-in-uploads';
 import { dayName, timeOfDay } from './groups-screen';
 import { SpeciesField } from './species-field';
 
@@ -118,18 +125,32 @@ function toggled( set, value, isIn ) {
  */
 
 /**
+ * What the catch editor's bar is given.
+ *
+ * @typedef {Object} EditorBar
+ * @property {Object|null}                         answer      The catch, as the route last gave it, or null while it opens.
+ * @property {import('./fill-in').Form|null}       form        The form, or null while the catch opens.
+ * @property {string}                              speciesName The picked species' name, or ''.
+ * @property {boolean}                             busy        Whether the catch is being saved, or files sent.
+ * @property {Element|null}                        sessionTick The "Also publish its fishing session" tick, if its session is a draft.
+ * @property {Object<string, () => Promise<void>>} actions     saveDraft, publish, feature, switchToDraft and trash.
+ */
+
+/**
  * The Fill in step.
  *
  * @param {Object}                                                props
- * @param {Array<{key: string, catch: number}>}                   props.catches  The catches to fill in, in order, each by its key and ID.
- * @param {Object|null}                                           props.upload   The import, or null on Finish catches.
- * @param {Object}                                                props.server   Photo import's routes (see routes.js).
- * @param {Object}                                                props.settings What the site takes and offers, as Photo_Import_Screen prints it.
- * @param {Object}                                                props.sessions What Groups keeps of the sessions (see groups-screen.js).
- * @param {Set<number>}                                           props.visited  The catches Fill in has shown with gear, which no longer take carried-over gear.
- * @param {string}                                                [props.at]     The key of the catch to open at, or the first.
- * @param {(step: string, options?: {catchKey?: string}) => void} props.go       Opens another step, at a catch: upload, groups, or finish for Finish catches.
- * @param {(row: TopRow) => Element}                              props.topBar   The top row's way back and the catch's place, beside Publish.
+ * @param {Array<{key: string, catch: number}>}                   props.catches   The catches to fill in, in order, each by its key and ID.
+ * @param {Object|null}                                           props.upload    The import, or null on Finish catches.
+ * @param {Object}                                                props.server    Photo import's routes (see routes.js).
+ * @param {Object}                                                props.settings  What the site takes and offers, as Photo_Import_Screen prints it.
+ * @param {Object}                                                props.sessions  What Groups keeps of the sessions (see groups-screen.js).
+ * @param {Set<number>}                                           props.visited   The catches Fill in has shown with gear, which no longer take carried-over gear.
+ * @param {string}                                                [props.at]      The key of the catch to open at, or the first.
+ * @param {(step: string, options?: {catchKey?: string}) => void} props.go        Opens another step, at a catch: upload, groups, or finish for Finish catches.
+ * @param {(row: TopRow) => Element}                              [props.topBar]  The top row's way back and the catch's place, beside Publish.
+ * @param {(bar: EditorBar) => Element}                           [props.bar]     The catch editor's bar, in place of the top row, Publish and the bottom bar.
+ * @param {Object|null}                                           [props.startIn] The fishing session a new catch starts in: its id, title, draft and date.
  * @return {Element} The step.
  */
 export function FillInScreen( {
@@ -142,6 +163,8 @@ export function FillInScreen( {
 	at,
 	go,
 	topBar,
+	bar,
+	startIn = null,
 } ) {
 	const [ key, setKey ] = useState( at ?? catches[ 0 ]?.key );
 	const index = Math.max(
@@ -174,6 +197,8 @@ export function FillInScreen( {
 	const [ gearNames, setGearNames ] = useState( {} );
 	const [ sessionTitles, setSessionTitles ] = useState( {} );
 	const [ moreOpen, setMoreOpen ] = useState( wasMoreOpen );
+	// What the catch editor says of what it just did, such as "Draft saved."
+	const [ notice, setNotice ] = useState( '' );
 	const leaving = useRef( false );
 	const saving = useRef( false );
 	// Whether the catch opening was asked for from the keyboard, so its species box takes the focus.
@@ -206,9 +231,18 @@ export function FillInScreen( {
 			( [ read, given ] ) => {
 				if ( alive ) {
 					const loadedForm = formOf( read, settings );
-					const shown = prefilled( loadedForm, given, {
-						carryOver: ! visited.has( catchId ),
-					} );
+					const shown = {
+						...prefilled( loadedForm, given, {
+							carryOver: ! visited.has( catchId ),
+						} ),
+						// A new catch opened from its fishing session starts in it, on its date.
+						...( startIn && 'auto-draft' === read.status
+							? {
+									session: startIn.id,
+									date: loadedForm.date || startIn.date,
+								}
+							: {} ),
+					};
 					// Gear the angler takes off isn't carried over again on their way back. A catch
 					// shown with none may still take its session's, once the catch before has some.
 					if ( holdsGear( shown ) ) {
@@ -258,11 +292,18 @@ export function FillInScreen( {
 			);
 	}, [ gearHeld.join() ] ); // eslint-disable-line react-hooks/exhaustive-deps -- Asked for the gear the form holds.
 
-	// The session's title, if Groups didn't have it.
-	const sessionId = answer?.session ?? 0;
+	// The catch's fishing session, as the form holds it, and its title, if Groups didn't have it.
+	const sessionId = form?.session ?? 0;
 	const sessionTitle =
 		sessions.existing.find( ( session ) => session.id === sessionId )
-			?.title ?? sessionTitles[ sessionId ];
+			?.title ??
+		sessionTitles[ sessionId ] ??
+		( sessionId === startIn?.id ? startIn.title : undefined );
+	// Whether it's a draft, which publishing the catch may publish too.
+	const sessionDraft =
+		sessionId === answer?.session
+			? Boolean( answer?.session_draft )
+			: sessionId === startIn?.id && startIn.draft;
 	useEffect( () => {
 		if ( sessionId && undefined === sessionTitle ) {
 			server.sessionTitle( sessionId ).then(
@@ -289,6 +330,46 @@ export function FillInScreen( {
 		Object.keys( changesOf( start, form, settings ) ).length > 0;
 	const videos = useWebVersions( answer?.files ?? [] );
 
+	// Files added with the + tile or dropped: once one is in, the catch is read again for it and
+	// for what a photo filled in, keeping what the angler typed.
+	const answerNow = useRef( answer );
+	answerNow.current = answer;
+	const reads = useRef( 0 );
+	const uploads = useUploads(
+		catchId,
+		settings.uploadsUrl,
+		async ( item, forCatch ) => {
+			const asked = ++reads.current;
+			try {
+				const read = await server.readCatch( forCatch );
+				const before = answerNow.current;
+				if (
+					asked !== reads.current ||
+					forCatch !== shownCatch.current ||
+					before?.id !== forCatch
+				) {
+					return;
+				}
+				const was = formOf( before, settings );
+				const is = formOf( read, settings );
+				answerNow.current = read;
+				setAnswer( read );
+				setForm( ( now ) => now && withFilesAdded( was, now, is ) );
+				setStart( ( now ) => now && withFilesAdded( was, now, is ) );
+			} catch ( error ) {
+				setFailure(
+					sprintf(
+						/* translators: %s: why, as the site says it. */
+						__( 'The catch couldn’t be read again: %s', 'creel' ),
+						error?.message ||
+							__( 'The site didn’t answer.', 'creel' )
+					)
+				);
+			}
+		}
+	);
+	// The catch isn't saved while files are on their way, as its order would leave them out.
+	const held = busy || uploads.underway;
 	// The species box of a catch opened from the keyboard takes the focus, once that catch is read:
 	// until then, the catch before is still shown.
 	const shownIsOpened = Boolean( form ) && answer?.id === catchId;
@@ -299,9 +380,28 @@ export function FillInScreen( {
 		}
 	}, [ shownIsOpened ] );
 
-	// Leaving the page with changes not saved asks first.
+	// In the catch editor, the catch Add New made takes its own address once it's saved, as
+	// WordPress gives it, so going back to it, or reloading, opens it again.
+	const status = answer?.status;
 	useEffect( () => {
-		if ( ! edited ) {
+		if (
+			bar &&
+			status &&
+			'auto-draft' !== status &&
+			window.location.pathname.endsWith( '/post-new.php' )
+		) {
+			window.history.replaceState(
+				null,
+				'',
+				`${ settings.editUrl }?post=${ catchId }&action=edit`
+			);
+		}
+	}, [ status ] ); // eslint-disable-line react-hooks/exhaustive-deps -- Only once saved.
+
+	// Leaving the page with changes not saved, or files on their way, asks first.
+	const unsaved = edited || uploads.underway;
+	useEffect( () => {
+		if ( ! unsaved ) {
 			return;
 		}
 		const warn = ( event ) => {
@@ -313,7 +413,7 @@ export function FillInScreen( {
 		window.addEventListener( 'beforeunload', warn );
 
 		return () => window.removeEventListener( 'beforeunload', warn );
-	}, [ edited ] );
+	}, [ unsaved ] );
 
 	// A change that comes in while the catch opens again has no form to change.
 	const set = ( change ) =>
@@ -326,8 +426,8 @@ export function FillInScreen( {
 	 * @return {Promise<boolean>} Whether the catch is saved.
 	 */
 	const save = async ( more = {} ) => {
-		// One save at a time: a second waits for the angler to ask again.
-		if ( saving.current ) {
+		// One save at a time: a second waits for the angler to ask again. Files on their way come first.
+		if ( saving.current || uploads.underway ) {
 			return false;
 		}
 		// A catch that didn't open has nothing to save, and the angler can still move on.
@@ -345,6 +445,7 @@ export function FillInScreen( {
 		saving.current = true;
 		setBusy( true );
 		setFailure( '' );
+		setNotice( '' );
 		const sent = form;
 		try {
 			const saved = await server.saveCatch( catchId, {
@@ -381,10 +482,12 @@ export function FillInScreen( {
 	 */
 	const publish = async () => {
 		const session =
-			answer.session_draft && ! keptDrafts.has( answer.session )
-				? answer.session
-				: 0;
-		if ( ! ( await save( { status: 'publish' } ) ) || ! session ) {
+			sessionDraft && ! keptDrafts.has( sessionId ) ? sessionId : 0;
+		const saved = await save( { status: 'publish' } );
+		if ( saved && bar ) {
+			setNotice( __( 'Catch published.', 'creel' ) );
+		}
+		if ( ! saved || ! session ) {
 			return;
 		}
 		// Held like a save, so the angler stays on the catch until the session is done.
@@ -402,6 +505,77 @@ export function FillInScreen( {
 			setBusy( false );
 		}
 	};
+
+	/**
+	 * The catch editor's actions, besides Publish: Save draft, Update, Switch to draft, Feature and
+	 * Move to Trash.
+	 */
+	const saveDraft = async () => {
+		if ( await save( { status: 'draft' } ) ) {
+			setNotice( __( 'Draft saved.', 'creel' ) );
+		}
+	};
+	const update = async () => {
+		if ( await save() ) {
+			setNotice( __( 'Catch updated.', 'creel' ) );
+		}
+	};
+	const switchToDraft = async () => {
+		if ( await save( { status: 'draft' } ) ) {
+			setNotice(
+				__( 'Switched to draft: visitors no longer see it.', 'creel' )
+			);
+		}
+	};
+	/**
+	 * Makes one of the catch editor's own calls to the site, held like a save.
+	 *
+	 * @param {() => Promise<void>} call The call.
+	 */
+	const holding = async ( call ) => {
+		if ( saving.current ) {
+			return;
+		}
+		saving.current = true;
+		setBusy( true );
+		setFailure( '' );
+		setNotice( '' );
+		try {
+			await call();
+		} catch ( error ) {
+			setFailure(
+				error?.message || __( 'The site didn’t answer.', 'creel' )
+			);
+		} finally {
+			saving.current = false;
+			setBusy( false );
+		}
+	};
+	// Featuring is saved at once, apart from what else is still to be saved.
+	const feature = () =>
+		holding( async () => {
+			const saved = await server.saveCatch( catchId, {
+				featured: ! answer.featured,
+			} );
+			setAnswer( ( now ) => ( { ...now, featured: saved.featured } ) );
+			setNotice(
+				saved.featured
+					? __(
+							'Featured: it’s shown wherever featured catches are.',
+							'creel'
+						)
+					: __( 'No longer featured.', 'creel' )
+			);
+		} );
+	// The catch goes to the Trash, changes not saved and all, and All Catches says so, with Undo.
+	const trash = () =>
+		holding( async () => {
+			await server.trashCatch( catchId );
+			leaving.current = true;
+			window.location.assign(
+				`${ settings.listUrl }&trashed=1&ids=${ catchId }`
+			);
+		} );
 
 	/**
 	 * Saves the catch and opens another.
@@ -487,10 +661,15 @@ export function FillInScreen( {
 		if (
 			// eslint-disable-next-line no-alert -- A plain confirmation before deleting for good, as wp-admin asks.
 			! window.confirm(
-				__(
-					'Remove this video from the catch? It will be deleted for good.',
-					'creel'
-				)
+				'video' === file.kind
+					? __(
+							'Remove this video from the catch? It will be deleted for good.',
+							'creel'
+						)
+					: __(
+							'Remove this photo from the catch? It will be deleted for good.',
+							'creel'
+						)
 			)
 		) {
 			return;
@@ -519,11 +698,17 @@ export function FillInScreen( {
 			setForm( ( now ) => ( { ...now, media: keep( now.media ) } ) );
 		} catch ( error ) {
 			setFailure(
-				sprintf(
-					/* translators: %s: why, as the site says it. */
-					__( 'The video couldn’t be removed: %s', 'creel' ),
-					error?.message ?? ''
-				)
+				'video' === file.kind
+					? sprintf(
+							/* translators: %s: why, as the site says it. */
+							__( 'The video couldn’t be removed: %s', 'creel' ),
+							error?.message ?? ''
+						)
+					: sprintf(
+							/* translators: %s: why, as the site says it. */
+							__( 'The photo couldn’t be removed: %s', 'creel' ),
+							error?.message ?? ''
+						)
 			);
 		}
 	};
@@ -577,70 +762,110 @@ export function FillInScreen( {
 			: [ __( 'position', 'creel' ) ] ),
 	];
 
+	// Publishing the catch offers to publish its fishing session too while that's a draft.
+	const sessionTick =
+		answer && ! published && sessionDraft ? (
+			<span className="creel-import-with-session">
+				<input
+					type="checkbox"
+					id={ sessionBoxId }
+					checked={ ! keptDrafts.has( sessionId ) }
+					disabled={ held }
+					onChange={ ( event ) =>
+						setKeptDrafts(
+							toggled(
+								keptDrafts,
+								sessionId,
+								! event.target.checked
+							)
+						)
+					}
+				/>
+				<label htmlFor={ sessionBoxId }>
+					{ sessionTitle
+						? sprintf(
+								/* translators: %s: the fishing session's title, such as "Dec 11 · Mill Pond". */
+								__(
+									'Also publish its fishing session, %s',
+									'creel'
+								),
+								sessionTitle
+							)
+						: __( 'Also publish its fishing session', 'creel' ) }
+				</label>
+			</span>
+		) : null;
+
 	return (
 		<div className="creel-import-fill-in">
-			<div className="creel-import-top">
-				{ topBar( {
-					place: index + 1,
-					count: catches.length,
-					leave: leaveFor,
-					busy,
+			{ bar &&
+				bar( {
+					answer,
+					form,
+					speciesName:
+						( mine ?? [] ).find(
+							( species ) => species.id === form?.species
+						)?.name ?? '',
+					busy: held,
+					sessionTick,
+					actions: {
+						saveDraft,
+						publish: published ? update : publish,
+						feature,
+						switchToDraft,
+						trash,
+					},
 				} ) }
-				{ answer && published && (
-					<span className="creel-import-published">
-						{ __( '✓ Published', 'creel' ) }
-					</span>
-				) }
-				{ answer && ! published && (
-					<span className="creel-import-publish">
-						{ missing.length > 0 && (
-							<span id={ noteId } className="creel-import-needs">
-								{ 'species' === missing[ 0 ]
-									? __( 'Needs a species', 'creel' )
-									: __( 'Needs a date', 'creel' ) }
-							</span>
-						) }
-						{ answer.session_draft && (
-							<span className="creel-import-with-session">
-								<input
-									type="checkbox"
-									id={ sessionBoxId }
-									checked={
-										! keptDrafts.has( answer.session )
-									}
-									disabled={ busy }
-									onChange={ ( event ) =>
-										setKeptDrafts(
-											toggled(
-												keptDrafts,
-												answer.session,
-												! event.target.checked
-											)
-										)
-									}
-								/>
-								<label htmlFor={ sessionBoxId }>
-									{ __(
-										'Also publish its fishing session',
-										'creel'
-									) }
-								</label>
-							</span>
-						) }
-						<Button
-							variant="primary"
-							disabled={ missing.length > 0 || busy }
-							accessibleWhenDisabled
-							aria-describedby={
-								missing.length ? noteId : undefined
-							}
-							onClick={ publish }
-						>
-							{ __( 'Publish', 'creel' ) }
-						</Button>
-					</span>
-				) }
-			</div>
+			{ ! bar && (
+				<div className="creel-import-top">
+					{ topBar( {
+						place: index + 1,
+						count: catches.length,
+						leave: leaveFor,
+						busy,
+					} ) }
+					{ answer && published && (
+						<span className="creel-import-published">
+							{ __( '✓ Published', 'creel' ) }
+						</span>
+					) }
+					{ answer && ! published && (
+						<span className="creel-import-publish">
+							{ missing.length > 0 && (
+								<span
+									id={ noteId }
+									className="creel-import-needs"
+								>
+									{ 'species' === missing[ 0 ]
+										? __( 'Needs a species', 'creel' )
+										: __( 'Needs a date', 'creel' ) }
+								</span>
+							) }
+							{ sessionTick }
+							<Button
+								variant="primary"
+								disabled={ missing.length > 0 || held }
+								accessibleWhenDisabled
+								aria-describedby={
+									missing.length ? noteId : undefined
+								}
+								onClick={ publish }
+							>
+								{ __( 'Publish', 'creel' ) }
+							</Button>
+						</span>
+					) }
+				</div>
+			) }
+			{ notice && (
+				<Notice
+					status="success"
+					onRemove={ () => setNotice( '' ) }
+					politeness="polite"
+				>
+					{ notice }
+				</Notice>
+			) }
 			{ failure && (
 				<Notice status="error" isDismissible={ false }>
 					{ failure }
@@ -691,6 +916,7 @@ export function FillInScreen( {
 							videos={ videos }
 							onRemove={ removeFile }
 							onMakePoster={ makePoster }
+							uploads={ uploads }
 						/>
 						<p className="creel-import-when">
 							{ form.date
@@ -707,10 +933,9 @@ export function FillInScreen( {
 								: __( 'No fishing session', 'creel' ) }
 						</p>
 					</div>
-					{ /* eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Enter in its fields means Next. */ }
 					<div
 						className="creel-import-fill-form"
-						onKeyDown={ nextOnEnter }
+						onKeyDown={ bar ? undefined : nextOnEnter }
 					>
 						<SpeciesField
 							key={ catchId }
@@ -864,39 +1089,41 @@ export function FillInScreen( {
 					</div>
 				</div>
 			) }
-			<div className="creel-import-bar creel-import-fill-bar">
-				<Button
-					variant="secondary"
-					label={ __( 'Previous catch', 'creel' ) }
-					showTooltip={ false }
-					disabled={ 0 === index || busy }
-					accessibleWhenDisabled
-					onClick={ () => open( index - 1 ) }
-				>
-					‹
-				</Button>
-				<Button
-					variant="secondary"
-					disabled={ 0 === index || ! form || busy || copying }
-					accessibleWhenDisabled
-					isBusy={ copying }
-					onClick={ copyPrevious }
-				>
-					{ __( '↺ Same as previous', 'creel' ) }
-				</Button>
-				<span className="creel-import-bar-note" aria-live="polite">
-					{ busy ? __( 'Saving…', 'creel' ) : '' }
-				</span>
-				<Button
-					variant="primary"
-					isBusy={ busy }
-					disabled={ busy || ( ! form && ! loadFailure ) }
-					accessibleWhenDisabled
-					onClick={ () => next() }
-				>
-					{ __( 'Next ›', 'creel' ) }
-				</Button>
-			</div>
+			{ ! bar && (
+				<div className="creel-import-bar creel-import-fill-bar">
+					<Button
+						variant="secondary"
+						label={ __( 'Previous catch', 'creel' ) }
+						showTooltip={ false }
+						disabled={ 0 === index || busy }
+						accessibleWhenDisabled
+						onClick={ () => open( index - 1 ) }
+					>
+						‹
+					</Button>
+					<Button
+						variant="secondary"
+						disabled={ 0 === index || ! form || busy || copying }
+						accessibleWhenDisabled
+						isBusy={ copying }
+						onClick={ copyPrevious }
+					>
+						{ __( '↺ Same as previous', 'creel' ) }
+					</Button>
+					<span className="creel-import-bar-note" aria-live="polite">
+						{ busy ? __( 'Saving…', 'creel' ) : '' }
+					</span>
+					<Button
+						variant="primary"
+						isBusy={ busy }
+						disabled={ held || ( ! form && ! loadFailure ) }
+						accessibleWhenDisabled
+						onClick={ () => next() }
+					>
+						{ __( 'Next ›', 'creel' ) }
+					</Button>
+				</div>
+			) }
 		</div>
 	);
 }

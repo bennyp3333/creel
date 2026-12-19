@@ -23,6 +23,7 @@ import {
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { createRestServer } from '../uploader/rest-server';
 import { DEFAULT_GAP } from './grouping';
+import { ACCEPTED } from './fill-in-photos';
 import { FillInScreen } from './fill-in-screen';
 import { FinishScreen } from './finish-screen';
 import { catchesOf, GroupsScreen } from './groups-screen';
@@ -272,7 +273,7 @@ function Picker( { gap, setGap, take } ) {
 					id={ inputId }
 					type="file"
 					className="screen-reader-text"
-					accept="image/*,video/*,.heic,.heif"
+					accept={ ACCEPTED }
 					multiple
 					onChange={ ( event ) => take( event.target.files ) }
 				/>

@@ -131,6 +131,9 @@ final class Plugin {
 		add_filter( 'redirect_post_location', array( Publish_Notice::class, 'flag_refused_publish' ), 10, 2 );
 		add_action( 'admin_notices', array( Publish_Notice::class, 'render' ) );
 
+		// The catch editor, in place of WordPress's edit screen; the classic one's boxes stay unused.
+		add_filter( 'replace_editor', array( Record_Editor_Screen::class, 'replace_editor' ), 10, 2 );
+
 		// The catch edit screen.
 		add_filter( 'use_block_editor_for_post_type', array( Catch_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
 		add_action( 'add_meta_boxes_' . Catches::POST_TYPE, array( Catch_Edit_Screen::class, 'add_meta_boxes' ) );

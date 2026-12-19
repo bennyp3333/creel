@@ -29,7 +29,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
 - **Public code reads only through `Public_View`.** It applies the privacy rules (`Privacy_Rules`) and gives `Public_*` read models.
 - **Every hook is added in `Plugin::boot()`,** bar `creel.php`'s (de)activation hooks.
-- **wp-admin** uses classic edit screens (no block editor), one screen class each.
+- **wp-admin** uses classic edit screens (a class each), bar creel's editors (`replace_editor`).
 - **REST: visitors get pages, not data.**
   - `creel/v1` routes are for editors, bar the likes routes; each class says (`EDITORS_ONLY`).
   - Feeds and REST get no shop links, Maps as links (`Output_Context::is_feed_or_rest()`).
@@ -38,7 +38,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
   - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
   - A new REST route needs an entry only for its params: every GET route is crawled bare.
 - **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
-- **Tests** sit at three seams: the journal (PHP integration tests on `Journal_Test_Case`); pure modules (PHP unit tests, Vitest beside a JS module); browser tests (Playwright).
+- **Tests** sit at three seams: the journal (PHP integration, `Journal_Test_Case`); pure modules (PHP unit, Vitest beside); browser (Playwright).
 
 ## Structure
 ```text
@@ -58,7 +58,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
-  class-catch-edit-screen.php  the edit screen and its boxes
+  class-record-editor-screen.php  the catch editor (Add New, Edit); class-catch-edit-screen.php's boxes, unused
   class-catch-list-screen.php  the catch list: Feature, Quick Edit, bulk actions, Session column
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
@@ -93,7 +93,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- uploads and files
   class-media-pipeline.php  every upload refused or stripped before it's moved; Site Health
   class-heic-converter.php  HEIC to JPEG through Imagick, EXIF kept
-  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH or CREEL_FFMPEG
+  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH (or usual bins: PHP-FPM's is often empty) or CREEL_FFMPEG
   class-web-versions.php  web versions (a WP-Cron job), kept originals (uploads/creel-originals/)
   class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake, Delete originals
   class-video-{format,quality}.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
@@ -144,6 +144,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/)
+  record-editor.js       the catch editor (record-editor/, on Fill in)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories
   data-settings.js       Settings › creel › Data's confirmation
@@ -175,8 +176,8 @@ readme.txt             WordPress-format readme, shipped (its Stable tag matches 
 README.md, LICENSE, next-steps.md, CLAUDE.md, GLOSSARY.md
 docs/agents/           this overview, OVERVIEW-ARCHIVE.md, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
 docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 0003 cell grid
+research/, prototype/  unmerged branches, linked from tickets
 ```
-Research and prototypes: unmerged `research/`, `prototype/` branches, linked from tickets.
 
 ## Commands
 Run these from the repo root after `composer install` and `npm install`.
@@ -215,7 +216,6 @@ Run these from the repo root after `composer install` and `npm install`.
 - **`@wordpress/scripts` builds an imported `style.css` as `style-<entry>.css`:** name it otherwise.
 - **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on the Catches page and singular pages; Load more uses `pages=`.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg; CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.
-- **PHP-FPM often has an empty PATH,** so `Ffmpeg::path()` also searches usual bin folders.
 - **Upload pieces are XHR PUTs** (PHP drops apiFetch's POST over `post_max_size`; fetch has no progress); proxies must allow 16 MB.
 - **CI certifies with Pebble via `/etc/letsencrypt/cli.ini`,** not a script switch.
 - **CI's integration jobs have no `build/`** (creel's missing-build notice shows): a notice test looks for its own notice's ID, never for none.
@@ -246,4 +246,4 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
 - **Browser tests:** Finish catches' run last (Publish all ready publishes every test's drafts); all sign in once (two at once can drop one); `@phone`/`@pc` tags or `testIgnore` pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
-- **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT iPhone HEIC with no position and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).
+- **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT HEIC and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).

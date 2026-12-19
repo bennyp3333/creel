@@ -265,8 +265,8 @@ creel_sample_made(
 );
 
 // Files for photo import to upload, in a folder for each of the tests' devices, one for the Groups
-// test, one for each device's Fill in test and Fill in shortcuts test, and one for the keyboard
-// test, which bin/check-browser.sh copies out to Playwright.
+// test, one for each device's Fill in test and Fill in shortcuts test, one for the keyboard test,
+// and one for each device's catch editor test, which bin/check-browser.sh copies out to Playwright.
 // Each folder's are taken on a day of their own, so no test finds another's already in creel. Photos 1 to 3 are a few minutes apart and make one
 // catch, whose position is photo 2's, as photo 1 has none. Photo 4, hours later, makes another. The
 // clip makes a third, and the still from it joins it although taken half an hour later.
@@ -280,6 +280,8 @@ $import_days = array(
 	'Shortcuts PC'         => '2026-06-25',
 	'Shortcuts Galaxy S23' => '2026-06-26',
 	'Keyboard'             => '2026-06-27',
+	'Editor PC'            => '2026-06-28',
+	'Editor Galaxy S23'    => '2026-06-29',
 );
 // The shortcuts and keyboard tests' files are taken farther north, each 11 km from the others, as
 // Fill in suggests a location from the catches within 2 km.
@@ -387,6 +389,33 @@ foreach ( $finish_days as $device => $day ) {
 			creel_sample_made( Sessions::group( array( $draft_id ) ), "Finish catches' {$name} draft's fishing session on {$device}" );
 		}
 	}
+}
+
+// The catch editor's catches, for each device's test: a draft ready to publish, in a draft fishing
+// session of its own, which publishing it offers to publish too. Each is caught on its own day,
+// after Finish catches' drafts, which lead that list.
+$editor_days = array(
+	'PC'         => '2026-07-01',
+	'Galaxy S23' => '2026-07-02',
+);
+$editor      = array();
+foreach ( $editor_days as $device => $day ) {
+	$editor_catch = creel_sample_made(
+		Catches::create(
+			array(
+				'species'    => 'Rock Bass',
+				'local_date' => $day,
+				'local_time' => '07:00',
+				'utc_offset' => '-05:00',
+			)
+		),
+		"the catch editor's draft on {$device}"
+	);
+	creel_sample_file( $editor_catch, sanitize_title( "creel-editor-{$device}" ) . '.jpg', Sample_Image::jpeg( 400, 300 )->bytes() );
+	$editor[ $device ] = array(
+		'catch'   => $editor_catch,
+		'session' => creel_sample_made( Sessions::group( array( $editor_catch ) ), "the catch editor's draft's fishing session on {$device}" ),
+	);
 }
 
 // The Catches page's catches: 26 published in 2019, a year no other test's are, so its tests filter
@@ -855,6 +884,8 @@ file_put_contents(
 				'catches' => $import_catches,
 				'session' => $groups_session,
 			),
+			// Each device's catch editor draft, ready to publish, and its draft fishing session.
+			'editor'       => $editor,
 			// The day each device's Finish catches drafts were caught on, the species of the one
 			// with no date, and the device whose ready draft's fishing session has no date.
 			'finish'       => array(

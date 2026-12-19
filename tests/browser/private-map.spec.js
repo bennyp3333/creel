@@ -82,8 +82,8 @@ test.describe( 'The private map', () => {
 
 		await press( link );
 		await expect( page ).toHaveURL( editScreen );
-		await expect( page.locator( '#post_type' ) ).toHaveValue(
-			'creel_catch',
-		);
+		await expect(
+			page.locator( '.creel-catch-editor .creel-editor-bar' ),
+		).toContainText( 'Edit Catch' );
 	} );
 } );

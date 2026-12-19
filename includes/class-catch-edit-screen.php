@@ -362,7 +362,7 @@ final class Catch_Edit_Screen {
 	 * @param \WP_Post $post The catch being edited.
 	 * @return int The session's ID, or 0 for none or a catch that isn't new.
 	 */
-	private static function session_asked_for( \WP_Post $post ): int {
+	public static function session_asked_for( \WP_Post $post ): int {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only starts the form with a session, which saving it checks.
 		$session_id = isset( $_GET[ self::SESSION_FIELD ] ) ? absint( $_GET[ self::SESSION_FIELD ] ) : 0;
 

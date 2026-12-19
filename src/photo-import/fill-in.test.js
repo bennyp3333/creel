@@ -17,6 +17,7 @@ import {
 	prefilled,
 	rebased,
 	sameAsPrevious,
+	withFilesAdded,
 } from './fill-in';
 
 /**
@@ -127,6 +128,13 @@ describe( 'changesOf', () => {
 			tackle: [ 6, 7 ],
 			private_note: 'Under the bridge',
 		} );
+	} );
+
+	it( 'sends a fishing session picked, by its ID', () => {
+		expect( formOf( answer( { session: 5 } ), units ).session ).toBe( 5 );
+		expect( changesOf( loaded, { ...loaded, session: 5 }, units ) ).toEqual(
+			{ session: 5 }
+		);
 	} );
 
 	it( 'sends sizes in metric, as creel stores them', () => {
@@ -330,6 +338,46 @@ describe( 'rebased', () => {
 			notes: 'AB',
 			tackle: [ 6 ],
 		} );
+	} );
+} );
+
+describe( 'withFilesAdded', () => {
+	const units = { units: 'imperial' };
+	const before = formOf( answer(), units );
+	// A photo arrived: the site put it last and filled in the empty date, time and position.
+	const after = formOf(
+		answer( {
+			media: [ 11, 12, 13 ],
+			local_date: '2026-06-14',
+			local_time: '06:32:00',
+			latitude: 12.3456,
+			longitude: -45.6789,
+		} ),
+		units
+	);
+
+	it( 'takes what the photo filled in where the form is as the catch was', () => {
+		expect( withFilesAdded( before, { ...before }, after ) ).toEqual(
+			after
+		);
+	} );
+
+	it( 'keeps what the angler typed or moved, and puts the new file at the end of their order', () => {
+		const now = { ...before, species: 31, media: [ 12, 11 ] };
+
+		expect( withFilesAdded( before, now, after ) ).toEqual( {
+			...after,
+			species: 31,
+			media: [ 12, 11, 13 ],
+		} );
+	} );
+
+	it( 'never pairs the photo’s time with another date the angler typed', () => {
+		const now = { ...before, date: '2026-06-15' };
+		const shown = withFilesAdded( before, now, after );
+
+		expect( shown.date ).toBe( '2026-06-15' );
+		expect( shown.time ).toBe( '' );
 	} );
 } );
 

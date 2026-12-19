@@ -150,6 +150,8 @@ final class Catches {
 				'labels'           => array(
 					'name'          => __( 'Catches', 'creel' ),
 					'singular_name' => __( 'Catch', 'creel' ),
+					'add_new_item'  => __( 'Add New Catch', 'creel' ),
+					'edit_item'     => __( 'Edit Catch', 'creel' ),
 				),
 				'public'           => true,
 				'show_in_rest'     => true,

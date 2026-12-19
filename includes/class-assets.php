@@ -80,6 +80,12 @@ final class Assets {
 	public const PHOTO_IMPORT = 'creel-photo-import';
 
 	/**
+	 * creel's editor for a catch, on Add New and Edit: photo import's Fill in screen under a bar,
+	 * a React app too, with photo import's style under its own.
+	 */
+	public const RECORD_EDITOR = 'creel-record-editor';
+
+	/**
 	 * The Catch list block's sidebar in the block editor and the Site Editor (blocks/catch-list).
 	 */
 	public const CATCH_LIST = 'creel-catch-list';
@@ -153,6 +159,7 @@ final class Assets {
 		self::GEAR_PICKER     => 'gear-picker',
 		self::UPGRADE_NOTICE  => 'upgrade-notice',
 		self::PHOTO_IMPORT    => 'photo-import',
+		self::RECORD_EDITOR   => 'record-editor',
 		self::CATCH_LIST      => 'catch-list',
 		self::SESSION_LIST    => 'session-list',
 		self::GEAR_CARD       => 'gear-card',
@@ -174,6 +181,7 @@ final class Assets {
 		self::UPGRADE_NOTICE => array( 'heartbeat' ),
 		self::CATCH_PHOTOS   => array( 'heartbeat' ),
 		self::PHOTO_IMPORT   => array( 'heartbeat' ),
+		self::RECORD_EDITOR  => array( 'heartbeat' ),
 		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::SESSION_LIST   => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::GEAR_CARD      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
@@ -191,7 +199,8 @@ final class Assets {
 	 * WordPress styles a built style goes over, by handle.
 	 */
 	private const STYLE_NEEDS = array(
-		self::PHOTO_IMPORT => array( 'wp-components' ),
+		self::PHOTO_IMPORT  => array( 'wp-components' ),
+		self::RECORD_EDITOR => array( self::PHOTO_IMPORT ),
 	);
 
 	/**

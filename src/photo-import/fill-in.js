@@ -41,6 +41,7 @@ const AS_THEY_ARE = {
 	privacy: 'privacy_level',
 	date: 'local_date',
 	time: 'local_time',
+	session: 'session',
 };
 
 /**
@@ -66,6 +67,7 @@ const AS_THEY_ARE = {
  * @property {number|null} latitude       The position's latitude, or null for none.
  * @property {number|null} longitude      Its longitude.
  * @property {number[]}    media          The photos and videos, by attachment ID, in order.
+ * @property {number}      session        The fishing session's ID, or 0 for none.
  */
 
 /**
@@ -104,6 +106,7 @@ export function formOf( answer, { units } ) {
 		latitude: answer.latitude ?? null,
 		longitude: answer.longitude ?? null,
 		media: [ ...( answer.media ?? [] ) ],
+		session: answer.session ?? 0,
 	};
 }
 
@@ -291,6 +294,30 @@ export function rebased( sent, now, saved ) {
 }
 
 /**
+ * The form once files uploaded onto the catch are in: the catch as the site now holds it, with
+ * the files added and what a photo filled in of its empty date, time and position, but what the
+ * angler typed or moved since the catch was read. Added files go at the end of the angler's order,
+ * and a time a photo filled in is taken only beside its own date (see fields-to-fill.js).
+ *
+ * @param {Form} before The form of the catch as it was read before the files.
+ * @param {Form} now    The form now.
+ * @param {Form} after  The form of the catch as it's read now.
+ * @return {Form} The form to show.
+ */
+export function withFilesAdded( before, now, after ) {
+	const form = rebased( before, now, after );
+	if ( form.date !== after.date ) {
+		form.time = now.time;
+	}
+	form.media = [
+		...form.media,
+		...after.media.filter( ( id ) => ! form.media.includes( id ) ),
+	];
+
+	return form;
+}
+
+/**
  * What a catch lacks to be published, by the publish rule: a species and a date.
  *
  * @param {Form} form The form.
@@ -387,7 +414,7 @@ function shown( metric, per ) {
  * @return {number|null|undefined} The number, null for an empty field, or undefined for one that
  *                                 isn't a size.
  */
-function typedNumber( typed ) {
+export function typedNumber( typed ) {
 	const text = String( typed ?? '' )
 		.trim()
 		.replace( ',', '.' );

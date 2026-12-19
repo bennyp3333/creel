@@ -577,10 +577,6 @@
 	object-fit: contain;
 }
 
-.creel-import-slide.is-empty {
-	color: #c3c4c7;
-}
-
 .creel-import-cover-tag {
 	position: absolute;
 	top: 8px;
@@ -688,6 +684,99 @@
 
 .creel-import-video-controls .components-button.is-secondary {
 	background: #fff;
+}
+
+/* Under the photo shown: ‹ and › move it, Make cover and Remove. */
+.creel-import-photo-tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	justify-content: flex-end;
+	margin: 8px 0 0;
+}
+
+/* A catch with no photos or videos: where to drop them, or Choose files. */
+.creel-import-drop {
+	display: grid;
+	gap: 4px;
+	justify-items: center;
+	padding: 32px 16px;
+	border: 2px dashed #8c8f94;
+	border-radius: 4px;
+	background: #fff;
+	text-align: center;
+}
+
+.creel-import-drop p {
+	margin: 0;
+}
+
+.creel-import-drop-title {
+	font-weight: 600;
+}
+
+.creel-import-photos.is-dropping .creel-import-drop,
+.creel-import-photos.is-dropping .creel-import-carousel-wrap {
+	outline: 3px solid var(--wp-admin-theme-color, #2271b1);
+}
+
+/* The strip, then its + tile, which adds more. */
+.creel-import-strip-row {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+}
+
+.creel-import-strip-row .creel-import-strip {
+	min-width: 0;
+}
+
+.creel-import-add-tile {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 56px;
+	aspect-ratio: 3 / 4;
+	margin: 8px 2px 2px 0;
+	border: 2px dashed #8c8f94;
+	border-radius: 4px;
+	color: #50575e;
+	font-size: 24px;
+	cursor: pointer;
+}
+
+.creel-import-add-tile:hover,
+:focus-visible + .creel-import-add-tile {
+	border-color: var(--wp-admin-theme-color, #2271b1);
+	color: var(--wp-admin-theme-color, #2271b1);
+}
+
+/* Files on their way to the catch. */
+.creel-import-uploads {
+	margin: 8px 0 0;
+	list-style: none;
+}
+
+.creel-import-upload {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+	align-items: center;
+	margin: 0 0 4px;
+}
+
+.creel-import-upload-name {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.creel-import-upload progress {
+	width: 100px;
+}
+
+.creel-import-upload-state {
+	color: #50575e;
 }
 
 /* The strip: hold and drag to change the order. */
@@ -1090,13 +1179,14 @@
 
 	/*
 	 * The photos stay in view, and what's under them above the bottom
-	 * bar: the 3:4 box is the window's height less 290px (48 above,
-	 * about 170 for the strip, hint and date line, 70 for the bar).
+	 * bar: the 3:4 box is the window's height less 350px (48 above,
+	 * about 170 for the tools, strip and date line, 130 for the bar
+	 * and, at the page's end, wp-admin's footer).
 	 */
 	.creel-import-fill-media {
 		position: sticky;
 		top: 48px;
-		width: min(560px, calc((100vh - 290px) * 0.75));
+		width: min(560px, calc((100vh - 350px) * 0.75));
 		margin: 0;
 	}
 }

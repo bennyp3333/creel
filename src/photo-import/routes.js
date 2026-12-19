@@ -3,7 +3,8 @@
  * own (/creel/v1/import/...), as its groups take them, and those Fill in reads and saves a catch
  * through: WordPress's catches route with creel's fields, what to fill in on it, the poster route,
  * and the gear, session and media routes. Finish catches reads its list from the catches route
- * too. A failure is the route's answer: its code and message.
+ * too, and the catch editor moves a catch to the Trash through it. A failure is the route's
+ * answer: its code and message.
  *
  * License: GPL-2.0-or-later
  */
@@ -38,7 +39,7 @@ const LISTED = [
  *
  * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; readCatch,
  *                  saveCatch, prefill, makePoster, deleteFile, gearName and sessionTitle;
- *                  publishCatch and unpublishedPage; and publishSession.
+ *                  publishCatch, trashCatch and unpublishedPage; and publishSession.
  */
 export function createImportRoutes() {
 	const post = ( path, data ) =>
@@ -99,6 +100,11 @@ export function createImportRoutes() {
 				path: `/wp/v2/catches/${ catchId }?_fields=id,status`,
 				method: 'POST',
 				data: { status: 'publish' },
+			} ),
+		trashCatch: ( catchId ) =>
+			apiFetch( {
+				path: `/wp/v2/catches/${ catchId }?_fields=id,status`,
+				method: 'DELETE',
 			} ),
 		publishSession: ( sessionId ) =>
 			apiFetch( {

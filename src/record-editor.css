@@ -1,0 +1,128 @@
+/**
+ * creel's editors, over photo import's style: the bar across the top.
+ * On a PC it stays at the top as the page scrolls, under WordPress's
+ * toolbar, and Fill in's photos stay in view under it; on a phone it
+ * scrolls away, the title on a line of its own and the buttons under it.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.creel-editor-bar {
+	position: relative;
+	z-index: 10;
+	margin: 0 -10px 12px;
+	padding: 8px 10px;
+	border-bottom: 1px solid #c3c4c7;
+	background: #f0f0f1;
+}
+
+.creel-editor-bar-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 10px;
+	align-items: center;
+}
+
+.creel-editor-bar-title {
+	display: grid;
+	flex: 1 1 100%;
+	min-width: 0;
+}
+
+.creel-editor-bar-heading {
+	color: #50575e;
+	font-size: 13px;
+}
+
+.wrap .creel-editor-bar-title h1 {
+	margin: 0;
+	padding: 0;
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+/* Draft, Published, or Not saved yet. */
+.creel-editor-status {
+	padding: 1px 8px;
+	border: 1px solid #c3c4c7;
+	border-radius: 10px;
+	background: #fff;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+.creel-editor-status.is-publish,
+.creel-editor-status.is-future {
+	border-color: #68de7c;
+	background: #edfaef;
+	color: #005c12;
+}
+
+.creel-editor-status.is-draft,
+.creel-editor-status.is-pending {
+	border-color: #f0c33c;
+	background: #fcf9e8;
+	color: #614200;
+}
+
+.creel-editor-bar-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	margin-left: auto;
+}
+
+.creel-editor-needs {
+	color: #50575e;
+}
+
+/* The fishing session tick, under the buttons. */
+.creel-editor-bar-below {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: 6px;
+}
+
+.creel-editor-more-menu {
+	min-width: 180px;
+}
+
+/* On a PC, the bar stays in view, the title beside the buttons. */
+@media (min-width: 783px) {
+
+	.creel-editor-bar {
+		position: sticky;
+		top: 32px;
+		margin: 0 -20px 16px;
+		padding: 8px 20px;
+	}
+
+	.creel-editor-bar-title {
+		flex: 1 1 220px;
+	}
+
+	.wrap .creel-editor-bar-title h1 {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+}
+
+/*
+ * With two columns, the photos stay in view under the bar, whose height
+ * the bar keeps in --creel-editor-bar-height. The 3:4 box is the
+ * window's height less the bar's, 48px above it, and about 250px: 170
+ * for the tools, strip and date line under it, and, at the page's end,
+ * wp-admin's footer.
+ */
+@media (min-width: 1000px) {
+
+	.creel-catch-editor .creel-import-fill-media {
+		--creel-above: calc(48px + var(--creel-editor-bar-height, 64px));
+		top: var(--creel-above);
+		width: min(560px, calc((100vh - 250px - var(--creel-above)) * 0.75));
+	}
+}

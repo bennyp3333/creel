@@ -96,6 +96,10 @@ export const test = wordPressTest.extend( {
 		await use( samplesIn( journal, `Shortcuts ${ testInfo.project.name }` ) );
 	},
 
+	editorSamples: async ( { journal }, use, testInfo ) => {
+		await use( samplesIn( journal, `Editor ${ testInfo.project.name }` ) );
+	},
+
 	keyboardSamples: async ( { journal }, use ) => {
 		await use( samplesIn( journal, 'Keyboard' ) );
 	},

@@ -100,7 +100,7 @@ final class Photo_Import_Screen {
 	 *                              privacy levels a catch can have, kept or released, and whether
 	 *                              the user sees exact positions.
 	 */
-	private static function settings(): array {
+	public static function settings(): array {
 		$labels = Settings::level_labels();
 
 		return array(

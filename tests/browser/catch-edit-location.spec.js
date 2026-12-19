@@ -1,6 +1,6 @@
 /**
- * The location field in a catch's Where box, on a PC and on a phone: the locations are listed
- * under it as it's typed in, not as the browser's autofill hints, and a click or a tap picks one.
+ * The location field in the catch editor, on a PC and on a phone: the locations are listed under
+ * it as it's typed in, not as the browser's autofill hints, and a click or a tap picks one.
  *
  * License: GPL-2.0-or-later
  */
