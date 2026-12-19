@@ -4,9 +4,9 @@
  * arrow keys): the first photo is the catch's cover, or the first video's poster when it has no
  * photo. Under the box, ‹ and › move the file shown, Make cover puts a photo first, and Remove
  * deletes it; the strip's + tile adds more, and a catch with none shows a drop area. A video's
- * slide carries its own controls: where its
- * web version stands (Try again and Remove if creel couldn't make it), play and a scrubber, and
- * its poster with Use this frame. WordPress's Heartbeat brings word of web versions being made.
+ * slide shows where its web version stands (Try again and Remove if creel couldn't make it) and
+ * plays it; under the box, "Poster: the frame at 0:01.0" sits beside Change poster, which opens
+ * the poster dialog. WordPress's Heartbeat brings word of web versions being made.
  *
  * License: GPL-2.0-or-later
  */
@@ -29,6 +29,8 @@ import {
 import { mayCancel } from '../uploader/uploader';
 import { stateText } from '../uploader/state-text';
 import { moved } from './fill-in';
+import { PosterDialog } from './poster-dialog';
+import { FIRST_POSTER_AT, timeText } from './poster-frames';
 
 /**
  * The kinds of file the browser's file picker offers, here and on photo import's first screen.
@@ -56,7 +58,7 @@ const MOUSE_SLIP = 4;
  * @param {(order: number[]) => void}                     props.onReorder    Takes a new order.
  * @param {Object}                                        props.videos       The web versions (see useWebVersions()).
  * @param {(file: Object) => void}                        props.onRemove     Removes a photo or video.
- * @param {(file: Object, time: number) => Promise<void>} props.onMakePoster Makes a frame a video's poster.
+ * @param {(file: Object, time: number) => Promise<void>} props.onMakePoster Makes the frame that starts at a time a video's poster.
  * @param {Object}                                        props.uploads      The files being added (see useUploads()).
  * @return {Element} The photos.
  */
@@ -76,8 +78,13 @@ export function Photos( {
 	const carousel = useRef();
 	const [ at, setAt ] = useState( 0 );
 	const [ dropping, setDropping ] = useState( false );
+	// The video whose poster is being picked, by attachment ID, and each picked poster's time.
+	const [ picking, setPicking ] = useState( 0 );
+	const [ posterTimes, setPosterTimes ] = useState( {} );
 	const showing = Math.min( at, shown.length - 1 );
 	const current = shown[ showing ];
+	const picked = shown.find( ( file ) => file.id === picking );
+	const posterAt = ( file ) => posterTimes[ file.id ] ?? FIRST_POSTER_AT;
 
 	const goTo = ( index ) => {
 		const box = carousel.current;
@@ -145,9 +152,6 @@ export function Photos( {
 									url={ videos.urlOf( file ) }
 									onTryAgain={ () => videos.tryAgain( file ) }
 									onRemove={ () => onRemove( file ) }
-									onMakePoster={ ( time ) =>
-										onMakePoster( file, time )
-									}
 								/>
 							) : (
 								<img
@@ -189,6 +193,24 @@ export function Photos( {
 			</div>
 			{ current && (
 				<div className="creel-import-photo-tools">
+					{ 'video' === current.kind && (
+						<span className="creel-import-poster">
+							<span>
+								{ sprintf(
+									/* translators: %s: where a video's poster frame is, such as 0:01.5. */
+									__( 'Poster: the frame at %s', 'creel' ),
+									timeText( posterAt( current ) )
+								) }
+							</span>
+							<Button
+								variant="secondary"
+								size="compact"
+								onClick={ () => setPicking( current.id ) }
+							>
+								{ __( 'Change poster', 'creel' ) }
+							</Button>
+						</span>
+					) }
 					<Button
 						variant="secondary"
 						size="compact"
@@ -239,6 +261,22 @@ export function Photos( {
 						onReorder( moved( order, from, to ) )
 					}
 					addTile={ <AddTile onAdd={ uploads.add } /> }
+				/>
+			) }
+			{ picked && (
+				<PosterDialog
+					key={ picked.id }
+					url={ videos.urlOf( picked ) }
+					startAt={ posterAt( picked ) }
+					onUse={ async ( start ) => {
+						await onMakePoster( picked, start );
+						setPosterTimes( ( now ) => ( {
+							...now,
+							[ picked.id ]: start,
+						} ) );
+						setPicking( 0 );
+					} }
+					onCancel={ () => setPicking( 0 ) }
 				/>
 			) }
 			<Uploads uploads={ uploads } />
@@ -736,64 +774,29 @@ function Thumb( { file } ) {
 }
 
 /**
- * A video's slide: the video, where its web version stands, play and a scrubber, and its poster.
+ * A video's slide: the video, where its web version stands, and play. Its poster is picked under
+ * it, in the poster dialog.
  *
- * @param {Object}                          props
- * @param {Object}                          props.file         The video, as the route gives it.
- * @param {string}                          props.state        Where its web version stands.
- * @param {string}                          props.url          The address to play it from.
- * @param {() => void}                      props.onTryAgain   Asks for the web version again.
- * @param {() => void}                      props.onRemove     Removes the video.
- * @param {(time: number) => Promise<void>} props.onMakePoster Makes the frame shown its poster.
+ * @param {Object}     props
+ * @param {Object}     props.file       The video, as the route gives it.
+ * @param {string}     props.state      Where its web version stands.
+ * @param {string}     props.url        The address to play it from.
+ * @param {() => void} props.onTryAgain Asks for the web version again.
+ * @param {() => void} props.onRemove   Removes the video.
  * @return {Element} The slide.
  */
-function VideoSlide( {
-	file,
-	state,
-	url,
-	onTryAgain,
-	onRemove,
-	onMakePoster,
-} ) {
+function VideoSlide( { file, state, url, onTryAgain, onRemove } ) {
 	const video = useRef();
 	const [ playing, setPlaying ] = useState( false );
-	const [ time, setTime ] = useState( 0 );
-	const [ length, setLength ] = useState( 0 );
-	const [ posterAt, setPosterAt ] = useState( null );
-	const [ posterBusy, setPosterBusy ] = useState( false );
-	const [ posterFailure, setPosterFailure ] = useState( '' );
-
-	const makePoster = async () => {
-		const at = video.current?.currentTime ?? 0;
-		setPosterBusy( true );
-		setPosterFailure( '' );
-		try {
-			await onMakePoster( at );
-			setPosterAt( at );
-		} catch ( error ) {
-			setPosterFailure(
-				error?.message ?? __( 'The poster couldn’t be set.', 'creel' )
-			);
-		} finally {
-			setPosterBusy( false );
-		}
-	};
 
 	return (
 		<div className="creel-import-video">
-			{  }
 			<video
 				ref={ video }
 				src={ url }
 				poster={ file.poster || undefined }
 				preload="metadata"
 				playsInline
-				onLoadedMetadata={ ( event ) =>
-					setLength( event.currentTarget.duration || 0 )
-				}
-				onTimeUpdate={ ( event ) =>
-					setTime( event.currentTarget.currentTime )
-				}
 				onPlay={ () => setPlaying( true ) }
 				onPause={ () => setPlaying( false ) }
 				onEnded={ () => setPlaying( false ) }
@@ -828,67 +831,20 @@ function VideoSlide( {
 						</Button>
 					</p>
 				) }
-				<div className="creel-import-video-play">
-					<button
-						type="button"
-						className="creel-import-video-button"
-						aria-label={
-							playing
-								? __( 'Pause', 'creel' )
-								: __( 'Play', 'creel' )
-						}
-						onClick={ () =>
-							playing
-								? video.current.pause()
-								: video.current.play().catch( () => {} )
-						}
-					>
-						<span aria-hidden="true">{ playing ? '❚❚' : '▶' }</span>
-					</button>
-					<input
-						type="range"
-						min="0"
-						max={ length || 1 }
-						step="0.01"
-						value={ Math.min( time, length || 1 ) }
-						aria-label={ __( 'Where in the video', 'creel' ) }
-						aria-valuetext={ minutesAndSeconds( time ) }
-						onChange={ ( event ) => {
-							video.current.currentTime = Number(
-								event.target.value
-							);
-							setTime( Number( event.target.value ) );
-						} }
-					/>
-					<span className="creel-import-video-time">
-						{ minutesAndSeconds( time ) } /{ ' ' }
-						{ minutesAndSeconds( length ) }
-					</span>
-				</div>
-				<div className="creel-import-video-poster">
-					<span>
-						{ sprintf(
-							/* translators: %s: where a video's poster frame is, such as 0:01. */
-							__( 'Poster: the frame at %s', 'creel' ),
-							minutesAndSeconds( posterAt ?? 1 )
-						) }
-					</span>
-					<Button
-						variant="secondary"
-						size="compact"
-						isBusy={ posterBusy }
-						disabled={ posterBusy }
-						accessibleWhenDisabled
-						onClick={ makePoster }
-					>
-						{ __( 'Use this frame', 'creel' ) }
-					</Button>
-				</div>
-				{ posterFailure && (
-					<p className="creel-import-video-state" role="alert">
-						{ posterFailure }
-					</p>
-				) }
+				<button
+					type="button"
+					className="creel-import-video-button"
+					aria-label={
+						playing ? __( 'Pause', 'creel' ) : __( 'Play', 'creel' )
+					}
+					onClick={ () =>
+						playing
+							? video.current.pause()
+							: video.current.play().catch( () => {} )
+					}
+				>
+					<span aria-hidden="true">{ playing ? '❚❚' : '▶' }</span>
+				</button>
 			</div>
 		</div>
 	);
@@ -975,19 +931,4 @@ export function useWebVersions( files ) {
 			heartbeat?.connectNow();
 		},
 	};
-}
-
-/**
- * A time in a video, as M:SS.
- *
- * @param {number} seconds The time in seconds.
- * @return {string} Such as 0:42.
- */
-function minutesAndSeconds( seconds ) {
-	const whole = Math.floor( seconds );
-
-	return `${ Math.floor( whole / 60 ) }:${ String( whole % 60 ).padStart(
-		2,
-		'0'
-	) }`;
 }

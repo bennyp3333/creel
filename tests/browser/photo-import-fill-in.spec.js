@@ -57,6 +57,24 @@ async function moveSecondFirst( page, strip, hasTouch ) {
 }
 
 /**
+ * Uses the poster dialog as the device would: a phone taps its buttons, a PC uses the keyboard.
+ *
+ * @param {import('@playwright/test').Page}                               page     The page.
+ * @param {import('@playwright/test').Locator}                            dialog   The dialog.
+ * @param {boolean}                                                       hasTouch Whether the device has a touch screen.
+ * @param {(target: import('@playwright/test').Locator) => Promise<void>} press    Clicks, or taps on a touch screen.
+ * @param {'Cancel'|'One frame on'|'One frame back'}                      button   The button a phone taps.
+ */
+async function inPosterDialog( page, dialog, hasTouch, press, button ) {
+	if ( hasTouch ) {
+		await press( dialog.getByRole( 'button', { name: button } ) );
+		return;
+	}
+	const keys = { Cancel: 'Escape', 'One frame on': 'ArrowRight', 'One frame back': 'ArrowLeft' };
+	await page.keyboard.press( keys[ button ] );
+}
+
+/**
  * On a touch screen, checks that a finger that moves without holding first moves no file: going up
  * from a thumbnail scrolls the page, and going across doesn't drag it. A mouse has no such moves.
  *
@@ -284,15 +302,59 @@ test.describe( 'Photo import: Fill in', () => {
 			await expect( app.getByLabel( 'Length (in)' ) ).toHaveValue( '12' );
 		} );
 
-		await test.step( 'A video\'s slide carries its own controls', async () => {
+		await test.step( 'A video plays in its slide, and says which frame is its poster', async () => {
 			await press( next );
 			await expect( current ).toHaveText( /Fill in: catch 3 of 3/ );
 			await expect( strip.getByRole( 'button' ) ).toHaveCount( 2 );
 			await expect( photos.getByRole( 'button', { name: 'Play' } ) ).toBeVisible();
-			await expect( photos.getByRole( 'slider', { name: 'Where in the video' } ) ).toBeVisible();
-			await expect( photos.getByText( 'Poster: the frame at 0:01' ) ).toBeVisible();
-			await press( photos.getByRole( 'button', { name: 'Use this frame' } ) );
-			await expect( photos.getByText( 'Poster: the frame at 0:00' ) ).toBeVisible( { timeout: 30_000 } );
+			await expect( app.getByText( 'Poster: the frame at 0:01.0' ) ).toBeVisible();
+		} );
+
+		await test.step( 'Change poster picks a frame in a dialog as big as the window', async () => {
+			const video = photos.locator( 'video' );
+			const poster = await video.getAttribute( 'poster' );
+			const changePoster = app.getByRole( 'button', { name: 'Change poster' } );
+			const dialog = page.getByRole( 'dialog', { name: 'Pick the poster' } );
+			const scrubber = dialog.getByRole( 'slider', { name: 'Where in the video' } );
+
+			// Esc, or Cancel on a phone, leaves the poster as it was.
+			await press( changePoster );
+			await expect( dialog ).toBeVisible();
+			await inPosterDialog( page, dialog, hasTouch, press, 'Cancel' );
+			await expect( dialog ).toHaveCount( 0 );
+			await expect( changePoster ).toBeFocused();
+
+			await press( changePoster );
+			const size = page.viewportSize();
+			const box = await dialog.boundingBox();
+			expect( box.width ).toBeGreaterThan( size.width * 0.95 );
+			expect( box.height ).toBeGreaterThan( size.height * 0.95 );
+
+			// Ten frames, drawn in the browser.
+			const frames = dialog.getByRole( 'group', { name: 'Frames to pick from' } ).getByRole( 'button' );
+			await expect( frames ).toHaveCount( 10 );
+			await expect( frames.first().locator( 'img' ) ).toHaveAttribute( 'src', /^data:image\// );
+
+			// The third frame of a clip of about two seconds is from half a second in.
+			const third = frames.nth( 2 );
+			const at = ( await third.getAttribute( 'aria-label' ) ).replace( 'The frame at ', '' );
+			expect( at ).toMatch( /^0:00\.[45]$/ );
+			await press( third );
+			await expect( third ).toHaveAttribute( 'aria-pressed', 'true' );
+			await expect( scrubber ).toHaveAttribute( 'aria-valuetext', at );
+
+			// One frame on, then back: ‹ and › on a phone, the arrow keys on a PC. The clip has ten
+			// frames a second, so the next frame starts a tenth of a second on.
+			const oneOn = at.replace( /\d$/, ( tenth ) => String( Number( tenth ) + 1 ) );
+			await inPosterDialog( page, dialog, hasTouch, press, 'One frame on' );
+			await expect( scrubber ).toHaveAttribute( 'aria-valuetext', oneOn );
+			await inPosterDialog( page, dialog, hasTouch, press, 'One frame back' );
+			await expect( scrubber ).toHaveAttribute( 'aria-valuetext', at );
+
+			await press( dialog.getByRole( 'button', { name: 'Use this frame' } ) );
+			await expect( dialog ).toHaveCount( 0, { timeout: 30_000 } );
+			await expect( app.getByText( `Poster: the frame at ${ at }` ) ).toBeVisible();
+			await expect( video ).not.toHaveAttribute( 'poster', poster );
 		} );
 
 		const [ , , clipCatch ] = await catchesOn( requestUtils, fillInSamples.day );

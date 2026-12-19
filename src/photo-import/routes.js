@@ -9,6 +9,7 @@
  * License: GPL-2.0-or-later
  */
 import apiFetch from '@wordpress/api-fetch';
+import { takenAt } from './poster-frames';
 
 /**
  * The routes' path under the REST API's root.
@@ -88,11 +89,12 @@ export function createImportRoutes() {
 			} ),
 		prefill: ( catchId ) =>
 			apiFetch( { path: `${ ROUTE }/prefill?catch=${ catchId }` } ),
-		makePoster: ( videoId, time ) =>
+		// The frame that starts at a time, which ffmpeg takes when asked a hair before it.
+		makePoster: ( videoId, start ) =>
 			apiFetch( {
 				path: `/creel/v1/videos/${ videoId }/poster`,
 				method: 'POST',
-				data: { time },
+				data: { time: takenAt( start ) },
 			} ),
 		deleteFile: ( attachmentId ) =>
 			apiFetch( {

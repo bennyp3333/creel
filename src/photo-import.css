@@ -625,7 +625,10 @@
 	}
 }
 
-/* A video's slide carries its own controls over its foot. */
+/*
+ * A video's slide carries its own controls over its foot: where its web
+ * version stands, and play.
+ */
 .creel-import-video {
 	position: relative;
 	width: 100%;
@@ -648,25 +651,8 @@
 	margin: 0 0 6px;
 }
 
-.creel-import-video-play,
-.creel-import-video-poster {
-	display: flex;
-	gap: 8px;
-	align-items: center;
-}
-
-.creel-import-video-poster {
-	justify-content: space-between;
-	margin-top: 6px;
-}
-
-.creel-import-video-play input[type="range"] {
-	flex: 1;
-	min-width: 0;
-}
-
 .creel-import-video-button {
-	flex: none;
+	display: block;
 	width: 36px;
 	height: 36px;
 	padding: 0;
@@ -677,16 +663,14 @@
 	cursor: pointer;
 }
 
-.creel-import-video-time {
-	flex: none;
-	font-variant-numeric: tabular-nums;
-}
-
 .creel-import-video-controls .components-button.is-secondary {
 	background: #fff;
 }
 
-/* Under the photo shown: ‹ and › move it, Make cover and Remove. */
+/*
+ * Under the photo shown: a video's poster and Change poster, then ‹ and ›
+ * move it, Make cover and Remove.
+ */
 .creel-import-photo-tools {
 	display: flex;
 	flex-wrap: wrap;
@@ -694,6 +678,146 @@
 	align-items: center;
 	justify-content: flex-end;
 	margin: 8px 0 0;
+}
+
+.creel-import-poster {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	align-items: center;
+	margin-right: auto;
+	color: #50575e;
+	font-size: 12px;
+}
+
+/*
+ * The poster dialog: the video as big as the window allows, on a dark
+ * ground, with the frames to tap, the scrubber and its steps, and the
+ * buttons under it.
+ */
+.creel-poster-dialog {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	height: 100%;
+	max-height: none;
+	margin: 0;
+	padding: 12px;
+	border: 0;
+	background: #101517;
+	color: #f0f0f1;
+}
+
+.creel-poster-dialog[open] {
+	display: grid;
+	grid-template-rows: minmax(0, 1fr) auto;
+	gap: 10px;
+}
+
+.creel-poster-dialog::backdrop {
+	background: #101517;
+}
+
+.creel-poster-stage {
+	position: relative;
+	min-height: 0;
+}
+
+.creel-poster-stage video {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: contain;
+}
+
+.creel-poster-unplayable {
+	position: absolute;
+	top: 50%;
+	right: 0;
+	left: 0;
+	margin: 0;
+	text-align: center;
+	transform: translateY(-50%);
+}
+
+.creel-poster-tools {
+	display: grid;
+	gap: 8px;
+	width: 100%;
+	max-width: 960px;
+	margin: 0 auto;
+}
+
+.creel-poster-title,
+.creel-poster-failure {
+	margin: 0;
+}
+
+.creel-poster-title span,
+.creel-poster-time {
+	color: #a7aaad;
+}
+
+.creel-poster-frames {
+	display: flex;
+	gap: 4px;
+	overflow-x: auto;
+	padding: 2px;
+}
+
+.creel-poster-frame {
+	flex: none;
+	height: 64px;
+	aspect-ratio: 9 / 16;
+	padding: 0;
+	overflow: hidden;
+	border: 2px solid transparent;
+	border-radius: 4px;
+	background: #2c3338;
+	cursor: pointer;
+}
+
+.creel-poster-frame[aria-pressed="true"] {
+	border-color: var(--wp-admin-theme-color, #2271b1);
+}
+
+.creel-poster-frame img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.creel-poster-scrub {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+}
+
+.creel-poster-scrub input[type="range"] {
+	flex: 1;
+	min-width: 0;
+	min-height: 30px;
+	margin: 0;
+}
+
+.creel-poster-time {
+	flex: none;
+	min-width: 4.2em;
+	font-size: 12px;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+}
+
+.creel-poster-buttons {
+	display: flex;
+	gap: 8px;
+	justify-content: flex-end;
+	margin: 0;
+}
+
+.creel-poster-dialog .components-button.is-secondary {
+	background: #fff;
 }
 
 /* A catch with no photos or videos: where to drop them, or Choose files. */
