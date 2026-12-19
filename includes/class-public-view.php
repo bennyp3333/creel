@@ -860,6 +860,29 @@ final class Public_View {
 	}
 
 	/**
+	 * The conditions the public sees of a catch, as its weather panel shows them: the sun stage and
+	 * moon phase creel found when the catch was saved, for the time it was caught.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return Public_Conditions|null The conditions, or null if the public can't see the catch (see catch()).
+	 */
+	public static function conditions( int $catch_id ): ?Public_Conditions {
+		$catch = self::catch( $catch_id );
+		if ( ! $catch ) {
+			return null;
+		}
+
+		// A Hidden catch shows its sun stage and moon like any other.
+		$found = Conditions::found( $catch_id );
+
+		return new Public_Conditions(
+			local_time: $catch->local_time,
+			sun_stage: $found[ Conditions::SUN_STAGE ] ?? '',
+			moon_phase: $found[ Conditions::MOON_PHASE ] ?? '',
+		);
+	}
+
+	/**
 	 * The gear the public sees a catch was made on, as its Gear used block shows it: published gear
 	 * only, retired gear included. A combo shows the parts the catch had, not its parts now, and
 	 * with no combo the public sees, the parts show on their own. Its shop links are for creel's

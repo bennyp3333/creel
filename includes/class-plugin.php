@@ -60,6 +60,7 @@ final class Plugin {
 
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
+		add_action( 'init', array( Conditions::class, 'register' ) );
 		add_action( 'init', array( Species::class, 'register' ) );
 		add_action( 'init', array( Locations::class, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( Catches::class, 'derive_post_fields' ), 10, 2 );

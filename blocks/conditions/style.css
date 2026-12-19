@@ -1,0 +1,84 @@
+/**
+ * Conditions, the weather panel: its heading as Gear used's, the time after
+ * it smaller and muted, then a line of small tiles, each a card of
+ * blocks/look.css with its icon beside its label and value.
+ *
+ * The tiles in a line stretch to fill it. Each is at least as wide as its
+ * text, which never wraps: a tile that doesn't fit moves to the next line.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.wp-block-creel-conditions > h2 {
+	margin: 0 0 0.75rem;
+}
+
+.wp-block-creel-conditions .creel-conditions-when {
+	font-size: 0.85rem;
+	font-weight: 400;
+	opacity: 0.72;
+}
+
+.wp-block-creel-conditions .creel-conditions-line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0;
+}
+
+/*
+ * A tile: its icon spans its label and value, which its term and description
+ * hold, so its term spans both rows and lends them its columns.
+ */
+.wp-block-creel-conditions .creel-conditions-tile {
+	display: grid;
+	flex: 1 1 auto;
+	grid-template-columns: auto minmax(0, 1fr);
+	grid-template-rows: auto auto;
+	column-gap: 0.65rem;
+	align-items: center;
+	padding: 0.6rem 0.8rem;
+	border-radius: 14px;
+	white-space: nowrap;
+
+	/* A card measures its width from its column; a tile, from its text. */
+	container-type: normal;
+}
+
+.wp-block-creel-conditions .creel-conditions-tile dt {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-row: 1 / -1;
+	grid-template-columns: subgrid;
+	grid-template-rows: subgrid;
+	align-items: center;
+}
+
+.wp-block-creel-conditions .creel-conditions-tile .creel-icon {
+	grid-column: 1;
+	grid-row: 1 / -1;
+	font-size: 1.6em;
+}
+
+.wp-block-creel-conditions .creel-conditions-tile dt span {
+	grid-column: 2;
+	grid-row: 1;
+	font-size: 0.75em;
+	line-height: 1.2;
+	opacity: 0.72;
+}
+
+.wp-block-creel-conditions .creel-conditions-tile dd {
+	grid-column: 2;
+	grid-row: 2;
+	margin: 0;
+	font-weight: 600;
+	line-height: 1.25;
+}
+
+/* In the Accent style the small tiles are outlined (#115). */
+.wp-block-creel-conditions .creel-conditions-tile.is-style-accent {
+	background-color: transparent;
+	border: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+}

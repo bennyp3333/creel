@@ -1203,6 +1203,9 @@ final class Catches {
 			update_post_meta( $catch_id, self::TIME_ZONE_KEY, wp_timezone_string() );
 		}
 
+		// Its sun and moon follow its date, time, offset and position.
+		Conditions::work_out_sun_and_moon( $catch_id );
+
 		// A session with no location takes its first catch's, however the catch joins it.
 		$session_id = self::stored_session( $catch_id );
 		if ( $session_id && ( array_key_exists( 'session', $changes ) || array_key_exists( 'location', $changes ) || array_key_exists( 'privacy_level', $changes ) ) ) {

@@ -21,6 +21,7 @@
  */
 
 use Creel\Catches;
+use Creel\Conditions;
 use Creel\First_Published;
 use Creel\Gear;
 use Creel\Likes;
@@ -255,6 +256,7 @@ foreach ( $catches as $name => $sample ) {
 		'photos'          => $photos,
 		'videos'          => $video_count,
 		'first_published' => First_Published::of( $catch_id )?->format( DATE_ATOM ),
+		'conditions'      => Conditions::found( $catch_id ),
 	);
 }
 

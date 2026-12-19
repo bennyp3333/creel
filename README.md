@@ -240,3 +240,5 @@ To release, run **Actions › Release** on `main` with the new version, such as 
 ## Credits
 
 creel's species list is built from the Integrated Taxonomic Information System (ITIS) on-line database, www.itis.gov, CC0, https://doi.org/10.5066/F7KH0KBK, as its data stood on the date given as `sources.itis` in `data/species-list.json`. Wikidata (CC0, https://www.wikidata.org) adds the fish and English names ITIS lacks, and the fame score: how many Wikipedia languages have an article on each fish.
+
+creel works out the moon's phase with a PHP port of part of [SunCalc](https://github.com/mourner/suncalc), copyright (c) 2026 Volodymyr Agafonkin, under the BSD 2-Clause License. Its notice is kept in `includes/class-sun-moon.php`.

@@ -88,6 +88,32 @@ test.describe( 'A catch page', () => {
 				} ),
 			).toBeVisible();
 		} );
+
+		// At 06:32 UTC-5 there, 15 hours before June 15's new moon.
+		await test.step( 'Conditions', async () => {
+			const conditions = main.locator( '.wp-block-creel-conditions' );
+			await conditions.scrollIntoViewIfNeeded();
+			await expect(
+				conditions.getByRole( 'heading', {
+					name: 'Conditions at 6:32 am',
+				} ),
+			).toBeVisible();
+			const tiles = conditions.locator( '.creel-conditions-tile' );
+			await expect( tiles ).toHaveText( [
+				'Sun stage Day',
+				'Moon New moon',
+			] );
+			// No tile's text wraps: each label and value is on one line.
+			for ( const text of await tiles.locator( 'dt span, dd' ).all() ) {
+				expect(
+					await text.evaluate( ( element ) => {
+						const range = document.createRange();
+						range.selectNodeContents( element );
+						return range.getClientRects().length;
+					} ),
+				).toBe( 1 );
+			}
+		} );
 	} );
 
 	// Two zoom levels out from the closest framing, so the map shows where the catch is.

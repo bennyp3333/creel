@@ -91,6 +91,13 @@
 	stroke: none;
 }
 
+/* The moon's dark side, so its phase shows in every icon style. */
+.creel-icon .sh {
+	fill: var(--creel-icon-ink, currentcolor);
+	fill-opacity: 0.5;
+	stroke: none;
+}
+
 /*
  * A piece of gear as a row (Gear_Html::item()): a small square photo, or its
  * kind's icon, then its part label above its name, its note and its shop

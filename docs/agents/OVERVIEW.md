@@ -24,7 +24,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 
 ## How it fits together
 - **Storage** is WordPress-native (ADR 0001): catches and sessions public post types, gear a private one, species and locations taxonomies (`creel_*`), files attachments; meta `_creel_*`, options and transients `creel_*`, the names uninstall deletes.
-- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, `Likes` (counts only) and `First_Published`. Every read and write goes through it; nothing else touches its meta.
+- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, `Likes` (counts only), `First_Published`, `Conditions`. All reads and writes use it; nothing else touches its meta.
   - A post type saves in three steps through `Declared_Changes`: screens and routes call `declare_changes()`, `wp_insert_post_data` derives post fields (not during an import), `save_post_<type>` writes meta.
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
 - **Public code reads only through `Public_View`.** It applies the privacy rules (`Privacy_Rules`) and gives `Public_*` read models.
@@ -35,9 +35,9 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
   - Feeds and REST get no shop links, Maps as links (`Output_Context::is_feed_or_rest()`).
 - **Public output** is PHP-only blocks (`blocks/<name>/`) placed in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block or attribute that may be saved in content is never renamed or removed.
 - **The leak check** (`tests/integration/Leak_Check_Test.php`) seeds a journal with every kind of private data and requests every public output.
-  - A ticket that adds a public output or a kind of private data extends `seed_journal()` and `public_outputs()`, plus `may_hold` for what an output may show.
+  - A new public output or kind of private data extends `seed_journal()`, `public_outputs()` and `may_hold` (what each may show).
   - A new REST route needs an entry only for its params: every GET route is crawled bare.
-- **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also goes into the upgrade check's loader and checker (`tests/upgrade/`).
+- **A change to stored data needs a numbered step** in `Upgrades::steps()`. A new kind of data also joins the upgrade check's loader and checker (`tests/upgrade/`).
 - **Tests** sit at three seams: the journal (PHP integration, `Journal_Test_Case`); pure modules (PHP unit, Vitest beside); browser (Playwright).
 
 ## Structure
@@ -58,6 +58,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
+  class-{conditions,sun-moon}.php   a catch's conditions; sun stage, moon phase (pure)
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
   class-list-screens.php  what the lists share
   class-catch-list-screen.php  All Catches
@@ -86,7 +87,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-gear-html.php    rows, tiles, Gear page cards, shop links, disclosure
   -- public reading and privacy
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
-  class-public-{catch,session,species,post}.php   its read models
+  class-public-{catch,session,species,post,conditions}.php   its read models
   class-privacy-{rules,settings}.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, squares (pure; ADR 0003)
   class-public-terms.php  unseen locations and species: no address, not in term lists
   class-record-visibility.php  catches, sessions: draft or published, never password or Private
@@ -94,7 +95,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- uploads and files
   class-media-pipeline.php  every upload refused or stripped before it's moved; Site Health
   class-heic-converter.php  HEIC to JPEG through Imagick, EXIF kept
-  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH (or usual bins: PHP-FPM's is often empty) or CREEL_FFMPEG
+  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH, usual bins or CREEL_FFMPEG
   class-web-versions.php  web versions (a WP-Cron job), kept originals (uploads/creel-originals/)
   class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake, Delete originals
   class-video-{format,quality}.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
@@ -126,7 +127,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
                          class-catches-page.php its request, year= hook; class-catch-summary/filtered-catches.php
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
-blocks/                PHP-only blocks, a folder each (block.json + render.php, some with style.css), listed in Blocks::BLOCKS
+blocks/                a folder each (block.json, render.php, some a style.css), in Blocks::BLOCKS
 templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
                        creel-map-page.html (pages)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
@@ -142,7 +143,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
-  photo-import.js        photo import (React; photo-import/, with uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js)
+  photo-import.js        photo import (React; photo-import/: uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js)
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
@@ -196,7 +197,7 @@ Run these from the repo root after `composer install` and `npm install`.
   - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
   - Leaflet 1.9.4, Leaflet.heat 1.0.1 (with simpleheat 1.0.0), Leaflet.markercluster 2.0.0 and ExifReader 4.58.0, bundled.
   - Map tiles (OpenStreetMap, OpenTopoMap, USGS), GitHub's releases (readme.txt's "External services").
-- **Planned:** in the spec (#36). An outside service's data is saved with the record; a failed call never blocks one.
+- **Planned:** in the specs. An outside service's data is saved with the record; a failed call never blocks one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never contact them.
 - **Tooling:** `gh`, `package.json`'s and `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 

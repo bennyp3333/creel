@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * - line parts: plain shapes, stroked in the icon colour;
  * - fill regions: "f", and "f2" for a second one, filled with a faint tint in Two-tone, the
  *   icon's own colours in Colour, and nothing in Line;
- * - dots: "d", always solid.
+ * - dots: "d", always solid;
+ * - shade: "sh", the moon's dark side, the lines' colour at half strength.
  *
  * So one drawing gives Line, Two-tone and Colour. Colour's fills are each icon's own, the same on
  * every site, with dark lines.
@@ -54,77 +55,132 @@ final class Icons {
 	 */
 	private const DRAWINGS = array(
 		// A fish facing left, its tail and dorsal fin the second fill.
-		'fish'     => array(
+		'fish'            => array(
 			'shapes'  => '<path class="f" d="M2.5 12c2.2-3.5 5.5-5.4 9-5.4 3.2 0 5.6 1.9 6.9 5.4-1.3 3.5-3.7 5.4-6.9 5.4-3.5 0-6.8-1.9-9-5.4z"/><path class="f2" d="M18.4 12 22 8.4l-1.2 3.6 1.2 3.6z"/><path class="f2" d="M9.4 6.9 11.4 4c1.5.4 2.6 1.4 3.3 2.9"/><path d="M8.8 9.3c.8 1.8.8 3.6 0 5.4"/><circle class="d" cx="5.9" cy="11.2" r="1.1"/>',
 			'colours' => array( '#4fb3bf', '#2f8f9b' ),
 		),
-		'ruler'    => array(
+		'ruler'           => array(
 			'shapes'  => '<rect class="f" x="2" y="8" width="20" height="8" rx="1.6"/><path d="M6 8v3.2M10 8v4.6M14 8v3.2M18 8v4.6"/>',
 			'colours' => array( '#f6c344' ),
 		),
 		// A hanging scale: a ring, the dial with its needle, and the hook below.
-		'weight'   => array(
+		'weight'          => array(
 			'shapes'  => '<circle cx="12" cy="3.2" r="1.4"/><path d="M12 4.6v2"/><circle class="f" cx="12" cy="12" r="5.4"/><path d="M12 7.6v1.1M7.6 12h1.1M16.4 12h-1.1M12 12l2.3-2.3"/><circle class="d" cx="12" cy="12" r=".9"/><path d="M12 17.4v1.8a1.7 1.7 0 1 1-1.7 1.7"/>',
 			'colours' => array( '#cfd8dc' ),
 		),
 		// A fish diving back into the water, the second fill, with a splash either side.
-		'released' => array(
+		'released'        => array(
 			'shapes'  => '<path class="f2" d="M9.2 16.5c0-3.4 1.1-6.3 2.8-8.3 1.7 2 2.8 4.9 2.8 8.3z"/><path class="f2" d="M12 8.2 8.5 3.8c1.5-.4 2.8.2 3.5 1.2.7-1 2-1.6 3.5-1.2z"/><path class="f" d="M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0v3a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 19.5z"/><path d="M6.6 12.8 5 11.6M17.4 12.8l1.6-1.2"/>',
 			'colours' => array( '#90caf9', '#4fb3bf' ),
 		),
 		// A creel: a wicker basket with its lid, the second fill, and its handle.
-		'kept'     => array(
+		'kept'            => array(
 			'shapes'  => '<path class="f" d="M4.6 10.5h14.8l-1.5 8.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8z"/><rect class="f2" x="3.5" y="7.5" width="17" height="3" rx="1.2"/><path d="M8.5 7.5V6a3.5 3.5 0 0 1 7 0v1.5M6.1 14.6h11.8M10 10.5V21M14 10.5V21"/>',
 			'colours' => array( '#d4a373', '#8d6e63' ),
 		),
 		// A calendar page, its top band the second fill.
-		'calendar' => array(
+		'calendar'        => array(
 			'shapes'  => '<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>',
 			'colours' => array( '#ffffff', '#ef5350' ),
 		),
-		'clock'    => array(
+		'clock'           => array(
 			'shapes'  => '<circle class="f" cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
 			'colours' => array( '#bfe3fb' ),
 		),
-		'pin'      => array(
+		'pin'             => array(
 			'shapes'  => '<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>',
 			'colours' => array( '#ef5350' ),
 		),
 		// Gear, one icon a kind (Gear::KINDS), named for it. A combo: a rod, its grip the second
 		// fill, with a reel under it.
-		'combo'    => array(
+		'combo'           => array(
 			'shapes'  => '<path class="f2" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4M10.6 13.4l1.4 1.4"/><circle class="f" cx="14" cy="16.8" r="2.9"/><circle class="d" cx="14" cy="16.8" r=".9"/>',
 			'colours' => array( '#b0bec5', '#8d6e63' ),
 		),
 		// A rod: its grip, the blank, and the line from its tip down to a hook.
-		'rod'      => array(
+		'rod'             => array(
 			'shapes'  => '<path class="f" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4c.9 4.6.7 8.7-.4 12.4v1.4a1.5 1.5 0 0 1-3 0"/>',
 			'colours' => array( '#8d6e63' ),
 		),
 		// A reel: its foot on top, the spool with its hub the second fill, and the handle.
-		'reel'     => array(
+		'reel'            => array(
 			'shapes'  => '<path d="M6.5 3.5h8M10.5 3.5v3.3"/><circle class="f" cx="10.5" cy="13" r="6.2"/><circle class="f2" cx="10.5" cy="13" r="2.2"/><path d="M12.7 13H20v3"/><circle class="d" cx="20" cy="17.3" r="1.3"/>',
 			'colours' => array( '#b0bec5', '#78909c' ),
 		),
 		// A spool of line: its two ends, the line wound on it the second fill, and the loose end.
-		'line'     => array(
+		'line'            => array(
 			'shapes'  => '<path class="f2" d="M5.8 6.5h8.4v11H5.8z"/><rect class="f" x="4" y="3.5" width="12" height="3" rx="1.2"/><rect class="f" x="4" y="17.5" width="12" height="3" rx="1.2"/><path d="M14.2 9c3.3 0 5.8 1.7 5.8 5v6.5"/>',
 			'colours' => array( '#66bb6a', '#c5e1a5' ),
 		),
 		// Bait: a crankbait, its lip the second fill, with a hook under its belly.
-		'bait'     => array(
+		'bait'            => array(
 			'shapes'  => '<path class="f" d="M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z"/><path class="f2" d="m16.5 8.9 3.6-1.5-1.1 3.3z"/><path d="M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0"/><circle class="d" cx="12.9" cy="10.2" r=".9"/>',
 			'colours' => array( '#ffa726', '#ef6c00' ),
 		),
 		// Terminal tackle: a hook, with a sinker beside it.
-		'tackle'   => array(
+		'tackle'          => array(
 			'shapes'  => '<circle cx="10" cy="3.9" r="1.6"/><path d="M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4"/><path class="f" d="M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z"/><path d="M17.8 9.2V7.4"/>',
 			'colours' => array( '#78909c' ),
 		),
 		// Other gear: a tackle box, its lid the second fill, with its handle and latch.
-		'other'    => array(
+		'other'           => array(
 			'shapes'  => '<rect class="f" x="3" y="9" width="18" height="11" rx="2"/><path class="f2" d="M3 13h18v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9M10.5 13v2h3v-2"/>',
 			'colours' => array( '#8d6e63', '#bcaaa4' ),
+		),
+		// The sun stages, one icon a stage (Sun_Moon::SUN_STAGES), named for it. Dawn: the sun half
+		// over the horizon, an arrow rising from it.
+		'dawn'            => array(
+			'shapes'  => '<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 8V3M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>',
+			'colours' => array( '#ffb74d' ),
+		),
+		// Day: the sun, with its rays.
+		'day'             => array(
+			'shapes'  => '<circle class="f" cx="12" cy="12" r="4.3"/><path d="M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/>',
+			'colours' => array( '#ffca28' ),
+		),
+		// Dusk: the sun half under the horizon, an arrow sinking to it.
+		'dusk'            => array(
+			'shapes'  => '<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 3v5M9.5 5.5 12 8l2.5-2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>',
+			'colours' => array( '#ff8a65' ),
+		),
+		// Night: a crescent moon, with two stars.
+		'night'           => array(
+			'shapes'  => '<path class="f" d="M14.5 3.2a8.6 8.6 0 1 0 6.3 13.1A7 7 0 0 1 14.5 3.2z"/><circle class="d" cx="19" cy="5" r=".9"/><circle class="d" cx="21.4" cy="9.6" r=".7"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		// The moon at each of its phases (Sun_Moon::MOON_PHASES), named for it, as the northern
+		// hemisphere sees it: its lit side the fill, its dark side the shade, inside its outline.
+		'new-moon'        => array(
+			'shapes'  => '<circle class="sh" cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		'waxing-crescent' => array(
+			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 0 0-17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 0 0-17z"/><circle cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		'first-quarter'   => array(
+			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 0 0 17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/><circle cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		'waxing-gibbous'  => array(
+			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 1 0-17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 1 0-17z"/><circle cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		'full-moon'       => array(
+			'shapes'  => '<circle class="f" cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		'waning-gibbous'  => array(
+			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 0 0-17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 0 0-17z"/><circle cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		'last-quarter'    => array(
+			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 1 0 17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 0 0 17z"/><circle cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
+		),
+		'waning-crescent' => array(
+			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 1 0-17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 1 0-17z"/><circle cx="12" cy="12" r="8.5"/>',
+			'colours' => array( '#fff3c4' ),
 		),
 	);
 

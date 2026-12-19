@@ -561,7 +561,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'All my catches',
-				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:creel/gear-used /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
+				'post_content' => '<!-- wp:query {"queryId":1,"query":{"postType":"creel_catch","perPage":20,"inherit":false}} --><div class="wp-block-query"><!-- wp:post-template --><!-- wp:post-title {"isLink":true} /--><!-- wp:post-excerpt /--><!-- wp:creel/catch-facts /--><!-- wp:creel/photos-and-videos /--><!-- wp:creel/notes /--><!-- wp:creel/fishing-session /--><!-- wp:creel/gear-used /--><!-- wp:creel/conditions /--><!-- wp:creel/map {"source":"catch"} /--><!-- wp:creel/map /--><!-- wp:post-terms {"term":"creel_location"} /--><!-- /wp:post-template --></div><!-- /wp:query -->'
 					// And the locations, as WordPress's blocks list a taxonomy's terms.
 					. '<!-- wp:tag-cloud {"taxonomy":"creel_location"} /-->'
 					. '<!-- wp:categories {"taxonomy":"creel_location"} /-->'
@@ -1246,6 +1246,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// The check finds what pages hold: the Exact catch's page shows its position.
 		$outputs['the Exact catch\'s page']['shows'][] = $this->degrees_as_written( Catches::position( $this->published['Exact'] )->latitude );
 
+		// A catch's weather panel holds no position at any privacy level, even on the Exact catch's
+		// page, which may: the sun stage was worked out from it when the catch was saved.
+		foreach ( $this->published as $name => $catch_id ) {
+			$outputs[ "the {$name} catch's weather panel" ] = array(
+				'page'  => get_permalink( $catch_id ),
+				'part'  => 'conditions',
+				'shows' => array( 'Sun stage', 'Moon' ),
+			);
+		}
+
 		// The location the public sees is shown where its catch is, and listed; the others are not
 		// found at any address.
 		$outputs['the Exact catch\'s page']['shows'][]  = 'Breakwater Light';
@@ -1548,9 +1558,11 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 *                                     then given a password or Private: see ask_for_a_lock()).
 	 */
 	private function seed_catch( string $name, array $fields, string $status = 'publish' ): void {
+		// With a time, so a sun stage is worked out from its position.
 		$fields  += array(
 			'species'      => 'Walleye',
 			'local_date'   => wp_date( 'Y-m-d' ),
+			'local_time'   => '06:32',
 			'title'        => "{$name} walleye",
 			'notes'        => "Public notes on the {$name} catch: worked the breakline at first light.",
 			'private_note' => 'Parked behind the old mill.',
@@ -1894,7 +1906,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	/**
 	 * Requests one public output, as the signed-in user (or a visitor).
 	 *
-	 * @param array<string, mixed> $output The output, as public_outputs() gives it.
+	 * @param array<string, mixed> $output The output, as public_outputs() gives it. A page's part
+	 *                                     is one block of it, by its name without creel/.
 	 * @return array{status: int, body: string} The HTTP status, and what was sent.
 	 */
 	private function request( array $output ): array {
@@ -1903,7 +1916,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 			return array(
 				'status' => $page['status'],
-				'body'   => $page['html'],
+				'body'   => isset( $output['part'] ) ? $this->section( $output['part'], $page['html'] ) : $page['html'],
 			);
 		}
 		if ( isset( $output['feed'] ) ) {
