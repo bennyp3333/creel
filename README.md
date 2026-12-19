@@ -192,6 +192,10 @@ creel updates like any plugin, from its GitHub releases. WordPress checks for a 
 
 Automatic updates are off unless you turn them on: "Enable auto-updates" on the Plugins screen, as for any plugin. A copy of creel that's a git clone is never offered updates: update it with git.
 
+### Photos and videos in the Media Library
+
+creel's photos and videos are ordinary Media Library files, so a folder plugin such as [FileBird](https://wordpress.org/plugins/filebird/) can sort them into folders; creel doesn't file them itself, and hides each video's poster from the Media Library and its windows (change a poster under its video in the catch editor, with Change poster).
+
 ### Comments and likes
 
 Visitors comment on catches, fishing sessions and posts with WordPress's own comments. Settings › Discussion decides who may comment and which comments wait for your approval, and Comments in wp-admin is where you approve them. creel adds no spam filter of its own, so install an anti-spam plugin, such as [Antispam Bee](https://wordpress.org/plugins/antispam-bee/) or [Akismet Anti-spam](https://wordpress.org/plugins/akismet/), before you take comments. Unticking "Allow people to submit comments on new posts" there closes comments on new catches and sessions too. The Comments block that ends the catch and session layouts shows comments and their form: remove it in the Site Editor to show none.

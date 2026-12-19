@@ -445,8 +445,8 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * The files the Add Media window lists on a record's edit screen as the signed-in user opens it:
 	 * its first page, newest first, as wp-admin's media script asks admin-ajax.php for it.
 	 *
-	 * @param int                   $post_id The record being edited.
-	 * @param array<string, string> $query   More of the window's query, such as post_mime_type for its Images filter.
+	 * @param int                  $post_id The record being edited.
+	 * @param array<string, mixed> $query   More of the window's query, such as post_mime_type for its Images filter.
 	 * @return array<int, array<string, mixed>> The files, in the order the window gets them.
 	 */
 	protected function media_window( int $post_id, array $query = array() ): array {
@@ -875,28 +875,52 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A post type's list as wp-admin/edit.php draws it for the signed-in user, once
-	 * wp-admin/admin.php has fired load-edit.php.
+	 * The Media Library's list as wp-admin/upload.php?mode=list draws it for the signed-in user.
+	 *
+	 * @param array<string, string> $query What the list's address asks for besides the mode, such
+	 *                                     as a filter.
+	 * @return string The list's HTML, with its views, filters and bulk actions.
+	 */
+	protected function media_library_list( array $query = array() ): string {
+		return $this->admin_list( 'upload', 'upload', 'WP_Media_List_Table', array( 'mode' => 'list' ) + $query );
+	}
+
+	/**
+	 * A post type's list as wp-admin/edit.php draws it for the signed-in user.
 	 *
 	 * @param string                $post_type The post type.
 	 * @param array<string, string> $query     What the list's address asks for besides the post type.
 	 * @return string The list's HTML, with its views, filters and bulk actions.
 	 */
 	private function post_list( string $post_type, array $query ): string {
+		return $this->admin_list( 'edit', 'edit-' . $post_type, 'WP_Posts_List_Table', array( 'post_type' => $post_type ) + $query );
+	}
+
+	/**
+	 * A wp-admin list as its screen draws it for the signed-in user, once wp-admin/admin.php has
+	 * fired the screen's load- action.
+	 *
+	 * @param string                $page        The screen's file in wp-admin, without .php, such as edit.
+	 * @param string                $screen_id   The screen's ID, such as edit-creel_catch.
+	 * @param string                $table_class WordPress's list table class for it.
+	 * @param array<string, string> $query       What the list's address asks for.
+	 * @return string The list's HTML, with its views, filters and bulk actions.
+	 */
+	private function admin_list( string $page, string $screen_id, string $table_class, array $query ): string {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		set_current_screen( 'edit-' . $post_type );
-		// The request wp-admin/edit.php answers, whatever an earlier test left.
+		set_current_screen( $screen_id );
+		// The request the screen answers, whatever an earlier test left.
 		$server                 = $_SERVER;
-		$_GET                   = array( 'post_type' => $post_type ) + $query;
+		$_GET                   = $query;
 		$_REQUEST               = $_GET;
-		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?' . http_build_query( $_GET );
-		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
+		$_SERVER['REQUEST_URI'] = "/wp-admin/{$page}.php?" . http_build_query( $_GET );
+		$_SERVER['PHP_SELF']    = "/wp-admin/{$page}.php";
 		try {
-			do_action( 'load-edit.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
-			$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => get_current_screen() ) );
+			do_action( "load-{$page}.php" ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
+			$table = _get_list_table( $table_class, array( 'screen' => get_current_screen() ) );
 			$table->prepare_items();
 			ob_start();
-			// As wp-admin/edit.php prints them: the views above the table.
+			// As wp-admin prints them: the views above the table.
 			$table->views();
 			$table->display();
 

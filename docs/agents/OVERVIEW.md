@@ -232,7 +232,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
 - **A trashed post's attachments keep its old status,** so `Catches::status_of_file()` trashes a catch's photos with it. A file with no parent is public.
 - **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run the job by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`.
-- **A video's poster is the video's attachment, not the catch's:** finding a record's files by `post_parent` looks a level up for posters.
+- **A poster is its video's attachment** (`post_parent` lookups go a level up); Media Library lists hide it (`Videos::hide_posters()`).
 - **A session's `get_post_thumbnail_id()` is its cover after the fallbacks** (`Public_View`); `Sessions::get()->cover` is the picked one.
 - **The catch made on Add New is an `auto-draft`,** which isn't derived and is deleted after a week. `add_file()` makes it a draft.
 - **`Catches::update()` doesn't change a trashed catch,** but returns true anyway. Merging uses `move_to_location()`.

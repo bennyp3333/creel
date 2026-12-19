@@ -43,6 +43,11 @@ final class Videos {
 	public const DEFAULT_SIZE_LIMIT = 500;
 
 	/**
+	 * The query variable that leaves posters out of a query of files (see leave_out_posters()).
+	 */
+	private const HIDE_POSTERS = 'creel_hide_posters';
+
+	/**
 	 * Whether videos can be uploaded on this site: creel has ffmpeg with libx264 to strip them.
 	 */
 	public static function available(): bool {
@@ -250,6 +255,50 @@ final class Videos {
 	}
 
 	/**
+	 * Leaves posters out of the files a media window lists, as the Media Library's grid, a story's
+	 * Add Media window and the featured image box do, and out of the media route's lists, as the
+	 * block editor's Media tab, so each video is listed once. Its poster is reached through it.
+	 * Files asked for by their IDs, as a gallery's are, are found as asked. Hooked to
+	 * ajax_query_attachments_args and rest_attachment_query.
+	 *
+	 * @param array<string, mixed> $query The files' query.
+	 * @return array<string, mixed> The query.
+	 */
+	public static function hide_posters( array $query ): array {
+		if ( empty( $query['post__in'] ) ) {
+			$query[ self::HIDE_POSTERS ] = true;
+		}
+
+		return $query;
+	}
+
+	/**
+	 * Leaves posters out of the Media Library's list (wp-admin/upload.php in list mode), as out of
+	 * its grid (hide_posters()). Hooked to pre_get_posts.
+	 *
+	 * @param \WP_Query $query The query.
+	 */
+	public static function hide_posters_from_library_list( \WP_Query $query ): void {
+		if ( is_admin() && $query->is_main_query() && self::is_media_library() ) {
+			$query->set( self::HIDE_POSTERS, true );
+		}
+	}
+
+	/**
+	 * Leaves posters out of a query of files that asks to (see hide_posters()). Hooked to
+	 * posts_where.
+	 *
+	 * @param string    $where The query's WHERE clause.
+	 * @param \WP_Query $query The query.
+	 * @return string The clause.
+	 */
+	public static function leave_out_posters( string $where, \WP_Query $query ): string {
+		global $wpdb;
+
+		return $query->get( self::HIDE_POSTERS ) ? $where . ' AND NOT ' . self::is_poster( $wpdb->posts ) : $where;
+	}
+
+	/**
 	 * Plays a video creel stored in a [video] shortcode, such as one placed in a session's story,
 	 * as creel's videos play: behind its poster as it is now ("Use this frame" may have changed it
 	 * since it was placed), loading nothing until play is pressed, and never by itself. Hooked to
@@ -311,14 +360,8 @@ final class Videos {
 	public static function let_go_of_posters(): void {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Run once, as creel is deleted.
-		$poster_ids = $wpdb->get_col(
-			"SELECT poster.ID FROM {$wpdb->posts} AS poster
-			INNER JOIN {$wpdb->posts} AS video ON video.ID = poster.post_parent
-			INNER JOIN {$wpdb->postmeta} AS featured ON featured.post_id = video.ID AND featured.meta_key = '_thumbnail_id'
-			WHERE poster.post_type = 'attachment' AND video.post_type = 'attachment'
-			AND video.post_mime_type LIKE 'video/%' AND featured.meta_value = poster.ID"
-		);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.NotPrepared -- Run once, as creel is deleted; is_poster() takes no input.
+		$poster_ids = $wpdb->get_col( "SELECT poster.ID FROM {$wpdb->posts} AS poster WHERE poster.post_type = 'attachment' AND " . self::is_poster( 'poster' ) );
 		foreach ( array_map( 'intval', $poster_ids ) as $poster_id ) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Only the parent changes; the cache is cleared next.
 			$wpdb->update( $wpdb->posts, array( 'post_parent' => 0 ), array( 'ID' => $poster_id ) );
@@ -406,5 +449,29 @@ final class Videos {
 			|| str_starts_with( $start, "\x30\x26\xB2\x75\x8E\x66\xCF\x11" )
 			|| str_starts_with( $start, "\x00\x00\x01\xBA" )
 			|| ( 'G' === ( $start[0] ?? '' ) && 'G' === ( $start[188] ?? '' ) );
+	}
+
+	/**
+	 * Whether the screen is the Media Library's (wp-admin/upload.php).
+	 */
+	private static function is_media_library(): bool {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+		return $screen && 'upload' === $screen->id;
+	}
+
+	/**
+	 * SQL that's true of a file that's a poster creel made (poster_of()): a video's featured image,
+	 * whose parent is the video.
+	 *
+	 * @param string $file The posts table's name or alias in the query, for the file.
+	 */
+	private static function is_poster( string $file ): string {
+		global $wpdb;
+
+		return "EXISTS ( SELECT 1 FROM {$wpdb->posts} AS creel_video
+			INNER JOIN {$wpdb->postmeta} AS creel_featured ON creel_featured.post_id = creel_video.ID AND creel_featured.meta_key = '_thumbnail_id'
+			WHERE creel_video.ID = {$file}.post_parent AND creel_video.post_type = 'attachment'
+			AND creel_video.post_mime_type LIKE 'video/%' AND CAST( creel_featured.meta_value AS UNSIGNED ) = {$file}.ID )";
 	}
 }

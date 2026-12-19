@@ -236,6 +236,12 @@ final class Plugin {
 		add_action( 'admin_post_' . Video_Screens::REMAKE, array( Video_Screens::class, 'remake' ) );
 		add_action( 'admin_post_' . Video_Screens::DELETE_ORIGINALS, array( Video_Screens::class, 'delete_originals' ) );
 
+		// Video posters: reached through their video, never listed beside it.
+		add_filter( 'ajax_query_attachments_args', array( Videos::class, 'hide_posters' ) );
+		add_filter( 'rest_attachment_query', array( Videos::class, 'hide_posters' ) );
+		add_action( 'pre_get_posts', array( Videos::class, 'hide_posters_from_library_list' ) );
+		add_filter( 'posts_where', array( Videos::class, 'leave_out_posters' ), 10, 2 );
+
 		// creel's uploader: files sent in pieces onto their catch.
 		add_action( 'rest_api_init', array( Upload_Routes::class, 'register' ) );
 		add_action( 'rest_api_init', array( Import_Routes::class, 'register' ) );
