@@ -59,12 +59,12 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
-  class-catch-list-screen.php  All Catches: columns, filters, views, bulk actions; no Quick or Bulk Edit
+  class-catch-list-screen.php  All Catches: columns, filters, views, bulk actions
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
   -- sessions
   class-session{s,-fields}.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
-  class-session-rest.php  its REST fields (the editor's too)
+  class-session-{rest,list-screen}.php   its REST fields (the editor's too); All Sessions
   class-story-{files,html}.php   a story's placed files, taking one out (pure); its page's grids, viewer
   class-story-media-window.php  the story's Add Media window
   -- species
@@ -154,7 +154,7 @@ tests/
   support/imagick-reads-heic.php  what Imagick reads from that HEIC (CI runs it first)
   integration/           WordPress's test suite on a real database, <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
-    Journal_Test_Case.php  the base class and its helpers (check its methods first)
+    Journal_Test_Case.php  the base class and its helpers (check them first)
     fixtures/themes/       page tests' themes (the block one's index.html: a bare Post Content)
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
   browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press()…), layout.js;

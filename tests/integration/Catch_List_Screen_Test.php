@@ -19,6 +19,8 @@ use Creel\Sessions;
  */
 final class Catch_List_Screen_Test extends Journal_Test_Case {
 
+	use List_Screen_Reading;
+
 	public function test_the_catch_list_is_named_all_catches_in_the_menu(): void {
 		$this->assertSame( 'All Catches', get_post_type_object( Catches::POST_TYPE )->labels->all_items );
 	}
@@ -69,7 +71,7 @@ final class Catch_List_Screen_Test extends Journal_Test_Case {
 		// Sent anyway, neither changes a catch.
 		$this->assertNotSame( '', $this->quick_edit( $published, array( 'post_title' => 'First smallie of the year' ) ) );
 		$this->assertSame( 'Smallmouth Bass', get_the_title( $published ) );
-		$this->assertNotSame( '', $this->bulk_edit( array( $draft ), array( '_status' => 'publish' ) ) );
+		$this->assertNotSame( '', $this->bulk_edit( Catches::POST_TYPE, array( $draft ), array( '_status' => 'publish' ) ) );
 		$this->assertSame( 'draft', get_post_status( $draft ) );
 	}
 
@@ -401,173 +403,5 @@ final class Catch_List_Screen_Test extends Journal_Test_Case {
 				)
 			)
 		);
-	}
-
-	/**
-	 * The views above the list.
-	 *
-	 * @param string $html The list, as catch_list() gives it.
-	 * @return array<string, bool> Whether each is the view shown, by how it reads, in order.
-	 */
-	private function views( string $html ): array {
-		$views = array();
-		foreach ( $this->xpath( $html )->query( '//ul[' . $this->has_class( 'subsubsub' ) . ']/li/a' ) as $link ) {
-			$views[ $this->text_of( $link ) ] = 'page' === $link->getAttribute( 'aria-current' );
-		}
-
-		return $views;
-	}
-
-	/**
-	 * The filters above the list.
-	 *
-	 * @param string $html   The list, as catch_list() gives it.
-	 * @param bool   $picked Whether to give each filter's picked value, rather than its choices.
-	 * @return array<string, array<string, string>|string> Each filter's choices (labels by value) or
-	 *                                                     picked value, by its field's name.
-	 */
-	private function filters( string $html, bool $picked = false ): array {
-		$filters = array();
-		foreach ( $this->xpath( $html )->query( '//div[' . $this->has_class( 'tablenav' ) . ' and ' . $this->has_class( 'top' ) . ']//div[' . $this->has_class( 'actions' ) . ' and not(' . $this->has_class( 'bulkactions' ) . ')]//select' ) as $select ) {
-			$choices = array();
-			$value   = '';
-			foreach ( $this->find( $select, './/option' ) as $option ) {
-				$choices[ $option->getAttribute( 'value' ) ] = $this->text_of( $option );
-				if ( $option->hasAttribute( 'selected' ) ) {
-					$value = $option->getAttribute( 'value' );
-				}
-			}
-			$filters[ $select->getAttribute( 'name' ) ] = $picked ? $value : $choices;
-		}
-
-		return $filters;
-	}
-
-	/**
-	 * A column's heading.
-	 *
-	 * @param string $html   The list, as catch_list() gives it.
-	 * @param string $column The column's name, such as creel_caught.
-	 */
-	private function heading( string $html, string $column ): DOMElement {
-		$heading = $this->xpath( $html )->query( '//table/thead/tr/th[@id="' . $column . '"]' )->item( 0 );
-		$this->assertInstanceOf( DOMElement::class, $heading, "The list should have a {$column} column." );
-
-		return $heading;
-	}
-
-	/**
-	 * The catch list's columns, as their headings read.
-	 *
-	 * @param string $html The list, as catch_list() gives it.
-	 * @return array<string, bool> Whether each column shows, by its heading, in order.
-	 */
-	private function columns( string $html ): array {
-		$columns = array();
-		foreach ( $this->xpath( $html )->query( '//table/thead/tr/th[not(' . $this->has_class( 'check-column' ) . ')]' ) as $heading ) {
-			// A sortable heading's link holds its name, then how it sorts for screen readers.
-			$name                               = $this->find( $heading, './a/span[1]' )[0] ?? $heading;
-			$columns[ $this->text_of( $name ) ] = ! in_array( 'hidden', $this->classes( $heading ), true );
-		}
-
-		return $columns;
-	}
-
-	/**
-	 * A row's cell in a column.
-	 *
-	 * @param DOMElement $row    The row.
-	 * @param string     $column The column's name, such as creel_caught.
-	 */
-	private function cell( DOMElement $row, string $column ): DOMElement {
-		$cell = $this->find( $row, './td[' . $this->has_class( 'column-' . $column ) . ']' )[0] ?? null;
-		$this->assertInstanceOf( DOMElement::class, $cell, "The row should have a {$column} cell." );
-
-		return $cell;
-	}
-
-	/**
-	 * The catch list's rows.
-	 *
-	 * @param string $html The list, as catch_list() gives it.
-	 * @return array<int, DOMElement> Each catch's row, by its ID.
-	 */
-	private function rows( string $html ): array {
-		$rows = array();
-		foreach ( $this->xpath( $html )->query( '//tbody[@id="the-list"]/tr[starts-with(@id, "post-")]' ) as $row ) {
-			$rows[ (int) substr( $row->getAttribute( 'id' ), strlen( 'post-' ) ) ] = $row;
-		}
-
-		return $rows;
-	}
-
-	/**
-	 * A row's actions under its title, as they read.
-	 *
-	 * @param DOMElement $row The row.
-	 * @return string[] The actions.
-	 */
-	private function row_actions( DOMElement $row ): array {
-		return array_map(
-			fn( DOMElement $action ): string => trim( $this->text_of( $action, false ), ' |' ),
-			$this->find( $row, './/div[' . $this->has_class( 'row-actions' ) . ']/span' )
-		);
-	}
-
-	/**
-	 * The bulk actions the list offers, each group's flattened in.
-	 *
-	 * @param string $html The list, as catch_list() gives it.
-	 * @return array<string, string> Their names, by value.
-	 */
-	private function bulk_actions( string $html ): array {
-		$offered = array();
-		foreach ( $this->xpath( $html )->query( '//select[@id="bulk-action-selector-top"]//option' ) as $option ) {
-			$offered[ $option->getAttribute( 'value' ) ] = trim( $option->textContent ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-		}
-
-		return $offered;
-	}
-
-	/**
-	 * Sends the catch list's Bulk Edit form as the signed-in user, as wp-admin/edit.php takes it.
-	 *
-	 * @param int[]                 $catch_ids The catches ticked.
-	 * @param array<string, string> $picked    What's picked in the form, such as _status.
-	 * @return string Why WordPress refused, or '' once it saved the catches.
-	 */
-	private function bulk_edit( array $catch_ids, array $picked ): string {
-		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		set_current_screen( 'edit-' . Catches::POST_TYPE );
-		$_GET     = $picked + array(
-			'post_type' => Catches::POST_TYPE,
-			'action'    => 'edit',
-			'bulk_edit' => 'Update',
-			'post'      => array_map( 'strval', $catch_ids ),
-		);
-		$_REQUEST = $_GET;
-		try {
-			do_action( 'load-edit.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
-			bulk_edit_posts( $_REQUEST );
-
-			return '';
-		} catch ( WPDieException $refused ) {
-			return $refused->getMessage();
-		} finally {
-			$_GET     = array();
-			$_REQUEST = array();
-		}
-	}
-
-	/**
-	 * An XPath over the list's HTML.
-	 *
-	 * @param string $html The list, as catch_list() gives it.
-	 */
-	private function xpath( string $html ): DOMXPath {
-		$document = new DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
-
-		return new DOMXPath( $document );
 	}
 }

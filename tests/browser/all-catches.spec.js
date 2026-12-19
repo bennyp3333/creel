@@ -6,24 +6,10 @@
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
+import { isBeside } from './layout';
 
 // Signed in as the site's admin, with the sign-in tests/browser/global-setup.js saved.
 test.use( { storageState: process.env.STORAGE_STATE_PATH } );
-
-/**
- * Whether one box sits to the left of another, level with it.
- *
- * @param {{x: number, y: number, width: number, height: number}} left  The box on the left.
- * @param {{x: number, y: number, width: number, height: number}} right The box on the right.
- * @return {boolean} Whether it does.
- */
-function isBeside( left, right ) {
-	return (
-		left.x + left.width <= right.x &&
-		left.y < right.y + right.height &&
-		right.y < left.y + left.height
-	);
-}
 
 /**
  * Opens All Catches at the sample journal's full catch.

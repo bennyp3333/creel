@@ -68,23 +68,6 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Given a password or ticked Private in Quick Edit, as its hidden fields send them if used. A
-	 * catch has no Quick Edit (see Catch_List_Screen_Test).
-	 */
-	public function test_in_quick_edit_a_password_or_private_keeps_a_session_a_draft_with_no_password(): void {
-		$this->sign_in_as( 'editor' );
-		$given_password = $this->published( 'session' );
-		$made_private   = $this->published( 'session' );
-
-		$this->assertSame( '', $this->quick_edit( $given_password, array( 'post_password' => 'trout' ) ) );
-		$this->assertSame( '', $this->quick_edit( $made_private, array( 'keep_private' => 'private' ) ) );
-
-		$this->assertSame( 'draft', $this->status_of( $given_password ) );
-		$this->assertSame( '', get_post_field( 'post_password', $given_password, 'raw' ) );
-		$this->assertSame( 'draft', $this->status_of( $made_private ) );
-	}
-
-	/**
 	 * Asked for through the REST route.
 	 *
 	 * @dataProvider records

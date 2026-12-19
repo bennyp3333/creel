@@ -495,8 +495,14 @@ final class Public_View {
 	 */
 	public static function session_cover( int $session_id ): int {
 		$fields = Sessions::get( $session_id );
+		if ( ! $fields ) {
+			return 0;
+		}
 
-		return $fields ? self::cover_of( $fields, $fields->story, self::seen_catches( $fields ) ) : 0;
+		// Its catches are read only when neither its picked cover nor its story gives one.
+		$cover = self::picked_or_story_cover( $fields, $fields->story );
+
+		return $cover ? $cover : self::cover_past_story( $fields->story, self::seen_catches( $fields ) )['id'];
 	}
 
 	/**
@@ -521,6 +527,20 @@ final class Public_View {
 	 * @return int The cover's attachment ID, or 0 if it has none.
 	 */
 	private static function cover_of( Session_Fields $fields, string $story, array $catches ): int {
+		$cover = self::picked_or_story_cover( $fields, $story );
+
+		return $cover ? $cover : self::cover_past_story( $story, $catches )['id'];
+	}
+
+	/**
+	 * A session's cover before it falls back to its catches and videos (see cover_of()): the photo
+	 * the angler picked, or else the first photo in its story.
+	 *
+	 * @param Session_Fields $fields The session's fields.
+	 * @param string         $story  Its story, as the public sees it.
+	 * @return int The cover's attachment ID, or 0 if neither gives one.
+	 */
+	private static function picked_or_story_cover( Session_Fields $fields, string $story ): int {
 		if ( $fields->cover && wp_attachment_is_image( $fields->cover ) ) {
 			return $fields->cover;
 		}
@@ -530,7 +550,7 @@ final class Public_View {
 			}
 		}
 
-		return self::cover_past_story( $story, $catches )['id'];
+		return 0;
 	}
 
 	/**

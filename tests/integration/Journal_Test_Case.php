@@ -841,11 +841,33 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @return string The list's HTML, with its views, filters and bulk actions.
 	 */
 	protected function catch_list( array $query = array() ): string {
+		return $this->post_list( Catches::POST_TYPE, $query );
+	}
+
+	/**
+	 * All Sessions as wp-admin/edit.php draws it for the signed-in user.
+	 *
+	 * @param array<string, string> $query What the list's address asks for besides the post type,
+	 *                                     such as a view, a filter or an order.
+	 * @return string The list's HTML, with its views, filters and bulk actions.
+	 */
+	protected function session_list( array $query = array() ): string {
+		return $this->post_list( Sessions::POST_TYPE, $query );
+	}
+
+	/**
+	 * A post type's list as wp-admin/edit.php draws it for the signed-in user.
+	 *
+	 * @param string                $post_type The post type.
+	 * @param array<string, string> $query     What the list's address asks for besides the post type.
+	 * @return string The list's HTML, with its views, filters and bulk actions.
+	 */
+	private function post_list( string $post_type, array $query ): string {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		set_current_screen( 'edit-' . Catches::POST_TYPE );
+		set_current_screen( 'edit-' . $post_type );
 		// The request wp-admin/edit.php answers, whatever an earlier test left.
 		$server                 = $_SERVER;
-		$_GET                   = array( 'post_type' => Catches::POST_TYPE ) + $query;
+		$_GET                   = array( 'post_type' => $post_type ) + $query;
 		$_REQUEST               = $_GET;
 		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?' . http_build_query( $_GET );
 		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
@@ -866,18 +888,19 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Runs one of the catch list's bulk actions on some catches as the signed-in user, as
-	 * wp-admin/edit.php does.
+	 * Runs one of a list's bulk actions on some records as the signed-in user, as
+	 * wp-admin/edit.php does: the catch list's, or another post type's.
 	 *
 	 * @param string $action    The action picked.
-	 * @param int[]  $catch_ids The catches ticked.
+	 * @param int[]  $post_ids  The records ticked.
+	 * @param string $post_type The list's post type.
 	 * @return string Where WordPress goes back to afterwards.
 	 */
-	protected function bulk_action( string $action, array $catch_ids ): string {
+	protected function bulk_action( string $action, array $post_ids, string $post_type = Catches::POST_TYPE ): string {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		set_current_screen( 'edit-' . Catches::POST_TYPE );
+		set_current_screen( 'edit-' . $post_type );
 
-		return apply_filters( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, admin_url( 'edit.php?post_type=' . Catches::POST_TYPE ), $action, $catch_ids ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
+		return apply_filters( 'handle_bulk_actions-edit-' . $post_type, admin_url( 'edit.php?post_type=' . $post_type ), $action, $post_ids ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
 	}
 
 	/**

@@ -191,6 +191,21 @@ final class Plugin {
 		add_action( 'pre_get_posts', array( Catch_List_Screen::class, 'filter_and_order' ) );
 		add_action( 'manage_' . Catches::POST_TYPE . '_posts_custom_column', array( Catch_List_Screen::class, 'render_column' ), 10, 2 );
 
+		// All Sessions.
+		add_filter( 'quick_edit_enabled_for_post_type', array( Session_List_Screen::class, 'turn_off_quick_edit' ), 10, 2 );
+		add_action( 'wp_ajax_inline-save', array( Session_List_Screen::class, 'refuse_quick_edit' ), 0 );
+		add_action( 'load-edit.php', array( Session_List_Screen::class, 'refuse_bulk_edit' ) );
+		add_action( 'load-edit.php', array( Session_List_Screen::class, 'forget_notices' ) );
+		add_action( 'admin_enqueue_scripts', array( Session_List_Screen::class, 'enqueue_styles' ) );
+		add_filter( 'bulk_actions-edit-' . Sessions::POST_TYPE, array( Session_List_Screen::class, 'add_bulk_actions' ) );
+		add_filter( 'handle_bulk_actions-edit-' . Sessions::POST_TYPE, array( Session_List_Screen::class, 'publish_ticked' ), 10, 3 );
+		add_action( 'admin_notices', array( Session_List_Screen::class, 'render_published_notice' ) );
+		add_filter( 'manage_' . Sessions::POST_TYPE . '_posts_columns', array( Session_List_Screen::class, 'change_columns' ) );
+		add_filter( 'manage_edit-' . Sessions::POST_TYPE . '_sortable_columns', array( Session_List_Screen::class, 'make_date_sortable' ) );
+		add_action( 'restrict_manage_posts', array( Session_List_Screen::class, 'render_filters' ) );
+		add_action( 'pre_get_posts', array( Session_List_Screen::class, 'filter_and_order' ) );
+		add_action( 'manage_' . Sessions::POST_TYPE . '_posts_custom_column', array( Session_List_Screen::class, 'render_column' ), 10, 2 );
+
 		// Every image uploaded to the site: what creel needs read, then stripped before it reaches the uploads folder.
 		add_action( 'init', array( Media_Pipeline::class, 'register' ) );
 		add_filter( 'wp_handle_upload_prefilter', array( Media_Pipeline::class, 'check_upload' ) );

@@ -175,3 +175,18 @@ export function cardsOutOfLine( rows ) {
 	}
 	return found;
 }
+
+/**
+ * Whether one box sits to the left of another, level with it.
+ *
+ * @param {{x: number, y: number, width: number, height: number}} left  The box on the left.
+ * @param {{x: number, y: number, width: number, height: number}} right The box on the right.
+ * @return {boolean} Whether it does.
+ */
+export function isBeside( left, right ) {
+	return (
+		left.x + left.width <= right.x &&
+		left.y < right.y + right.height &&
+		right.y < left.y + left.height
+	);
+}

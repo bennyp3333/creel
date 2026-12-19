@@ -1,7 +1,7 @@
 /**
  * A catch or fishing session is a draft or published: their editors have no Publish box, so no
- * Visibility, and All Sessions' Quick Edit offers no Password or Private, which WordPress offers its
- * posts. All Catches has no Quick Edit (all-catches.spec.js).
+ * Visibility, which WordPress offers its posts. All Catches and All Sessions have no Quick Edit
+ * (all-catches.spec.js, all-sessions.spec.js).
  *
  * License: GPL-2.0-or-later
  */
@@ -22,18 +22,4 @@ test( 'the catch and fishing session editors have no Publish box, so no Visibili
 		await expect( page.locator( `${ editor } .creel-editor-bar` ) ).toBeVisible();
 		await expect( page.locator( '#submitdiv, #visibility' ) ).toHaveCount( 0 );
 	}
-} );
-
-test( "a fishing session's Quick Edit offers no password or Private @pc", async ( {
-	page,
-	admin,
-} ) => {
-	await admin.visitAdminPage( 'edit.php', 'post_type=creel_session' );
-	const row = page.locator( '#the-list tr' ).first();
-	await row.hover();
-	await row.locator( 'button.editinline' ).click();
-	const quickEdit = page.locator( '#the-list .inline-edit-row' );
-	await expect( quickEdit.locator( 'select[name="_status"]' ) ).toBeVisible();
-	await expect( quickEdit.locator( 'input[name="post_password"]' ) ).toBeHidden();
-	await expect( quickEdit.locator( 'input[name="keep_private"]' ) ).toBeHidden();
 } );

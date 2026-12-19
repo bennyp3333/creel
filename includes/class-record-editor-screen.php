@@ -310,12 +310,12 @@ final class Record_Editor_Screen {
 	}
 
 	/**
-	 * When a session ran, as the warning writes it: "December 11, 2026, 6:00 am to 11:30 am", with
-	 * "the next day" for an end after midnight, in the site's date and time formats.
+	 * When a session ran, as the warning and All Sessions write it: "December 11, 2026, 6:00 am to
+	 * 11:30 am", with "the next day" for an end after midnight, in the site's date and time formats.
 	 *
-	 * @param Session_Fields $fields The session's fields.
+	 * @param Session_Fields $fields The session's fields: one with a date.
 	 */
-	private static function times_label( Session_Fields $fields ): string {
+	public static function times_label( Session_Fields $fields ): string {
 		$date  = '' !== $fields->local_date ? Local_Time::date_label( $fields->local_date ) : '';
 		$times = Local_Time::span_label( $fields->start_time, $fields->end_time );
 

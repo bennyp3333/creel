@@ -326,6 +326,69 @@ final class Catches {
 	}
 
 	/**
+	 * How many catches each of some fishing sessions holds, how many of them are drafts, and how
+	 * many of each species, drafts included, all counted in one query. Catches in the Trash aren't
+	 * counted, and a catch with no species counts only among the catches.
+	 *
+	 * @param int[] $session_ids The sessions' IDs.
+	 * @return array<int, array{catches: int, drafts: int, species: array<int, int>}> Each session's
+	 *         counts, by its ID, its species' counts by their term IDs; for each session asked about.
+	 */
+	public static function tally_by_session( array $session_ids ): array {
+		global $wpdb;
+
+		$session_ids = array_values( array_unique( array_filter( array_map( 'intval', $session_ids ) ) ) );
+		$tallies     = array_fill_keys(
+			$session_ids,
+			array(
+				'catches' => 0,
+				'drafts'  => 0,
+				'species' => array(),
+			)
+		);
+		if ( ! $session_ids ) {
+			return $tallies;
+		}
+
+		$statuses = array( 'publish', 'future', ...self::UNPUBLISHED, 'private' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for every row of All Sessions.
+		$catches = $wpdb->get_results(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- A placeholder for each session and status, as many as there are.
+			$wpdb->prepare(
+				"SELECT session.meta_value AS session_id, catches.ID AS catch_id, catches.post_status AS status, species.term_id AS species_id
+				FROM {$wpdb->postmeta} AS session
+				INNER JOIN {$wpdb->posts} AS catches ON catches.ID = session.post_id
+				LEFT JOIN ( {$wpdb->term_relationships} AS relationships
+					INNER JOIN {$wpdb->term_taxonomy} AS species ON species.term_taxonomy_id = relationships.term_taxonomy_id AND species.taxonomy = %s )
+					ON relationships.object_id = catches.ID
+				WHERE session.meta_key = %s
+				AND session.meta_value IN (" . implode( ',', array_fill( 0, count( $session_ids ), '%s' ) ) . ')
+				AND catches.post_type = %s
+				AND catches.post_status IN (' . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')',
+				array( Species::TAXONOMY, self::META_KEYS['session'], ...array_map( 'strval', $session_ids ), self::POST_TYPE, ...$statuses )
+			)
+		);
+
+		$counted = array();
+		foreach ( $catches as $catch ) {
+			$session_id = (int) $catch->session_id;
+			if ( ! isset( $counted[ $catch->catch_id ] ) ) {
+				$counted[ $catch->catch_id ] = true;
+				++$tallies[ $session_id ]['catches'];
+				if ( in_array( $catch->status, self::UNPUBLISHED, true ) ) {
+					++$tallies[ $session_id ]['drafts'];
+				}
+			}
+			if ( null !== $catch->species_id ) {
+				$species_id                                       = (int) $catch->species_id;
+				$tallies[ $session_id ]['species'][ $species_id ] = ( $tallies[ $session_id ]['species'][ $species_id ] ?? 0 ) + 1;
+			}
+		}
+
+		return $tallies;
+	}
+
+	/**
 	 * The gear a new catch in a fishing session starts with: its previous catch's, with the parts as
 	 * they were on it, so a part swapped there carries on (see caught_before()).
 	 *

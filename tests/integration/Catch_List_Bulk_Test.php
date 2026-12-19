@@ -18,6 +18,8 @@ use Creel\Species;
  */
 final class Catch_List_Bulk_Test extends Journal_Test_Case {
 
+	use List_Screen_Reading;
+
 	public function test_the_list_offers_publishing_sessions_species_location_gear_then_the_trash(): void {
 		$this->sign_in_as( 'editor' );
 		Sessions::create( array( 'local_date' => '2026-06-14' ) );
@@ -179,19 +181,6 @@ final class Catch_List_Bulk_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * The list's bulk actions as the menu shows them: each action, and each group by its name.
-	 *
-	 * @param string $html The list, as catch_list() gives it.
-	 * @return string[] Their names, in order.
-	 */
-	private function top_level_actions( string $html ): array {
-		return array_map(
-			fn( DOMElement $entry ): string => 'optgroup' === $entry->tagName ? $entry->getAttribute( 'label' ) : $this->text_of( $entry ), // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			iterator_to_array( $this->xpath( $html )->query( '//select[@id="bulk-action-selector-top"]/*' ) )
-		);
-	}
-
-	/**
 	 * The actions in each of the list's groups of bulk actions.
 	 *
 	 * @param string $html The list, as catch_list() gives it.
@@ -225,32 +214,5 @@ final class Catch_List_Bulk_Test extends Journal_Test_Case {
 		$this->assertIsInt( $catch_id );
 
 		return $catch_id;
-	}
-
-	/**
-	 * The links in some HTML, each text with where it goes.
-	 *
-	 * @param string $html The HTML, such as the list's notices.
-	 * @return array<string, string>
-	 */
-	private function links( string $html ): array {
-		$links = array();
-		foreach ( $this->xpath( $html )->query( '//a' ) as $link ) {
-			$links[ $link->textContent ] = $link->getAttribute( 'href' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-		}
-
-		return $links;
-	}
-
-	/**
-	 * An XPath over the list's HTML.
-	 *
-	 * @param string $html The list, as catch_list() gives it.
-	 */
-	private function xpath( string $html ): DOMXPath {
-		$document = new DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
-
-		return new DOMXPath( $document );
 	}
 }
