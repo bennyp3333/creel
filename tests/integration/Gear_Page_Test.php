@@ -6,6 +6,7 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Catches;
 use Creel\Gear;
 
 /**
@@ -23,6 +24,7 @@ final class Gear_Page_Test extends Journal_Test_Case {
 		$this->assertSame( 'publish', $pages[0]->post_status );
 		$this->assertSame( 'Gear', $pages[0]->post_title );
 		$this->assertSame( home_url( '/gear/' ), get_permalink( $pages[0] ) );
+		$this->assertSame( array( 'align' => 'wide' ), parse_blocks( $pages[0]->post_content )[0]['attrs'], 'Its Gear list starts Wide.' );
 
 		do_action( 'activate_' . plugin_basename( CREEL_FILE ), false );
 		$this->assertCount( 1, $this->gear_pages(), 'Activating again makes no second page.' );
@@ -32,7 +34,7 @@ final class Gear_Page_Test extends Journal_Test_Case {
 		$this->assertCount( 0, $this->gear_pages(), 'A Gear page the angler deleted stays deleted.' );
 	}
 
-	public function test_the_gear_list_shows_combos_then_baits_and_tackle_by_type_then_rods_reels_and_lines_not_in_a_combo(): void {
+	public function test_the_gear_list_shows_combos_then_baits_and_tackle_in_compartments_then_whats_also_in_the_bag(): void {
 		$this->activate_fresh_journal();
 		$rod      = $this->gear( 'Tidecaster Rod', array( 'kind' => 'rod' ) );
 		$reel     = $this->gear( 'Seawind 2500 Reel', array( 'kind' => 'reel' ) );
@@ -49,7 +51,8 @@ final class Gear_Page_Test extends Journal_Test_Case {
 				'leader'    => $leader,
 			)
 		);
-		// A retired combo isn't current, so its parts are listed on their own.
+		$this->gear( 'Bass Combo', array( 'kind' => 'combo' ) );
+		// A retired combo isn't active, so its parts are listed on their own.
 		$this->gear(
 			'Old Combo',
 			array(
@@ -97,40 +100,279 @@ final class Gear_Page_Test extends Journal_Test_Case {
 			)
 		);
 		$this->gear( 'Landing Net', array( 'kind' => 'other' ) );
+		$this->gear( 'Chest Waders', array( 'kind' => 'other' ) );
+		$this->gear( 'Bait Rod', array( 'kind' => 'rod' ) );
 
+		// Baits and terminal tackle have under six pieces each, so each is one compartment, named
+		// for the kind, with each piece's type above its name; and the two sit side by side, with no
+		// heading.
 		$this->assertSame(
 			array(
 				'## Combos',
+				'Bass Combo',
 				'Combo 4',
 				'Rod: Tidecaster Rod',
 				'Reel: Seawind 2500 Reel',
 				'Main line: 10 lb Braid',
 				'Leader: 8 lb Fluorocarbon',
-				'## Baits',
-				'### Hard bait',
-				'Deep Crank',
-				'### Natural bait',
-				'Nightcrawlers',
-				'### Soft plastic',
-				'Glow Grub',
-				'### Other baits',
+				'[Baits]',
+				'Hard bait: Deep Crank',
+				'Soft plastic: Glow Grub',
 				'Homemade Dough Bait',
-				'## Terminal tackle',
-				'### Hook',
-				'Octopus Hook',
-				'### Jig head',
-				'Ned Head',
-				'## Rods',
-				'Ice Rod',
-				'## Reels',
-				'Old Spinning Reel',
-				'## Lines',
-				'Spare Mono',
-				'## Other gear',
+				'Natural bait: Nightcrawlers',
+				'[Terminal tackle]',
+				'Jig head: Ned Head',
+				'Hook: Octopus Hook',
+				'## Also in the bag',
+				'Rod: Bait Rod',
+				'Rod: Ice Rod',
+				'Reel: Old Spinning Reel',
+				'Line: Spare Mono',
+				'Chest Waders',
 				'Landing Net',
 			),
 			$this->outline( $this->gear_list() )
 		);
+	}
+
+	public function test_a_kind_of_six_pieces_or_more_has_a_compartment_per_type_with_untyped_pieces_last(): void {
+		foreach ( array(
+			'Glow Grub'           => 'Soft plastic',
+			'Paddle Tail'         => 'Soft plastic',
+			'Deep Crank'          => 'Hard bait',
+			'Nightcrawlers'       => 'Natural bait',
+			'Homemade Dough Bait' => '',
+			'Bread Ball'          => '',
+		) as $name => $type ) {
+			$this->gear( $name, array( 'kind' => 'bait' ) + ( '' === $type ? array() : array( 'type' => $type ) ) );
+		}
+		$this->gear(
+			'Ned Head',
+			array(
+				'kind' => 'tackle',
+				'type' => 'Jig head',
+			)
+		);
+
+		// Not every kind is one compartment, so each kind has its heading.
+		$this->assertSame(
+			array(
+				'## Baits',
+				'[Hard bait]',
+				'Deep Crank',
+				'[Natural bait]',
+				'Nightcrawlers',
+				'[Soft plastic]',
+				'Glow Grub',
+				'Paddle Tail',
+				'[Other baits]',
+				'Bread Ball',
+				'Homemade Dough Bait',
+				'## Terminal tackle',
+				'[Terminal tackle]',
+				'Jig head: Ned Head',
+			),
+			$this->outline( $this->gear_list() )
+		);
+	}
+
+	public function test_a_kind_with_no_types_or_one_is_one_compartment_however_many_pieces_it_has(): void {
+		foreach ( array( 'Ball Sinker', 'Barrel Swivel', 'Circle Hook', 'Egg Sinker', 'Octopus Hook', 'Snap' ) as $name ) {
+			$this->gear( $name, array( 'kind' => 'tackle' ) );
+		}
+		// Splitting six soft plastics by type would make one compartment all the same, but named
+		// for the type, under no heading: so it's named for the kind.
+		foreach ( array( 'Glow Grub', 'Paddle Tail', 'Ned Worm', 'Stick Bait', 'Tube', 'Curly Tail' ) as $name ) {
+			$this->gear(
+				$name,
+				array(
+					'kind' => 'bait',
+					'type' => 'Soft plastic',
+				)
+			);
+		}
+
+		$this->assertSame(
+			array(
+				'[Baits]',
+				'Soft plastic: Curly Tail',
+				'Soft plastic: Glow Grub',
+				'Soft plastic: Ned Worm',
+				'Soft plastic: Paddle Tail',
+				'Soft plastic: Stick Bait',
+				'Soft plastic: Tube',
+				'[Terminal tackle]',
+				'Ball Sinker',
+				'Barrel Swivel',
+				'Circle Hook',
+				'Egg Sinker',
+				'Octopus Hook',
+				'Snap',
+			),
+			$this->outline( $this->gear_list() )
+		);
+	}
+
+	public function test_folded_a_compartment_shows_up_to_three_photos_and_a_combo_its_photo_and_name(): void {
+		$this->sign_in_as( 'administrator' );
+		$combo = $this->gear( 'Combo 4', array( 'kind' => 'combo' ) );
+		$this->assertTrue( Gear::update( $combo, array( 'photo' => $this->photo_of( $combo, 'combo-four' ) ) ) );
+		foreach ( array( 'Curly Tail', 'Glow Grub', 'Ned Worm', 'Paddle Tail' ) as $name ) {
+			$bait = $this->gear( $name, array( 'kind' => 'bait' ) );
+			$this->assertTrue( Gear::update( $bait, array( 'photo' => $this->photo_of( $bait, sanitize_title( $name ) ) ) ) );
+		}
+		$this->gear( 'Bread Ball', array( 'kind' => 'bait' ) );
+		wp_set_current_user( 0 );
+
+		$summaries = array();
+		$tags      = new WP_HTML_Tag_Processor( $this->gear_list() );
+		$in        = null;
+		while ( $tags->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+			if ( 'SUMMARY' === $tags->get_tag() ) {
+				$in = $tags->is_tag_closer() ? null : count( $summaries );
+				if ( null !== $in ) {
+					$summaries[ $in ] = array();
+				}
+			} elseif ( null !== $in && 'IMG' === $tags->get_tag() ) {
+				$summaries[ $in ][] = array( basename( (string) $tags->get_attribute( 'src' ) ), $tags->get_attribute( 'alt' ) );
+			}
+		}
+
+		// The combo's photo, then the first three photos of the baits, A to Z: decorative, as the
+		// rows name each piece.
+		$this->assertCount( 2, $summaries );
+		$this->assertMatchesRegularExpression( '/^combo-four/', $summaries[0][0][0] );
+		$this->assertSame( array( '', '', '' ), array_column( $summaries[1], 1 ) );
+		$this->assertSame( array( 'curly-tail', 'glow-grub', 'ned-worm' ), array_map( static fn( array $image ): string => preg_replace( '/-\d+x\d+\.jpg$|\.jpg$/', '', $image[0] ), $summaries[1] ) );
+	}
+
+	public function test_combos_baits_and_terminal_tackle_show_their_published_catches_and_baits_and_tackle_go_by_them(): void {
+		$rod    = $this->gear( 'Tidecaster Rod', array( 'kind' => 'rod' ) );
+		$combo  = $this->gear(
+			'Combo 4',
+			array(
+				'kind' => 'combo',
+				'rod'  => $rod,
+			)
+		);
+		$grub   = $this->gear( 'Glow Grub', array( 'kind' => 'bait' ) );
+		$crank  = $this->gear( 'Deep Crank', array( 'kind' => 'bait' ) );
+		$bread  = $this->gear( 'Bread Ball', array( 'kind' => 'bait' ) );
+		$worms  = $this->gear( 'Nightcrawlers', array( 'kind' => 'bait' ) );
+		$jig    = $this->gear( 'Ned Head', array( 'kind' => 'tackle' ) );
+		$hook   = $this->gear( 'Octopus Hook', array( 'kind' => 'tackle' ) );
+		$spare  = $this->gear( 'Ice Rod', array( 'kind' => 'rod' ) );
+		$caught = static fn( array $gear ): array => array(
+			'species'    => 'Walleye',
+			'local_date' => '2026-06-14',
+		) + $gear;
+		foreach ( array(
+			array(
+				'combo'  => $combo,
+				'bait'   => $grub,
+				'tackle' => array( $jig, $hook ),
+			),
+			array(
+				'combo'  => $combo,
+				'bait'   => $grub,
+				'tackle' => array( $jig ),
+			),
+			array(
+				'combo' => $combo,
+				'bait'  => $grub,
+			),
+			array( 'bait' => $crank ),
+			array(
+				'bait' => $bread,
+				'rod'  => $spare,
+			),
+		) as $gear ) {
+			$this->publish_catch( $caught( $gear ) );
+		}
+		// Catches that aren't published don't count: a draft, and a catch in the Trash.
+		$this->assertIsInt(
+			Catches::create(
+				$caught(
+					array(
+						'combo'  => $combo,
+						'bait'   => $worms,
+						'tackle' => array( $hook ),
+					)
+				)
+			)
+		);
+		wp_trash_post( $this->publish_catch( $caught( array( 'bait' => $worms ) ) ) );
+
+		$list = $this->gear_list();
+
+		$this->assertSame(
+			array(
+				'Combo 4'             => '3 catches',
+				'Rod: Tidecaster Rod' => '',
+				'Glow Grub'           => '3 catches',
+				'Bread Ball'          => '1 catch',
+				'Deep Crank'          => '1 catch',
+				'Nightcrawlers'       => '',
+				'Ned Head'            => '2 catches',
+				'Octopus Hook'        => '1 catch',
+				'Rod: Ice Rod'        => '',
+			),
+			$this->catch_counts( $list ),
+			'Rods, reels and lines never show one, nor does a piece with no published catches.'
+		);
+		$this->assertSame( 6, substr_count( $list, '<p class="creel-gear-catches"><svg class="creel-icon creel-icon-fish' ), 'Each count has the fish icon.' );
+		$this->assertDoesNotMatchRegularExpression( '#<a [^>]*>[^<]*catch#', $list, 'A count is plain text, not a link.' );
+	}
+
+	public function test_every_catch_count_comes_from_one_query_however_much_gear_there_is(): void {
+		foreach ( array( 'Glow Grub', 'Deep Crank', 'Bread Ball' ) as $bait ) {
+			$this->publish_catch(
+				array(
+					'species'    => 'Walleye',
+					'local_date' => '2026-06-14',
+					'combo'      => $this->gear( "{$bait} Combo", array( 'kind' => 'combo' ) ),
+					'bait'       => $this->gear( $bait, array( 'kind' => 'bait' ) ),
+					'tackle'     => array( $this->gear( "{$bait} Hook", array( 'kind' => 'tackle' ) ) ),
+				)
+			);
+		}
+
+		// The queries that read which gear catches were made with, by the meta key of their bait.
+		$asked = array();
+		$watch = static function ( string $query ) use ( &$asked ): string {
+			if ( str_contains( $query, '_creel_bait' ) ) {
+				$asked[] = $query;
+			}
+			return $query;
+		};
+		add_filter( 'query', $watch );
+		$list = $this->gear_list();
+		remove_filter( 'query', $watch );
+
+		$this->assertSame( 9, substr_count( $list, '1 catch<' ), 'Every combo, bait and piece of tackle has its count.' );
+		$this->assertCount( 1, $asked );
+	}
+
+	public function test_the_show_catch_counts_toggle_is_on_by_default_and_turns_them_off(): void {
+		$this->sign_in_as( 'administrator' );
+		$block_type = $this->rest( 'GET', '/wp/v2/block-types/creel/gear-list' );
+		$this->assertSame( 200, $block_type->get_status() );
+		$toggle = $block_type->get_data()['attributes']['showCatchCounts'] ?? array();
+		$this->assertSame( 'boolean', $toggle['type'] ?? null );
+		$this->assertTrue( $toggle['default'] ?? null );
+		$this->assertSame( 'Show catch counts', $toggle['label'] ?? null );
+		$this->assertTrue( $toggle['autoGenerateControl'] ?? null, 'The editor\'s sidebar shows it.' );
+		wp_set_current_user( 0 );
+
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'bait'       => $this->gear( 'Glow Grub', array( 'kind' => 'bait' ) ),
+			)
+		);
+		$this->assertSame( array( 'Glow Grub' => '1 catch' ), $this->catch_counts( $this->gear_list() ) );
+		$this->assertSame( array( 'Glow Grub' => '' ), $this->catch_counts( $this->gear_list( array( 'showCatchCounts' => false ) ) ) );
 	}
 
 	public function test_every_item_shows_its_photo_name_note_and_shop_links(): void {
@@ -344,7 +586,7 @@ final class Gear_Page_Test extends Journal_Test_Case {
 		$preview = $this->rest( 'GET', '/wp/v2/block-renderer/creel/gear-list', array( 'context' => 'edit' ) );
 		$this->assertSame( 200, $preview->get_status() );
 		$this->assertStringContainsString( 'wp-block-creel-gear-list', $preview->get_data()['rendered'] );
-		$this->assertStringContainsString( 'Combos', $preview->get_data()['rendered'] );
+		$this->assertStringContainsString( 'Also in the bag', $preview->get_data()['rendered'] );
 	}
 
 	/**
@@ -384,14 +626,15 @@ final class Gear_Page_Test extends Journal_Test_Case {
 	/**
 	 * A page holding the Gear list, as the Gear page does.
 	 *
+	 * @param array<string, mixed> $settings The list's settings, or none for its defaults.
 	 * @return int The page's ID.
 	 */
-	private function page_with_gear_list(): int {
+	private function page_with_gear_list( array $settings = array() ): int {
 		return self::factory()->post->create(
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'My gear',
-				'post_content' => '<!-- wp:creel/gear-list /-->',
+				'post_content' => '<!-- wp:creel/gear-list ' . ( $settings ? wp_json_encode( $settings ) . ' ' : '' ) . '/-->',
 			)
 		);
 	}
@@ -399,35 +642,54 @@ final class Gear_Page_Test extends Journal_Test_Case {
 	/**
 	 * The Gear list on a page holding it, as a visitor gets it.
 	 *
+	 * @param array<string, mixed> $settings The list's settings, or none for its defaults.
 	 * @return string The list's HTML.
 	 */
-	private function gear_list(): string {
-		$page = $this->request_page( get_permalink( $this->page_with_gear_list() ) );
+	private function gear_list( array $settings = array() ): string {
+		$page = $this->request_page( get_permalink( $this->page_with_gear_list( $settings ) ) );
 		$this->assertSame( 200, $page['status'] );
 
 		return $this->section( 'gear-list', $page['html'] );
 	}
 
 	/**
-	 * What a Gear list shows, in order: its headings (## and ###) and its items' names.
+	 * What a Gear list shows, in order: its headings (##), its compartments' names ([…]) and its
+	 * items' names, each after what it is when that's shown above it (Rod: …).
 	 *
 	 * @param string $html The list's HTML.
 	 * @return string[]
 	 */
 	private function outline( string $html ): array {
-		preg_match_all( '#<(h2|h3)[^>]*>(.*?)</\1>|<p class="creel-gear-name">(.*?)</p>#s', $html, $found, PREG_SET_ORDER );
+		preg_match_all( '#<h2[^>]*>(?<heading>.*?)</h2>|<span class="creel-gear-compartment-name">(?<compartment>.*?)</span>|<p class="creel-gear-name">(?<name>.*?)</p>#s', $html, $found, PREG_SET_ORDER | PREG_UNMATCHED_AS_NULL );
 
 		return array_map(
-			static function ( array $heading_or_name ): string {
-				$text = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( html_entity_decode( $heading_or_name[3] ?? $heading_or_name[2] ) ) ) );
+			static function ( array $shown ): string {
+				$text = static fn( string $html ): string => trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( html_entity_decode( $html ) ) ) );
 
-				return match ( $heading_or_name[1] ) {
-					'h2'    => "## {$text}",
-					'h3'    => "### {$text}",
-					default => $text,
+				return match ( true ) {
+					null !== $shown['heading']     => '## ' . $text( $shown['heading'] ),
+					null !== $shown['compartment'] => '[' . $text( $shown['compartment'] ) . ']',
+					default                        => $text( $shown['name'] ),
 				};
 			},
 			$found
+		);
+	}
+
+	/**
+	 * Each item's catch count, as a Gear list shows it under the item's name.
+	 *
+	 * @param string $html The list's HTML.
+	 * @return array<string, string> Each count's text, such as "3 catches", or '' for none, by the
+	 *                               item's name, after what it is when that's shown (Rod: …).
+	 */
+	private function catch_counts( string $html ): array {
+		preg_match_all( '#<p class="creel-gear-name">(?<name>.*?)</p>(?:<p class="creel-gear-catches">(?<count>.*?)</p>)?#s', $html, $found, PREG_SET_ORDER );
+		$text = static fn( string $html ): string => trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( html_entity_decode( $html ) ) ) );
+
+		return array_combine(
+			array_map( static fn( array $item ): string => $text( $item['name'] ), $found ),
+			array_map( static fn( array $item ): string => $text( $item['count'] ?? '' ), $found )
 		);
 	}
 

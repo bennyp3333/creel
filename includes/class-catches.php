@@ -276,6 +276,35 @@ final class Catches {
 	}
 
 	/**
+	 * How many published catches were made with each gear item, in any of its gear fields, all
+	 * counted in one query. A catch keeps a copy of its combo's parts, so a rod, reel or line counts
+	 * the catches its combos made while it was in them.
+	 *
+	 * @return array<int, int> Each item's count, by the item's ID, for the items published catches used.
+	 */
+	public static function counts_by_gear(): array {
+		global $wpdb;
+
+		$meta_keys = array_values( self::GEAR_KEYS );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for every item's count, once a Gear page.
+		$counts = $wpdb->get_results(
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- A placeholder for each meta key, as many as there are.
+			$wpdb->prepare(
+				"SELECT meta.meta_value AS gear_id, COUNT( DISTINCT meta.post_id ) AS catches
+				FROM {$wpdb->postmeta} AS meta
+				INNER JOIN {$wpdb->posts} AS catches ON catches.ID = meta.post_id
+				WHERE catches.post_type = %s
+				AND catches.post_status = 'publish'
+				AND meta.meta_key IN (" . implode( ',', array_fill( 0, count( $meta_keys ), '%s' ) ) . ')
+				GROUP BY meta.meta_value',
+				array( self::POST_TYPE, ...$meta_keys )
+			)
+		);
+
+		return array_column( array_map( static fn( object $row ): array => array( (int) $row->gear_id, (int) $row->catches ), $counts ), 1, 0 );
+	}
+
+	/**
 	 * The gear a new catch in a fishing session starts with: its previous catch's, with the parts as
 	 * they were on it, so a part swapped there carries on (see caught_before()).
 	 *

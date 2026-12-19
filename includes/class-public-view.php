@@ -699,15 +699,18 @@ final class Public_View {
 	 * The gear the public sees, as the Gear page lists it: published gear the angler hasn't retired.
 	 * A combo shows the parts the public sees, and its rods, reels and lines aren't listed again on
 	 * their own. Its shop links are for creel's gear blocks only, which label them (Gear_Html).
+	 *
+	 * Combos, baits and terminal tackle have their catch counts, of published catches only, all
+	 * counted in one query. Baits and tackle go by them, the most first, then A to Z.
 	 */
 	public static function gear_list(): Gear_List {
 		$current = array();
 		foreach ( Gear::current() as $fields ) {
 			$current[ $fields->id ] = $fields;
 		}
+		$counts = Catches::counts_by_gear();
 
 		$in_combos = array();
-		$combos    = array();
 		$by_kind   = array_fill_keys( Gear::KINDS, array() );
 		foreach ( $current as $fields ) {
 			$parts = array();
@@ -719,15 +722,22 @@ final class Public_View {
 					}
 				}
 			}
-			$by_kind[ $fields->kind ][] = self::public_gear( $fields, $parts );
+			$catches                    = in_array( $fields->kind, Public_Gear::COUNTED_KINDS, true ) ? ( $counts[ $fields->id ] ?? 0 ) : 0;
+			$by_kind[ $fields->kind ][] = self::public_gear( $fields, $parts, $catches );
 		}
 
 		$not_in_combos = static fn( array $items ): array => array_values( array_filter( $items, static fn( Public_Gear $item ): bool => ! isset( $in_combos[ $item->id ] ) ) );
+		// Gear::current() gives them A to Z, which a stable sort keeps among equal counts.
+		$most_caught = static function ( array $items ): array {
+			usort( $items, static fn( Public_Gear $a, Public_Gear $b ): int => $b->catches <=> $a->catches );
+
+			return $items;
+		};
 
 		return new Gear_List(
 			combos: $by_kind['combo'],
-			baits: self::by_type( $by_kind['bait'] ),
-			tackle: self::by_type( $by_kind['tackle'] ),
+			baits: $most_caught( $by_kind['bait'] ),
+			tackle: $most_caught( $by_kind['tackle'] ),
 			rods: $not_in_combos( $by_kind['rod'] ),
 			reels: $not_in_combos( $by_kind['reel'] ),
 			lines: $not_in_combos( $by_kind['line'] ),
@@ -834,10 +844,11 @@ final class Public_View {
 	 * What the public may see of a published gear item, or of one that isn't published, for an
 	 * editor's preview, marked so.
 	 *
-	 * @param Gear_Fields                $fields The item's fields.
-	 * @param array<string, Public_Gear> $parts  A combo's parts the public sees, by part.
+	 * @param Gear_Fields                $fields  The item's fields.
+	 * @param array<string, Public_Gear> $parts   A combo's parts the public sees, by part.
+	 * @param int                        $catches Its catch count, where it's shown.
 	 */
-	private static function public_gear( Gear_Fields $fields, array $parts = array() ): Public_Gear {
+	private static function public_gear( Gear_Fields $fields, array $parts = array(), int $catches = 0 ): Public_Gear {
 		$published = 'publish' === get_post_status( $fields->id );
 
 		return new Public_Gear(
@@ -850,30 +861,8 @@ final class Public_View {
 			shop_links: $fields->shop_links,
 			parts: $parts,
 			published: $published,
+			catches: $catches,
 		);
-	}
-
-	/**
-	 * Gear grouped by its type's name, A to Z, with the items that have no type last.
-	 *
-	 * @param Public_Gear[] $items The items, in order.
-	 * @return array<string, Public_Gear[]> The items by type name, '' for those without one.
-	 */
-	private static function by_type( array $items ): array {
-		$groups = array();
-		foreach ( $items as $item ) {
-			$groups[ $item->type ][] = $item;
-		}
-		uksort(
-			$groups,
-			static fn( int|string $a, int|string $b ): int => match ( true ) {
-				'' === (string) $a => 1,
-				'' === (string) $b => -1,
-				default            => strnatcasecmp( (string) $a, (string) $b ),
-			}
-		);
-
-		return $groups;
 	}
 
 	/**

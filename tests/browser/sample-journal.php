@@ -575,6 +575,8 @@ file_put_contents(
 			'session'      => creel_sample_page( $session_id ),
 			// The gear's names, by what each is: rod, reel, line, combo, bait and tackle.
 			'gear'         => array_combine( array_keys( $gear_ids ), $gear_names ),
+			// The Gear page, which shows that gear.
+			'gearPage'     => array( 'url' => (string) get_permalink( Starting_Content::gear_page() ) ),
 			// The Catches page and its catches of one year: how many, and of the pike; the titles
 			// of the heaviest three, in order, and how many are weighed, with the address of the
 			// newest that isn't, which follows them; the oldest's address; the locations shown and

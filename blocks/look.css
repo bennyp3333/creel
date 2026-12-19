@@ -157,6 +157,20 @@
 	opacity: 0.72;
 }
 
+/* A catch count, under the name: the fish icon, then "14 catches". */
+.creel-gear-catches {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	margin-top: 0.1rem;
+	font-size: 0.8em;
+	opacity: 0.75;
+}
+
+.creel-gear-catches .creel-icon {
+	font-size: 1rem;
+}
+
 .creel-gear-note,
 .creel-gear-unpublished {
 	margin-top: 0.15rem;

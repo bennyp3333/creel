@@ -45,9 +45,10 @@ final class Look {
 
 	/**
 	 * creel's blocks drawn as cards, which offer the card styles. Each is a .creel-card, or holds
-	 * one under its heading (see card_attributes()), with its header in .creel-card-head.
+	 * one under its heading, or several, as the Gear list does (see card_attributes()), with a
+	 * card's header in .creel-card-head.
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list' );
 
 	/**
 	 * The palette colours that are a theme's accent, the first a theme has.
@@ -105,9 +106,11 @@ final class Look {
 	 * turned into classes and styles as WordPress turns them for a wrapper.
 	 *
 	 * @param array<string, mixed> $attributes The block's attributes.
+	 * @param string               $classes    More classes for the card, such as the Gear page's
+	 *                                         creel-gear-combo, or ''.
 	 * @return string The card's class and style attributes, escaped.
 	 */
-	public static function card_attributes( array $attributes ): string {
+	public static function card_attributes( array $attributes, string $classes = '' ): string {
 		$style = is_array( $attributes['style'] ?? null ) ? $attributes['style'] : array();
 		// A palette colour picked on the block: its slug, as the style engine takes it.
 		$preset = static fn( string $setting ): ?string => is_string( $attributes[ $setting ] ?? null ) ? 'var:preset|color|' . $attributes[ $setting ] : null;
@@ -137,10 +140,10 @@ final class Look {
 			)
 		);
 
-		$classes = trim( 'creel-card is-style-' . self::card_style( $attributes ) . ' ' . ( $colours['classnames'] ?? '' ) . ' ' . ( $border_and_padding['classnames'] ?? '' ) );
-		$css     = trim( ( $colours['css'] ?? '' ) . ( $border_and_padding['css'] ?? '' ) );
+		$all_classes = trim( 'creel-card is-style-' . self::card_style( $attributes ) . ' ' . $classes . ' ' . ( $colours['classnames'] ?? '' ) . ' ' . ( $border_and_padding['classnames'] ?? '' ) );
+		$css         = trim( ( $colours['css'] ?? '' ) . ( $border_and_padding['css'] ?? '' ) );
 
-		return 'class="' . esc_attr( $classes ) . '"' . ( '' === $css ? '' : ' style="' . esc_attr( $css ) . '"' );
+		return 'class="' . esc_attr( $all_classes ) . '"' . ( '' === $css ? '' : ' style="' . esc_attr( $css ) . '"' );
 	}
 
 	/**

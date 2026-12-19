@@ -82,7 +82,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-gear-edit-screen.php, class-gear-list-screen.php   the gear edit screen; the Gear list (filters, Retire)
   class-gear-{list,used,card}.php, class-public-gear.php   what those gear blocks get from Public_View
   class-gear-rest.php    the gear route's kind, parts and retired=
-  class-gear-html.php    an item's row, shop links, the disclosure
+  class-gear-html.php    an item's row, Gear page cards, shop links, disclosure
   -- public reading and privacy
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
   class-public-{catch,session,species,post}.php   its read models
@@ -146,7 +146,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
-  like.js                the Like button's counts, likes and unlikes (like/likes.js)
+  like.js, gear-folds.js Like button (like/likes.js); Gear page folds
   data-settings.js       Settings › creel › Data's confirmation
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module

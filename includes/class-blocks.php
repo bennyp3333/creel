@@ -43,6 +43,27 @@ final class Blocks {
 	}
 
 	/**
+	 * Names the settings of creel's blocks that the editors' sidebars show by themselves, which
+	 * WordPress does for the settings of a block with autoRegister, in words that can be translated
+	 * (block.json's can't). Hooked to block_type_metadata.
+	 *
+	 * @param array<string, mixed> $metadata A block's block.json, as WordPress read it.
+	 * @return array<string, mixed>
+	 */
+	public static function label_settings( array $metadata ): array {
+		$labels = array(
+			'creel/gear-list' => array( 'showCatchCounts' => __( 'Show catch counts', 'creel' ) ),
+		);
+		foreach ( $labels[ $metadata['name'] ?? '' ] ?? array() as $setting => $label ) {
+			if ( isset( $metadata['attributes'][ $setting ] ) ) {
+				$metadata['attributes'][ $setting ]['label'] = $label;
+			}
+		}
+
+		return $metadata;
+	}
+
+	/**
 	 * Whether a gear block may print shop links: on a page, but never in a feed or a REST answer
 	 * (see Output_Context::is_feed_or_rest()), where a reader would see them without their labels and
 	 * disclosure.

@@ -18,6 +18,13 @@ defined( 'ABSPATH' ) || exit;
 final class Public_Gear {
 
 	/**
+	 * The kinds of gear that have a catch count: a catch is made with one combo, one bait and its
+	 * terminal tackle. A rod, reel or line shows none, in a combo or not, and other gear can't be
+	 * on a catch.
+	 */
+	public const COUNTED_KINDS = array( 'combo', 'bait', 'tackle' );
+
+	/**
 	 * Holds what the public may see of a gear item.
 	 *
 	 * @param int                        $id         The item's ID.
@@ -33,6 +40,9 @@ final class Public_Gear {
 	 *                                              preview of a Gear card that holds an item that
 	 *                                              isn't, which visitors never get
 	 *                                              (Public_View::gear_card()).
+	 * @param int                        $catches   Its catch count: how many published catches were
+	 *                                              made with it. Counted only for combos, baits and
+	 *                                              terminal tackle on the Gear page, and 0 otherwise.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -44,6 +54,7 @@ final class Public_Gear {
 		public readonly array $shop_links,
 		public readonly array $parts,
 		public readonly bool $published,
+		public readonly int $catches = 0,
 	) {}
 
 	/**

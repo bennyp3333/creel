@@ -912,16 +912,21 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			)
 		);
 		// The Exact catch, made on the combo, has a copy of its parts, the retired and draft ones too.
-		$this->assertTrue(
-			Catches::update(
-				$this->published['Exact'],
-				array(
-					'combo'  => $this->gear['Combo'],
-					'bait'   => $this->gear['Bait'],
-					'tackle' => array( $this->gear['Tackle'] ),
+		// So do the catches that aren't published, which no catch count counts: the combo, the bait
+		// and the tackle each have one published catch, so a count of more holds a draft.
+		foreach ( array( $this->published['Exact'], $this->unpublished['Draft'], $this->unpublished['Password protected'], $this->unpublished['Private'] ) as $catch_id ) {
+			$this->assertTrue(
+				Catches::update(
+					$catch_id,
+					array(
+						'combo'  => $this->gear['Combo'],
+						'bait'   => $this->gear['Bait'],
+						'tackle' => array( $this->gear['Tackle'] ),
+					)
 				)
-			)
-		);
+			);
+		}
+		$this->secrets['a draft in a catch count'] = '@creel-gear-catches[^>]*>(?:(?!</p>).)*?(?<![\d,.])(?:[2-9]|[1-9][\d,.]+) catch@s';
 
 		// And a Gear card of every item, the combo with its parts as they are now.
 		$card_items            = array_map(
@@ -1411,7 +1416,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$current_gear                                 = array( 'Seaspray Combo', 'Seaspray Rod', 'Gullcry Reel', 'Glow Grub', 'Brinehook Jig Head' );
 		$outputs['the Gear page']                     = array(
 			'page'  => get_permalink( $this->gear_page ),
-			'shows' => array( ...$current_gear, 'Smooth drag, salt-rated.', '(paid link)', 'tackle.example/glow-grub', 'tag=creelleak-20' ),
+			'shows' => array( ...$current_gear, 'Smooth drag, salt-rated.', '(paid link)', 'tackle.example/glow-grub', 'tag=creelleak-20', '1 catch<' ),
 		);
 		$outputs['the Gear page\'s embed card']       = array( 'page' => get_post_embed_url( $this->gear_page ) );
 		$outputs['the Gear page\'s embed route']      = array(

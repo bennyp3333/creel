@@ -253,6 +253,7 @@ final class Plugin {
 		add_action( 'init', array( Look::class, 'register' ) );
 		add_action( 'enqueue_block_assets', array( Look::class, 'add_custom_properties' ) );
 		add_action( 'init', array( Blocks::class, 'register' ) );
+		add_filter( 'block_type_metadata', array( Blocks::class, 'label_settings' ) );
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );
 		add_action( 'init', array( Patterns::class, 'register' ) );

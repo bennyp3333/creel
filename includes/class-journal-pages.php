@@ -96,7 +96,7 @@ final class Journal_Pages {
 			self::GEAR     => array(
 				'title'         => __( 'Gear', 'creel' ),
 				'slug'          => 'gear',
-				'blocks'        => '<!-- wp:creel/gear-list /-->',
+				'blocks'        => '<!-- wp:creel/gear-list {"align":"wide"} /-->',
 				'layout'        => '',
 				'label'         => __( 'Gear Page', 'creel' ),
 				'pattern_title' => __( 'Gear page', 'creel' ),

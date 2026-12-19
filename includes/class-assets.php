@@ -122,6 +122,11 @@ final class Assets {
 	public const LIKE = 'creel-like';
 
 	/**
+	 * The Gear page's folds, on the site: on a phone, its combo cards and compartments start folded.
+	 */
+	public const GEAR_FOLDS = 'creel-gear-folds';
+
+	/**
 	 * Settings › creel's Data section: ticking "Delete all creel data when creel is deleted" asks
 	 * to confirm it.
 	 */
@@ -150,6 +155,7 @@ final class Assets {
 		self::PRIVATE_MAP     => 'private-map',
 		self::STORY_MEDIA     => 'story-media',
 		self::LIKE            => 'like',
+		self::GEAR_FOLDS      => 'gear-folds',
 		self::DATA_SETTINGS   => 'data-settings',
 	);
 

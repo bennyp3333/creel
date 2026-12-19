@@ -220,7 +220,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 				'Catches page'  => '<!-- wp:creel/catch-list {"source":"all","count":24,"showFilters":true,"align":"wide"} /-->',
 				'Sessions page' => '<!-- wp:creel/session-list {"count":12,"loadMore":true,"align":"wide"} /-->',
 				'Map page'      => '<!-- wp:creel/map {"fillScreen":true,"align":"full"} /-->',
-				'Gear page'     => '<!-- wp:creel/gear-list /-->',
+				'Gear page'     => '<!-- wp:creel/gear-list {"align":"wide"} /-->',
 			),
 			$offered
 		);
