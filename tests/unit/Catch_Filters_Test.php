@@ -12,9 +12,9 @@ use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 
 /**
  * The Catches page keeps its filters in its address, as a plain form sends them: each species,
- * location and year picked as its own species=, location= or year=, then the sort and how many
- * pages of catches are shown. A map's popup adds the square it's for. The same filters make the
- * addresses of its chips, Clear all, Load more and the map.
+ * location, year, sun stage and moon phase picked as its own species=, location=, year=, sun= or
+ * moon=, then the sort and how many pages of catches are shown. A map's popup adds the square
+ * it's for. The same filters make the addresses of its chips, Clear all, Load more and the map.
  */
 final class Catch_Filters_Test extends TestCase {
 
@@ -26,6 +26,49 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( array( 2025, 2024 ), $filters->years );
 		$this->assertSame( 'heaviest', $filters->sort );
 		$this->assertSame( 3, $filters->pages );
+	}
+
+	public function test_sun_stages_and_moon_phases_are_read_from_the_address_as_a_form_sends_them(): void {
+		$filters = Catch_Filters::from_query( 'sun=dawn&sun=dusk&moon=new-moon&moon=full-moon' );
+
+		$this->assertSame( array( 'dawn', 'dusk' ), $filters->sun_stages );
+		$this->assertSame( array( 'new-moon', 'full-moon' ), $filters->moon_phases );
+		$this->assertTrue( $filters->is_filtered() );
+		$this->assertTrue( Catch_Filters::from_query( 'moon=full-moon' )->is_filtered() );
+	}
+
+	public function test_a_sun_stage_or_moon_phase_that_isnt_one_is_left_out(): void {
+		$filters = Catch_Filters::from_query( 'sun=Dawn&sun=noon&sun=dawn&sun=dawn&sun=&moon=full&moon=blue-moon&moon=last-quarter&moon=last-quarter' );
+
+		$this->assertSame( array( 'dawn' ), $filters->sun_stages );
+		$this->assertSame( array( 'last-quarter' ), $filters->moon_phases );
+		$this->assertFalse( Catch_Filters::from_query( 'sun=noon&moon=blue-moon' )->is_filtered() );
+	}
+
+	public function test_sun_stages_and_moon_phases_are_kept_in_the_address_after_the_year_as_the_form_has_them(): void {
+		$filters = Catch_Filters::from_query( 'moon=full-moon&sun=dawn&year=2025&species=walleye&square=1km-8320-11872-4&moon=new-moon&sort=oldest&pages=2' );
+
+		$this->assertSame( '/catches/?species=walleye&year=2025&sun=dawn&moon=full-moon&moon=new-moon&square=1km-8320-11872-4&sort=oldest&pages=2', $filters->address( '/catches/' ) );
+		$this->assertSame( '/catches/?species=walleye&year=2025&sun=dawn&moon=full-moon&moon=new-moon&square=1km-8320-11872-4&sort=oldest&pages=3', $filters->next_page()->address( '/catches/' ), 'Load more keeps them.' );
+		$this->assertSame( '/map/?species=walleye&year=2025&sun=dawn&moon=full-moon&moon=new-moon', $filters->for_map()->address( '/map/' ), 'The map takes them.' );
+	}
+
+	public function test_a_sun_stage_or_moon_phase_chip_takes_it_away_and_clear_all_takes_them_all(): void {
+		$filters = Catch_Filters::from_query( 'sun=dawn&sun=dusk&moon=full-moon&moon=new-moon&sort=heaviest&pages=2' );
+
+		$this->assertSame( '/catches/?sun=dusk&moon=full-moon&moon=new-moon&sort=heaviest', $filters->without( 'sun', 'dawn' )->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sun=dawn&sun=dusk&moon=new-moon&sort=heaviest', $filters->without( 'moon', 'full-moon' )->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sun=dawn&sun=dusk&moon=full-moon&moon=new-moon&sort=heaviest', $filters->without( 'year', '2025' )->address( '/catches/' ), 'Another chip keeps them.' );
+		$this->assertSame( '/catches/?sort=heaviest', $filters->cleared()->address( '/catches/' ) );
+	}
+
+	public function test_sun_stages_and_moon_phases_no_catch_has_are_left_out(): void {
+		$filters = Catch_Filters::from_query( 'sun=dawn&sun=night&moon=full-moon&moon=last-quarter' );
+
+		$known = $filters->among( array(), array(), array(), array( 'night', 'day' ), array( 'last-quarter' ) );
+
+		$this->assertSame( array( 'night' ), $known->sun_stages );
+		$this->assertSame( array( 'last-quarter' ), $known->moon_phases );
 	}
 
 	public function test_an_address_without_filters_shows_the_first_page_newest_first(): void {
@@ -93,14 +136,14 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( '/catches/?square=1km-8320-11872-4&sort=oldest', $filters->without( 'species', 'walleye' )->address( '/catches/' ), 'Another chip keeps it.' );
 		$this->assertSame( '/catches/?species=walleye&square=1km-8320-11872-4&sort=oldest&pages=3', $filters->next_page()->address( '/catches/' ) );
 		$this->assertSame( '/catches/?sort=oldest', $filters->cleared()->address( '/catches/' ) );
-		$this->assertSame( '1km-8320-11872-4', $filters->among( array( 'walleye' ), array(), array() )->square->id(), 'Any square of the grid may hold catches.' );
+		$this->assertSame( '1km-8320-11872-4', $filters->among( array( 'walleye' ), array(), array(), array(), array() )->square->id(), 'Any square of the grid may hold catches.' );
 		$this->assertNull( Catch_Filters::from_query( 'square=1km-8320-11872-3' )->square, 'One that isn\'t a square is left out.' );
 	}
 
 	public function test_values_the_journal_lacks_are_left_out(): void {
 		$filters = Catch_Filters::from_query( 'species=walleye&species=moonscale-sculpin&location=hushwater-pond&location=breakwater-light&year=1999&year=2025&sort=oldest&pages=2' );
 
-		$known = $filters->among( array( 'walleye', 'yellow-perch' ), array( 'breakwater-light' ), array( 2025, 2024 ) );
+		$known = $filters->among( array( 'walleye', 'yellow-perch' ), array( 'breakwater-light' ), array( 2025, 2024 ), array(), array() );
 
 		$this->assertSame( array( 'walleye' ), $known->species );
 		$this->assertSame( array( 'breakwater-light' ), $known->locations );
@@ -122,6 +165,22 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( array( 2, 3 ), $this->ids( Catch_Filters::from_query( 'species=walleye&species=yellow-perch&year=2025' )->apply( $catches ) ) );
 		$this->assertSame( array( 1, 2, 5 ), $this->ids( Catch_Filters::from_query( 'location=breakwater-light&location=mill-pond&species=walleye&species=yellow-perch' )->apply( $catches ) ), 'A catch that shows no location is never at one.' );
 		$this->assertSame( array( 1, 2, 3, 4, 5 ), $this->ids( Catch_Filters::from_query( '' )->apply( $catches ) ) );
+	}
+
+	public function test_a_catch_matches_any_sun_stage_or_moon_phase_picked_and_never_one_it_lacks(): void {
+		$catches = array(
+			$this->caught( 1, sun_stage: 'dawn', moon_phase: 'full-moon' ),
+			$this->caught( 2, sun_stage: 'day', moon_phase: 'full-moon' ),
+			$this->caught( 3, sun_stage: '', moon_phase: 'new-moon' ),
+			$this->caught( 4, species: 'yellow-perch', sun_stage: 'dusk', moon_phase: 'waxing-crescent' ),
+			$this->caught( 5, sun_stage: 'dawn', moon_phase: '' ),
+			$this->caught( 6, sun_stage: 'night', moon_phase: 'new-moon' ),
+		);
+
+		$this->assertSame( array( 1, 4, 5 ), $this->ids( Catch_Filters::from_query( 'sun=dawn&sun=dusk' )->apply( $catches ) ) );
+		$this->assertSame( array( 1, 2, 3, 6 ), $this->ids( Catch_Filters::from_query( 'moon=new-moon&moon=full-moon' )->apply( $catches ) ), 'A catch with no moon phase never matches.' );
+		$this->assertSame( array( 1 ), $this->ids( Catch_Filters::from_query( 'sun=dawn&moon=full-moon&moon=new-moon' )->apply( $catches ) ), 'A catch with no sun stage never matches.' );
+		$this->assertSame( array( 1, 5 ), $this->ids( Catch_Filters::from_query( 'species=walleye&sun=dawn&sun=dusk' )->apply( $catches ) ) );
 	}
 
 	public function test_a_square_lists_the_catches_whose_cell_is_within_it(): void {
@@ -175,17 +234,19 @@ final class Catch_Filters_Test extends TestCase {
 	/**
 	 * A catch as the public sees it in a list.
 	 *
-	 * @param int        $id        Its ID.
-	 * @param string     $species   Its species' slug.
-	 * @param string     $location  The slug of the location it shows, or '' for none.
-	 * @param int        $year      The year it was caught.
-	 * @param float|null $length_cm Its length, or null if it wasn't measured.
-	 * @param float|null $weight_kg Its weight, or null if it wasn't weighed.
-	 * @param Cell|null  $cell      The cell it shows, or null for none.
-	 * @return array{id: int, species: string, location: string, year: int, length_cm: ?float, weight_kg: ?float, cell: ?Cell}
+	 * @param int        $id         Its ID.
+	 * @param string     $species    Its species' slug.
+	 * @param string     $location   The slug of the location it shows, or '' for none.
+	 * @param int        $year       The year it was caught.
+	 * @param float|null $length_cm  Its length, or null if it wasn't measured.
+	 * @param float|null $weight_kg  Its weight, or null if it wasn't weighed.
+	 * @param Cell|null  $cell       The cell it shows, or null for none.
+	 * @param string     $sun_stage  Its sun stage, or '' for none.
+	 * @param string     $moon_phase Its moon phase, or '' for none.
+	 * @return array{id: int, species: string, location: string, year: int, sun_stage: string, moon_phase: string, length_cm: ?float, weight_kg: ?float, cell: ?Cell}
 	 */
-	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null, ?Cell $cell = null ): array {
-		return compact( 'id', 'species', 'location', 'year', 'length_cm', 'weight_kg', 'cell' );
+	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null, ?Cell $cell = null, string $sun_stage = 'day', string $moon_phase = 'full-moon' ): array {
+		return compact( 'id', 'species', 'location', 'year', 'sun_stage', 'moon_phase', 'length_cm', 'weight_kg', 'cell' );
 	}
 
 	/**

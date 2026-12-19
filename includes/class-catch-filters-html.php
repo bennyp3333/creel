@@ -137,7 +137,7 @@ final class Catch_Filters_Html {
 	 */
 	private static function form_start( Filtered_Catches $found, string $base, string $title, string $close ): string {
 		$filters = $found->filters;
-		$picked  = count( $filters->species ) + count( $filters->locations ) + count( $filters->years ) + ( $filters->square ? 1 : 0 );
+		$picked  = count( $filters->species ) + count( $filters->locations ) + count( $filters->years ) + count( $filters->sun_stages ) + count( $filters->moon_phases ) + ( $filters->square ? 1 : 0 );
 		$sheet   = wp_unique_id( 'creel-catch-filters-' );
 
 		// A form sends its fields in place of its address's query, so a plain address's own query,
@@ -183,12 +183,14 @@ final class Catch_Filters_Html {
 	}
 
 	/**
-	 * The dropdowns of the species, locations and years the public sees, with their counts.
+	 * The dropdowns of the species, locations, years, sun stages and moon phases the public sees,
+	 * with their counts.
 	 *
 	 * @param Filtered_Catches $found The catches, through the filters.
 	 */
 	private static function dropdowns( Filtered_Catches $found ): string {
-		$filters = $found->filters;
+		$filters    = $found->filters;
+		$with_names = static fn( array $counts, array $names ): array => array_map( static fn( string $value, int $count ): array => array( $names[ $value ], $count ), array_keys( $counts ), $counts );
 
 		return self::dropdown( 'species', __( 'Species', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->species ), $filters->species )
 			. self::dropdown( 'location', __( 'Location', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->locations ), $filters->locations )
@@ -200,7 +202,9 @@ final class Catch_Filters_Html {
 					array_map( static fn( int $year, int $count ): array => array( (string) $year, $count ), array_keys( $found->years ), $found->years )
 				),
 				$filters->years
-			);
+			)
+			. self::dropdown( 'sun', __( 'Sun', 'creel' ), array_combine( array_keys( $found->sun_stages ), $with_names( $found->sun_stages, Conditions::sun_stages() ) ), $filters->sun_stages )
+			. self::dropdown( 'moon', __( 'Moon', 'creel' ), array_combine( array_keys( $found->moon_phases ), $with_names( $found->moon_phases, Conditions::moon_phases() ) ), $filters->moon_phases );
 	}
 
 	/**
@@ -271,6 +275,12 @@ final class Catch_Filters_Html {
 		foreach ( $filters->years as $year ) {
 			$chips[] = array( 'year', (string) $year, (string) $year );
 		}
+		foreach ( $filters->sun_stages as $stage ) {
+			$chips[] = array( 'sun', $stage, Conditions::sun_stages()[ $stage ] );
+		}
+		foreach ( $filters->moon_phases as $phase ) {
+			$chips[] = array( 'moon', $phase, Conditions::moon_phases()[ $phase ] );
+		}
 		if ( $filters->square ) {
 			$chips[] = array( 'square', $filters->square->id(), __( 'In one map square', 'creel' ) );
 		}
@@ -279,7 +289,7 @@ final class Catch_Filters_Html {
 		foreach ( $chips as list( $filter, $value, $label ) ) {
 			$html .= '<a class="creel-catch-chip" href="' . esc_url( $filters->without( $filter, $value )->address( $base ) ) . '" aria-label="' . esc_attr(
 				sprintf(
-					/* translators: %s: a filter's value, such as Walleye, 2025 or In one map square. */
+					/* translators: %s: a filter's value, such as Walleye, 2025, Dawn, Full moon or In one map square. */
 					__( 'Remove filter: %s', 'creel' ),
 					$label
 				)

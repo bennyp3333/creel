@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\Conditions;
 use Creel\Ffmpeg;
 use Creel\Gear;
 use Creel\Journal_Export;
@@ -16,6 +17,7 @@ use Creel\Private_Map_Screen;
 use Creel\Sessions;
 use Creel\Species;
 use Creel\Starting_Content;
+use Creel\Sun_Moon;
 use Creel\Video_File;
 use Creel\Videos;
 use Creel\Web_Versions;
@@ -1344,14 +1346,18 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'page'  => get_permalink( $this->map_page ),
 			'shows' => array( 'data-creel-map', ...$mapped, 'Breakwater Light', 'Each square is about 1 km.', 'Filter the map' ),
 		);
-		// Its filters, kept in its address, offer only the species, locations and years the public
-		// sees: a filter for one it doesn't picks nothing.
+		// Its filters, kept in its address, offer only the species, locations, years, sun stages and
+		// moon phases the public sees: a filter for one it doesn't picks nothing.
 		$outputs['the Map page, filtered']                     = array(
 			'page'  => get_permalink( $this->map_page ) . '?species=walleye&location=breakwater-light&year=' . wp_date( 'Y' ),
 			'shows' => array( 'data-creel-map', get_the_title( $this->published['Exact'] ) ),
 		);
 		$outputs['the Map page, filtered by unseen locations'] = array( 'page' => get_permalink( $this->map_page ) . '?location=hushwater-pond&location=gullwing-shoal&location=driftwood-cove&location=tidewrack-flats' );
 		$outputs['the Map page, filtered by unseen species']   = array( 'page' => get_permalink( $this->map_page ) . '?species=moonscale-sculpin&species=muskellunge&species=glimmerfin-darter' );
+		$outputs['the Map page, by sun stage and moon phase']  = array(
+			'page'  => get_permalink( $this->map_page ) . '?' . $this->every_sun_stage_and_moon_phase(),
+			'shows' => array( 'data-creel-map', get_the_title( $this->published['Exact'] ), 'creel-catch-filter-sun', 'creel-catch-filter-moon' ),
+		);
 		$outputs['the page of Maps']                           = array(
 			'page'  => get_permalink( $this->maps_page ),
 			'shows' => array( 'data-creel-map', ...$mapped, 'Breakwater Light' ),
@@ -1367,15 +1373,15 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( array( 'the Published session\'s page', 'the Walleye species\' page', 'the Breakwater Light location\'s page' ) as $output ) {
 			$outputs[ $output ]['shows'][] = 'data-creel-map';
 		}
-		foreach ( array( 'the Map page', 'the Map page, filtered', 'the Map page, filtered by unseen locations', 'the Map page, filtered by unseen species', 'the page of Maps', 'the search for Maps', 'the search feed for Maps', "GET /wp/v2/pages/{$this->map_page}", "GET /wp/v2/pages/{$this->maps_page}" ) as $output ) {
+		foreach ( array( 'the Map page', 'the Map page, filtered', 'the Map page, filtered by unseen locations', 'the Map page, filtered by unseen species', 'the Map page, by sun stage and moon phase', 'the page of Maps', 'the search for Maps', 'the search feed for Maps', "GET /wp/v2/pages/{$this->map_page}", "GET /wp/v2/pages/{$this->maps_page}" ) as $output ) {
 			foreach ( array_keys( $this->published ) as $name ) {
 				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}
 		}
 
 		// The Catches page lists every published catch with its cover, through any filters, sorts and
-		// pages, and offers only the species, locations and years the public sees: a filter for one
-		// it doesn't picks nothing.
+		// pages, and offers only the species, locations, years, sun stages and moon phases the public
+		// sees: a filter for one it doesn't picks nothing.
 		$catches_page                = get_permalink( $this->catches_page );
 		$outputs['the Catches page'] = array(
 			'page'  => $catches_page,
@@ -1388,6 +1394,25 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$outputs['the Catches page, sorted by length']             = array( 'page' => $catches_page . '?sort=longest' );
 		$outputs['the Catches page, filtered by unseen locations'] = array( 'page' => $catches_page . '?location=hushwater-pond&location=gullwing-shoal&location=driftwood-cove&location=tidewrack-flats' );
 		$outputs['the Catches page, filtered by unseen species']   = array( 'page' => $catches_page . '?species=moonscale-sculpin&species=muskellunge&species=glimmerfin-darter' );
+		// Its Sun and Moon filters list a Hidden catch like any other, at no location.
+		$outputs['the Catches page, by sun stage and moon phase'] = array(
+			'page'  => $catches_page . '?' . $this->every_sun_stage_and_moon_phase(),
+			'shows' => array( get_the_title( $this->published['Hidden'] ), 'creel-catch-filter-sun', 'creel-catch-filter-moon' ),
+		);
+		// Their counts are of the published catches with each sun stage and moon phase: one that
+		// isn't published shares their day and time, so a count of more holds a draft.
+		foreach ( array(
+			'sun'  => array( Conditions::SUN_STAGE, Sun_Moon::SUN_STAGES ),
+			'moon' => array( Conditions::MOON_PHASE, Sun_Moon::MOON_PHASES ),
+		) as $filter => list( $condition, $values ) ) {
+			$counts = array_count_values( array_filter( array_map( static fn( int $catch_id ): string => Conditions::found( $catch_id )[ $condition ] ?? '', $this->published ) ) );
+			$this->assertNotEmpty( $counts, "The published catches should have a {$condition}: the check has to reach it." );
+			foreach ( $values as $value ) {
+				$other_count = isset( $counts[ $value ] ) ? '[^>]*><span class="creel-catch-filter-name">[^<]*</span> <span class="creel-catch-filter-count">(?!' . $counts[ $value ] . '<)' : '';
+
+				$this->secrets[ "a draft in the {$filter} filter's count of {$value}" ] = '@name="' . $filter . '" value="' . $value . '"' . $other_count . '@';
+			}
+		}
 		// A map's popup lists its square's catches there: those that show their cell in it, never
 		// one that hides where it was made, even in the square holding its position.
 		$outputs['the Catches page, in one map square'] = array(
@@ -1397,7 +1422,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( array( 'Location name only', 'Hidden' ) as $name ) {
 			$outputs[ "the Catches page, in the {$name} catch's square" ] = array( 'page' => $catches_page . '?square=' . Catches::cell( $this->published[ $name ] )->id() );
 		}
-		foreach ( array( 'the catches, by address', "GET /wp/v2/pages/{$this->catches_page}", 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species', 'the Catches page, in one map square', 'the Catches page, in the Location name only catch\'s square', 'the Catches page, in the Hidden catch\'s square' ) as $output ) {
+		foreach ( array( 'the catches, by address', "GET /wp/v2/pages/{$this->catches_page}", 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species', 'the Catches page, by sun stage and moon phase', 'the Catches page, in one map square', 'the Catches page, in the Location name only catch\'s square', 'the Catches page, in the Hidden catch\'s square' ) as $output ) {
 			foreach ( array_keys( $this->published ) as $name ) {
 				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}
@@ -1757,6 +1782,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private function ask_for_a_lock( int $record_id, string $lock ): void {
 		$asked = 'password' === $lock ? array( 'post_password' => 'trout' ) : array( 'post_status' => 'private' );
 		$this->assertSame( $record_id, wp_update_post( array( 'ID' => $record_id ) + $asked ), "The record should save, asked for {$lock}." );
+	}
+
+	/**
+	 * The query of an address picking every sun stage and moon phase, as the filters' form sends it.
+	 */
+	private function every_sun_stage_and_moon_phase(): string {
+		return implode( '&', array( ...array_map( static fn( string $stage ): string => 'sun=' . $stage, Sun_Moon::SUN_STAGES ), ...array_map( static fn( string $phase ): string => 'moon=' . $phase, Sun_Moon::MOON_PHASES ) ) );
 	}
 
 	/**

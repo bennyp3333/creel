@@ -536,18 +536,23 @@ foreach ( range( 1, 13 ) as $number ) {
 
 // The map's catches: six Approximate lake trout of 2018, a year no other test's are, caught at one
 // spot far out at sea from the rest, so in one square; the newest four have photos. A page maps
-// just them, besides the Map page activation made.
+// just them, besides the Map page activation made. By that spot's clock (UTC-3), the 1st, 2nd and
+// 4th were caught at dawn, the 3rd and 5th by day and the 6th at night, under a waning gibbous moon
+// until the 5th, in its last quarter, for the Sun and Moon filters.
 $map_page_id = Starting_Content::map_page();
 if ( ! $map_page_id || 'publish' !== get_post_status( $map_page_id ) ) {
 	WP_CLI::error( 'Activating creel should have made the Map page.' );
 }
 $map_catches = array();
-foreach ( range( 1, 6 ) as $number ) {
+foreach ( array( '05:30', '05:30', '12:00', '05:30', '12:00', '23:00' ) as $index => $local_time ) {
+	$number   = $index + 1;
 	$catch_id = creel_sample_made(
 		Catches::create(
 			array(
 				'species'       => 'Lake Trout',
 				'local_date'    => sprintf( '2018-07-%02d', $number ),
+				'local_time'    => $local_time,
+				'utc_offset'    => '-03:00',
 				'title'         => "Sample map trout {$number}",
 				'privacy_level' => 'approximate',
 				'position'      => new Position( 33.3331789, -40.4041123 ),

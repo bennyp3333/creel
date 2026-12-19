@@ -807,6 +807,7 @@ final class Catches {
 			// locations through (see stored_location()).
 			$species  = get_object_term_cache( $catch_id, self::SPECIES );
 			$location = get_object_term_cache( $catch_id, Locations::TAXONOMY );
+			$found    = Conditions::found( $catch_id );
 
 			$summaries[] = new Catch_Summary(
 				id: $catch_id,
@@ -817,6 +818,8 @@ final class Catches {
 				length_cm: self::stored_size( $catch_id, 'length_cm' ),
 				weight_kg: self::stored_size( $catch_id, 'weight_kg' ),
 				cell: Cell::from_id( (string) get_post_meta( $catch_id, self::CELL_KEY, true ) ),
+				sun_stage: $found[ Conditions::SUN_STAGE ] ?? '',
+				moon_phase: $found[ Conditions::MOON_PHASE ] ?? '',
 			);
 		}
 

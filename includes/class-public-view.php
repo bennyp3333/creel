@@ -115,17 +115,20 @@ final class Public_View {
 	 * Every catch the public sees through some filters, as the Catches page lists them. A catch
 	 * that hides where it was made, or is at a location the public can't see, is listed like any
 	 * other, but at no location: no location filter finds it, and the Location filter counts it
-	 * nowhere. Nor is it in any map square, as it shows no cell. The filters keep only the values
-	 * the public sees, so a Hidden location's slug picks nothing, as if it weren't there.
+	 * nowhere. Nor is it in any map square, as it shows no cell. Its sun stage and moon phase count
+	 * like any other's. The filters keep only the values the public sees, so a Hidden location's
+	 * slug picks nothing, as if it weren't there.
 	 *
 	 * @param Catch_Filters $filters  The filters, as the page's address holds them.
 	 * @param int           $per_page How many catches a page shows, or 0 for all on one.
 	 */
 	public static function filtered_catches( Catch_Filters $filters, int $per_page ): Filtered_Catches {
-		$catches   = array();
-		$species   = array();
-		$locations = array();
-		$years     = array();
+		$catches     = array();
+		$species     = array();
+		$locations   = array();
+		$years       = array();
+		$sun_stages  = array_fill_keys( Sun_Moon::SUN_STAGES, 0 );
+		$moon_phases = array_fill_keys( Sun_Moon::MOON_PHASES, 0 );
 		foreach ( Catches::summaries( self::published_catch_ids( array(), true ) ) as $summary ) {
 			$level    = Catches::effective_level_of( $summary );
 			$location = self::shown_location( $level, $summary->location );
@@ -142,23 +145,33 @@ final class Public_View {
 			if ( $year ) {
 				$years[ $year ] = ( $years[ $year ] ?? 0 ) + 1;
 			}
+			if ( isset( $sun_stages[ $summary->sun_stage ] ) ) {
+				++$sun_stages[ $summary->sun_stage ];
+			}
+			if ( isset( $moon_phases[ $summary->moon_phase ] ) ) {
+				++$moon_phases[ $summary->moon_phase ];
+			}
 
 			$catches[] = array(
-				'id'        => $summary->id,
-				'species'   => $summary->species ? $summary->species->slug : '',
-				'location'  => $location ? $location->slug : '',
-				'year'      => $year,
-				'length_cm' => $summary->length_cm,
-				'weight_kg' => $summary->weight_kg,
-				'cell'      => self::shown_cell( $level, $summary->cell ),
+				'id'         => $summary->id,
+				'species'    => $summary->species ? $summary->species->slug : '',
+				'location'   => $location ? $location->slug : '',
+				'year'       => $year,
+				'sun_stage'  => $summary->sun_stage,
+				'moon_phase' => $summary->moon_phase,
+				'length_cm'  => $summary->length_cm,
+				'weight_kg'  => $summary->weight_kg,
+				'cell'       => self::shown_cell( $level, $summary->cell ),
 			);
 		}
 		$by_name = static fn( array $one, array $other ): int => strnatcasecmp( $one['name'], $other['name'] );
 		uasort( $species, $by_name );
 		uasort( $locations, $by_name );
 		krsort( $years );
+		$sun_stages  = array_filter( $sun_stages );
+		$moon_phases = array_filter( $moon_phases );
 
-		$filters = $filters->among( array_map( 'strval', array_keys( $species ) ), array_map( 'strval', array_keys( $locations ) ), array_keys( $years ) );
+		$filters = $filters->among( array_map( 'strval', array_keys( $species ) ), array_map( 'strval', array_keys( $locations ) ), array_keys( $years ), array_keys( $sun_stages ), array_keys( $moon_phases ) );
 		$listed  = array_column( $filters->apply( $catches ), 'id' );
 		$shown   = $per_page > 0 ? array_slice( $listed, 0, $per_page * $filters->pages ) : $listed;
 
@@ -170,6 +183,8 @@ final class Public_View {
 			species: $species,
 			locations: $locations,
 			years: $years,
+			sun_stages: $sun_stages,
+			moon_phases: $moon_phases,
 		);
 	}
 

@@ -15,10 +15,19 @@ use Creel\Starting_Content;
 
 /**
  * The Catches page, /catches/, lists every published catch as photo cards, which visitors filter
- * by species, location and year, sort by date or size, and page through with Load more, all kept
- * in its address.
+ * by species, location, year, sun stage and moon phase, sort by date or size, and page through
+ * with Load more, all kept in its address.
+ *
+ * The positions are made up, out at sea: the Pacific off Oregon, where on June 21, 2026 by its
+ * summer clock (UTC-7) dawn runs from 04:56 to 06:33, in the moon's first quarter; the moon is full
+ * on June 29 and new on July 14.
  */
 final class Catches_Page_Test extends Journal_Test_Case {
+
+	/**
+	 * Off Oregon.
+	 */
+	private const AT_SEA = array( 45.0012345, -125.0012345 );
 
 	/**
 	 * The journal's catches, by name (see seed_journal()).
@@ -121,6 +130,104 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'hushwater', $page );
 		$this->assertStringNotContainsString( 'Muskellunge', $page );
 		$this->assertStringNotContainsString( 'creel-catch-chip', $page );
+	}
+
+	public function test_the_sun_and_moon_filters_offer_their_stages_and_phases_in_order_after_year_and_before_sort(): void {
+		$this->seed_sun_and_moon();
+
+		$page = $this->catches_page();
+
+		$this->assertSame(
+			array(
+				'dawn' => array( 'Dawn', 1 ),
+				'day'  => array( 'Day', 1 ),
+				'dusk' => array( 'Dusk', 2 ),
+			),
+			$this->offered( 'sun', $page ),
+			'A Hidden catch counts like any other, a draft never, and a stage no catch has isn\'t offered.'
+		);
+		$this->assertSame(
+			array(
+				'new-moon'      => array( 'New moon', 1 ),
+				'first-quarter' => array( 'First quarter', 1 ),
+				'full-moon'     => array( 'Full moon', 3 ),
+			),
+			$this->offered( 'moon', $page ),
+			'A catch with no time has the moon at noon.'
+		);
+		preg_match_all( '#class="creel-catch-(?:filter creel-catch-filter-([a-z]+)|(sort))"#', $page, $filters );
+		$this->assertSame( array( 'species', 'year', 'sun', 'moon', 'sort' ), array_values( array_filter( array_map( static fn( string $filter, string $sort ): string => $filter . $sort, $filters[1], $filters[2] ) ) ) );
+		$this->assertMatchesRegularExpression( '#<summary>Sun</summary>#', $page );
+		$this->assertMatchesRegularExpression( '#<summary>Moon</summary>#', $page );
+	}
+
+	public function test_the_sun_filter_hides_when_no_catch_has_a_sun_stage(): void {
+		$this->seed_journal();
+
+		$page = $this->catches_page();
+
+		$this->assertStringNotContainsString( 'creel-catch-filter-sun', $page, 'A catch with no time or position has no sun stage.' );
+		$this->assertStringContainsString( 'creel-catch-filter-moon', $page, 'Every catch with a date has a moon phase.' );
+	}
+
+	public function test_sun_and_moon_list_the_catches_with_any_value_picked_and_never_one_without(): void {
+		$c = $this->seed_sun_and_moon();
+
+		$this->assertSame( array( $c['dusk full moon'], $c['hidden dusk full moon'], $c['dawn first quarter'] ), $this->listed( $this->catches_page( 'sun=dawn&sun=dusk' ) ), 'A Hidden catch matches like any other.' );
+		$this->assertSame( array( $c['no time new moon'], $c['dusk full moon'], $c['hidden dusk full moon'], $c['day full moon'] ), $this->listed( $this->catches_page( 'moon=full-moon&moon=new-moon' ) ) );
+		$this->assertSame( array( $c['dusk full moon'], $c['hidden dusk full moon'] ), $this->listed( $this->catches_page( 'sun=dusk&moon=full-moon' ) ) );
+		$this->assertSame( array(), $this->listed( $this->catches_page( 'sun=dawn&sun=day&sun=dusk&moon=new-moon' ) ), 'A catch with no sun stage never matches one.' );
+		$this->assertSame( array( $c['dawn first quarter'] ), $this->listed( $this->catches_page( 'species=walleye&sun=dawn&sun=day' ) ) );
+	}
+
+	public function test_sun_and_moon_picks_are_ticked_and_shown_as_chips_that_take_them_away(): void {
+		$this->seed_sun_and_moon();
+		$catches_page = get_permalink( Starting_Content::catches_page() );
+
+		$page = $this->catches_page( 'sun=dusk&moon=full-moon&moon=first-quarter&sort=oldest' );
+
+		$this->assertSame(
+			array(
+				'sun'  => array( 'dusk' ),
+				'moon' => array( 'first-quarter', 'full-moon' ),
+			),
+			$this->ticked( $page )
+		);
+		$this->assertSame(
+			array(
+				'Dusk'          => $catches_page . '?moon=full-moon&moon=first-quarter&sort=oldest',
+				'Full moon'     => $catches_page . '?sun=dusk&moon=first-quarter&sort=oldest',
+				'First quarter' => $catches_page . '?sun=dusk&moon=full-moon&sort=oldest',
+				'Clear all'     => $catches_page . '?sort=oldest',
+			),
+			$this->chips( $page )
+		);
+		$this->assertStringContainsString( 'aria-label="Remove filter: Full moon"', $page );
+		$this->assertStringContainsString( '<span class="creel-catch-total-count">2 catches</span>', $page );
+	}
+
+	public function test_sun_and_moon_picks_carry_to_and_from_the_map_page(): void {
+		$this->seed_sun_and_moon();
+		$catches_page = get_permalink( Starting_Content::catches_page() );
+		$map_page     = get_permalink( Starting_Content::map_page() );
+
+		$this->assertStringContainsString(
+			'<a class="creel-catch-map-link" href="' . esc_url( $map_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">See these on the map →</a>',
+			$this->catches_page( 'year=2026&sun=dusk&moon=full-moon&sort=heaviest' )
+		);
+
+		$map = $this->page_at( $map_page . '?year=2026&sun=dusk&moon=full-moon' );
+		$this->assertSame(
+			array(
+				'year' => array( '2026' ),
+				'sun'  => array( 'dusk' ),
+				'moon' => array( 'full-moon' ),
+			),
+			$this->ticked( $map )
+		);
+		$this->assertSame( array( 'dawn', 'day', 'dusk' ), array_keys( $this->offered( 'sun', $map ) ), 'The map offers what the Catches page does.' );
+		$this->assertStringContainsString( '<a class="creel-map-list-link" href="' . esc_url( $catches_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">', $map );
+		$this->assertStringContainsString( '<span class="creel-catch-total-count">' . esc_html( '1 catch on the map · 1 isn\'t' ) . '</span>', $map, 'The Hidden catch at dusk under a full moon isn\'t on the map.' );
 	}
 
 	public function test_the_filters_picked_are_ticked(): void {
@@ -298,6 +405,34 @@ final class Catches_Page_Test extends Journal_Test_Case {
 				'position'   => new Position( $latitude, $longitude ),
 			)
 		);
+	}
+
+	/**
+	 * Seeds a journal of catches made off Oregon at each sun stage but night, under a new moon, in
+	 * the first quarter and under a full moon: one Hidden, one with no time, so no sun stage, and a
+	 * draft, whose stage and phase count nowhere.
+	 *
+	 * @return array<string, int> The published catches, by name.
+	 */
+	private function seed_sun_and_moon(): array {
+		$at_sea = static fn( string $local_date, string $local_time, array $fields = array() ): array => $fields + array(
+			'species'    => 'Walleye',
+			'local_date' => $local_date,
+			'local_time' => $local_time,
+			'utc_offset' => '-07:00',
+			'position'   => new Position( ...self::AT_SEA ),
+		);
+
+		$catches = array(
+			'no time new moon'      => $this->publish_catch( $at_sea( '2026-07-14', '', array( 'species' => 'Yellow Perch' ) ) ),
+			'dusk full moon'        => $this->publish_catch( $at_sea( '2026-06-29', '21:00', array( 'species' => 'Yellow Perch' ) ) ),
+			'hidden dusk full moon' => $this->publish_catch( $at_sea( '2026-06-29', '20:50', array( 'privacy_level' => Privacy_Rules::HIDDEN ) ) ),
+			'day full moon'         => $this->publish_catch( $at_sea( '2026-06-29', '12:00', array( 'species' => 'Yellow Perch' ) ) ),
+			'dawn first quarter'    => $this->publish_catch( $at_sea( '2026-06-21', '05:10' ) ),
+		);
+		Catches::create( $at_sea( '2026-06-29', '05:10' ) );
+
+		return $catches;
 	}
 
 	/**
