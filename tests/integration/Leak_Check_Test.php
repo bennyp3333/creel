@@ -1438,10 +1438,11 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'shows' => array( ...$gear_used, 'Where to buy: see the catch' ),
 		);
 		// A Gear card shows the gear picked, retired since or not, links and all, and its combo the parts
-		// it had then: the retired reel, but not the line that's a draft now.
+		// it had then: the retired reel, but not the line that's a draft now. Its combo, bait and tackle
+		// show their catch counts.
 		$outputs['the Gear cards']                 = array(
 			'page'  => get_permalink( $this->gear_cards_page ),
-			'shows' => array( 'Seaspray Combo', 'Seaspray Rod', 'Rustbucket Reel', 'Gullcry Reel', 'Glow Grub', 'Brinehook Jig Head', 'old-reel-9931', 'tag=creelleak-20', '(paid link)', 'creel-gear-disclosure' ),
+			'shows' => array( 'Seaspray Combo', 'Seaspray Rod', 'Rustbucket Reel', 'Gullcry Reel', 'Glow Grub', 'Brinehook Jig Head', 'old-reel-9931', 'tag=creelleak-20', '(paid link)', 'creel-gear-disclosure', '1 catch<' ),
 		);
 		$outputs['the search for Gear cards']      = array( 'page' => home_url( '/?s=gear-card' ) );
 		$outputs['the search feed for Gear cards'] = array(

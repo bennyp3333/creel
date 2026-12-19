@@ -1,11 +1,179 @@
 /**
- * The Gear card: the gear picked for a post, each piece a row
- * (blocks/look.css).
+ * The Gear card: the gear picked for a post as tiles, each a card of
+ * blocks/look.css. A tile is its photo on top, cropped square from the centre,
+ * then what it is, its name, its catch count, its note cut to two lines, a
+ * combo's parts as small rows, and its shop links at its foot.
+ *
+ * Two tiles to a row on a phone, three in the content column, and four or six
+ * in a wide block, where a combo spans half the row (two tiles in the content
+ * column). The columns go by the block's own width, not the window's. The
+ * disclosure sits under the tiles.
  *
  * License: GPL-2.0-or-later
  */
 
-.wp-block-creel-gear-card .creel-gear-items {
+.wp-block-creel-gear-card {
+	container: creel-gear-card / inline-size;
+}
+
+.wp-block-creel-gear-card > * {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+.wp-block-creel-gear-card > * + * {
+	margin-top: 0.9rem;
+}
+
+.wp-block-creel-gear-card :is(.creel-gear-disclosure, .creel-gear-where-to-buy) {
+	font-size: 0.85em;
+}
+
+.wp-block-creel-gear-card .creel-gear-tiles {
 	display: grid;
-	gap: 1.25rem;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+	padding: 0;
+	list-style: none;
+}
+
+/* A tile: its photo flush with the card's top corners, links at its foot. */
+.wp-block-creel-gear-card .creel-gear-tile {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.wp-block-creel-gear-card .creel-gear-combo-tile {
+	grid-column: span 2;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-picture {
+	position: relative;
+	width: auto;
+	height: auto;
+	aspect-ratio: 1;
+	border-radius: 0;
+}
+
+/* A combo's photo is a band as tall as the other tiles' squares. */
+.wp-block-creel-gear-card .creel-gear-combo-tile > .creel-gear-picture {
+	aspect-ratio: 2;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-picture img {
+	position: absolute;
+	inset: 0;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-picture .creel-icon {
+	font-size: 3rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 0.1rem;
+	padding: 0.7rem 0.85rem 0.9rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about > .creel-gear-note {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: 0.85em;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about > .creel-shop-links {
+	flex-direction: column;
+	gap: 0.1rem;
+	margin-top: auto;
+	padding-top: 0.45rem;
+	font-size: 0.85em;
+}
+
+/*
+ * In the Accent style, what a tile is takes the theme's accent colour, as a
+ * tile has no header to fill, unless the tile has a background of its own.
+ */
+.wp-block-creel-gear-card .creel-gear-tile.is-style-accent:not(.has-background) > .creel-gear-about > .creel-gear-name > .creel-gear-part {
+	color: var(--creel-accent, inherit);
+	font-weight: 600;
+	opacity: 1;
+}
+
+/* A combo's parts: small rows under a line, two to a row when there's room. */
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts {
+	gap: 0.55rem 1rem;
+	margin: 0.6rem 0 0.2rem;
+	padding: 0.8rem 0 0;
+	border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+	border-left: 0;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-row {
+	gap: 0.6rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-picture {
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 8px;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-picture .creel-icon {
+	font-size: 1.1rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-name {
+	font-size: 0.88em;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-shop-links {
+	gap: 0.1rem 0.8rem;
+	margin-top: 0.1rem;
+	font-size: 0.8em;
+}
+
+/* The tile is a container too (blocks/look.css): its parts go by its width. */
+@container (width >= 28rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* The content column: three to a row, a combo two tiles wide. */
+@container creel-gear-card (width >= 30rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tiles {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1rem;
+	}
+}
+
+/* A wide block: four to a row, then six, a combo half the row. */
+@container creel-gear-card (width >= 56rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tiles {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+@container creel-gear-card (width >= 72rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tiles {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	.wp-block-creel-gear-card .creel-gear-combo-tile {
+		grid-column: span 3;
+	}
+
+	.wp-block-creel-gear-card .creel-gear-combo-tile > .creel-gear-picture {
+		aspect-ratio: 3;
+	}
 }

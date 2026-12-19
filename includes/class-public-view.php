@@ -722,8 +722,7 @@ final class Public_View {
 					}
 				}
 			}
-			$catches                    = in_array( $fields->kind, Public_Gear::COUNTED_KINDS, true ) ? ( $counts[ $fields->id ] ?? 0 ) : 0;
-			$by_kind[ $fields->kind ][] = self::public_gear( $fields, $parts, $catches );
+			$by_kind[ $fields->kind ][] = self::public_gear( $fields, $parts, self::catch_count( $fields, $counts ) );
 		}
 
 		$not_in_combos = static fn( array $items ): array => array_values( array_filter( $items, static fn( Public_Gear $item ): bool => ! isset( $in_combos[ $item->id ] ) ) );
@@ -781,18 +780,22 @@ final class Public_View {
 	 * The gear the public sees in a Gear card: the items the angler picked, in the order picked,
 	 * published gear only, retired gear included. A combo shows the parts it had when it was picked,
 	 * not its parts now. Its shop links are for creel's gear blocks only, which label them
-	 * (Gear_Html).
+	 * (Gear_Html). Where they're shown, combos, baits and terminal tackle have their catch counts, of
+	 * published catches only, all counted in one query; their parts have none.
 	 *
 	 * In an editor's preview of the block (Output_Context::is_editor_preview()), gear that isn't
 	 * published shows too, marked so, so the angler sees which item it is. Visitors never get it, and
 	 * nor do users who may not edit gear.
 	 *
-	 * @param array<int, mixed> $items The card's items, as its block saves them: each an array with
-	 *                                 the item's id and, for a combo, its parts by part (rod, reel,
-	 *                                 main_line, leader) as they were when it was picked.
+	 * @param array<int, mixed> $items       The card's items, as its block saves them: each an array
+	 *                                       with the item's id and, for a combo, its parts by part
+	 *                                       (rod, reel, main_line, leader) as they were when it was
+	 *                                       picked.
+	 * @param bool              $with_counts Whether the card shows catch counts, so they're counted.
 	 */
-	public static function gear_card( array $items ): Gear_Card {
+	public static function gear_card( array $items, bool $with_counts ): Gear_Card {
 		$chosen = array();
+		$counts = $with_counts && $items ? Catches::counts_by_gear() : array();
 		foreach ( array_filter( $items, 'is_array' ) as $item ) {
 			$fields = self::card_gear( (int) ( $item['id'] ?? 0 ) );
 			if ( ! $fields ) {
@@ -807,10 +810,20 @@ final class Public_View {
 					$parts[ $part ] = self::public_gear( $part_fields );
 				}
 			}
-			$chosen[] = self::public_gear( $fields, $parts );
+			$chosen[] = self::public_gear( $fields, $parts, self::catch_count( $fields, $counts ) );
 		}
 
 		return new Gear_Card( $chosen );
+	}
+
+	/**
+	 * A gear item's catch count, if its kind has one (Public_Gear::COUNTED_KINDS).
+	 *
+	 * @param Gear_Fields     $fields The item's fields.
+	 * @param array<int, int> $counts Every item's count, by ID, as Catches::counts_by_gear() gives them.
+	 */
+	private static function catch_count( Gear_Fields $fields, array $counts ): int {
+		return in_array( $fields->kind, Public_Gear::COUNTED_KINDS, true ) ? ( $counts[ $fields->id ] ?? 0 ) : 0;
 	}
 
 	/**

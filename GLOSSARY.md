@@ -297,7 +297,7 @@ _Avoid_: Trips, outings, sessions (a day can hold several)
 ### Look
 
 **Card style**:
-How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour). It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
+How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour, or, on a Gear card's tiles, which have none, what each piece is in that colour). It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
 _Avoid_: Theme, skin
 
 **Icon style**:

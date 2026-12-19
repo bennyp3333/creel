@@ -131,7 +131,7 @@ final class Catch_Gear_Used_Card_Test extends Journal_Test_Case {
 			$this->assertContains( "is-style-{$style}", $this->classes( $card ), "The card should be in the {$style} style." );
 			$headings = $this->find( $block, './/h2' );
 			$this->assertCount( 1, $headings );
-			$this->assertSame( 'Gear used', $this->text( $headings[0] ) );
+			$this->assertSame( 'Gear used', $this->text_of( $headings[0] ) );
 			if ( 'accent' === $style ) {
 				$this->assertSame( $headings[0], $this->find( $card, './*' )[0], 'In the Accent style, the heading should head the card.' );
 				$this->assertContains( 'creel-card-head', $this->classes( $headings[0] ) );
@@ -351,20 +351,20 @@ final class Catch_Gear_Used_Card_Test extends Journal_Test_Case {
 		$this->assertCount( 1, $names );
 		$parts = $this->find( $names[0], './*[' . $this->has_class( 'creel-gear-part' ) . ']' );
 		$this->assertLessThanOrEqual( 1, count( $parts ) );
-		$part = $parts ? $this->text( $parts[0] ) : '';
+		$part = $parts ? $this->text_of( $parts[0] ) : '';
 		if ( $parts ) {
 			$this->assertSame( $parts[0], $names[0]->firstChild, 'The part label should come before the name.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			$this->assertSame( $part, $this->text( $parts[0], false ) . ':', 'Screen readers should hear the label as "Rod:".' );
+			$this->assertSame( $part, $this->text_of( $parts[0], false ) . ':', 'Screen readers should hear the label as "Rod:".' );
 			$names[0]->removeChild( $parts[0] );
 		}
 
 		$notes = $this->find( $row, './/*[' . $this->has_class( 'creel-gear-note' ) . ']' );
 		$links = array_map(
-			fn( DOMElement $link ): string => $this->text( $link, false ),
+			fn( DOMElement $link ): string => $this->text_of( $link, false ),
 			$this->find( $row, './/ul[' . $this->has_class( 'creel-shop-links' ) . ']/li' )
 		);
 
-		return array( $picture, rtrim( $part, ':' ), $this->text( $names[0] ), $notes ? $this->text( $notes[0] ) : '', $links );
+		return array( $picture, rtrim( $part, ':' ), $this->text_of( $names[0] ), $notes ? $this->text_of( $notes[0] ) : '', $links );
 	}
 
 	/**
@@ -378,42 +378,5 @@ final class Catch_Gear_Used_Card_Test extends Journal_Test_Case {
 			'address'   => 'https://www.amazon.com/dp/B0FAKE0002?tag=creel-20',
 			'affiliate' => true,
 		);
-	}
-
-	/**
-	 * The elements an XPath query finds from an element.
-	 *
-	 * @param DOMElement $element The element the query starts from.
-	 * @param string     $query   The query.
-	 * @return array<int, DOMElement>
-	 */
-	private function find( DOMElement $element, string $query ): array {
-		return iterator_to_array( ( new DOMXPath( $element->ownerDocument ) )->query( $query, $element ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-	}
-
-	/**
-	 * An XPath test for an element having a class.
-	 *
-	 * @param string $class_name The class.
-	 */
-	private function has_class( string $class_name ): string {
-		return "contains(concat(' ', normalize-space(@class), ' '), ' {$class_name} ')";
-	}
-
-	/**
-	 * An element's text, its spaces collapsed: as screen readers hear it, or as it shows.
-	 *
-	 * @param DOMElement $element          The element.
-	 * @param bool       $for_screen_readers Whether to keep text only screen readers get.
-	 */
-	private function text( DOMElement $element, bool $for_screen_readers = true ): string {
-		$copy = $element->cloneNode( true );
-		if ( ! $for_screen_readers ) {
-			foreach ( $this->find( $copy, './/*[' . $this->has_class( 'screen-reader-text' ) . ']' ) as $hidden ) {
-				$hidden->parentNode->removeChild( $hidden ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			}
-		}
-
-		return trim( preg_replace( '/\s+/', ' ', $copy->textContent ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
 	}
 }

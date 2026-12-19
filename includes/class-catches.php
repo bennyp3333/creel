@@ -286,7 +286,7 @@ final class Catches {
 		global $wpdb;
 
 		$meta_keys = array_values( self::GEAR_KEYS );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for every item's count, once a Gear page.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for every item's count, once a Gear page or Gear card.
 		$counts = $wpdb->get_results(
 			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- A placeholder for each meta key, as many as there are.
 			$wpdb->prepare(

@@ -37,10 +37,56 @@ final class Gear_Html {
 	 * @return string The item's HTML, a list item.
 	 */
 	public static function item( Public_Gear $item, bool $with_links, string $part = '', bool $with_count = false ): string {
-		$html = '<li class="creel-gear-item"><div class="creel-gear-row">' . self::picture( $item ) . '<div class="creel-gear-about"><p class="creel-gear-name">';
+		$html = '<li class="creel-gear-item"><div class="creel-gear-row">' . self::picture( $item ) . '<div class="creel-gear-about">'
+			. self::about( $item, $part, $with_count );
+		if ( $with_links && $item->shop_links ) {
+			$html .= self::shop_links( $item->shop_links );
+		}
+		$html .= '</div></div>' . self::parts( $item, $with_links );
+
+		return $html . '</li>';
+	}
+
+	/**
+	 * One gear item as a tile, as the Gear card shows it, an item of a list (blocks/gear-card/style.css
+	 * lays them out): its photo on top, cropped square from the centre, or its kind's icon when it has
+	 * none; its type, or its kind when it has none, above its name; its catch count, where asked for;
+	 * its note; a combo's parts, as small rows with no catch counts; and its shop links, where they
+	 * may be printed.
+	 *
+	 * @param Public_Gear $item       The item.
+	 * @param string      $card       The tile's class and style attributes, escaped, as
+	 *                                Look::card_attributes() gives them.
+	 * @param bool        $with_links Whether to print shop links (see Blocks::may_show_shop_links()).
+	 * @param bool        $with_count Whether to print its catch count.
+	 * @return string The tile's HTML, a list item.
+	 */
+	public static function tile( Public_Gear $item, string $card, bool $with_links, bool $with_count ): string {
+		$html = '<li ' . $card . '>' . self::picture( $item, 'medium' ) . '<div class="creel-gear-about">'
+			. self::about( $item, '' !== $item->type ? $item->type : ( Gear::kind_labels()[ $item->kind ] ?? '' ), $with_count )
+			. self::parts( $item, $with_links );
+		if ( $with_links && $item->shop_links ) {
+			$html .= self::shop_links( $item->shop_links );
+		}
+
+		return $html . '</div></li>';
+	}
+
+	/**
+	 * What a row or tile says of an item, before its shop links: what it is above its name, its
+	 * catch count, that it isn't published, and its note.
+	 *
+	 * @param Public_Gear $item       The item.
+	 * @param string      $part       What it is, above its name: its part, such as Rod, its type, such
+	 *                                as Soft plastic, or its kind; or ''.
+	 * @param bool        $with_count Whether to print its catch count, if it has one.
+	 * @return string Its HTML.
+	 */
+	private static function about( Public_Gear $item, string $part, bool $with_count ): string {
+		$html = '<p class="creel-gear-name">';
 		if ( '' !== $part ) {
 			// Shown above the name, and heard before it as "Rod:".
-			$html .= '<span class="creel-gear-part">' . esc_html( $part ) . '<span class="screen-reader-text">' . esc_html_x( ':', 'between a gear item\'s part, such as Rod, and its name', 'creel' ) . '</span></span> ';
+			$html .= '<span class="creel-gear-part">' . esc_html( $part ) . '<span class="screen-reader-text">' . esc_html_x( ':', 'between what a gear item is, such as Rod or Soft plastic, and its name', 'creel' ) . '</span></span> ';
 		}
 		$html .= esc_html( $item->name ) . '</p>';
 		if ( $with_count && $item->catches ) {
@@ -56,21 +102,29 @@ final class Gear_Html {
 		if ( '' !== trim( $item->note ) ) {
 			$html .= '<div class="creel-gear-note">' . wpautop( esc_html( $item->note ) ) . '</div>';
 		}
-		if ( $with_links && $item->shop_links ) {
-			$html .= self::shop_links( $item->shop_links );
-		}
-		$html .= '</div></div>';
 
-		if ( $item->parts ) {
-			$labels = Gear::part_labels();
-			$html  .= '<ul class="creel-gear-parts">';
-			foreach ( $item->parts as $part_name => $part_item ) {
-				$html .= self::item( $part_item, $with_links, $labels[ $part_name ] );
-			}
-			$html .= '</ul>';
+		return $html;
+	}
+
+	/**
+	 * A combo's parts, as rows of a list, each labelled with its part, with no catch counts.
+	 *
+	 * @param Public_Gear $item       The item: a combo, or another item, which has none.
+	 * @param bool        $with_links Whether to print their shop links.
+	 * @return string Their HTML, or '' for none.
+	 */
+	private static function parts( Public_Gear $item, bool $with_links ): string {
+		if ( ! $item->parts ) {
+			return '';
 		}
 
-		return $html . '</li>';
+		$labels = Gear::part_labels();
+		$html   = '<ul class="creel-gear-parts">';
+		foreach ( $item->parts as $part_name => $part_item ) {
+			$html .= self::item( $part_item, $with_links, $labels[ $part_name ] );
+		}
+
+		return $html . '</ul>';
 	}
 
 	/**
@@ -130,15 +184,17 @@ final class Gear_Html {
 	}
 
 	/**
-	 * An item's small square photo, cropped from the centre, or its kind's icon when it has none.
+	 * An item's square photo, cropped from the centre, or its kind's icon when it has none.
 	 *
 	 * @param Public_Gear $item The item.
+	 * @param string      $size The photo's size: thumbnail for a row's small square, or a bigger one
+	 *                          for a tile, which the look crops square.
 	 * @return string Its HTML.
 	 */
-	private static function picture( Public_Gear $item ): string {
+	private static function picture( Public_Gear $item, string $size = 'thumbnail' ): string {
 		return '<span class="creel-gear-picture">'
-			// WordPress's thumbnail size is cropped square from the centre; the look crops a site's own the same way.
-			. ( $item->photo ? wp_get_attachment_image( $item->photo, 'thumbnail', false, array( 'class' => 'creel-gear-photo' ) ) : Icons::svg( $item->kind ) )
+			// WordPress's thumbnail size is cropped square from the centre; the look crops a site's own, and bigger sizes, the same way.
+			. ( $item->photo ? wp_get_attachment_image( $item->photo, $size, false, array( 'class' => 'creel-gear-photo' ) ) : Icons::svg( $item->kind ) )
 			. '</span>';
 	}
 

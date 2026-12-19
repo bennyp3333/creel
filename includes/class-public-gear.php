@@ -42,7 +42,8 @@ final class Public_Gear {
 	 *                                              (Public_View::gear_card()).
 	 * @param int                        $catches   Its catch count: how many published catches were
 	 *                                              made with it. Counted only for combos, baits and
-	 *                                              terminal tackle on the Gear page, and 0 otherwise.
+	 *                                              terminal tackle on the Gear page and in Gear
+	 *                                              cards, and 0 otherwise.
 	 */
 	public function __construct(
 		public readonly int $id,

@@ -45,10 +45,10 @@ final class Look {
 
 	/**
 	 * creel's blocks drawn as cards, which offer the card styles. Each is a .creel-card, or holds
-	 * one under its heading, or several, as the Gear list does (see card_attributes()), with a
-	 * card's header in .creel-card-head.
+	 * one under its heading, or several, as the Gear list and the Gear card's tiles do (see
+	 * card_attributes()), with a card's header in .creel-card-head.
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card' );
 
 	/**
 	 * The palette colours that are a theme's accent, the first a theme has.

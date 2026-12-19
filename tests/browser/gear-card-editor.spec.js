@@ -1,6 +1,8 @@
 /**
  * The Gear card block in the block editor, on a PC: its sidebar adds gear found by search, in the
- * order picked, and the preview shows each item as the Gear page does, a combo with its parts.
+ * order picked, and the preview shows each item as a tile, after its type or kind, a combo with
+ * its parts. The sidebar's toggle hides the catch counts, and the tiles take the card style
+ * picked on the block.
  *
  * License: GPL-2.0-or-later
  */
@@ -14,7 +16,7 @@ test.describe( 'The Gear card block in the editor', () => {
 		await admin.createNewPost();
 	} );
 
-	test( 'shows the gear chosen in its sidebar, a combo with its parts', async ( {
+	test( 'shows the gear chosen in its sidebar as tiles, a combo with its parts', async ( {
 		page,
 		editor,
 		journal,
@@ -36,7 +38,7 @@ test.describe( 'The Gear card block in the editor', () => {
 				.getByRole( 'option', { name: gear.bait, exact: true } )
 				.click();
 
-			await expect( names ).toHaveText( [ gear.bait ] );
+			await expect( names ).toHaveText( [ `Soft plastic: ${ gear.bait }` ] );
 			await expect(
 				editor.canvas.locator( '.wp-block-creel-gear-card .creel-paid-link' ),
 			).toHaveText( '(paid link)' );
@@ -52,12 +54,54 @@ test.describe( 'The Gear card block in the editor', () => {
 				sidebar.locator( '.creel-gear-card-chosen > li' ),
 			).toHaveText( [ gear.bait, gear.combo ] );
 			await expect( names ).toHaveText( [
-				gear.bait,
-				gear.combo,
+				`Soft plastic: ${ gear.bait }`,
+				`Combo: ${ gear.combo }`,
 				`Rod: ${ gear.rod }`,
 				`Reel: ${ gear.reel }`,
 				`Main line: ${ gear.line }`,
 			] );
+		} );
+
+		const tiles = editor.canvas.locator(
+			'.wp-block-creel-gear-card .creel-gear-tile',
+		);
+		const counts = editor.canvas.locator(
+			'.wp-block-creel-gear-card .creel-gear-catches',
+		);
+
+		await test.step( 'Hide the catch counts, then show them again', async () => {
+			// The full catch was made with the combo and the bait.
+			await expect( counts ).toHaveCount( 2 );
+			await expect( counts.first() ).toHaveText( /^\d+ catch(es)?$/ );
+			const toggle = sidebar.getByRole( 'checkbox', {
+				name: 'Show catch counts',
+			} );
+			await expect( toggle ).toBeChecked();
+
+			await toggle.click();
+			await expect( counts ).toHaveCount( 0 );
+			await expect( tiles ).toHaveCount( 2 );
+
+			await toggle.click();
+			await expect( counts ).toHaveCount( 2 );
+		} );
+
+		await test.step( 'The tiles take the card style picked on the block', async () => {
+			await expect( tiles.first() ).toHaveClass( /\bis-style-tint\b/ );
+			await page.evaluate( () => {
+				const [ card ] = window.wp.data
+					.select( 'core/block-editor' )
+					.getBlocksByName( 'creel/gear-card' );
+				window.wp.data
+					.dispatch( 'core/block-editor' )
+					.updateBlockAttributes( card, {
+						className: 'is-style-outline',
+					} );
+			} );
+
+			for ( const tile of await tiles.all() ) {
+				await expect( tile ).toHaveClass( /\bis-style-outline\b/ );
+			}
 		} );
 	} );
 } );

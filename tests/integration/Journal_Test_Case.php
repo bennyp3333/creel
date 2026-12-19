@@ -1120,6 +1120,43 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The elements an XPath query finds from an element.
+	 *
+	 * @param DOMElement $element The element the query starts from.
+	 * @param string     $query   The query.
+	 * @return array<int, DOMElement>
+	 */
+	protected function find( DOMElement $element, string $query ): array {
+		return iterator_to_array( ( new DOMXPath( $element->ownerDocument ) )->query( $query, $element ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+	}
+
+	/**
+	 * An XPath test for an element having a class.
+	 *
+	 * @param string $class_name The class.
+	 */
+	protected function has_class( string $class_name ): string {
+		return "contains(concat(' ', normalize-space(@class), ' '), ' {$class_name} ')";
+	}
+
+	/**
+	 * An element's text, its spaces collapsed: as screen readers hear it, or as it shows.
+	 *
+	 * @param DOMElement $element            The element.
+	 * @param bool       $for_screen_readers Whether to keep text only screen readers get.
+	 */
+	protected function text_of( DOMElement $element, bool $for_screen_readers = true ): string {
+		$copy = $element->cloneNode( true );
+		if ( ! $for_screen_readers ) {
+			foreach ( $this->find( $copy, './/*[' . $this->has_class( 'screen-reader-text' ) . ']' ) as $hidden ) {
+				$hidden->parentNode->removeChild( $hidden ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+			}
+		}
+
+		return trim( preg_replace( '/\s+/', ' ', $copy->textContent ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+	}
+
+	/**
 	 * Saves the angler's own catch layout, as the Site Editor does: a page of these blocks.
 	 *
 	 * @param string $blocks The layout's block markup.

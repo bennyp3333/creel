@@ -99,7 +99,7 @@ $location_id   = creel_sample_made(
 );
 
 // Gear: a combo of a rod, a reel and a line with a shop link, a bait with an affiliate link, and
-// terminal tackle.
+// terminal tackle with a note of two paragraphs, longer than a Gear card's tile shows.
 $gear_ids   = array();
 $gear_names = array();
 foreach ( array(
@@ -144,6 +144,7 @@ foreach ( array(
 	'tackle' => array(
 		'name' => 'Sample Jig Head',
 		'kind' => 'tackle',
+		'note' => "A round head with a strong wire hook, for soft plastics bounced slowly along a sandy bottom in the surf.\n\nThe paint chips after a few rocks, so carry spares.",
 	),
 ) as $name => $fields ) {
 	foreach ( array( 'rod', 'reel', 'main_line' ) as $part ) {
@@ -543,6 +544,39 @@ $looks_page_id = creel_sample_made(
 	'the page of map looks'
 );
 
+// A page of two Gear cards of that gear, the combo with its parts, the bait and the tackle, as a
+// gear review would hold them: one in the content column, and one wide.
+$gear_card_items    = array(
+	array(
+		'id'    => $gear_ids['combo'],
+		'parts' => array(
+			'rod'       => $gear_ids['rod'],
+			'reel'      => $gear_ids['reel'],
+			'main_line' => $gear_ids['line'],
+		),
+	),
+	array( 'id' => $gear_ids['bait'] ),
+	array( 'id' => $gear_ids['tackle'] ),
+);
+$gear_cards_page_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Gear Cards',
+			'post_content' => '<!-- wp:creel/gear-card ' . wp_json_encode( array( 'items' => $gear_card_items ) ) . " /-->\n\n"
+				. '<!-- wp:creel/gear-card ' . wp_json_encode(
+					array(
+						'items' => $gear_card_items,
+						'align' => 'wide',
+					)
+				) . ' /-->',
+		),
+		true
+	),
+	'the page of Gear cards'
+);
+
 /**
  * A catch as the tests know it.
  *
@@ -577,6 +611,9 @@ file_put_contents(
 			'gear'         => array_combine( array_keys( $gear_ids ), $gear_names ),
 			// The Gear page, which shows that gear.
 			'gearPage'     => array( 'url' => (string) get_permalink( Starting_Content::gear_page() ) ),
+			// A page of two Gear cards of the combo, the bait and the tackle: in the content column,
+			// then wide.
+			'gearCards'    => array( 'url' => (string) get_permalink( $gear_cards_page_id ) ),
 			// The Catches page and its catches of one year: how many, and of the pike; the titles
 			// of the heaviest three, in order, and how many are weighed, with the address of the
 			// newest that isn't, which follows them; the oldest's address; the locations shown and

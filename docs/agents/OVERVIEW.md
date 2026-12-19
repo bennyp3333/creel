@@ -82,7 +82,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-gear-edit-screen.php, class-gear-list-screen.php   the gear edit screen; the Gear list (filters, Retire)
   class-gear-{list,used,card}.php, class-public-gear.php   what those gear blocks get from Public_View
   class-gear-rest.php    the gear route's kind, parts and retired=
-  class-gear-html.php    an item's row, Gear page cards, shop links, disclosure
+  class-gear-html.php    rows, tiles, Gear page cards, shop links, disclosure
   -- public reading and privacy
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
   class-public-{catch,session,species,post}.php   its read models

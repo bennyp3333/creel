@@ -2,7 +2,8 @@
  * The Gear card block in the block editor: the server draws its preview, and this sidebar picks
  * its gear in words, which can be translated. The angler searches their gear, retired gear left
  * out, and the items are kept in the order picked. A combo keeps a copy of its parts as they are
- * when it's picked; picking it again brings them up to date (gear-card/items.js).
+ * when it's picked; picking it again brings them up to date (gear-card/items.js). A toggle shows
+ * or hides the catch counts.
  *
  * It uses the editors' own scripts, which WordPress loads (Assets lists them).
  *
@@ -10,7 +11,7 @@
  */
 import { __ } from '@wordpress/i18n';
 import apiFetch from '@wordpress/api-fetch';
-import { Disabled, PanelBody } from '@wordpress/components';
+import { Disabled, PanelBody, ToggleControl } from '@wordpress/components';
 import { ChosenRecords } from './catch-list/sources';
 import { inOrder, pickGear } from './gear-card/items';
 
@@ -32,7 +33,7 @@ const GEAR = '/wp/v2/gear';
  * @return {Element} The sidebar's panel.
  */
 function Settings( { attributes, setAttributes } ) {
-	const { items } = attributes;
+	const { items, showCatchCounts } = attributes;
 
 	/**
 	 * Adds a gear item picked, or brings a combo picked again up to date, with its parts now, those
@@ -94,8 +95,56 @@ function Settings( { attributes, setAttributes } ) {
 					'creel'
 				) }
 			</p>
+			<ToggleControl
+				__nextHasNoMarginBottom
+				label={ __( 'Show catch counts', 'creel' ) }
+				help={ __(
+					'How many published catches each combo, bait and piece of terminal tackle made.',
+					'creel'
+				) }
+				checked={ showCatchCounts }
+				onChange={ ( checked ) =>
+					setAttributes( { showCatchCounts: checked } )
+				}
+			/>
 		</PanelBody>
 	);
+}
+
+/**
+ * The settings the server draws the preview with: the gear and the catch count toggle, and what
+ * the tiles take from the block, which goes on each tile: the card style, colours, border and
+ * padding. The rest, such as margin, type, width and the angler's own classes, stays on the
+ * editor's own wrapper, so none of it applies twice.
+ *
+ * @param {Object} attributes The block's settings.
+ * @return {Object} The settings to draw the preview with.
+ */
+function previewAttributes( attributes ) {
+	const {
+		items,
+		showCatchCounts,
+		className,
+		backgroundColor,
+		textColor,
+		borderColor,
+		style = {},
+	} = attributes;
+
+	return {
+		items,
+		showCatchCounts,
+		// The card style, of the classes WordPress keeps in className.
+		className: className?.match( /(?:^|\s)(is-style-\S+)/ )?.[ 1 ],
+		backgroundColor,
+		textColor,
+		borderColor,
+		style: {
+			color: style.color,
+			border: style.border,
+			spacing: { padding: style.spacing?.padding },
+		},
+	};
 }
 
 registerBlockType( 'creel/gear-card', {
@@ -112,8 +161,7 @@ registerBlockType( 'creel/gear-card', {
 					<Disabled>
 						<ServerSideRender
 							block="creel/gear-card"
-							attributes={ attributes }
-							skipBlockSupportAttributes
+							attributes={ previewAttributes( attributes ) }
 						/>
 					</Disabled>
 				</div>

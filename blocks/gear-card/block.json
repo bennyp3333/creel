@@ -4,7 +4,7 @@
 	"name": "creel/gear-card",
 	"title": "Gear card",
 	"category": "widgets",
-	"description": "Gear you choose from your catalog, for a gear review or a recap: each item's photo, name, note and shop links, and a combo with its parts.",
+	"description": "Gear you choose from your catalog, for a gear review or a recap, as tiles: each item's photo, name, catch count, note and shop links, and a combo with its parts.",
 	"keywords": [ "fishing", "gear", "tackle", "combo", "review", "shop", "affiliate" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId" ],
@@ -37,18 +37,32 @@
 				}
 			},
 			"default": []
+		},
+		"showCatchCounts": {
+			"type": "boolean",
+			"default": true
 		}
 	},
 	"supports": {
 		"html": false,
+		"align": [ "wide", "full" ],
 		"color": {
 			"background": true,
 			"text": true,
-			"link": true
+			"link": true,
+			"__experimentalSkipSerialization": [ "background", "text" ]
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true,
+			"__experimentalSkipSerialization": true
 		},
 		"spacing": {
 			"margin": true,
-			"padding": true
+			"padding": true,
+			"__experimentalSkipSerialization": [ "padding" ]
 		},
 		"typography": {
 			"fontSize": true,
