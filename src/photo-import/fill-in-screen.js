@@ -1,9 +1,9 @@
 /**
- * Photo import's Fill in step: one catch per screen, its whole photos over its date, time and
- * session, and its fields beside them on a PC or below them on a phone. Species, size, kept or
- * released, location and gear are on the screen; the rest is behind "More", which stays open or
- * closed as the angler last left it, and a missing date or position comes out of it. Next saves
- * the catch and opens the next; Publish saves and publishes it by the publish rule, and its fishing
+ * Photo import's Fill in step: one catch per screen, its whole photos over the when line (its date,
+ * time and session, with Change: see fill-in-when.js), and its fields beside them on a PC or below
+ * them on a phone. Species; length, weight and kept or released on one row; location and gear are
+ * on the screen. The rest is behind "More", which stays open or closed as the angler last left it,
+ * and a missing position comes out of it. Next saves the catch and opens the next; Publish saves and publishes it by the publish rule, and its fishing
  * session too while that's a draft, unless the angler unticks "Also publish its fishing session",
  * which then stays unticked for that session's catches.
  * Each catch is read and saved through WordPress's catches route with creel's fields (see
@@ -51,15 +51,10 @@ import {
 	sameAsPrevious,
 	withFilesAdded,
 } from './fill-in';
-import {
-	DateAndTime,
-	GearFields,
-	KeptOrReleased,
-	PositionField,
-} from './fill-in-fields';
+import { GearFields, KeptOrReleased, PositionField } from './fill-in-fields';
 import { Photos, useWebVersions } from './fill-in-photos';
 import { useUploads } from './fill-in-uploads';
-import { dayName, timeOfDay } from './groups-screen';
+import { WhenLine } from './fill-in-when';
 import { SpeciesField } from './species-field';
 
 /**
@@ -196,6 +191,9 @@ export function FillInScreen( {
 	const [ mine, setMine ] = useState( null );
 	const [ gearNames, setGearNames ] = useState( {} );
 	const [ sessionTitles, setSessionTitles ] = useState( {} );
+	// Every fishing session, for the when line's Fishing session field, read once it first opens.
+	const [ sessionChoices, setSessionChoices ] = useState( null );
+	const choicesAsked = useRef( false );
 	const [ moreOpen, setMoreOpen ] = useState( wasMoreOpen );
 	// What the catch editor says of what it just did, such as "Draft saved."
 	const [ notice, setNotice ] = useState( '' );
@@ -210,6 +208,7 @@ export function FillInScreen( {
 	shownCatch.current = catchId;
 	const noteId = useId();
 	const sessionBoxId = useId();
+	const sizeHintId = useId();
 
 	// The catch shown, read from the route each time it opens.
 	useEffect( () => {
@@ -294,16 +293,30 @@ export function FillInScreen( {
 
 	// The catch's fishing session, as the form holds it, and its title, if Groups didn't have it.
 	const sessionId = form?.session ?? 0;
+	const sessionPicked = sessionChoices?.find(
+		( session ) => session.id === sessionId
+	);
 	const sessionTitle =
 		sessions.existing.find( ( session ) => session.id === sessionId )
 			?.title ??
 		sessionTitles[ sessionId ] ??
-		( sessionId === startIn?.id ? startIn.title : undefined );
+		( sessionId === startIn?.id ? startIn.title : undefined ) ??
+		sessionPicked?.title;
 	// Whether it's a draft, which publishing the catch may publish too.
-	const sessionDraft =
-		sessionId === answer?.session
-			? Boolean( answer?.session_draft )
-			: sessionId === startIn?.id && startIn.draft;
+	let sessionDraft = Boolean( sessionPicked?.draft );
+	if ( sessionId === answer?.session ) {
+		sessionDraft = Boolean( answer?.session_draft );
+	} else if ( sessionId === startIn?.id ) {
+		sessionDraft = startIn.draft;
+	}
+	// As the when line names it: none, or not yet read.
+	let shownSession = null;
+	if ( sessionId ) {
+		shownSession =
+			undefined === sessionTitle
+				? undefined
+				: { title: sessionTitle, draft: sessionDraft };
+	}
 	useEffect( () => {
 		if ( sessionId && undefined === sessionTitle ) {
 			server.sessionTitle( sessionId ).then(
@@ -726,6 +739,18 @@ export function FillInScreen( {
 		} ) );
 	};
 
+	// Reads every fishing session for the Fishing session field, once; again only if that failed.
+	const readSessionChoices = () => {
+		if ( choicesAsked.current ) {
+			return;
+		}
+		choicesAsked.current = true;
+		server.sessionsToPick().then( setSessionChoices, () => {
+			// Without them, only the catch's own session is offered, until the fields open again.
+			choicesAsked.current = false;
+		} );
+	};
+
 	const toggleMore = ( isOpen ) => {
 		setMoreOpen( isOpen );
 		try {
@@ -749,17 +774,17 @@ export function FillInScreen( {
 	const published = [ 'publish', 'future' ].includes( answer?.status );
 	const broughtOut = opened
 		? outOfMore( opened, settings )
-		: { date: false, position: false };
+		: { position: false };
 	const imperial = 'imperial' === settings.units;
 	const inMore = [
 		__( 'Notes', 'creel' ),
 		__( 'private note', 'creel' ),
 		__( 'privacy level', 'creel' ),
 		__( 'title', 'creel' ),
-		...( broughtOut.date ? [] : [ __( 'date and time', 'creel' ) ] ),
 		...( broughtOut.position || ! settings.seesPositions
 			? []
 			: [ __( 'position', 'creel' ) ] ),
+		__( 'comments', 'creel' ),
 	];
 
 	// Publishing the catch offers to publish its fishing session too while that's a draft.
@@ -918,20 +943,17 @@ export function FillInScreen( {
 							onMakePoster={ makePoster }
 							uploads={ uploads }
 						/>
-						<p className="creel-import-when">
-							{ form.date
-								? [
-										dayName( form.date ),
-										form.time && timeOfDay( form.time ),
-									]
-										.filter( Boolean )
-										.join( ', ' )
-								: __( 'No date yet', 'creel' ) }
-							{ ' · ' }
-							{ sessionId
-								? ( sessionTitle ?? '…' )
-								: __( 'No fishing session', 'creel' ) }
-						</p>
+						<WhenLine
+							key={ catchId }
+							form={ form }
+							set={ set }
+							session={ shownSession }
+							choices={ sessionChoices }
+							onOpen={ readSessionChoices }
+							startsOpen={ ! start?.date }
+							hasFiles={ ( answer.files ?? [] ).length > 0 }
+							onKeyDown={ bar ? undefined : nextOnEnter }
+						/>
 					</div>
 					<div
 						className="creel-import-fill-form"
@@ -947,7 +969,7 @@ export function FillInScreen( {
 							inputRef={ speciesBox }
 							onDone={ () => lengthBox.current?.focus() }
 						/>
-						<div className="creel-import-pair">
+						<div className="creel-import-size-row">
 							<NumberField
 								inputRef={ lengthBox }
 								label={ sprintf(
@@ -960,6 +982,7 @@ export function FillInScreen( {
 								value={ form.length }
 								invalid={ bad.includes( 'length' ) }
 								onChange={ ( length ) => set( { length } ) }
+								helpId={ `${ sizeHintId }-length` }
 							/>
 							<NumberField
 								label={ sprintf(
@@ -972,23 +995,42 @@ export function FillInScreen( {
 								value={ form.weight }
 								invalid={ bad.includes( 'weight' ) }
 								onChange={ ( weight ) => set( { weight } ) }
-								help={
+								helpId={
 									imperial
-										? __(
-												'In pounds, with decimals: 3.3 is 3 lb 5 oz.',
-												'creel'
-											)
-										: ''
+										? `${ sizeHintId }-weight`
+										: undefined
+								}
+							/>
+							<KeptOrReleased
+								value={ form.keptOrReleased }
+								choices={ settings.keptOrReleased }
+								onChange={ ( keptOrReleased ) =>
+									set( { keptOrReleased } )
 								}
 							/>
 						</div>
-						<KeptOrReleased
-							value={ form.keptOrReleased }
-							choices={ settings.keptOrReleased }
-							onChange={ ( keptOrReleased ) =>
-								set( { keptOrReleased } )
-							}
-						/>
+						<div className="creel-import-size-hints">
+							<p
+								id={ `${ sizeHintId }-length` }
+								className="creel-import-hint"
+							>
+								{ __(
+									'Length is total length: nose to the tip of the tail, with the lobes pinched together.',
+									'creel'
+								) }
+							</p>
+							{ imperial && (
+								<p
+									id={ `${ sizeHintId }-weight` }
+									className="creel-import-hint"
+								>
+									{ __(
+										'Weight in pounds, with decimals: 3.3 is 3 lb 5 oz.',
+										'creel'
+									) }
+								</p>
+							) }
+						</div>
 						<LocationField
 							value={ form.location }
 							locations={ settings.locations }
@@ -1014,9 +1056,6 @@ export function FillInScreen( {
 							gear={ settings.gear }
 							names={ gearNames }
 						/>
-						{ broughtOut.date && (
-							<DateAndTime form={ form } set={ set } broughtOut />
-						) }
 						{ broughtOut.position && (
 							<PositionField
 								form={ form }
@@ -1068,13 +1107,6 @@ export function FillInScreen( {
 								}
 								onChange={ ( title ) => set( { title } ) }
 							/>
-							{ ! broughtOut.date && (
-								<DateAndTime
-									form={ form }
-									set={ set }
-									broughtOut={ false }
-								/>
-							) }
 							{ ! broughtOut.position &&
 								settings.seesPositions &&
 								moreOpen && (
@@ -1085,6 +1117,12 @@ export function FillInScreen( {
 										look={ settings.mapLook }
 									/>
 								) }
+							<AllowComments
+								value={ form.allowComments }
+								onChange={ ( allowComments ) =>
+									set( { allowComments } )
+								}
+							/>
 						</details>
 					</div>
 				</div>
@@ -1148,7 +1186,7 @@ function wasMoreOpen() {
  * @param {string}                  props.label      Its label.
  * @param {string}                  props.value      What it holds.
  * @param {(value: string) => void} props.onChange   Takes what's typed.
- * @param {string}                  [props.help]     What to type, if it needs saying.
+ * @param {string}                  [props.helpId]   The ID of what to type, if it needs saying, under the row.
  * @param {boolean}                 [props.invalid]  Whether what's typed isn't a number.
  * @param {Object}                  [props.inputRef] Takes the input, for the screen to focus.
  * @return {Element} The field.
@@ -1157,7 +1195,7 @@ function NumberField( {
 	label,
 	value,
 	onChange,
-	help = '',
+	helpId,
 	invalid = false,
 	inputRef,
 } ) {
@@ -1175,14 +1213,9 @@ function NumberField( {
 				enterKeyHint="next"
 				value={ value }
 				aria-invalid={ invalid || undefined }
-				aria-describedby={ help ? `${ id }-help` : undefined }
+				aria-describedby={ helpId }
 				onChange={ ( event ) => onChange( event.target.value ) }
 			/>
-			{ help && (
-				<p id={ `${ id }-help` } className="creel-import-hint">
-					{ help }
-				</p>
-			) }
 		</div>
 	);
 }
@@ -1311,6 +1344,31 @@ function PrivacyField( { value, levels, onChange } ) {
 					'creel'
 				) }
 			</p>
+		</div>
+	);
+}
+
+/**
+ * Allow comments: whether visitors may comment on the catch. Settings › Discussion still closes
+ * comments on old posts, whatever this says.
+ *
+ * @param {Object}                   props
+ * @param {boolean}                  props.value    Whether they may.
+ * @param {(value: boolean) => void} props.onChange Takes the tick.
+ * @return {Element} The field.
+ */
+function AllowComments( { value, onChange } ) {
+	const id = useId();
+
+	return (
+		<div className="creel-import-field creel-import-tick">
+			<input
+				id={ id }
+				type="checkbox"
+				checked={ value }
+				onChange={ ( event ) => onChange( event.target.checked ) }
+			/>
+			<label htmlFor={ id }>{ __( 'Allow comments', 'creel' ) }</label>
 		</div>
 	);
 }

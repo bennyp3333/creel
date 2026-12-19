@@ -9,17 +9,17 @@
  * License: GPL-2.0-or-later
  */
 
-import { test, expect, catchesOn, dayOf, numberIn, openFinishCatches } from './fixtures';
+import { test, expect, catchesOn, dayOf, numberIn, openFinishCatches, whenOf } from './fixtures';
 import { spillingSideways } from './layout';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
 test.use( { storageState: process.env.STORAGE_STATE_PATH } );
 
 test.describe( 'Finish catches', () => {
-	let app, list, rows, goThrough, bubbles;
+	let app, rows, goThrough, bubbles;
 
 	test.beforeEach( async ( { admin, page } ) => {
-		( { app, list, rows, goThrough, bubbles } = await openFinishCatches( page, admin ) );
+		( { app, rows, goThrough, bubbles } = await openFinishCatches( page, admin ) );
 	} );
 
 	test( 'lists every unpublished catch, oldest first, with what each is missing', async ( {
@@ -82,7 +82,22 @@ test.describe( 'Finish catches', () => {
 		finishSamples,
 	} ) => {
 		const count = await numberIn( goThrough );
-		const whens = await list.locator( '.creel-import-finish-when' ).allTextContents();
+		// The first two catches' when lines, from the catches route, which lists them as the list does.
+		const whens = (
+			await requestUtils.rest( {
+				path: '/wp/v2/catches',
+				params: {
+					context: 'edit',
+					status: 'draft,pending',
+					orderby: 'date',
+					order: 'asc',
+					per_page: 2,
+					_fields: 'local_date,local_time',
+				},
+			} )
+		).map( ( each ) =>
+			each.local_date ? whenOf( each.local_date, each.local_time.slice( 0, 5 ) ) : 'No date yet',
+		);
 		const day = dayOf( finishSamples.day );
 		const top = app.getByRole( 'navigation', { name: 'Finish catches' } );
 		const back = top.getByRole( 'button', { name: '‹ Finish catches' } );

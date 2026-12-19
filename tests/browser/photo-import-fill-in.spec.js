@@ -9,7 +9,7 @@
  * License: GPL-2.0-or-later
  */
 
-import { test, expect, catchesOn, dayOf } from './fixtures';
+import { test, expect, catchesOn, whenOf } from './fixtures';
 import { spillingSideways } from './layout';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
@@ -182,9 +182,13 @@ test.describe( 'Photo import: Fill in', () => {
 			await expect( strip.getByRole( 'button' ) ).toHaveCount( 3 );
 			await expect( strip.getByRole( 'button' ).first() ).toContainText( 'Cover' );
 			const when = app.locator( '.creel-import-when' );
-			await expect( when ).toContainText( dayOf( fillInSamples.day ) );
-			await expect( when ).toContainText( '6:00 AM' );
+			await expect( when ).toContainText( whenOf( fillInSamples.day, '06:00' ) );
 			await expect( when ).not.toContainText( 'No fishing session' );
+			// Dated, its Change is shut.
+			await expect( when.getByRole( 'button', { name: 'Change' } ) ).toHaveAttribute(
+				'aria-expanded',
+				'false',
+			);
 			await expect( publish ).toBeDisabled();
 			await expect( app.getByText( 'Needs a species', { exact: true } ) ).toBeVisible();
 			expect( await spillingSideways( page, '.creel-photo-import' ) ).toEqual( [] );
@@ -223,8 +227,10 @@ test.describe( 'Photo import: Fill in', () => {
 			await press( more.locator( 'summary' ) );
 			await expect( more ).toHaveAttribute( 'open', '' );
 			await more.getByLabel( 'Notes' ).fill( 'Made-up notes from the Fill in test.' );
+			await expect( more.getByLabel( 'Private note' ) ).toBeVisible();
 			await expect( more.getByLabel( 'Privacy level' ) ).toBeVisible();
 			await expect( more.getByLabel( 'Title' ) ).toBeVisible();
+			await expect( more.getByRole( 'checkbox', { name: 'Allow comments' } ) ).toBeVisible();
 		} );
 
 		await test.step( 'Publish saves and publishes it, and unticked, not its fishing session', async () => {

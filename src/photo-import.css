@@ -846,6 +846,33 @@
 	font-weight: 600;
 }
 
+.creel-import-when .creel-import-when-change {
+	font-weight: 400;
+	vertical-align: baseline;
+}
+
+/* Change's Date, Time and Fishing session. */
+.creel-import-when-fields {
+	margin: 8px 0 0;
+	padding: 12px 12px 0;
+	border: 1px solid #c3c4c7;
+	border-radius: 4px;
+	background: #fff;
+}
+
+.creel-import-when-fields > .creel-import-hint {
+	margin: 4px 0 16px;
+}
+
+.creel-import-when-fields input,
+.creel-import-when-fields select {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	min-height: 40px;
+	font-size: 16px;
+}
+
 /* The fields, sized for a finger. */
 .creel-import-field {
 	min-width: 0;
@@ -884,8 +911,52 @@
 	margin: 0;
 }
 
-.creel-import-fill-form > .creel-import-pair {
-	margin: 0 0 16px;
+/*
+ * Length, weight, and kept or released on one row, a phone's too, their
+ * hints under it. Only a screen narrower than a phone wraps it.
+ */
+.creel-import-size-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 10px;
+	align-items: flex-start;
+}
+
+.creel-import-size-row > .creel-import-field {
+	flex: 1 1 88px;
+}
+
+.creel-import-size-row > .creel-import-field:last-child {
+	flex: 1.5 1 132px;
+}
+
+.creel-import-size-row .creel-import-label,
+.creel-import-size-row label {
+	white-space: nowrap;
+}
+
+.creel-import-size-hints {
+	margin: -8px 0 16px;
+}
+
+.creel-import-size-hints > .creel-import-hint {
+	margin: 0 0 2px;
+}
+
+/* A tick with its label beside it, such as Allow comments. */
+.creel-import-tick {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.creel-import-tick > input[type="checkbox"] {
+	margin: 0;
+}
+
+.creel-import-field.creel-import-tick > label {
+	margin: 0;
+	font-weight: 400;
 }
 
 .creel-import-hint {
@@ -1188,5 +1259,13 @@
 		top: 48px;
 		width: min(560px, calc((100vh - 350px) * 0.75));
 		margin: 0;
+	}
+
+	/*
+	 * With Change's fields open, the photos scroll with the page, so the
+	 * fields can be reached.
+	 */
+	.creel-import-fill-media:has(.creel-import-when-fields) {
+		position: static;
 	}
 }

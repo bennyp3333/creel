@@ -16,7 +16,7 @@ import apiFetch from '@wordpress/api-fetch';
 const ROUTE = '/creel/v1/import';
 
 /**
- * The most catches the catches route gives a page.
+ * The most records WordPress's routes give a page.
  */
 const PER_PAGE = 100;
 
@@ -35,11 +35,23 @@ const LISTED = [
 ];
 
 /**
+ * A fishing session's statuses, but the Trash, as Sessions::all() lists them.
+ */
+const SESSION_STATUSES = [ 'publish', 'future', 'draft', 'pending', 'private' ];
+
+/**
+ * Those of a session yet to be published (Sessions::UNPUBLISHED), which publishing a catch offers
+ * to publish too.
+ */
+const SESSION_UNPUBLISHED = [ 'draft', 'pending' ];
+
+/**
  * Makes the routes.
  *
  * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; readCatch,
- *                  saveCatch, prefill, makePoster, deleteFile, gearName and sessionTitle;
- *                  publishCatch, trashCatch and unpublishedPage; and publishSession.
+ *                  saveCatch, prefill, makePoster, deleteFile, gearName, sessionTitle and
+ *                  sessionsToPick; publishCatch, trashCatch and unpublishedPage; and
+ *                  publishSession.
  */
 export function createImportRoutes() {
 	const post = ( path, data ) =>
@@ -95,6 +107,37 @@ export function createImportRoutes() {
 			apiFetch( {
 				path: `/wp/v2/sessions/${ sessionId }?context=edit&_fields=title`,
 			} ).then( ( session ) => session.title.raw ),
+		/**
+		 * Every fishing session, newest first, as the Fishing session field offers them.
+		 *
+		 * @return {Promise<Array<{id: number, title: string, draft: boolean}>>} The sessions.
+		 */
+		sessionsToPick: async () => {
+			const listed = [];
+			for ( let page = 1, pages = 1; page <= pages; page++ ) {
+				const response = await apiFetch( {
+					path: `/wp/v2/sessions?${ new URLSearchParams( {
+						context: 'edit',
+						status: SESSION_STATUSES.join( ',' ),
+						orderby: 'date',
+						order: 'desc',
+						per_page: PER_PAGE,
+						page,
+						_fields: 'id,title,status',
+					} ) }`,
+					parse: false,
+				} );
+				listed.push( ...( await response.json() ) );
+				pages =
+					Number( response.headers.get( 'X-WP-TotalPages' ) ) || 1;
+			}
+
+			return listed.map( ( session ) => ( {
+				id: session.id,
+				title: session.title.raw,
+				draft: SESSION_UNPUBLISHED.includes( session.status ),
+			} ) );
+		},
 		publishCatch: ( catchId ) =>
 			apiFetch( {
 				path: `/wp/v2/catches/${ catchId }?_fields=id,status`,

@@ -294,3 +294,24 @@ export function dayOf( day ) {
 		timeZone: 'UTC',
 	} );
 }
+
+/**
+ * When a catch was made as Fill in's when line says it, such as "Fri, Dec 11, 7:42 AM", with the
+ * year only for another year's.
+ *
+ * @param {string} day    The day, as YYYY-MM-DD.
+ * @param {string} [time] The time, as HH:MM, if it's known.
+ * @return {string} The day and time.
+ */
+export function whenOf( day, time = '' ) {
+	const year = Number( day.slice( 0, 4 ) );
+
+	return new Date( `${ day }T${ time || '00:00' }:00Z` ).toLocaleString( 'en-US', {
+		weekday: 'short',
+		month: 'short',
+		day: 'numeric',
+		...( year === new Date().getFullYear() ? {} : { year: 'numeric' } ),
+		...( time ? { hour: 'numeric', minute: '2-digit' } : {} ),
+		timeZone: 'UTC',
+	} );
+}

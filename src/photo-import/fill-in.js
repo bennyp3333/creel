@@ -68,6 +68,7 @@ const AS_THEY_ARE = {
  * @property {number|null} longitude      Its longitude.
  * @property {number[]}    media          The photos and videos, by attachment ID, in order.
  * @property {number}      session        The fishing session's ID, or 0 for none.
+ * @property {boolean}     allowComments  Whether visitors may comment on it.
  */
 
 /**
@@ -107,6 +108,7 @@ export function formOf( answer, { units } ) {
 		longitude: answer.longitude ?? null,
 		media: [ ...( answer.media ?? [] ) ],
 		session: answer.session ?? 0,
+		allowComments: 'open' === answer.comment_status,
 	};
 }
 
@@ -149,6 +151,9 @@ export function changesOf( loaded, form, { units } ) {
 	}
 	if ( ! sameList( form.media, loaded.media ) ) {
 		changes.media = form.media;
+	}
+	if ( form.allowComments !== loaded.allowComments ) {
+		changes.comment_status = form.allowComments ? 'open' : 'closed';
 	}
 	if ( form.title.trim() !== loaded.title.trim() ) {
 		changes.title = form.title.trim();
@@ -331,18 +336,17 @@ export function missingToPublish( form ) {
 }
 
 /**
- * Which fields come out of "More" onto the screen: a missing date, and a missing position for
- * those who may see positions. It goes by the catch as loaded, so a field stays where it is while
- * it's filled in.
+ * Which fields come out of "More" onto the screen: a missing position, for those who may see
+ * positions. It goes by the catch as loaded, so the field stays where it is while it's filled in.
+ * (A missing date opens the when line's fields instead.)
  *
  * @param {Form}    loaded             The form as it was loaded.
  * @param {Object}  user
  * @param {boolean} user.seesPositions Whether the user may see exact positions.
- * @return {{date: boolean, position: boolean}} Whether each comes out.
+ * @return {{position: boolean}} Whether each comes out.
  */
 export function outOfMore( loaded, { seesPositions } ) {
 	return {
-		date: ! loaded.date,
 		position: seesPositions && null === loaded.latitude,
 	};
 }

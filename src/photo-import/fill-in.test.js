@@ -52,6 +52,7 @@ const answer = ( fields = {} ) => ( {
 	longitude: null,
 	media: [ 11, 12 ],
 	session: 0,
+	comment_status: 'open',
 	...fields,
 } );
 
@@ -135,6 +136,21 @@ describe( 'changesOf', () => {
 		expect( changesOf( loaded, { ...loaded, session: 5 }, units ) ).toEqual(
 			{ session: 5 }
 		);
+	} );
+
+	it( 'sends Allow comments as the comment status', () => {
+		expect( loaded.allowComments ).toBe( true );
+		expect(
+			formOf( answer( { comment_status: 'closed' } ), units )
+				.allowComments
+		).toBe( false );
+		expect(
+			changesOf( loaded, { ...loaded, allowComments: false }, units )
+		).toEqual( { comment_status: 'closed' } );
+		const closed = formOf( answer( { comment_status: 'closed' } ), units );
+		expect(
+			changesOf( closed, { ...closed, allowComments: true }, units )
+		).toEqual( { comment_status: 'open' } );
 	} );
 
 	it( 'sends sizes in metric, as creel stores them', () => {
@@ -263,30 +279,21 @@ describe( 'missingToPublish', () => {
 describe( 'outOfMore', () => {
 	const units = { units: 'imperial' };
 
-	it( 'brings a missing date out of More, and a missing position for those who see positions', () => {
+	it( 'brings a missing position out of More for those who see positions', () => {
 		const form = formOf( answer(), units );
 
 		expect( outOfMore( form, { seesPositions: true } ) ).toEqual( {
-			date: true,
 			position: true,
 		} );
 		expect( outOfMore( form, { seesPositions: false } ) ).toEqual( {
-			date: true,
 			position: false,
 		} );
 		expect(
 			outOfMore(
-				formOf(
-					answer( {
-						local_date: '2026-06-14',
-						latitude: 12.3,
-						longitude: -45.6,
-					} ),
-					units
-				),
+				formOf( answer( { latitude: 12.3, longitude: -45.6 } ), units ),
 				{ seesPositions: true }
 			)
-		).toEqual( { date: false, position: false } );
+		).toEqual( { position: false } );
 	} );
 } );
 

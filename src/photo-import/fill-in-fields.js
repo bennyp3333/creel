@@ -1,6 +1,7 @@
 /**
- * Fill in's fields beyond the species: kept or released, the gear, the date and time, and the
- * position's pin map. Each shows a part of the form (see fill-in.js) and changes it with set().
+ * Fill in's fields beyond the species: kept or released, the gear, and the position's pin map.
+ * Each shows a part of the form (see fill-in.js) and changes it with set(). The date and time are
+ * the when line's (see fill-in-when.js).
  *
  * License: GPL-2.0-or-later
  */
@@ -174,63 +175,6 @@ function GearChoice( { label, value, items, names, onChange } ) {
 				) ) }
 			</select>
 		</div>
-	);
-}
-
-/**
- * The date and time where the fish was caught.
- *
- * @param {Object}                    props
- * @param {Object}                    props.form       The form.
- * @param {(changes: Object) => void} props.set        Changes it.
- * @param {boolean}                   props.broughtOut Whether the catch came without a date.
- * @return {Element} The fields.
- */
-export function DateAndTime( { form, set, broughtOut } ) {
-	const id = useId();
-
-	return (
-		<fieldset className="creel-import-field creel-import-when-fields">
-			<legend className="creel-import-label">
-				{ __( 'Date and time', 'creel' ) }
-			</legend>
-			<div className="creel-import-pair">
-				<label htmlFor={ `${ id }-date` }>
-					<span className="screen-reader-text">
-						{ __( 'Date', 'creel' ) }
-					</span>
-					<input
-						id={ `${ id }-date` }
-						type="date"
-						value={ form.date }
-						onChange={ ( event ) =>
-							set( { date: event.target.value } )
-						}
-					/>
-				</label>
-				<label htmlFor={ `${ id }-time` }>
-					<span className="screen-reader-text">
-						{ __( 'Time', 'creel' ) }
-					</span>
-					<input
-						id={ `${ id }-time` }
-						type="time"
-						value={ form.time }
-						onChange={ ( event ) =>
-							set( { time: event.target.value } )
-						}
-					/>
-				</label>
-			</div>
-			<p className="creel-import-hint">
-				{ broughtOut
-					? __(
-							'No time in these files or their names: type in the date. A catch needs one to be published.',
-							'creel'
-						)
-					: __( 'By the clock where the fish was caught.', 'creel' ) }
-			</p>
-		</fieldset>
 	);
 }
 

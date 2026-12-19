@@ -1,14 +1,15 @@
 /**
  * The catch editor, on Add New and Edit catch, signed in as the site's admin: photo import's Fill
  * in screen under a bar holding the catch's title, its Draft or Published label, Save draft,
- * Publish or Update, Feature and the ⋯ menu. On the phone each button is tapped; on the PC each is
- * pressed from the keyboard. Add New starts from photos made up by tests/browser/sample-journal.php
- * on a day of each device's own, and each device has a draft of its own to publish, in a draft
- * fishing session.
+ * Publish or Update, Feature and the ⋯ menu; the when line under the photos, whose Change opens
+ * Date, Time and Fishing session; the fields in the order they're filled; and More. On the phone
+ * each button is tapped; on the PC each is pressed from the keyboard. Add New starts from photos
+ * made up by tests/browser/sample-journal.php on a day of each device's own, and each device has a
+ * draft of its own to publish, in a draft fishing session.
  *
  * License: GPL-2.0-or-later
  */
-import { test, expect, dayOf } from './fixtures';
+import { test, expect, whenOf } from './fixtures';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
 test.use( { storageState: process.env.STORAGE_STATE_PATH } );
@@ -48,6 +49,51 @@ async function pickSpecies( editor, name, hasTouch ) {
 		return;
 	}
 	await species.press( 'Enter' );
+}
+
+/**
+ * How the editor's photos, when line and species sit: in one column, or the fields in a second
+ * beside the first.
+ *
+ * @param {import('@playwright/test').Locator} editor The editor.
+ * @return {Promise<string>} 'photos, when line, fields', 'fields beside the photos and when line',
+ *                           or what's wrong.
+ */
+async function layoutOf( editor ) {
+	// The photos, or with none yet, where they're dropped.
+	const photos = await editor.locator( '.creel-import-photos' ).boundingBox();
+	const when = await editor.locator( '.creel-import-when' ).boundingBox();
+	const species = await editor.getByRole( 'combobox', { name: 'Species' } ).boundingBox();
+	if ( when.y < photos.y + photos.height ) {
+		return 'the when line beside the photos';
+	}
+	if ( species.y > when.y + when.height ) {
+		return 'photos, when line, fields';
+	}
+
+	return species.x > when.x + when.width
+		? 'fields beside the photos and when line'
+		: 'fields overlapping';
+}
+
+/**
+ * Where kept or released sits beside the length and weight, which share a row.
+ *
+ * @param {import('@playwright/test').Locator} editor The editor.
+ * @return {Promise<string>} 'one row', 'under the sizes', or what's wrong.
+ */
+async function sizeRowOf( editor ) {
+	const length = await editor.getByLabel( /^Length/ ).boundingBox();
+	const weight = await editor.getByLabel( /^Weight/ ).boundingBox();
+	const kept = await editor.getByRole( 'group', { name: 'Kept or released' } ).boundingBox();
+	if ( Math.abs( weight.y - length.y ) > 3 ) {
+		return 'the sizes on two rows';
+	}
+	if ( Math.abs( kept.y - length.y ) <= 3 ) {
+		return 'one row';
+	}
+
+	return kept.y > length.y + length.height ? 'under the sizes' : 'out of line';
 }
 
 /**
@@ -96,7 +142,7 @@ test( 'Add New starts from photos, its title follows the fields, and Save draft 
 		await expect( page ).toHaveURL( /\/post\.php\?post=\d+&action=edit$/ );
 		await expect( bar ).toContainText( 'Edit Catch' );
 		await expect( editor.locator( '.creel-import-when' ) ).toContainText(
-			dayOf( editorSamples.day ),
+			whenOf( editorSamples.day ),
 		);
 	} );
 
@@ -131,6 +177,122 @@ test( 'Add New starts from photos, its title follows the fields, and Save draft 
 		await expect( status ).toHaveText( 'Draft' );
 		await expect( thumbs.first().locator( 'img' ) ).toHaveAttribute( 'src', cover );
 	} );
+} );
+
+test( 'Change opens Date, Time and Fishing session, the fields come in order, and More holds Allow comments', async ( {
+	page,
+	admin,
+	requestUtils,
+	hasTouch,
+	isMobile,
+	journal,
+}, testInfo ) => {
+	const press = pressing( page, hasTouch );
+	const { editor, bar } = editorOn( page );
+	const sample = journal.editor[ testInfo.project.name ];
+	const { default_comment_status: byDefault } = await requestUtils.rest( {
+		path: '/wp/v2/settings',
+	} );
+	const { title: sessionTitle } = await requestUtils.rest( {
+		path: `/wp/v2/sessions/${ sample.session }`,
+		params: { context: 'edit', _fields: 'title' },
+	} );
+	const when = editor.locator( '.creel-import-when' );
+	const toggle = when.getByRole( 'button' );
+	const date = editor.getByLabel( 'Date', { exact: true } );
+	const time = editor.getByLabel( 'Time', { exact: true } );
+	const session = editor.getByLabel( 'Fishing session', { exact: true } );
+	const more = editor.locator( 'details.creel-import-more' );
+	const allow = more.getByRole( 'checkbox', { name: 'Allow comments' } );
+	const top = async ( target ) => ( await target.boundingBox() ).y;
+	await admin.visitAdminPage( 'post-new.php', 'post_type=creel_catch' );
+
+	await test.step( 'With no date, Change starts open on Date, Time and Fishing session', async () => {
+		await expect( when ).toContainText( 'No date yet · No fishing session' );
+		await expect( toggle ).toHaveText( 'Done' );
+		await expect( toggle ).toHaveAttribute( 'aria-expanded', 'true' );
+		await expect( date ).toBeVisible();
+		await expect( time ).toBeVisible();
+		await expect( session ).toBeVisible();
+	} );
+
+	await test.step( 'The when line follows them, and Done shuts them', async () => {
+		await date.fill( '2026-06-14' );
+		await time.fill( '06:30' );
+		// The sessions are read as the fields open.
+		await expect( session.locator( `option[value="${ sample.session }"]` ) ).toHaveCount( 1 );
+		await session.selectOption( String( sample.session ) );
+		await expect( when ).toContainText( `${ whenOf( '2026-06-14', '06:30' ) } · ${ sessionTitle.raw }` );
+		await press( toggle );
+		await expect( toggle ).toHaveText( 'Change' );
+		await expect( toggle ).toHaveAttribute( 'aria-expanded', 'false' );
+		await expect( date ).toHaveCount( 0 );
+		await press( toggle );
+		await expect( session ).toHaveValue( String( sample.session ) );
+		await session.selectOption( '0' );
+		await expect( when ).toContainText( 'No fishing session' );
+	} );
+
+	await test.step( 'Phones show one column: the photos, the when line, then the fields', async () => {
+		expect( await layoutOf( editor ) ).toBe(
+			isMobile ? 'photos, when line, fields' : 'fields beside the photos and when line',
+		);
+	} );
+
+	await test.step( 'Species; length, weight, and kept or released on one row; location; gear; More', async () => {
+		const species = editor.getByRole( 'combobox', { name: 'Species' } );
+		const length = editor.getByLabel( /^Length/ );
+		const kept = editor.getByRole( 'group', { name: 'Kept or released' } );
+		const location = editor.getByRole( 'combobox', { name: 'Location' } );
+		const gear = editor.getByRole( 'group', { name: 'Gear', exact: true } );
+		const keptBox = await kept.boundingBox();
+
+		expect( await sizeRowOf( editor ) ).toBe( 'one row' );
+		expect( await top( length ) ).toBeGreaterThan( await top( species ) );
+		expect( await top( location ) ).toBeGreaterThan( keptBox.y + keptBox.height );
+		expect( await top( gear ) ).toBeGreaterThan( await top( location ) );
+		expect( await top( more ) ).toBeGreaterThan( await top( gear ) );
+		await expect( length ).toHaveAccessibleDescription(
+			'Length is total length: nose to the tip of the tail, with the lobes pinched together.',
+		);
+	} );
+
+	await test.step( 'More holds Allow comments, ticked as Settings › Discussion says, and saved', async () => {
+		// The new catch has no position, so that's out of More, as in Fill in.
+		await expect( more.locator( 'summary' ) ).toContainText(
+			'Notes, private note, privacy level, title, comments',
+		);
+		await expect( more ).not.toHaveAttribute( 'open', '' );
+		await press( more.locator( 'summary' ) );
+		await expect( more ).toHaveAttribute( 'open', '' );
+		await expect( allow ).toBeChecked( { checked: 'open' === byDefault } );
+		await allow.setChecked( 'open' !== byDefault );
+		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
+		await expect( editor.getByText( 'Draft saved.' ) ).toBeVisible();
+	} );
+
+	const catchId = Number( new URL( page.url() ).searchParams.get( 'post' ) );
+
+	await test.step( 'Opened again, dated, Change starts shut, and the tick is as it was saved', async () => {
+		const saved = await requestUtils.rest( {
+			path: `/wp/v2/catches/${ catchId }`,
+			params: { context: 'edit', _fields: 'comment_status,local_date,local_time,session' },
+		} );
+		expect( saved ).toEqual( {
+			comment_status: { open: 'closed', closed: 'open' }[ byDefault ],
+			local_date: '2026-06-14',
+			local_time: '06:30',
+			session: 0,
+		} );
+		await page.reload();
+		await expect( toggle ).toHaveText( 'Change' );
+		await expect( date ).toHaveCount( 0 );
+		await expect( more, 'More stays as the angler left it.' ).toHaveAttribute( 'open', '' );
+		await expect( allow ).toBeChecked( { checked: 'open' !== byDefault } );
+	} );
+
+	// Out of Finish catches' list, which counts every draft.
+	await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/catches/${ catchId }` } );
 } );
 
 test( 'publishes a draft with its fishing session, features it, and moves it to the Trash from ⋯', async ( {

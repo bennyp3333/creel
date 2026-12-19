@@ -12,7 +12,8 @@ use Creel\Sessions;
 /**
  * Visitors comment on catches and fishing sessions with WordPress's own comments, under the site's
  * Discussion settings and moderation, as on posts. The catch and session layouts end with
- * WordPress's Comments block.
+ * WordPress's Comments block. The catch editor's Allow comments tick saves a catch's comment status
+ * through the catches route.
  */
 final class Record_Comments_Test extends Journal_Test_Case {
 
@@ -45,6 +46,51 @@ final class Record_Comments_Test extends Journal_Test_Case {
 		$this->assertFalse( comments_open( $old_session ), 'An old session should take no more comments.' );
 		$this->assertTrue( comments_open( $new_catch ), 'A recent catch should still take comments.' );
 		$this->assertTrue( comments_open( $new_session ), 'A recent session should still take comments.' );
+	}
+
+	public function test_the_catch_editor_starts_a_new_catch_with_comments_as_the_discussion_settings_say(): void {
+		foreach ( array( 'open', 'closed' ) as $default ) {
+			update_option( 'default_comment_status', $default );
+			// As Add New makes the catch the editor opens, which saving keeps; and as photo import
+			// makes one.
+			$added = get_default_post_to_edit( Catches::POST_TYPE, true )->ID;
+			$this->assertSame( $default, $this->comment_status_of( $added ), "Add New's catch should start {$default}." );
+			$this->save_catch(
+				$added,
+				array(
+					'status'     => 'draft',
+					'local_date' => '2026-06-14',
+				)
+			);
+			$imported = Catches::create( array( 'species' => 'Walleye' ) );
+
+			$this->assertSame( $default, $this->comment_status_of( $added ), "Add New's catch should stay {$default} once saved." );
+			$this->assertSame( $default, $this->comment_status_of( $imported ), "An imported catch should start {$default}." );
+		}
+	}
+
+	public function test_allow_comments_saves_the_catchs_comment_status_through_rest(): void {
+		update_option( 'default_comment_status', 'open' );
+		$catch_id = $this->a_catch( gmdate( 'Y-m-d' ) );
+
+		$this->save_catch( $catch_id, array( 'comment_status' => 'closed' ) );
+		$this->assertSame( 'closed', $this->comment_status_of( $catch_id ) );
+		$this->assertFalse( comments_open( $catch_id ), 'Unticked, the catch should take no comments.' );
+
+		$this->save_catch( $catch_id, array( 'comment_status' => 'open' ) );
+		$this->assertSame( 'open', $this->comment_status_of( $catch_id ) );
+		$this->assertTrue( comments_open( $catch_id ), 'Ticked again, it should take them.' );
+	}
+
+	public function test_comments_close_on_an_old_catch_that_allows_them_as_the_discussion_settings_say(): void {
+		$catch_id = $this->a_catch( '2026-01-10' );
+		$this->save_catch( $catch_id, array( 'comment_status' => 'open' ) );
+
+		update_option( 'close_comments_for_old_posts', 1 );
+		update_option( 'close_comments_days_old', 14 );
+
+		$this->assertSame( 'open', $this->comment_status_of( $catch_id ), 'The tick should stay as the angler left it.' );
+		$this->assertFalse( comments_open( $catch_id ), 'The old catch should take no more comments all the same.' );
 	}
 
 	public function test_a_visitors_comment_on_a_catch_waits_for_approval_then_shows_on_its_page(): void {
@@ -100,6 +146,33 @@ final class Record_Comments_Test extends Journal_Test_Case {
 			$this->assertSame( array( $post_id ), $listed, "{$who} should get only the post's comment." );
 			$this->assertSame( array(), $this->rest( 'GET', '/wp/v2/comments', array( 'post' => $catch_id ) )->get_data(), "{$who} should get none of the catch's." );
 		}
+	}
+
+	/**
+	 * Saves a catch as the catch editor does, through the catches route.
+	 *
+	 * @param int                  $catch_id The catch.
+	 * @param array<string, mixed> $fields   What's saved, as the route takes it.
+	 */
+	private function save_catch( int $catch_id, array $fields ): void {
+		$response = $this->rest( 'POST', "/wp/v2/catches/{$catch_id}", $fields );
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+	}
+
+	/**
+	 * A catch's comment status, as the catch editor reads it: open or closed.
+	 *
+	 * @param int $catch_id The catch.
+	 */
+	private function comment_status_of( int $catch_id ): string {
+		$response = $this->rest(
+			'GET',
+			"/wp/v2/catches/{$catch_id}",
+			array( 'context' => 'edit' )
+		);
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data()['comment_status'];
 	}
 
 	/**
