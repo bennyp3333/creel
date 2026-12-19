@@ -1110,6 +1110,29 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An element's classes.
+	 *
+	 * @param DOMElement $element The element.
+	 * @return array<int, string>
+	 */
+	protected function classes( DOMElement $element ): array {
+		return preg_split( '/\s+/', trim( $element->getAttribute( 'class' ) ) );
+	}
+
+	/**
+	 * Saves the angler's own catch layout, as the Site Editor does: a page of these blocks.
+	 *
+	 * @param string $blocks The layout's block markup.
+	 */
+	protected function customise_catch_layout( string $blocks ): void {
+		$user = get_current_user_id();
+		$this->sign_in_as( 'administrator' );
+		$saved = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//single-creel_catch', array( 'content' => $blocks ) );
+		$this->assertSame( 200, $saved->get_status(), $this->refusal( $saved ) );
+		wp_set_current_user( $user );
+	}
+
+	/**
 	 * Gives the theme these settings and styles in its theme.json, over any a test gave it before.
 	 *
 	 * @param array<string, mixed> $theme_json The theme.json's settings and styles.

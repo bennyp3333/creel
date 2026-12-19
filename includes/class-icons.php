@@ -90,6 +90,42 @@ final class Icons {
 			'shapes'  => '<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>',
 			'colours' => array( '#ef5350' ),
 		),
+		// Gear, one icon a kind (Gear::KINDS), named for it. A combo: a rod, its grip the second
+		// fill, with a reel under it.
+		'combo'    => array(
+			'shapes'  => '<path class="f2" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4M10.6 13.4l1.4 1.4"/><circle class="f" cx="14" cy="16.8" r="2.9"/><circle class="d" cx="14" cy="16.8" r=".9"/>',
+			'colours' => array( '#b0bec5', '#8d6e63' ),
+		),
+		// A rod: its grip, the blank, and the line from its tip down to a hook.
+		'rod'      => array(
+			'shapes'  => '<path class="f" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4c.9 4.6.7 8.7-.4 12.4v1.4a1.5 1.5 0 0 1-3 0"/>',
+			'colours' => array( '#8d6e63' ),
+		),
+		// A reel: its foot on top, the spool with its hub the second fill, and the handle.
+		'reel'     => array(
+			'shapes'  => '<path d="M6.5 3.5h8M10.5 3.5v3.3"/><circle class="f" cx="10.5" cy="13" r="6.2"/><circle class="f2" cx="10.5" cy="13" r="2.2"/><path d="M12.7 13H20v3"/><circle class="d" cx="20" cy="17.3" r="1.3"/>',
+			'colours' => array( '#b0bec5', '#78909c' ),
+		),
+		// A spool of line: its two ends, the line wound on it the second fill, and the loose end.
+		'line'     => array(
+			'shapes'  => '<path class="f2" d="M5.8 6.5h8.4v11H5.8z"/><rect class="f" x="4" y="3.5" width="12" height="3" rx="1.2"/><rect class="f" x="4" y="17.5" width="12" height="3" rx="1.2"/><path d="M14.2 9c3.3 0 5.8 1.7 5.8 5v6.5"/>',
+			'colours' => array( '#66bb6a', '#c5e1a5' ),
+		),
+		// Bait: a crankbait, its lip the second fill, with a hook under its belly.
+		'bait'     => array(
+			'shapes'  => '<path class="f" d="M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z"/><path class="f2" d="m16.5 8.9 3.6-1.5-1.1 3.3z"/><path d="M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0"/><circle class="d" cx="12.9" cy="10.2" r=".9"/>',
+			'colours' => array( '#ffa726', '#ef6c00' ),
+		),
+		// Terminal tackle: a hook, with a sinker beside it.
+		'tackle'   => array(
+			'shapes'  => '<circle cx="10" cy="3.9" r="1.6"/><path d="M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4"/><path class="f" d="M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z"/><path d="M17.8 9.2V7.4"/>',
+			'colours' => array( '#78909c' ),
+		),
+		// Other gear: a tackle box, its lid the second fill, with its handle and latch.
+		'other'    => array(
+			'shapes'  => '<rect class="f" x="3" y="9" width="18" height="11" rx="2"/><path class="f2" d="M3 13h18v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9M10.5 13v2h3v-2"/>',
+			'colours' => array( '#8d6e63', '#bcaaa4' ),
+		),
 	);
 
 	/**

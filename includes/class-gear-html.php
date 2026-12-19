@@ -22,25 +22,25 @@ defined( 'ABSPATH' ) || exit;
 final class Gear_Html {
 
 	/**
-	 * One gear item, as an item of a list: its photo, name, note and, where shop links may be
-	 * printed, its shop links, then a combo's parts, each the same way.
+	 * One gear item, as an item of a list (blocks/look.css draws it). Its row: a small square
+	 * photo, cropped from the centre, or its kind's icon when it has none; its part label above its
+	 * name; its note; and, where shop links may be printed, its shop links. A combo's parts follow
+	 * as rows of a list under its own, which the look indents on a line.
 	 *
 	 * @param Public_Gear $item       The item.
 	 * @param bool        $with_links Whether to print its shop links (see Blocks::may_show_shop_links()).
-	 * @param string      $part       What it is before its name: the part it is of a combo, such as
+	 * @param string      $part       What it is, above its name: the part it is of a combo, such as
 	 *                                Rod, or its place in a catch's gear, such as Bait; or ''.
 	 * @return string The item's HTML, a list item.
 	 */
 	public static function item( Public_Gear $item, bool $with_links, string $part = '' ): string {
-		$html = '<li class="creel-gear-item">';
-		if ( $item->photo ) {
-			$html .= wp_get_attachment_image( $item->photo, 'medium', false, array( 'class' => 'creel-gear-photo' ) );
-		}
-
-		$html .= '<p class="creel-gear-name">';
+		$html = '<li class="creel-gear-item"><div class="creel-gear-row"><span class="creel-gear-picture">'
+			// WordPress's thumbnail size is cropped square from the centre; the look crops a site's own the same way.
+			. ( $item->photo ? wp_get_attachment_image( $item->photo, 'thumbnail', false, array( 'class' => 'creel-gear-photo' ) ) : Icons::svg( $item->kind ) )
+			. '</span><div class="creel-gear-about"><p class="creel-gear-name">';
 		if ( '' !== $part ) {
-			/* translators: %s: a part of a combo, such as Rod, or of a catch's gear, such as Bait. */
-			$html .= '<span class="creel-gear-part">' . esc_html( sprintf( __( '%s:', 'creel' ), $part ) ) . '</span> ';
+			// Shown above the name, and heard before it as "Rod:".
+			$html .= '<span class="creel-gear-part">' . esc_html( $part ) . '<span class="screen-reader-text">' . esc_html_x( ':', 'between a gear item\'s part, such as Rod, and its name', 'creel' ) . '</span></span> ';
 		}
 		$html .= esc_html( $item->name ) . '</p>';
 		// What an editor's preview says of an item that isn't published, which visitors never get.
@@ -50,11 +50,12 @@ final class Gear_Html {
 
 		// Plain text, with no links made: an address in a note would be a shop link without its label.
 		if ( '' !== trim( $item->note ) ) {
-			$html .= wpautop( esc_html( $item->note ) );
+			$html .= '<div class="creel-gear-note">' . wpautop( esc_html( $item->note ) ) . '</div>';
 		}
 		if ( $with_links && $item->shop_links ) {
 			$html .= self::shop_links( $item->shop_links );
 		}
+		$html .= '</div></div>';
 
 		if ( $item->parts ) {
 			$labels = Gear::part_labels();

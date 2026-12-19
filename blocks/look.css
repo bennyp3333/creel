@@ -1,6 +1,7 @@
 /**
  * The public look every one of creel's card blocks shares (see Look):
- * the cards in their card styles, and creel's icons in the icon style.
+ * the cards in their card styles, creel's icons in the icon style, and the
+ * rows the gear blocks draw their gear in.
  *
  * Every tint, line and hairline is mixed from the text colour, so a card
  * reads on light and dark styles alike. The block's own colour, border,
@@ -88,4 +89,133 @@
 .creel-icon .d {
 	fill: var(--creel-icon-ink, currentcolor);
 	stroke: none;
+}
+
+/*
+ * A piece of gear as a row (Gear_Html::item()): a small square photo, or its
+ * kind's icon, then its part label above its name, its note and its shop
+ * links. A combo's parts follow, indented under it on a line.
+ */
+.creel-gear-items,
+.creel-gear-parts,
+.creel-shop-links {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.creel-gear-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.95rem;
+}
+
+.creel-gear-picture {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 4.25rem;
+	height: 4.25rem;
+	overflow: hidden;
+	border-radius: 12px;
+	background-color: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+/* Cropped square from the centre, whatever shape the site's thumbnails are. */
+.creel-gear-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.creel-gear-picture .creel-icon {
+	font-size: 1.7rem;
+}
+
+.creel-gear-about {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.creel-gear-about > *,
+.creel-gear-note > * {
+	margin: 0;
+}
+
+.creel-gear-name {
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+/* The part label, above the name. */
+.creel-gear-part {
+	display: block;
+	font-size: 0.78em;
+	font-weight: 400;
+	opacity: 0.72;
+}
+
+.creel-gear-note,
+.creel-gear-unpublished {
+	margin-top: 0.15rem;
+	font-size: 0.9em;
+	opacity: 0.8;
+}
+
+.creel-gear-note > * + * {
+	margin-top: 0.4em;
+}
+
+.creel-shop-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.2rem 1.1rem;
+	margin-top: 0.35rem;
+	font-size: 0.9em;
+}
+
+/* The label after an affiliate link: smaller and muted, but always there. */
+.creel-paid-link {
+	font-size: 0.85em;
+	opacity: 0.75;
+}
+
+/* A combo's parts: indented under its photo on a line, pictures smaller. */
+.creel-gear-parts {
+	display: grid;
+	gap: 0.7rem;
+	margin: 0.8rem 0 0 2.1rem;
+	padding-left: 1rem;
+	border-left: 2px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.creel-gear-parts .creel-gear-picture {
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 9px;
+}
+
+.creel-gear-parts .creel-gear-picture .creel-icon {
+	font-size: 1.15rem;
+}
+
+/* Rows in a card, a hairline between each. */
+.creel-card .creel-gear-items > li {
+	padding: 0.95rem 1.25rem;
+}
+
+.creel-card .creel-gear-items > li + li,
+.creel-card > .creel-gear-disclosure,
+.creel-card > .creel-gear-where-to-buy {
+	border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+/* The disclosure, or where to buy the gear, at the card's foot. */
+.creel-card > .creel-gear-disclosure,
+.creel-card > .creel-gear-where-to-buy {
+	margin: 0;
+	padding: 0.75rem 1.25rem;
+	font-size: 0.85em;
 }

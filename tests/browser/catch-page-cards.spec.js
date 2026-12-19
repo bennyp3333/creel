@@ -1,12 +1,13 @@
 /**
- * Catch facts in the public look, on WordPress's default block theme at a phone's width: in each
- * card style and icon style, in the theme's light style and each of its dark ones, nothing spills
- * sideways.
+ * The catch page's cards in the public look, Catch facts and Gear used, on WordPress's default
+ * block theme at a phone's width: in each card style and icon style, in the theme's light style
+ * and each of its dark ones, nothing spills sideways, and Gear used's rows line up.
  *
  * The icon style is saved in Settings › creel, so the test runs on the phone alone. A card style
  * is the class WordPress prints for a style picked on the block, and a dark style is its palette,
  * which is all a colour style changes: both are put on the page in the browser, so the site's
- * layouts and styles, which other tests look at, stay as they are.
+ * layouts and styles, which other tests look at, stay as they are. Gear used's heading moves into
+ * its card in the Accent style, as its render does.
  *
  * License: GPL-2.0-or-later
  */
@@ -80,8 +81,60 @@ async function saveIconStyle( page, admin, press, style ) {
 	await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
 }
 
-test.describe( 'Catch facts', () => {
-	test( 'spills nothing sideways in any card style or icon style, light or dark @phone', async ( {
+/**
+ * Puts the catch page's cards in a card style, as WordPress prints a style picked on each block.
+ *
+ * @param {string} style The card style: tint, outline or accent.
+ */
+function putInCardStyle( style ) {
+	const facts = document.querySelector( '.wp-block-creel-catch-facts' );
+	const gear = document.querySelector( '.wp-block-creel-gear-used' );
+	const gearCard = gear.querySelector( '.creel-card' );
+	for ( const element of [ facts, gear, gearCard ] ) {
+		element.classList.remove( 'is-style-tint', 'is-style-outline', 'is-style-accent' );
+	}
+	gearCard.classList.add( `is-style-${ style }` );
+	if ( style !== 'tint' ) {
+		facts.classList.add( `is-style-${ style }` );
+		gear.classList.add( `is-style-${ style }` );
+	}
+
+	// Gear used's heading: above its card, or heading it in the Accent style.
+	const heading = gear.querySelector( 'h2' );
+	if ( style === 'accent' ) {
+		heading.className = 'creel-card-head';
+		gearCard.prepend( heading );
+	} else {
+		heading.removeAttribute( 'class' );
+		gear.prepend( heading );
+	}
+}
+
+/**
+ * The left edges of Gear used's rows' text that don't line up with the others at their level: the
+ * card's rows, then a combo's parts.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {Promise<string[]>} Each row out of line, by its text.
+ */
+function rowsOutOfLine( page ) {
+	return page.evaluate( () => {
+		const card = document.querySelector( '.wp-block-creel-gear-used .creel-card' );
+		const levels = [
+			card.querySelectorAll( ':scope > .creel-gear-items > li > .creel-gear-row .creel-gear-about' ),
+			card.querySelectorAll( '.creel-gear-parts > li > .creel-gear-row .creel-gear-about' ),
+		];
+		return levels.flatMap( ( rows ) => {
+			const lefts = [ ...rows ].map( ( row ) => Math.round( row.getBoundingClientRect().left ) );
+			return [ ...rows ]
+				.filter( ( row, at ) => lefts[ at ] !== lefts[ 0 ] )
+				.map( ( row ) => row.textContent.trim() );
+		} );
+	} );
+}
+
+test.describe( 'The catch page\'s cards', () => {
+	test( 'spill nothing sideways in any card style or icon style, light or dark, and gear rows line up @phone', async ( {
 		page,
 		admin,
 		press,
@@ -97,27 +150,23 @@ test.describe( 'Catch facts', () => {
 				await saveIconStyle( page, admin, press, iconStyle );
 				await page.goto( journal.catches.full.url );
 				await loadWholePage( page );
-				const facts = page.locator( '.wp-block-creel-catch-facts' );
-				await expect( facts.locator( '.creel-icon' ).first() ).toBeVisible();
+				await expect( page.locator( '.wp-block-creel-catch-facts .creel-icon' ).first() ).toBeVisible();
+				const gear = page.locator( '.wp-block-creel-gear-used' );
+				await expect( gear.locator( '.creel-gear-picture .creel-icon' ).first() ).toBeVisible();
+				await expect( gear.locator( '.creel-gear-parts .creel-gear-row' ).first() ).toBeVisible();
 
 				for ( const { title, palette } of styles ) {
 					for ( const cardStyle of CARD_STYLES ) {
 						await test.step( `${ cardStyle } with ${ iconStyle } icons, in the ${ title } style`, async () => {
-							await page.evaluate(
-								( { style, colours } ) => {
-									const card = document.querySelector( '.wp-block-creel-catch-facts' );
-									card.classList.remove( 'is-style-outline', 'is-style-accent' );
-									if ( style !== 'tint' ) {
-										card.classList.add( `is-style-${ style }` );
-									}
-									document.documentElement.removeAttribute( 'style' );
-									for ( const [ slug, colour ] of Object.entries( colours ) ) {
-										document.documentElement.style.setProperty( `--wp--preset--color--${ slug }`, colour );
-									}
-								},
-								{ style: cardStyle, colours: palette },
-							);
+							await page.evaluate( putInCardStyle, cardStyle );
+							await page.evaluate( ( colours ) => {
+								document.documentElement.removeAttribute( 'style' );
+								for ( const [ slug, colour ] of Object.entries( colours ) ) {
+									document.documentElement.style.setProperty( `--wp--preset--color--${ slug }`, colour );
+								}
+							}, palette );
 							expect( await spillingSideways( page, 'main' ) ).toEqual( [] );
+							expect( await rowsOutOfLine( page ) ).toEqual( [] );
 						} );
 					}
 				}

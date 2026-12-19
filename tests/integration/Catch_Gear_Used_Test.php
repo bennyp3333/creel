@@ -159,7 +159,7 @@ final class Catch_Gear_Used_Test extends Journal_Test_Case {
 
 		$this->assertMatchesRegularExpression( '#href="https://www\.amazon\.com/dp/B0FAKE0001\?tag=creel-20&amp;th=1" target="_blank" rel="sponsored noopener">.*?</a>\s*<span class="creel-paid-link">\(paid link\)</span>#s', $gear_used );
 		$this->assertSame( 1, substr_count( $gear_used, 'creel-paid-link' ), 'Only an affiliate link is labelled.' );
-		$this->assertMatchesRegularExpression( '#</ul>\s*<p class="creel-gear-disclosure">I earn a commission on purchases made through paid links here\.</p>\s*</div>$#', $gear_used );
+		$this->assertMatchesRegularExpression( '#</ul>\s*<p class="creel-gear-disclosure">I earn a commission on purchases made through paid links here\.</p>\s*</div>\s*</div>$#', $gear_used, 'The disclosure should close the card.' );
 
 		$this->assertTrue( Gear::update( $rod, array( 'shop_links' => array() ) ) );
 		$this->assertStringNotContainsString( 'creel-gear-disclosure', $this->gear_used( $catch_id ), 'Gear with no affiliate link needs no disclosure.' );

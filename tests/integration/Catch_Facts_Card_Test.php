@@ -175,20 +175,6 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 		$this->assertSame( 'var(--wp--preset--font-family--besley)', $this->look_properties( $this->page_as_visitor( $catch_id ) )['--creel-heading-font'] ?? null );
 	}
 
-
-	/**
-	 * Saves the angler's own catch layout, as the Site Editor does: a page of these blocks.
-	 *
-	 * @param string $blocks The layout's block markup.
-	 */
-	private function customise_catch_layout( string $blocks ): void {
-		$user = get_current_user_id();
-		$this->sign_in_as( 'administrator' );
-		$saved = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//single-creel_catch', array( 'content' => $blocks ) );
-		$this->assertSame( 200, $saved->get_status(), $this->refusal( $saved ) );
-		wp_set_current_user( $user );
-	}
-
 	/**
 	 * The Catch facts card on a page.
 	 *
@@ -268,15 +254,5 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 		}
 
 		return $names;
-	}
-
-	/**
-	 * An element's classes.
-	 *
-	 * @param DOMElement $element The element.
-	 * @return array<int, string>
-	 */
-	private function classes( DOMElement $element ): array {
-		return preg_split( '/\s+/', trim( $element->getAttribute( 'class' ) ) );
 	}
 }

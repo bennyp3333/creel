@@ -1,48 +1,18 @@
 /**
- * Gear used: the theme's look, as the Gear list has it, with each item's
- * photo beside its name, note and shop links.
+ * Gear used: a card of gear rows (blocks/look.css), its heading above the
+ * card, or heading it in the Accent style.
  *
  * License: GPL-2.0-or-later
  */
 
-.wp-block-creel-gear-used .creel-gear-items,
-.wp-block-creel-gear-used .creel-gear-parts,
-.wp-block-creel-gear-used .creel-shop-links {
-	list-style: none;
-	padding-left: 0;
+.wp-block-creel-gear-used > h2 {
+	margin: 0 0 0.75rem;
 }
 
-.wp-block-creel-gear-used .creel-gear-item {
-	display: flow-root;
-	margin-bottom: 1em;
+.wp-block-creel-gear-used .creel-card-head {
+	margin: 0;
+	padding: 0.85rem 1.25rem;
+	font-size: 1.3rem;
+	line-height: 1.2;
 }
 
-.wp-block-creel-gear-used .creel-gear-parts {
-	margin-left: 1.5em;
-}
-
-.wp-block-creel-gear-used .creel-gear-photo {
-	float: left;
-	max-width: min(8rem, 30%);
-	height: auto;
-	margin: 0 1em 0.5em 0;
-}
-
-.wp-block-creel-gear-used .creel-gear-name {
-	margin-bottom: 0.25em;
-}
-
-.wp-block-creel-gear-used .creel-gear-part {
-	font-weight: 600;
-}
-
-.wp-block-creel-gear-used .creel-shop-links li {
-	display: inline;
-	margin-right: 1em;
-}
-
-/* The label after an affiliate link: smaller and muted, but always there. */
-.wp-block-creel-gear-used .creel-paid-link {
-	font-size: 0.8em;
-	opacity: 0.75;
-}
