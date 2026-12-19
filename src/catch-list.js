@@ -4,8 +4,8 @@
  * fishing session's, a species', a location's, or catches the angler chooses by searching them,
  * drafts included, kept in the order picked, or every catch, with or without the visitors' filters,
  * sorts and Load more of the Catches page. Then how many and in which order, and whether they
- * show as Photo cards, in a card shape, or as List rows. The block menu also offers it as Catch:
- * one chosen catch.
+ * show as Photo cards, in a card shape and up to a number of columns, or as List rows. The block
+ * menu also offers it as Catch: one chosen catch.
  *
  * It uses the editors' own scripts, which WordPress loads (Assets lists them).
  *
@@ -40,8 +40,16 @@ const ServerSideRender = window.wp.serverSideRender;
  * @return {Element} The sidebar's panels.
  */
 function Settings( { attributes, setAttributes } ) {
-	const { source, catchIds, count, order, display, cardShape, showFilters } =
-		attributes;
+	const {
+		source,
+		catchIds,
+		count,
+		order,
+		display,
+		cardShape,
+		columns,
+		showFilters,
+	} = attributes;
 	const one = isOneCatch( attributes );
 	const filtered = 'all' === source && showFilters;
 
@@ -201,6 +209,23 @@ function Settings( { attributes, setAttributes } ) {
 						] }
 						onChange={ ( picked ) =>
 							setAttributes( { cardShape: picked } )
+						}
+					/>
+				) }
+				{ 'cards' === display && 1 !== count && (
+					<RangeControl
+						__next40pxDefaultSize
+						__nextHasNoMarginBottom
+						label={ __( 'Columns', 'creel' ) }
+						help={ __(
+							'Where there’s no room for them, the cards step down to fewer, two at the least.',
+							'creel'
+						) }
+						value={ columns }
+						min={ 2 }
+						max={ 6 }
+						onChange={ ( picked ) =>
+							setAttributes( { columns: picked || 4 } )
 						}
 					/>
 				) }

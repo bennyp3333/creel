@@ -37,6 +37,8 @@ final class Journal_Home_Pattern_Test extends Journal_Test_Case {
 		$catches = $blocks[ array_search( 'creel/catch-list', $names, true ) ];
 		$this->assertSame( 'featured', $catches['attrs']['source'] );
 		$this->assertSame( 'cards', $catches['attrs']['display'] ?? 'cards' );
+		$this->assertSame( 8, $catches['attrs']['count'], 'Eight fill rows of 2 and 4.' );
+		$this->assertSame( 4, $catches['attrs']['columns'] ?? 4 );
 
 		$sessions = array_search( 'creel/session-list', $names, true );
 		$this->assertSame( 'latest', $blocks[ $sessions ]['attrs']['source'] ?? 'latest' );

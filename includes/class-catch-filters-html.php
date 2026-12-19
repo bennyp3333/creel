@@ -26,10 +26,11 @@ final class Catch_Filters_Html {
 	 * @param Filtered_Catches $found   The catches, through the filters.
 	 * @param string           $display The block's layout: cards or list.
 	 * @param string           $shape   The cards' shape (see Catch_List_Html::CARD_SHAPES).
+	 * @param int              $columns How many columns of cards, at most.
 	 * @param string           $base    The address the filters apply to.
 	 * @param string           $map     The Map page's address, or '' for none.
 	 */
-	public static function html( Filtered_Catches $found, string $display, string $shape, string $base, string $map ): string {
+	public static function html( Filtered_Catches $found, string $display, string $shape, int $columns, string $base, string $map ): string {
 		$filters = $found->filters;
 
 		$html  = self::form( $found, $base );
@@ -52,7 +53,7 @@ final class Catch_Filters_Html {
 			return $html . '<p class="creel-catch-none">' . esc_html__( 'No catches match these filters.', 'creel' ) . '</p>';
 		}
 
-		$html .= 'list' === $display ? Catch_List_Html::rows( $found->catches, true ) : Catch_List_Html::cards( $found->catches, $shape, false, true );
+		$html .= 'list' === $display ? Catch_List_Html::rows( $found->catches, true ) : Catch_List_Html::cards( $found->catches, $shape, $columns, anchored: true );
 		if ( $found->next ) {
 			$html .= '<p class="creel-catch-more"><a class="creel-catch-more-link" href="' . esc_url( $filters->next_page()->address( $base ) . '#' . Catch_List_Html::anchor( $found->next ) ) . '">' . esc_html__( 'Load more', 'creel' ) . '</a></p>';
 		}

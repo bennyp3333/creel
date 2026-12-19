@@ -604,6 +604,33 @@ $gear_cards_page_id = creel_sample_made(
 	'the page of Gear cards'
 );
 
+// A page of Catch lists of 13 of the Catches page's catches, so the last row is short: one in the
+// content column at each number of columns, then two wide, at 5 and 6, which a PC has room for.
+$card_columns = array( 2, 3, 4, 5, 6, 5, 6 );
+$card_lists   = array();
+$card_catches = array_slice( array_keys( $catches_page_catches ), 0, 13 );
+foreach ( $card_columns as $number => $columns ) {
+	$card_lists[] = '<!-- wp:creel/catch-list ' . wp_json_encode(
+		array(
+			'source'   => 'chosen',
+			'catchIds' => $card_catches,
+			'columns'  => $columns,
+		) + ( $number >= 5 ? array( 'align' => 'wide' ) : array() )
+	) . ' /-->';
+}
+$card_page_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Catch Cards',
+			'post_content' => implode( "\n\n", $card_lists ),
+		),
+		true
+	),
+	'the page of catch cards'
+);
+
 /**
  * A catch as the tests know it.
  *
@@ -649,6 +676,11 @@ file_put_contents(
 			// A page of two Gear cards of the combo, the bait and the tackle: in the content column,
 			// then wide.
 			'gearCards'    => array( 'url' => (string) get_permalink( $gear_cards_page_id ) ),
+			// A page of Catch lists, and the Columns each is set to, in order: the last two wide.
+			'catchCards'   => array(
+				'url'     => (string) get_permalink( $card_page_id ),
+				'columns' => $card_columns,
+			),
 			// The Catches page and its catches of one year: how many, and of the pike; the titles
 			// of the heaviest three, in order, and how many are weighed, with the address of the
 			// newest that isn't, which follows them; the oldest's address; the locations shown and

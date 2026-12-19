@@ -51,10 +51,8 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 
 		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $featured ) ) . '"', $list );
 		$this->assertStringContainsString( wp_get_attachment_image_url( $photo, 'medium_large' ), $list, 'The card shows the cover.' );
-		$this->assertStringContainsString( '>Released<', $list );
 		$this->assertStringContainsString( '>Walleye<', $list );
 		$this->assertStringContainsString( '22 in · 4 lb', $list );
-		$this->assertStringContainsString( 'June 3, 2026', $list );
 		$this->assertStringContainsString( 'Breakwater Light', $list );
 		$this->assertStringNotContainsString( 'href="' . esc_url( get_permalink( $plain ) ) . '"', $list, 'A catch that isn\'t featured isn\'t listed.' );
 	}
@@ -206,7 +204,7 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 		$preview = $this->preview( array( 'catchIds' => array_values( $chosen ) ) );
 
 		$this->assertSame( array( $chosen['later'], $chosen['draft'], $chosen['earlier'], $chosen['trashed'] ), $this->listed( $preview ) );
-		$this->assertSame( 2, substr_count( html_entity_decode( $preview, ENT_QUOTES ), 'Not published: visitors won\'t see this' ), 'The draft and the trashed catch say so, and the published ones don\'t.' );
+		$this->assertSame( 2, substr_count( $preview, '>Not published<' ), 'The draft and the trashed catch say so, and the published ones don\'t.' );
 	}
 
 	public function test_only_creels_editors_preview_unpublished_catches(): void {
@@ -257,7 +255,7 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 		);
 
 		$this->assertSame( 3, preg_match_all( '#<ul class="creel-catch-cards ([^"]*)">(.*?)</ul>#s', $page, $lists ) );
-		$this->assertSame( array( 'is-shape-3-4', 'is-shape-9-16', 'is-shape-3-4 is-single' ), $lists[1], '3:4 is the default shape.' );
+		$this->assertSame( array( 'is-shape-3-4 is-columns-4', 'is-shape-9-16 is-columns-4', 'is-shape-3-4 is-single' ), $lists[1], '3:4 is the default shape.' );
 		$this->assertSame( array( $chosen['later'] ), $this->listed( $lists[2][2] ) );
 	}
 

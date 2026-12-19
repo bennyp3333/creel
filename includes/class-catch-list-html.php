@@ -27,23 +27,30 @@ final class Catch_List_Html {
 	);
 
 	/**
-	 * Catches as Photo cards: each one's cover, cropped from the centre to the card's shape, with a
-	 * Released or Kept badge, its species, size, date and location.
+	 * Catches as Photo cards: each one's cover filling the card, cropped from the centre to the
+	 * card's shape, with its text over it: the date in a top corner, and the species, size and
+	 * location at its foot.
 	 *
-	 * @param Public_Catch[] $catches The catches, in order.
-	 * @param string         $shape   The cards' shape, a key of CARD_SHAPES.
-	 * @param bool           $single   Whether it's one catch, shown as one large card.
-	 * @param bool           $anchored Whether each card is a place an address can go to (see anchor()).
+	 * @param Public_Catch[] $catches     The catches, in order.
+	 * @param string         $shape       The cards' shape, a key of CARD_SHAPES.
+	 * @param int            $columns     How many columns of cards, from 2 to 6. Where there's no
+	 *                                    room for them, they step down to fewer (see the block's
+	 *                                    style.css).
+	 * @param bool           $single      Whether it's one catch, shown as one large card.
+	 * @param bool           $anchored    Whether each card is a place an address can go to (see
+	 *                                    anchor()).
+	 * @param bool           $time_caught Whether each card shows the time caught in place of the
+	 *                                    date, as on a session's page.
 	 */
-	public static function cards( array $catches, string $shape, bool $single, bool $anchored = false ): string {
-		$classes = array( 'creel-catch-cards', 'is-shape-' . ( self::CARD_SHAPES[ $shape ] ?? self::CARD_SHAPES['3:4'] ) );
-		if ( $single ) {
-			$classes[] = 'is-single';
-		}
+	public static function cards( array $catches, string $shape, int $columns, bool $single = false, bool $anchored = false, bool $time_caught = false ): string {
+		$classes   = array( 'creel-catch-cards', 'is-shape-' . ( self::CARD_SHAPES[ $shape ] ?? self::CARD_SHAPES['3:4'] ) );
+		$classes[] = $single ? 'is-single' : 'is-columns-' . max( 2, min( 6, $columns ) );
+		$today     = current_time( 'Y-m-d' );
 
 		$html = '<ul class="' . esc_attr( implode( ' ', $classes ) ) . '">';
 		foreach ( $catches as $item ) {
-			$html .= self::card( $item, $single, $anchored );
+			$when  = $time_caught ? self::time_caught( $item ) : self::date_caught( $item, $today );
+			$html .= self::card( $item, $single, $anchored, $when );
 		}
 
 		return $html . '</ul>';
@@ -92,8 +99,9 @@ final class Catch_List_Html {
 	 * @param Public_Catch $item     The catch.
 	 * @param bool         $single   Whether it's the list's one large card.
 	 * @param bool         $anchored Whether it's a place an address can go to.
+	 * @param string       $when     When it was caught, for the card's top corner, as HTML.
 	 */
-	private static function card( Public_Catch $item, bool $single, bool $anchored ): string {
+	private static function card( Public_Catch $item, bool $single, bool $anchored, string $when ): string {
 		$units = Settings::units();
 		$sizes = array();
 		if ( null !== $item->length_cm ) {
@@ -103,32 +111,58 @@ final class Catch_List_Html {
 			$sizes[] = Units::weight( $item->weight_kg, $units );
 		}
 
+		$foot = '';
+		if ( $item->species ) {
+			$foot .= '<span class="creel-catch-card-species">' . esc_html( $item->species->name ) . '</span>';
+		}
+		if ( $sizes ) {
+			$foot .= '<span class="creel-catch-card-size">' . esc_html( implode( ' · ', $sizes ) ) . '</span>';
+		}
+		if ( $item->location ) {
+			$foot .= '<span class="creel-catch-card-location">' . esc_html( $item->location->name ) . '</span>';
+		}
+
 		$html  = self::item( 'creel-catch-card', $item, $anchored );
 		$html .= '<a class="creel-catch-card-link" href="' . esc_url( (string) get_permalink( $item->id ) ) . '">';
 		// The link's name starts with the catch's title, which the card shows only to screen readers.
 		$html .= '<span class="creel-catch-card-title">' . esc_html( $item->title ) . '</span>';
-		$html .= '<span class="creel-catch-card-cover">';
-		$html .= self::cover( $item, $single ? 'large' : 'medium_large' );
-		$html .= self::badge( $item );
-		$html .= '</span>';
+		$html .= '<span class="creel-catch-card-cover">' . self::cover( $item, $single ? 'large' : 'medium_large' ) . '</span>';
 		$html .= '<span class="creel-catch-card-text">';
-		if ( $item->species ) {
-			$html .= '<span class="creel-catch-card-species">' . esc_html( $item->species->name ) . '</span>';
-		}
-		if ( $sizes ) {
-			$html .= '<span class="creel-catch-card-size">' . esc_html( implode( ' · ', $sizes ) ) . '</span>';
-		}
-		if ( '' !== $item->local_date ) {
-			$html .= '<time class="creel-catch-card-date" datetime="' . esc_attr( $item->local_date ) . '">' . esc_html( Local_Time::date_label( $item->local_date ) ) . '</time>';
-		}
-		if ( $item->location ) {
-			$html .= '<span class="creel-catch-card-location">' . esc_html( $item->location->name ) . '</span>';
-		}
+		$html .= '<span class="creel-catch-card-top">' . $when . self::unpublished_chip( $item ) . '</span>';
+		$html .= '<span class="creel-catch-card-foot">' . $foot . '</span>';
 		$html .= '</span>';
 		$html .= '</a>';
-		$html .= self::unpublished_note( $item );
 
 		return $html . '</li>';
+	}
+
+	/**
+	 * The date a catch was caught, short, as its card's corner shows it.
+	 *
+	 * @param Public_Catch $item  The catch.
+	 * @param string       $today Today's date where the site is, as YYYY-MM-DD.
+	 * @return string The date, or '' if it isn't known.
+	 */
+	private static function date_caught( Public_Catch $item, string $today ): string {
+		if ( '' === $item->local_date ) {
+			return '';
+		}
+
+		return '<time class="creel-catch-card-date" datetime="' . esc_attr( $item->local_date ) . '">' . esc_html( Local_Time::short_date_label( $item->local_date, $today ) ) . '</time>';
+	}
+
+	/**
+	 * The time of day a catch was caught, as its card's corner shows it on a session's page.
+	 *
+	 * @param Public_Catch $item The catch.
+	 * @return string The time, or '' if it isn't known.
+	 */
+	private static function time_caught( Public_Catch $item ): string {
+		if ( '' === $item->local_date || '' === $item->local_time ) {
+			return '';
+		}
+
+		return '<time class="creel-catch-card-time" datetime="' . esc_attr( $item->local_date . 'T' . substr( $item->local_time, 0, 5 ) ) . '">' . esc_html( Local_Time::time_label( $item->local_time ) ) . '</time>';
 	}
 
 	/**
@@ -198,15 +232,14 @@ final class Catch_List_Html {
 	}
 
 	/**
-	 * A catch's Released or Kept badge.
+	 * The chip an editor's preview puts on the card of a catch that isn't published, which
+	 * visitors never get.
 	 *
 	 * @param Public_Catch $item The catch.
-	 * @return string The badge, or '' if it wasn't recorded.
+	 * @return string The chip, or '' for a published catch.
 	 */
-	private static function badge( Public_Catch $item ): string {
-		$label = Catches::kept_or_released_choices()[ $item->kept_or_released ] ?? '';
-
-		return '' !== $label ? '<span class="creel-catch-badge is-' . esc_attr( $item->kept_or_released ) . '">' . esc_html( $label ) . '</span>' : '';
+	private static function unpublished_chip( Public_Catch $item ): string {
+		return ! $item->published ? '<span class="creel-catch-card-chip">' . esc_html__( 'Not published', 'creel' ) . '</span>' : '';
 	}
 
 	/**

@@ -106,6 +106,24 @@ final class Local_Time {
 	}
 
 	/**
+	 * A date written short, in the site's language, as cards show it: "Dec 5" in the year of
+	 * today, or "Nov 15, 2025" in another year. The stored date is already the local clock's, so
+	 * it's formatted without conversion.
+	 *
+	 * @param string $local_date The date, as YYYY-MM-DD.
+	 * @param string $today      Today's date where the site is, as YYYY-MM-DD.
+	 */
+	public static function short_date_label( string $local_date, string $today ): string {
+		$format = substr( $local_date, 0, 4 ) === substr( $today, 0, 4 )
+			/* translators: A short date in this year, such as Dec 5, in PHP's date format (see https://www.php.net/manual/datetime.format.php). */
+			? _x( 'M j', 'short date', 'creel' )
+			/* translators: A short date in another year, such as Nov 15, 2025, in PHP's date format (see https://www.php.net/manual/datetime.format.php). */
+			: _x( 'M j, Y', 'short date with its year', 'creel' );
+
+		return (string) wp_date( $format, strtotime( $local_date . ' 12:00 UTC' ), new \DateTimeZone( 'UTC' ) );
+	}
+
+	/**
 	 * A time of day as the site writes times, such as 6:00 am, from its stored HH:MM or HH:MM:SS.
 	 * The stored time is already the local clock's, so it's formatted without conversion.
 	 *

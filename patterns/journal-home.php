@@ -29,7 +29,7 @@ $creel_links = array_filter(
 <h2 class="wp-block-heading"><?php esc_html_e( 'Featured catches', 'creel' ); ?></h2>
 <!-- /wp:heading -->
 
-<!-- wp:creel/catch-list {"source":"featured","count":6,"display":"cards","align":"wide"} /-->
+<!-- wp:creel/catch-list {"source":"featured","count":8,"display":"cards","columns":4,"align":"wide"} /-->
 
 <!-- wp:heading -->
 <h2 class="wp-block-heading"><?php esc_html_e( 'Latest fishing sessions', 'creel' ); ?></h2>

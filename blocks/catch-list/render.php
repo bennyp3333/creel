@@ -4,7 +4,8 @@
  *
  * Its source says which catches (see Catch_Source): featured ones, a fishing session's, a
  * species', a location's, chosen ones, in the order picked, or all. It also sets how many and in which order: one
- * catch in Photo cards is one large card, as the block menu's Catch shows it.
+ * catch in Photo cards is one large card, as the block menu's Catch shows it. Photo cards sit in
+ * up to the block's number of columns, and on a session's page each shows the time caught.
  *
  * Every catch with its filters shown is the Catches page (see Catches_Page and Catch_Filters_Html): visitors filter and
  * sort the catches through the page's address, and how many is how many a page shows before Load
@@ -12,8 +13,8 @@
  *
  * Visitors only ever see published catches, as Public_View gives them. A chosen catch that isn't
  * published, or was deleted, is left out, and a list with nothing left prints nothing. In an
- * editor's preview, a chosen catch that isn't published shows, saying visitors won't see it, and
- * a list with nothing to show says what goes there.
+ * editor's preview, a chosen catch that isn't published shows, with a "Not published" chip on its
+ * card or a row saying visitors won't see it, and a list with nothing to show says what goes there.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -37,7 +38,7 @@ if ( $creel_found && $creel_found->years ) {
 	wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
 	?>
 	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'has-filters' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-		<?php echo Creel\Catch_Filters_Html::html( $creel_found, (string) ( $attributes['display'] ?? 'cards' ), (string) ( $attributes['cardShape'] ?? '3:4' ), Creel\Catches_Page::base_address(), Creel\Journal_Pages::address( Creel\Journal_Pages::MAP ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
+		<?php echo Creel\Catch_Filters_Html::html( $creel_found, (string) ( $attributes['display'] ?? 'cards' ), (string) ( $attributes['cardShape'] ?? '3:4' ), (int) ( $attributes['columns'] ?? 4 ), Creel\Catches_Page::base_address(), Creel\Journal_Pages::address( Creel\Journal_Pages::MAP ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
 	</div>
 	<?php
 	return;
@@ -71,9 +72,12 @@ if ( ! $creel_catches ) {
 	return;
 }
 
+// On a session's page, the date is the page's: its cards show the time each catch was caught.
+$creel_on_its_page = 'session' === $creel_source && (int) ( $block->context['postId'] ?? 0 ) === $creel_from->record_id;
+
 $creel_html = 'list' === ( $attributes['display'] ?? 'cards' )
 	? Creel\Catch_List_Html::rows( $creel_catches )
-	: Creel\Catch_List_Html::cards( $creel_catches, (string) ( $attributes['cardShape'] ?? '3:4' ), 1 === $creel_count );
+	: Creel\Catch_List_Html::cards( $creel_catches, (string) ( $attributes['cardShape'] ?? '3:4' ), (int) ( $attributes['columns'] ?? 4 ), single: 1 === $creel_count, time_caught: $creel_on_its_page );
 ?>
 <div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 	<?php echo $creel_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_List_Html escapes it. ?>

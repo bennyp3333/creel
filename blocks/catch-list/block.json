@@ -53,6 +53,12 @@
 			"enum": [ "3:4", "1:1", "9:16", "4:3" ],
 			"default": "3:4"
 		},
+		"columns": {
+			"type": "integer",
+			"minimum": 2,
+			"maximum": 6,
+			"default": 4
+		},
 		"showFilters": {
 			"type": "boolean",
 			"default": false
