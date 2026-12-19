@@ -741,38 +741,38 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Changes a catch with the catch list's Quick Edit as the signed-in user and presses Update, as
+	 * Changes a post with its list's Quick Edit as the signed-in user and presses Update, as
 	 * wp-admin's script sends it to admin-ajax.php.
 	 *
-	 * @param int                   $catch_id The catch's ID.
-	 * @param array<string, string> $typed    What the user types over, by field name, such as post_title.
+	 * @param int                   $post_id The post's ID, such as a fishing session's.
+	 * @param array<string, string> $typed   What the user types over, by field name, such as post_title.
+	 * @return string Why WordPress refused, or '' once it saved the post.
 	 */
-	protected function quick_edit_catch( int $catch_id, array $typed ): void {
+	protected function quick_edit( int $post_id, array $typed ): string {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		require_once ABSPATH . 'wp-admin/includes/ajax-actions.php';
 
-		$catch    = get_post( $catch_id );
+		$post     = get_post( $post_id );
 		$_POST    = wp_slash(
 			array_merge(
 				array(
 					'action'        => 'inline-save',
 					'_inline_edit'  => wp_create_nonce( 'inlineeditnonce' ),
-					'post_ID'       => (string) $catch_id,
-					'post_type'     => $catch->post_type,
-					'screen'        => 'edit-' . $catch->post_type,
+					'post_ID'       => (string) $post_id,
+					'post_type'     => $post->post_type,
+					'screen'        => 'edit-' . $post->post_type,
 					'post_view'     => 'list',
-					// The Quick Edit fields, filled in as the list shows the catch.
-					'post_title'    => $catch->post_title,
-					'post_name'     => $catch->post_name,
+					// The Quick Edit fields, filled in as the list shows the post.
+					'post_title'    => $post->post_title,
+					'post_name'     => $post->post_name,
 					'post_password' => '',
-					'_status'       => $catch->post_status,
-					'aa'            => mysql2date( 'Y', $catch->post_date ),
-					'mm'            => mysql2date( 'm', $catch->post_date ),
-					'jj'            => mysql2date( 'd', $catch->post_date ),
-					'hh'            => mysql2date( 'H', $catch->post_date ),
-					'mn'            => mysql2date( 'i', $catch->post_date ),
-					'ss'            => mysql2date( 's', $catch->post_date ),
-					'tax_input'     => array( Catches::SPECIES => implode( ',', wp_get_object_terms( $catch_id, Catches::SPECIES, array( 'fields' => 'names' ) ) ) ),
+					'_status'       => $post->post_status,
+					'aa'            => mysql2date( 'Y', $post->post_date ),
+					'mm'            => mysql2date( 'm', $post->post_date ),
+					'jj'            => mysql2date( 'd', $post->post_date ),
+					'hh'            => mysql2date( 'H', $post->post_date ),
+					'mn'            => mysql2date( 'i', $post->post_date ),
+					'ss'            => mysql2date( 's', $post->post_date ),
 				),
 				$typed
 			)
@@ -786,7 +786,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 			do_action( 'wp_ajax_inline-save' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
 			$this->fail( 'Quick Edit should end the request.' );
 		} catch ( WPDieException $end ) {
-			$this->assertSame( '', $end->getMessage(), 'Quick Edit should save the catch.' );
+			return $end->getMessage();
 		} finally {
 			ob_end_clean();
 			$_POST    = array();
@@ -836,21 +836,25 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	/**
 	 * The catch list as wp-admin/edit.php draws it for the signed-in user.
 	 *
-	 * @return string The list's HTML, with its bulk actions.
+	 * @param array<string, string> $query What the list's address asks for besides the post type,
+	 *                                     such as a view, a filter or an order.
+	 * @return string The list's HTML, with its views, filters and bulk actions.
 	 */
-	protected function catch_list(): string {
+	protected function catch_list( array $query = array() ): string {
 		require_once ABSPATH . 'wp-admin/includes/admin.php';
 		set_current_screen( 'edit-' . Catches::POST_TYPE );
 		// The request wp-admin/edit.php answers, whatever an earlier test left.
 		$server                 = $_SERVER;
-		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?post_type=' . Catches::POST_TYPE;
-		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
-		$_GET                   = array( 'post_type' => Catches::POST_TYPE );
+		$_GET                   = array( 'post_type' => Catches::POST_TYPE ) + $query;
 		$_REQUEST               = $_GET;
+		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?' . http_build_query( $_GET );
+		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
 		try {
 			$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => get_current_screen() ) );
 			$table->prepare_items();
 			ob_start();
+			// As wp-admin/edit.php prints them: the views above the table.
+			$table->views();
 			$table->display();
 
 			return (string) ob_get_clean();

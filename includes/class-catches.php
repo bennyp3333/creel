@@ -150,9 +150,11 @@ final class Catches {
 				'labels'           => array(
 					'name'          => __( 'Catches', 'creel' ),
 					'singular_name' => __( 'Catch', 'creel' ),
+					'all_items'     => __( 'All Catches', 'creel' ),
 					'add_new_item'  => __( 'Add New Catch', 'creel' ),
 					'edit_item'     => __( 'Edit Catch', 'creel' ),
 				),
+				'menu_icon'        => Menu_Icons::catches(),
 				'public'           => true,
 				'show_in_rest'     => true,
 				// Its REST route answers only creel's editors (Rest_Lockdown).
@@ -660,6 +662,24 @@ final class Catches {
 	}
 
 	/**
+	 * What gives a catch the level effective_level() gives it: its own level, its location's, or
+	 * the site's (its default level, or the fade-to level once the catch's exact period is over).
+	 * When more than one gives it, the catch's own counts first, then its location's.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return string 'catch', 'location' or 'site'.
+	 */
+	public static function level_set_by( int $catch_id ): string {
+		$fields = self::get( $catch_id );
+		$level  = self::effective_level( $catch_id );
+		if ( $fields && $fields->privacy_level === $level ) {
+			return 'catch';
+		}
+
+		return $fields?->location && Locations::level( $fields->location->term_id ) === $level ? 'location' : 'site';
+	}
+
+	/**
 	 * How much the public sees of where a catch was made, as effective_level() gives it, from what a
 	 * summary holds.
 	 *
@@ -762,6 +782,40 @@ final class Catches {
 			array(
 				'key'   => self::META_KEYS['featured'],
 				'value' => '1',
+			),
+		);
+	}
+
+	/**
+	 * How many catches the angler features, drafts included, but not those in the Trash.
+	 *
+	 * @return int The number.
+	 */
+	public static function count_featured(): int {
+		$featured = new \WP_Query(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_query'     => self::featured_only(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One count, for the catch list's Featured view.
+			)
+		);
+
+		return (int) $featured->found_posts;
+	}
+
+	/**
+	 * A meta query for the catches of one fishing session.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return array<int|string, mixed> The meta query, as WP_Query takes it.
+	 */
+	public static function in_session_only( int $session_id ): array {
+		return array(
+			array(
+				'key'   => self::META_KEYS['session'],
+				'value' => (string) $session_id,
 			),
 		);
 	}
@@ -943,7 +997,7 @@ final class Catches {
 		}
 		$catch_id = (int) ( $postarr['ID'] ?? 0 );
 
-		// Quick Edit and bulk edit give WordPress the species to save, by name. A name another
+		// WordPress's own saves, such as WP-CLI's, give it the species to save, by name. A name another
 		// species uses is that species, which WordPress wouldn't find (see Species::named()).
 		if ( ! array_key_exists( 'species', $changes ) && isset( $postarr['tax_input'][ self::SPECIES ] ) ) {
 			$given       = self::last_term_given( $postarr['tax_input'][ self::SPECIES ] );

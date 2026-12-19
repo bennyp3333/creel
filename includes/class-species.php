@@ -550,8 +550,9 @@ final class Species {
 
 	/**
 	 * Refuses a species WordPress is about to add under a name another species uses, wherever it's
-	 * added from: the Species screen, WordPress's species route, or a name typed into Quick Edit
-	 * (which Catches then finds the species of). Hooked to pre_insert_term.
+	 * added from: the Species screen, WordPress's species route, or a name given to WordPress's own
+	 * save of a catch, such as WP-CLI's (which Catches then finds the species of). Hooked to
+	 * pre_insert_term.
 	 *
 	 * @param string|\WP_Error $term     The name about to be added (slashed), or an error already.
 	 * @param string           $taxonomy The taxonomy.

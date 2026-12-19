@@ -102,6 +102,7 @@ final class Sessions {
 					'remove_featured_image'  => __( 'Remove cover', 'creel' ),
 					'use_featured_image'     => __( 'Use as cover', 'creel' ),
 				),
+				'menu_icon'        => Menu_Icons::sessions(),
 				'public'           => true,
 				'show_in_rest'     => true,
 				// Its REST route answers only creel's editors (Rest_Lockdown).
@@ -599,6 +600,29 @@ final class Sessions {
 		unset( $counts['auto-draft'] );
 
 		return (int) array_sum( $counts );
+	}
+
+	/**
+	 * Every session but those in the Trash, newest first, each read at once with its meta.
+	 *
+	 * @return int[] Their IDs.
+	 */
+	public static function newest_first(): array {
+		return array_map(
+			static fn( \WP_Post $session ): int => $session->ID,
+			get_posts(
+				array(
+					'post_type'      => self::POST_TYPE,
+					'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+					'posts_per_page' => -1,
+					'no_found_rows'  => true,
+					'orderby'        => array(
+						'date' => 'DESC',
+						'ID'   => 'DESC',
+					),
+				)
+			)
+		);
 	}
 
 	/**

@@ -171,15 +171,25 @@ final class Plugin {
 		add_filter( 'post_row_actions', array( Catch_List_Screen::class, 'add_row_actions' ), 10, 2 );
 		add_filter( 'display_post_states', array( Catch_List_Screen::class, 'add_states' ), 10, 2 );
 		add_action( 'admin_post_' . Catch_List_Screen::FEATURE, array( Catch_List_Screen::class, 'set_featured' ) );
-		add_action( 'wp_ajax_inline-save', array( Catch_List_Screen::class, 'declare_quick_edit' ), 0 );
+		add_filter( 'quick_edit_enabled_for_post_type', array( Catch_List_Screen::class, 'turn_off_quick_edit' ), 10, 2 );
+		add_action( 'wp_ajax_inline-save', array( Catch_List_Screen::class, 'refuse_quick_edit' ), 0 );
+		add_action( 'load-edit.php', array( Catch_List_Screen::class, 'refuse_bulk_edit' ) );
+		add_action( 'load-edit.php', array( Catch_List_Screen::class, 'forget_notices' ) );
+		add_action( 'admin_enqueue_scripts', array( Catch_List_Screen::class, 'enqueue_styles' ) );
 		add_filter( 'bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'add_bulk_actions' ) );
 		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'group_into_session' ), 10, 3 );
 		add_action( 'admin_notices', array( Catch_List_Screen::class, 'render_grouped_notice' ) );
-		add_filter( 'bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'add_gear_bulk_actions' ) );
-		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'set_gear' ), 10, 3 );
-		add_action( 'admin_notices', array( Catch_List_Screen::class, 'render_gear_set_notice' ) );
-		add_filter( 'manage_' . Catches::POST_TYPE . '_posts_columns', array( Catch_List_Screen::class, 'add_session_column' ) );
-		add_action( 'manage_' . Catches::POST_TYPE . '_posts_custom_column', array( Catch_List_Screen::class, 'render_session_column' ), 10, 2 );
+		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'publish_ticked' ), 10, 3 );
+		add_action( 'admin_notices', array( Catch_List_Screen::class, 'render_published_notice' ) );
+		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'set_field' ), 10, 3 );
+		add_action( 'admin_notices', array( Catch_List_Screen::class, 'render_set_notice' ) );
+		add_filter( 'manage_' . Catches::POST_TYPE . '_posts_columns', array( Catch_List_Screen::class, 'change_columns' ) );
+		add_filter( 'default_hidden_columns', array( Catch_List_Screen::class, 'hide_columns' ), 10, 2 );
+		add_filter( 'manage_edit-' . Catches::POST_TYPE . '_sortable_columns', array( Catch_List_Screen::class, 'make_caught_sortable' ) );
+		add_filter( 'views_edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'add_featured_view' ) );
+		add_action( 'restrict_manage_posts', array( Catch_List_Screen::class, 'render_filters' ) );
+		add_action( 'pre_get_posts', array( Catch_List_Screen::class, 'filter_and_order' ) );
+		add_action( 'manage_' . Catches::POST_TYPE . '_posts_custom_column', array( Catch_List_Screen::class, 'render_column' ), 10, 2 );
 
 		// Every image uploaded to the site: what creel needs read, then stripped before it reaches the uploads folder.
 		add_action( 'init', array( Media_Pipeline::class, 'register' ) );

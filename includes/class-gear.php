@@ -120,6 +120,7 @@ final class Gear {
 				'public'           => false,
 				'show_ui'          => true,
 				'show_in_menu'     => true,
+				'menu_icon'        => Menu_Icons::gear(),
 				'show_in_rest'     => true,
 				// Its REST route answers only creel's editors (Rest_Lockdown).
 				'rest_base'        => 'gear',

@@ -59,7 +59,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
-  class-catch-list-screen.php  the catch list: Feature, Quick Edit, bulk actions, Session column
+  class-catch-list-screen.php  All Catches: columns, filters, views, bulk actions; no Quick or Bulk Edit
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
   -- sessions
@@ -111,7 +111,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-updater.php      updates from GitHub releases
   -- output
   class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
-  class-look.php, class-icons.php   card styles, icon style, gear rows (blocks/look.css)
+  class-look.php, class-{,menu-}icons.php   card styles, icon style, gear rows (blocks/look.css); menu icons
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php        the main feed's sessions: catches, link, video posters
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
@@ -235,7 +235,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **A session's `get_post_thumbnail_id()` is its cover after the fallbacks** (`Public_View`); `Sessions::get()->cover` is the picked one.
 - **The catch made on Add New is an `auto-draft`,** which isn't derived and is deleted after a week. `add_file()` makes it a draft.
 - **`Catches::update()` doesn't change a trashed catch,** but returns true anyway. Merging uses `move_to_location()`.
-- **WordPress applies `tax_input` before `save_post`.** `Species::refuse_names_in_use()` on `pre_insert_term` guards Quick Edit's species box.
+- **WordPress applies `tax_input` before `save_post`.** `Species::refuse_names_in_use()` on `pre_insert_term` guards names WP-CLI's `tax_input` gives.
 - **WordPress's export declares functions as it runs:** `Moving_*` tests run one a process (`WP_TESTS_SKIP_INSTALL`).
 - **In wp-admin, `creel_settings` writes pass the form's sanitize:** creel's own use `Settings::write()`.
 - **Drafts' slugs aren't kept apart,** so a draft session has no date address until published.

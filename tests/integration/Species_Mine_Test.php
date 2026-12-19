@@ -71,8 +71,13 @@ final class Species_Mine_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create( array() );
 
-		// As Quick Edit's species box gives it.
-		$this->quick_edit_catch( $catch_id, array( 'tax_input' => array( Catches::SPECIES => 'Rock Bass' ) ) );
+		// As WordPress's own saves give it, such as WP-CLI's wp post update --tax_input.
+		wp_update_post(
+			array(
+				'ID'        => $catch_id,
+				'tax_input' => array( Catches::SPECIES => 'Rock Bass' ),
+			)
+		);
 
 		$this->assertNotNull( $this->last_used()['Rock Bass'] );
 	}

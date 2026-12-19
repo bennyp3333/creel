@@ -217,12 +217,18 @@ final class Species_Adding_Test extends Journal_Test_Case {
 		$this->assertSame( $striper, $answer->get_data()['data']['species']['id'] );
 	}
 
-	public function test_quick_edit_finds_the_species_using_a_name_and_adds_none(): void {
+	public function test_wordpresss_own_save_finds_the_species_using_a_name_and_adds_none(): void {
 		$this->sign_in_as( 'editor' );
 		$smallmouth = $this->smallmouth_bass();
 		$catch_id   = Catches::create( array( 'species' => 'Walleye' ) );
 
-		$this->quick_edit_catch( $catch_id, array( 'tax_input' => array( Catches::SPECIES => 'Bronzeback' ) ) );
+		// As WordPress's own saves give species, by name, such as WP-CLI's wp post update --tax_input.
+		wp_update_post(
+			array(
+				'ID'        => $catch_id,
+				'tax_input' => array( Catches::SPECIES => 'Bronzeback' ),
+			)
+		);
 
 		$this->assertSame( $smallmouth, Catches::get( $catch_id )->species->term_id );
 		$this->assertSame( array( 'Smallmouth Bass', 'Walleye' ), wp_list_pluck( Species::all(), 'name' ) );

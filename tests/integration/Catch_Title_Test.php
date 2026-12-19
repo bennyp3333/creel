@@ -91,30 +91,6 @@ final class Catch_Title_Test extends Journal_Test_Case {
 		$this->assertSame( 'Smallmouth Bass · 17.25 in', get_the_title( $catch_id ) );
 	}
 
-	public function test_a_title_typed_in_quick_edit_sticks_and_one_left_as_shown_still_follows(): void {
-		$this->sign_in_as( 'editor' );
-		$typed_over = Catches::create(
-			array(
-				'species'   => 'Smallmouth Bass',
-				'length_cm' => 43.815,
-			)
-		);
-		$left_alone = Catches::create(
-			array(
-				'species'   => 'Smallmouth Bass',
-				'length_cm' => 43.815,
-			)
-		);
-
-		$this->quick_edit_catch( $typed_over, array( 'post_title' => 'First smallie of the year' ) );
-		$this->quick_edit_catch( $left_alone, array() );
-		Catches::update( $typed_over, array( 'length_cm' => 45.72 ) );
-		Catches::update( $left_alone, array( 'length_cm' => 45.72 ) );
-
-		$this->assertSame( 'First smallie of the year', get_the_title( $typed_over ) );
-		$this->assertSame( 'Smallmouth Bass · 18 in', get_the_title( $left_alone ) );
-	}
-
 	public function test_through_rest_a_title_given_sticks_and_an_empty_one_brings_back_the_made_one(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = $this->rest(

@@ -43,7 +43,7 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 		$this->assertSame( 'draft', get_post_status( $catch_id ) );
 	}
 
-	public function test_in_quick_edit_a_second_species_replaces_the_first(): void {
+	public function test_given_by_name_through_wordpresss_own_save_a_second_species_replaces_the_first(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create(
 			array(
@@ -52,7 +52,13 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->quick_edit_catch( $catch_id, array( 'tax_input' => array( Catches::SPECIES => 'Smallmouth Bass,Spotted Bass' ) ) );
+		// As WordPress's own saves give species, by name, such as WP-CLI's wp post update --tax_input.
+		wp_update_post(
+			array(
+				'ID'        => $catch_id,
+				'tax_input' => array( Catches::SPECIES => 'Smallmouth Bass,Spotted Bass' ),
+			)
+		);
 
 		$this->assertSame( 'Spotted Bass', Catches::get( $catch_id )->species->name );
 		$this->assertCount( 1, get_the_terms( $catch_id, Catches::SPECIES ) );
