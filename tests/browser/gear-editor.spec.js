@@ -332,6 +332,10 @@ test( 'adds a combo of the sample parts, retires it, publishes it retired, bring
 
 	await test.step( 'Move to Trash, which no catch stops, opens All Gear', async () => {
 		await press( bar.getByRole( 'button', { name: 'More actions' } ) );
+		// The menu moves the focus to its first item just after it opens: until it has, Enter on
+		// Move to Trash could land on Add Gear Item.
+		await expect( menu.getByRole( 'menuitem' ) ).toHaveText( [ 'Add Gear Item', 'Move to Trash' ] );
+		await expect( menu.getByRole( 'menuitem', { name: 'Add Gear Item' } ) ).toBeFocused();
 		await press( menu.getByRole( 'menuitem', { name: 'Move to Trash' } ) );
 		// WordPress takes trashed= and ids= off the address as the list loads, so its Undo link says
 		// which item went.
