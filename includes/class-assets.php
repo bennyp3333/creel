@@ -127,6 +127,12 @@ final class Assets {
 	public const GEAR_FOLDS = 'creel-gear-folds';
 
 	/**
+	 * The Photos & videos block's script, on the site: its strip swaps a photo or video into the
+	 * big frame, and the big photo opens the photo viewer. Its style is the viewer's look.
+	 */
+	public const PHOTO_VIEWER = 'creel-photo-viewer';
+
+	/**
 	 * Settings › creel's Data section: ticking "Delete all creel data when creel is deleted" asks
 	 * to confirm it.
 	 */
@@ -156,6 +162,7 @@ final class Assets {
 		self::STORY_MEDIA     => 'story-media',
 		self::LIKE            => 'like',
 		self::GEAR_FOLDS      => 'gear-folds',
+		self::PHOTO_VIEWER    => 'photo-viewer',
 		self::DATA_SETTINGS   => 'data-settings',
 	);
 

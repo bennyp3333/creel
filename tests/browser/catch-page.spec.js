@@ -34,9 +34,12 @@ test.describe( 'A catch page', () => {
 		} );
 
 		await test.step( 'Photos & videos', async () => {
+			// The cover in the frame, then every photo and the video's poster in the strip.
 			const media = main.locator( '.wp-block-creel-photos-and-videos' );
-			const photos = media.getByRole( 'img' );
-			await expect( photos ).toHaveCount( full.photos );
+			const photos = media.locator(
+				'.creel-media-frame img:visible, .creel-media-strip img',
+			);
+			await expect( photos ).toHaveCount( 1 + full.photos + full.videos );
 			for ( const photo of await photos.all() ) {
 				await photo.scrollIntoViewIfNeeded();
 				await expect( photo ).toBeVisible();
@@ -44,12 +47,8 @@ test.describe( 'A catch page', () => {
 					.poll( () => photo.evaluate( ( image ) => image.naturalWidth ) )
 					.toBeGreaterThan( 0 );
 			}
-			const videos = media.locator( 'video' );
-			await expect( videos ).toHaveCount( full.videos );
-			for ( const video of await videos.all() ) {
-				await video.scrollIntoViewIfNeeded();
-				await expect( video ).toBeVisible();
-			}
+			// The video waits in the frame for its square.
+			await expect( media.locator( 'video' ) ).toHaveCount( full.videos );
 		} );
 
 		await test.step( 'Map', async () => {
@@ -136,8 +135,8 @@ test.describe( 'A catch page', () => {
 		const onSite = addresses
 			.map( ( address, index ) => ( { address, index } ) )
 			.filter( ( { address } ) => new URL( address ).origin === site );
-		// The location, the two photos, the fishing session and its other catch.
-		expect( onSite.length ).toBeGreaterThanOrEqual( 5 );
+		// The location, the fishing session and its other catch. The photos open the photo viewer.
+		expect( onSite.length ).toBeGreaterThanOrEqual( 3 );
 
 		for ( const { address, index } of onSite ) {
 			await test.step( address, async () => {

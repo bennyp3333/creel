@@ -1,27 +1,164 @@
 /**
- * The Photos & videos block: the catch's photos and videos, one under another,
- * as wide as the block.
+ * The Photos & videos block (Photos_Html): the cover big and whole, in a frame
+ * of its own shape, and under it a strip of small squares, the current one
+ * outlined, that swaps each photo or video into the frame. The same on a phone
+ * and a computer, at the column's width.
  *
  * License: GPL-2.0-or-later
  */
-.wp-block-creel-photos-and-videos .creel-media {
-	display: grid;
-	gap: var(--wp--style--block-gap, 1rem);
-	list-style: none;
+.wp-block-creel-photos-and-videos {
+	--creel-media-tint: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+/*
+ * The frame: the cover's shape, held between 4:5 and 16:9
+ * (--creel-frame-shape), never taller than about four-fifths of the screen.
+ * A photo or video of another shape sits whole inside it, on the card tint.
+ */
+.wp-block-creel-photos-and-videos .creel-media-frame {
+	position: relative;
+	box-sizing: border-box;
+	width: 100%;
+	max-height: 80svh;
+	overflow: hidden;
+	border-radius: 16px;
+	background-color: var(--creel-media-tint);
+	aspect-ratio: var(--creel-frame-shape, 3 / 2);
+}
+
+.wp-block-creel-photos-and-videos .creel-media-item {
+	position: absolute;
+	inset: 0;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-item[hidden] {
+	display: none;
+}
+
+/* The big photo opens the photo viewer. */
+.wp-block-creel-photos-and-videos .creel-media-open {
+	display: block;
+	width: 100%;
+	height: 100%;
 	margin: 0;
 	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: zoom-in;
 }
 
-.wp-block-creel-photos-and-videos .creel-media img,
-.wp-block-creel-photos-and-videos .creel-media video {
+.wp-block-creel-photos-and-videos .creel-media-frame img,
+.wp-block-creel-photos-and-videos .creel-media-frame video {
 	display: block;
-	height: auto;
-	max-width: 100%;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	margin: 0;
+	object-fit: contain;
 }
 
-/* A video takes the block's width, its poster shown whole until it plays. */
-.wp-block-creel-photos-and-videos .creel-media video {
-	width: 100%;
-	max-height: 90vh;
+.wp-block-creel-photos-and-videos .creel-media-frame video {
 	background: #000;
+}
+
+/* "2 / 7", on the frame. */
+.wp-block-creel-photos-and-videos .creel-media-count {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	padding: 1px 9px;
+	border-radius: 999px;
+	background: rgb(0 0 0 / 55%);
+	color: #fff;
+	font-size: 12px;
+	line-height: 1.6;
+	pointer-events: none;
+}
+
+/*
+ * The strip, scrolling sideways when it overflows. Its padding keeps the
+ * outline in view.
+ */
+.wp-block-creel-photos-and-videos .creel-media-strip {
+	display: flex;
+	gap: 8px;
+	margin: 6px 0 0;
+	padding: 4px;
+	list-style: none;
+	overflow-x: auto;
+	scroll-snap-type: x proximity;
+	scrollbar-width: thin;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-strip li {
+	flex: none;
+	margin: 0;
+	padding: 0;
+	scroll-snap-align: start;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-pick {
+	position: relative;
+	display: block;
+	width: 68px;
+	height: 68px;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	border: 0;
+	border-radius: 10px;
+	background-color: var(--creel-media-tint);
+	color: inherit;
+	font: inherit;
+	opacity: 0.6;
+	cursor: pointer;
+	transition: opacity 0.15s;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-pick:hover {
+	opacity: 0.9;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-pick[aria-current="true"] {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
+	opacity: 1;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-pick img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	margin: 0;
+	object-fit: cover;
+}
+
+/* A video's square: its poster, with a ▶ badge. */
+.wp-block-creel-photos-and-videos .creel-media-play {
+	position: absolute;
+	bottom: 4px;
+	left: 4px;
+	display: inline-flex;
+	padding: 3px 5px;
+	border-radius: 999px;
+	background: rgb(0 0 0 / 62%);
+	color: #fff;
+	pointer-events: none;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-play svg {
+	width: 9px;
+	height: 9px;
+	fill: currentcolor;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.wp-block-creel-photos-and-videos .creel-media-pick {
+		transition: none;
+	}
 }

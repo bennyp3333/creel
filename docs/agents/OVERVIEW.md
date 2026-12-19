@@ -63,7 +63,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
   -- sessions
-  class-sessions.php, class-session-fields.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
+  class-session{s,-fields}.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
   class-session-edit-screen.php, class-session-rest.php   its edit screen and REST fields
   class-story-files.php  a story's placed photos and videos; taking one out (pure)
   class-story-media-window.php  the story's Add Media window
@@ -96,9 +96,9 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH or CREEL_FFMPEG
   class-web-versions.php  web versions (a WP-Cron job), kept originals (uploads/creel-originals/)
   class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake, Delete originals
-  class-video-format.php, class-video-quality.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
+  class-video-{format,quality}.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
   class-{image,video}-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
-  class-uploads.php, class-upload-routes.php   creel's uploader's server side (16 MB pieces, resume, clean-up), its route
+  class-upload{s,-routes}.php   creel's uploader's server side (16 MB pieces, resume, clean-up), its route
   class-photo-import-screen.php  Catches › Import photos (photo-import.js's page)
   class-finish-catches-screen.php  Catches › Finish catches (count bubble), on photo import's app
   class-private-map-screen.php  Catches › Private map, for "see exact positions" only
@@ -110,14 +110,14 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-lock.php         the options-table lock that upgrade batches and web versions take
   class-updater.php      updates from GitHub releases
   -- output
-  class-blocks.php, class-layouts.php, class-patterns.php   register blocks/, templates/, patterns/; story_html()
+  class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/; story_html()
   class-look.php, class-icons.php   card styles, icon style, gear rows (blocks/look.css)
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php        the main feed's sessions: catches, link, video posters
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
   class-likes.php, class-like-routes.php   like counts; the public likes routes
-  class-catch-list-html.php  the Catch list's cards and rows
+  class-{catch-list,photos}-html.php   Catch list cards, rows; cover and strip, photo viewer
   class-session-list-html.php, class-sessions-page.php   the Session list's cards; the Sessions page's Load more
   class-map-{data,html,picture}.php   a Map's printed cells and newest four; its frame and legend; its editor picture
   class-map-look.php     a map's look: class-map-settings.php's under a block's; class-base-map{,s}.php, class-base-map-filters.php
@@ -130,7 +130,7 @@ templates/             Site Editor layouts: single-creel_{catch,session}.html, t
                        creel-map-page.html (pages)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
 data/species-list.json the species list: built by bin/species-list/, never edited by hand
-src/                   JavaScript built by @wordpress/scripts into build/ (entries in package.json's build and start scripts);
+src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
   map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js heat, squares
                          (squares.js merges cells), popup.js a popup's catch; catch-map.js draws the Map block, map-block.js its sidebar
@@ -146,7 +146,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
-  like.js, gear-folds.js Like button (like/likes.js); Gear page folds
+  like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer
   data-settings.js       Settings › creel › Data's confirmation
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
