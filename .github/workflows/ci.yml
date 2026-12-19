@@ -273,6 +273,7 @@ jobs:
             creel/blocks/catch-facts/block.json creel/blocks/catch-facts/render.php creel/blocks/catch-facts/style.css \
             creel/blocks/map/block.json creel/blocks/map/render.php creel/blocks/map/style.css \
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php creel/blocks/photos-and-videos/style.css \
+            creel/blocks/notes/block.json creel/blocks/notes/render.php creel/blocks/notes/style.css \
             creel/blocks/session-details/block.json creel/blocks/session-details/render.php \
             creel/blocks/fishing-session/block.json creel/blocks/fishing-session/render.php \
             creel/blocks/gear-list/block.json creel/blocks/gear-list/render.php creel/blocks/gear-list/style.css \

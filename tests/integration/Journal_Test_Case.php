@@ -1157,6 +1157,23 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The name of the photo or video an element is or shows, without its extension or size: its
+	 * photo's, its video's (a story's names its file in its source), or its video's poster's.
+	 *
+	 * @param DOMElement $element The element, such as a frame item, a square or an img.
+	 * @return string The name, such as cover-photo, or '' if it shows none.
+	 */
+	protected function file_shown( DOMElement $element ): string {
+		$shown = $this->find( $element, 'descendant-or-self::video | descendant-or-self::img' )[0] ?? null;
+		if ( ! $shown ) {
+			return '';
+		}
+		$file = $shown->getAttribute( 'src' ) ? $shown->getAttribute( 'src' ) : ( $this->find( $shown, './source' )[0] ?? null )?->getAttribute( 'src' );
+
+		return preg_replace( '/(-\d+x\d+)?(-scaled)?\.\w+$/', '', basename( (string) wp_parse_url( (string) $file, PHP_URL_PATH ) ) );
+	}
+
+	/**
 	 * Saves the angler's own catch layout, as the Site Editor does: a page of these blocks.
 	 *
 	 * @param string $blocks The layout's block markup.

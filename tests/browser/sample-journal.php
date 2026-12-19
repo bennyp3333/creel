@@ -55,14 +55,14 @@ function creel_sample_made( mixed $made, string $what ): mixed {
 }
 
 /**
- * Adds a file to a catch, as if the angler had uploaded it.
+ * Adds a file to a catch or fishing session, as if the angler had uploaded it.
  *
- * @param int    $catch_id The catch.
- * @param string $name     The file's name.
- * @param string $bytes    What it holds.
+ * @param int    $record_id The catch or session.
+ * @param string $name      The file's name.
+ * @param string $bytes     What it holds.
  * @return int The file's attachment ID.
  */
-function creel_sample_file( int $catch_id, string $name, string $bytes ): int {
+function creel_sample_file( int $record_id, string $name, string $bytes ): int {
 	$file = wp_tempnam( $name );
 	file_put_contents( $file, $bytes );
 	$attachment_id = creel_sample_made(
@@ -71,11 +71,12 @@ function creel_sample_file( int $catch_id, string $name, string $bytes ): int {
 				'name'     => $name,
 				'tmp_name' => $file,
 			),
-			$catch_id
+			$record_id
 		),
 		$name
 	);
-	creel_sample_made( Catches::add_file( $catch_id, $attachment_id ), "{$name} on its catch" );
+	$added         = Sessions::POST_TYPE === get_post_type( $record_id ) ? Sessions::add_file( $record_id, $attachment_id ) : Catches::add_file( $record_id, $attachment_id );
+	creel_sample_made( $added, "{$name} on its record" );
 	return $attachment_id;
 }
 
@@ -187,8 +188,9 @@ $photos    = array(
 	'creel-sample-wide.jpg' => Sample_Image::jpeg( 2400, 1600 )->taken( '2026:06:14 06:32:10', '', '-05:00' ),
 	'creel-sample-tall.jpg' => Sample_Image::jpeg( 1200, 1600 )->taken( '2026:06:14 06:33:02', '', '-05:00' ),
 );
+$photo_ids = array();
 foreach ( $photos as $name => $photo ) {
-	creel_sample_file( $full_id, $name, $photo->at( ...$caught_at )->bytes() );
+	$photo_ids[ $name ] = creel_sample_file( $full_id, $name, $photo->at( ...$caught_at )->bytes() );
 }
 $video_id = creel_sample_file( $full_id, 'creel-sample-video.mp4', Sample_Video::clip()->at( '+12.3451789-045.6781123/' )->turned( 90 )->bytes() );
 creel_sample_made( Catches::publish( $full_id ), 'the full catch public' );
@@ -236,6 +238,31 @@ while ( ! Web_Versions::is_ready( $video_id ) ) {
 	// The timer's run stored it in another process.
 	wp_cache_flush();
 }
+
+// The fishing session's story places the full catch's wide photo, its cover, on its own, then a
+// gallery of the session's own photos, past nine, then plays the full catch's video, as Add Media
+// places them.
+$story_gallery = array();
+for ( $number = 1; $number <= 11; $number++ ) {
+	$story_gallery[] = creel_sample_file(
+		$session_id,
+		"creel-sample-story-{$number}.jpg",
+		Sample_Image::jpeg( ...( 0 === $number % 3 ? array( 600, 900 ) : array( 900, 600 ) ) )->with_image_id( sprintf( '%032X', $number ) )->bytes()
+	);
+}
+$story_photo = $photo_ids['creel-sample-wide.jpg'];
+creel_sample_made(
+	Sessions::update(
+		$session_id,
+		array(
+			'story' => "Sample story of a made-up fishing session.\n\n"
+				. get_image_send_to_editor( $story_photo, '', '', 'none', (string) wp_get_attachment_url( $story_photo ), false, 'large', '' )
+				. "\n\nThe rest of the morning:\n\n[gallery ids=\"" . implode( ',', $story_gallery ) . "\"]\n\nAnd the release:\n\n"
+				. sprintf( '[video mp4="%s"][/video]', wp_get_attachment_url( $video_id ) ),
+		)
+	),
+	'the fishing session\'s story'
+);
 
 // Files for photo import to upload, in a folder for each of the tests' devices, one for the Groups
 // test, one for each device's Fill in test and Fill in shortcuts test, and one for the keyboard
@@ -606,7 +633,15 @@ file_put_contents(
 				),
 				'other' => creel_sample_page( $other_id ),
 			),
-			'session'      => creel_sample_page( $session_id ),
+			// The fishing session, whose story places the full catch's cover, then a gallery, then
+			// the full catch's video.
+			'session'      => creel_sample_page( $session_id ) + array(
+				'story' => array(
+					'gallery' => count( $story_gallery ),
+					'photos'  => 1 + count( $story_gallery ),
+					'videos'  => 1,
+				),
+			),
 			// The gear's names, by what each is: rod, reel, line, combo, bait and tackle.
 			'gear'         => array_combine( array_keys( $gear_ids ), $gear_names ),
 			// The Gear page, which shows that gear.

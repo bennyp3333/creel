@@ -24,5 +24,6 @@
 			"lineHeight": true
 		}
 	},
+	"style": "file:./style.css",
 	"render": "file:./render.php"
 }

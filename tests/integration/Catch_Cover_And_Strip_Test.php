@@ -271,20 +271,4 @@ final class Catch_Cover_And_Strip_Test extends Journal_Test_Case {
 	private function squares( DOMElement $section ): array {
 		return $this->find( $section, './/ul[' . $this->has_class( 'creel-media-strip' ) . ']/li/button' );
 	}
-
-	/**
-	 * The name of the file a frame item or square shows, without its extension or size: its photo's,
-	 * its video's, or its video's poster's.
-	 *
-	 * @param DOMElement $element The item or square.
-	 * @return string The name, such as cover-photo, or '' if it shows none.
-	 */
-	private function file_shown( DOMElement $element ): string {
-		$shown = $this->find( $element, './/video | .//img' )[0] ?? null;
-		if ( ! $shown ) {
-			return '';
-		}
-
-		return preg_replace( '/(-\d+x\d+)?(-scaled)?\.\w+$/', '', basename( (string) wp_parse_url( $shown->getAttribute( 'src' ), PHP_URL_PATH ) ) );
-	}
 }

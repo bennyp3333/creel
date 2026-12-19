@@ -2,12 +2,17 @@
  * A catch's photos and videos on its page, as a visitor uses them: the strip swaps each into the
  * big frame without moving the page, and the big photo opens the photo viewer, swiped through on a
  * phone and stepped with the keyboard on a PC, which closes back at the same place on the page.
+ * And a fishing session's story: its gallery as a square grid, and every photo in it opening the
+ * viewer on every photo and video in the story, a photo or video of a catch linking to it.
  *
- * The full catch has a wide photo (its cover), a tall one, then a video.
+ * The full catch has a wide photo (its cover), a tall one, then a video. The fishing session's
+ * story places the full catch's wide photo, then a gallery of its own photos past nine, then the
+ * full catch's video.
  *
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
+import { loadWholePage, spillingSideways } from './layout';
 
 /**
  * How far down the page is scrolled.
@@ -181,6 +186,178 @@ test.describe( 'A catch\'s photos and videos', () => {
 		} );
 	} );
 } );
+
+test.describe( 'A fishing session\'s story', () => {
+	test.beforeEach( async ( { page, journal } ) => {
+		await page.goto( journal.session.url );
+	} );
+
+	test( 'draws its gallery as a square grid, the first photo twice the size and the last saying how many more', async ( {
+		page,
+		journal,
+	} ) => {
+		const { gallery } = journal.session.story;
+		const grid = page.locator( '.creel-story .creel-story-grid' );
+		const squares = grid.getByRole( 'button' );
+
+		await expect( squares ).toHaveCount( 9 );
+		await expect( squares.last() ).toContainText( `+${ gallery - 9 }` );
+		const big = await squares.first().boundingBox();
+		const small = await squares.nth( 1 ).boundingBox();
+		expect( big.width ).toBeCloseTo( big.height, 0 );
+		expect( small.width ).toBeCloseTo( small.height, 0 );
+		expect( big.width ).toBeGreaterThan( small.width * 2 );
+		await loadWholePage( page );
+		expect(
+			await grid
+				.locator( 'li:not([hidden]) img' )
+				.evaluateAll( ( photos ) => photos.map( ( photo ) => photo.naturalWidth > 0 ) ),
+		).toEqual( Array( 9 ).fill( true ) );
+		expect( await spillingSideways( page ) ).toEqual( [] );
+	} );
+
+	test( 'opens the photo viewer on every photo and video in it, swiped through on a phone @phone', async ( {
+		page,
+		press,
+		journal,
+	} ) => {
+		const { photos, videos } = journal.session.story;
+		const count = photos + videos;
+		const { story, viewer, shown, slides, before } = await storyPartwayDown( page );
+
+		await test.step( 'A tap on a photo placed on its own opens it, linking to its catch', async () => {
+			await press( story.getByRole( 'button', { name: /full screen/ } ).first() );
+			await expect( viewer ).toBeVisible();
+			await expect( shown ).toHaveText( `1 / ${ count }` );
+			await expect( slides ).toHaveCount( count );
+			await expect(
+				slides.first().getByRole( 'link', { name: `${ journal.catches.full.title } →` } ),
+			).toHaveAttribute( 'href', journal.catches.full.url );
+		} );
+
+		await test.step( 'A swipe goes on to the gallery\'s first photo, of no catch', async () => {
+			await swipeLeft( page, viewer );
+			await expect( shown ).toHaveText( `2 / ${ count }` );
+			await expect( slides.nth( 1 ) ).toBeInViewport( { ratio: 0.99 } );
+			// The angler gave it no description, so it's no img to a screen reader.
+			await expect( slides.nth( 1 ).locator( 'img' ) ).toBeVisible();
+			await expect( slides.nth( 1 ).getByRole( 'link' ) ).toHaveCount( 0 );
+		} );
+
+		await test.step( 'Esc closes it, back at the same place on the page', async () => {
+			await page.keyboard.press( 'Escape' );
+			await expect( viewer ).toBeHidden();
+			expect( await scrolled( page ) ).toBe( before );
+		} );
+
+		await test.step( 'The last square opens the viewer at its photo, and swipes on past those it hides to the video', async () => {
+			await press( story.locator( '.creel-story-grid' ).getByRole( 'button' ).last() );
+			await expect( shown ).toHaveText( `10 / ${ count }` );
+			for ( let at = 11; at <= count; at++ ) {
+				await swipeLeft( page, viewer );
+				await expect( shown ).toHaveText( `${ at } / ${ count }` );
+			}
+			await expectAtStoryVideo( viewer, journal );
+		} );
+	} );
+
+	test( 'opens the photo viewer on every photo and video in it, stepped with the keyboard on a PC @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		const { photos, videos } = journal.session.story;
+		const count = photos + videos;
+		const { story, viewer, shown, slides, before } = await storyPartwayDown( page, lastSquare );
+		const last = lastSquare( story );
+
+		await test.step( 'Enter on the last square opens the viewer at its photo', async () => {
+			await last.focus();
+			await page.keyboard.press( 'Enter' );
+			await expect( viewer ).toBeVisible();
+			await expect( shown ).toHaveText( `10 / ${ count }` );
+		} );
+
+		await test.step( '→ goes on past the photos it hides to the video, which links to its catch', async () => {
+			for ( let at = 11; at <= count; at++ ) {
+				await page.keyboard.press( 'ArrowRight' );
+				await expect( shown ).toHaveText( `${ at } / ${ count }` );
+			}
+			await expectAtStoryVideo( viewer, journal );
+		} );
+
+		await test.step( 'Esc closes it, back at the same place on the page', async () => {
+			await page.keyboard.press( 'Escape' );
+			await expect( viewer ).toBeHidden();
+			expect( await scrolled( page ) ).toBe( before );
+			await expect( last ).toBeFocused();
+		} );
+
+		await test.step( 'The link under a photo of a catch goes to the catch', async () => {
+			await story.getByRole( 'button', { name: /full screen/ } ).first().click();
+			await slides
+				.first()
+				.getByRole( 'link', { name: `${ journal.catches.full.title } →` } )
+				.click();
+			await expect( page ).toHaveURL( journal.catches.full.url );
+		} );
+	} );
+} );
+
+/**
+ * The last square a story's grid shows, which says how many more there are.
+ *
+ * @param {import('@playwright/test').Locator} story The story.
+ * @return {import('@playwright/test').Locator} The square.
+ */
+const lastSquare = ( story ) =>
+	story.locator( '.creel-story-grid' ).getByRole( 'button' ).last();
+
+/**
+ * Scrolls a fishing session's page partway down, a photo of its story near the top, so coming
+ * back to the same place means something.
+ *
+ * @param {import('@playwright/test').Page}                                                  page    The page.
+ * @param {function(import('@playwright/test').Locator): import('@playwright/test').Locator} [photo]
+ *                                                                                                   The photo, found in the story: its first if left out.
+ */
+async function storyPartwayDown(
+	page,
+	photo = ( story ) =>
+		story.getByRole( 'button', { name: /full screen/ } ).first(),
+) {
+	const story = page.locator( '.creel-story' );
+	const viewer = story.getByRole( 'dialog', { name: 'Photos and videos' } );
+	await photo( story ).evaluate( ( button ) =>
+		window.scrollTo( 0, window.scrollY + button.getBoundingClientRect().top - 40 ),
+	);
+	const before = await scrolled( page );
+	expect( before ).toBeGreaterThan( 0 );
+
+	return {
+		story,
+		viewer,
+		shown: viewer.locator( '.creel-viewer-count' ),
+		slides: viewer.locator( '.creel-viewer-slide' ),
+		before,
+	};
+}
+
+/**
+ * Checks that the photo viewer has come to the story's video, the last, still and unloaded, with
+ * the browser's controls and a link to the full catch, whose it is.
+ *
+ * @param {import('@playwright/test').Locator} viewer  The viewer.
+ * @param {Object}                             journal The sample journal.
+ */
+async function expectAtStoryVideo( viewer, journal ) {
+	const last = viewer.locator( '.creel-viewer-slide' ).last();
+	await expect( last ).toBeInViewport( { ratio: 0.99 } );
+	await expect( last.locator( 'video' ) ).toHaveAttribute( 'controls' );
+	await expectUnplayed( last.locator( 'video' ) );
+	await expect(
+		last.getByRole( 'link', { name: `${ journal.catches.full.title } →` } ),
+	).toHaveAttribute( 'href', journal.catches.full.url );
+}
 
 /**
  * Scrolls the catch's page partway down, its big photo near the top, so coming back to the same

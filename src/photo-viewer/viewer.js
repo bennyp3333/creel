@@ -54,7 +54,8 @@ function partsOf( dialog ) {
 }
 
 /**
- * A photo or video copied into a slide of the viewer.
+ * A photo or video copied into a slide of the viewer, with the link to its catch under it if the
+ * page gave it one (Story_Html), such as "Smallmouth Bass · 17.25 in →".
  *
  * @param {HTMLImageElement|HTMLVideoElement} media   The photo or video on the page.
  * @param {boolean}                           loadNow Whether it shows now or next, so a photo loads now.
@@ -66,10 +67,22 @@ function slideOf( media, loadNow ) {
 		copy.sizes = '100vw';
 		copy.loading = loadNow ? 'eager' : 'lazy';
 		copy.removeAttribute( 'fetchpriority' );
+	} else {
+		// A story's video has an id, which stays the page's own.
+		copy.removeAttribute( 'id' );
 	}
 	const slide = document.createElement( 'div' );
 	slide.className = 'creel-viewer-slide';
 	slide.append( copy );
+
+	const { creelCatchLink: link, creelCatchText: text } = media.dataset;
+	if ( link ) {
+		const toCatch = document.createElement( 'a' );
+		toCatch.className = 'creel-viewer-catch';
+		toCatch.href = link;
+		toCatch.textContent = text;
+		slide.append( toCatch );
+	}
 
 	return slide;
 }

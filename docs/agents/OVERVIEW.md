@@ -65,7 +65,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- sessions
   class-session{s,-fields}.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
   class-session-edit-screen.php, class-session-rest.php   its edit screen and REST fields
-  class-story-files.php  a story's placed photos and videos; taking one out (pure)
+  class-story-{files,html}.php   a story's placed files, taking one out (pure); its page's grids, viewer
   class-story-media-window.php  the story's Add Media window
   -- species
   class-species{,-fields}.php   the species data layer (duplicates, named(), merge()) and read model
@@ -110,7 +110,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-lock.php         the options-table lock that upgrade batches and web versions take
   class-updater.php      updates from GitHub releases
   -- output
-  class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/; story_html()
+  class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
   class-look.php, class-icons.php   card styles, icon style, gear rows (blocks/look.css)
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php        the main feed's sessions: catches, link, video posters
@@ -146,7 +146,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
-  like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer
+  like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories
   data-settings.js       Settings › creel › Data's confirmation
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module

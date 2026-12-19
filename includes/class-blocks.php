@@ -26,14 +26,6 @@ final class Blocks {
 	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'gear-card', 'species-details', 'catch-list', 'session-list', 'posts', 'like' );
 
 	/**
-	 * The sessions whose story is being drawn, by ID, so a story that holds the Notes block doesn't
-	 * draw itself again inside itself.
-	 *
-	 * @var array<int, true>
-	 */
-	private static array $stories_being_drawn = array();
-
-	/**
 	 * Registers creel's blocks. Hooked to init.
 	 */
 	public static function register(): void {
@@ -70,25 +62,5 @@ final class Blocks {
 	 */
 	public static function may_show_shop_links(): bool {
 		return ! Output_Context::is_feed_or_rest();
-	}
-
-	/**
-	 * A fishing session's story as a page shows it, filtered as any post's content is (paragraphs,
-	 * embeds, shortcodes and blocks), as the Notes block draws it.
-	 *
-	 * @param Public_Session $session The session.
-	 * @return string The story's HTML, or '' with no story, or inside itself.
-	 */
-	public static function story_html( Public_Session $session ): string {
-		if ( '' === trim( $session->story ) || isset( self::$stories_being_drawn[ $session->id ] ) ) {
-			return '';
-		}
-
-		self::$stories_being_drawn[ $session->id ] = true;
-		try {
-			return (string) apply_filters( 'the_content', $session->story ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own filter.
-		} finally {
-			unset( self::$stories_being_drawn[ $session->id ] );
-		}
 	}
 }

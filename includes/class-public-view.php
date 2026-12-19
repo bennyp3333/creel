@@ -56,6 +56,23 @@ final class Public_View {
 	}
 
 	/**
+	 * The catch a photo or video placed in a fishing session's story belongs to, for the photo
+	 * viewer to link to: a published catch that doesn't hide where it was made, which the session
+	 * would tell (its list of catches leaves such a catch out too). A video's poster belongs to its
+	 * video, so its catch is a level up.
+	 *
+	 * @param int $file_id The photo's, video's or poster's attachment ID.
+	 * @return Public_Catch|null The catch, or null if it belongs to none the public may follow it to.
+	 */
+	public static function story_file_catch( int $file_id ): ?Public_Catch {
+		$parent_id = (int) wp_get_post_parent_id( $file_id );
+		$catch_id  = Catches::catch_of_file( $parent_id && 'attachment' === get_post_type( $parent_id ) ? $parent_id : $file_id );
+		$catch     = $catch_id ? self::listed_catch( $catch_id ) : null;
+
+		return $catch && Privacy_Rules::HIDDEN !== $catch->privacy_level ? $catch : null;
+	}
+
+	/**
 	 * What the public would see of a catch that isn't published, in a list, for an editor's preview
 	 * of a block that names it (Output_Context::is_editor_preview()), so they see which catch it is.
 	 * Visitors never get it, and nor do users who may not edit catches.

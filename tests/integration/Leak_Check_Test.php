@@ -484,13 +484,19 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array( $this->published['Exact'], $this->published['Hidden'] ),
 			new Position( 21.6141357, -38.2971357 )
 		);
-		// Its story plays the Exact catch's video, which stays the catch's.
+		// Its story places the Exact catch's photo, which the photo viewer links to the catch, then
+		// the Draft catch's, which it never links to, and plays the Exact catch's video, which stays
+		// the catch's.
+		$session_id = $this->published_sessions['Published'];
+		$story      = Sessions::get( $session_id )->story
+			. "\n\n" . $this->placed_in_story( $session_id, $this->photos['Exact'] )
+			. "\n\n" . $this->placed_in_story( $session_id, $this->photos['Draft'] );
+		array_push( $this->placed_in_story, 'the Exact catch\'s photo', 'the Draft catch\'s photo' );
 		if ( isset( $this->videos['Exact'] ) ) {
-			$session_id = $this->published_sessions['Published'];
-			$story      = Sessions::get( $session_id )->story . "\n\n" . $this->placed_in_story( $session_id, $this->videos['Exact'] );
-			$this->assertTrue( Sessions::update( $session_id, array( 'story' => $story ) ) );
+			$story                  .= "\n\n" . $this->placed_in_story( $session_id, $this->videos['Exact'] );
 			$this->placed_in_story[] = 'the Exact catch\'s video';
 		}
+		$this->assertTrue( Sessions::update( $session_id, array( 'story' => $story ) ) );
 		$this->seed_session(
 			'At a Hidden location',
 			array( 'location' => $this->locations['Hushwater Pond'] ),
@@ -1146,11 +1152,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			}
 		}
 		// The Published session shows its story and its location, and a catch of it links back to it.
-		array_push( $outputs['the Published session\'s page']['shows'], 'Breakwater Light', 'story of the Published session' );
+		// The story's photo of the Exact catch links to it in the photo viewer, and the Draft catch's
+		// links nowhere.
+		array_push( $outputs['the Published session\'s page']['shows'], 'Breakwater Light', 'story of the Published session', 'Exact walleye →' );
 		$outputs['the Exact catch\'s page']['shows'][] = get_the_title( $this->published_sessions['Published'] );
-		// Its cover is its first catch the public sees that has one, the Exact catch: its photo shows in
-		// lists of sessions and link previews. The Hidden catch, and the catch of the session at a
-		// Hidden location, never give their covers.
+		// Its cover is the first photo in its story, the Exact catch's: it shows in lists of sessions
+		// and link previews. The Hidden catch, and the catch of the session at a Hidden location,
+		// never give their covers.
 		foreach ( array( 'the page listing sessions', 'the Published session\'s embed card', 'the Published session\'s embed route' ) as $output ) {
 			$outputs[ $output ]['shows'][] = sanitize_title( 'Exact' ) . '-catch-photo';
 			$this->may_hold[ $output ][]   = 'the Exact catch\'s photo';

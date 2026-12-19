@@ -128,7 +128,8 @@ final class Assets {
 
 	/**
 	 * The Photos & videos block's script, on the site: its strip swaps a photo or video into the
-	 * big frame, and the big photo opens the photo viewer. Its style is the viewer's look.
+	 * big frame, and the big photo opens the photo viewer, as every photo in a session's story does
+	 * (Story_Html). Its style is the viewer's look.
 	 */
 	public const PHOTO_VIEWER = 'creel-photo-viewer';
 

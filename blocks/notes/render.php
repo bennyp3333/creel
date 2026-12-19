@@ -4,7 +4,8 @@
  * fishing session.
  *
  * A catch's notes are plain text: a blank line starts a paragraph and a web address becomes a
- * link. A session's story is the angler's classic editor text, filtered as any post's content is.
+ * link. A session's story is the angler's classic editor text, filtered as any post's content is,
+ * its galleries drawn as square grids and every photo opening the photo viewer (Story_Html).
  * In an editor's preview with no catch or session, such as the Site Editor's, it shows what goes
  * there instead. Anywhere else without notes it prints nothing.
  *
@@ -21,12 +22,12 @@ $creel_catch   = Creel\Public_View::catch( $creel_post_id );
 $creel_session = $creel_catch ? null : Creel\Public_View::session( $creel_post_id );
 
 if ( $creel_session ) {
-	$creel_story = Creel\Blocks::story_html( $creel_session );
+	$creel_story = Creel\Story_Html::draw( $creel_session );
 	if ( '' === $creel_story ) {
 		return;
 	}
 	?>
-	<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'creel-story' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 		<?php echo $creel_story; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Filtered as any post's content is. ?>
 	</div>
 	<?php
