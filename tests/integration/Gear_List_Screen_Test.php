@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for wp-admin's list of gear.
+ * Gear_List_Screen_Test: wp-admin's Gear list.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -8,13 +8,17 @@
 
 use Creel\Catches;
 use Creel\Gear;
+use Creel\Starting_Content;
 
 /**
- * The Gear screen lists the catalog: filterable by kind and type, each item's kind beside its name,
- * and retired gear labelled, retired and brought back in one click. Moving gear to the Trash in
- * bulk leaves gear in use, and offers to retire it instead.
+ * The Gear list shows each item's photo, name, kind and the catches made with it, A to Z, opening
+ * on the gear that isn't retired, with Retired and All beside it. It filters by kind and type, and
+ * labels retired gear, retired and brought back in one click. Edit always opens the editor: there's
+ * no Quick Edit or Bulk Edit.
  */
 final class Gear_List_Screen_Test extends Journal_Test_Case {
+
+	use List_Screen_Reading;
 
 	/**
 	 * The gear added, by name.
@@ -52,6 +56,255 @@ final class Gear_List_Screen_Test extends Journal_Test_Case {
 		$this->gear['Landing Net']    = $this->gear( 'Landing Net' );
 	}
 
+	public function test_edit_always_opens_the_editor_as_there_is_no_quick_edit_or_bulk_edit(): void {
+		$this->activate_fresh_journal();
+		$rod  = $this->gear['Tidecaster Rod'];
+		$grub = $this->gear['Glow Grub'];
+		$this->used_by_a_catch( $grub );
+		$spool = $this->gear( 'Spare Spool', array( 'kind' => 'reel' ) );
+		wp_update_post(
+			array(
+				'ID'          => $spool,
+				'post_status' => 'draft',
+			)
+		);
+
+		$rows = $this->rows( $this->gear_list_screen( array() ) );
+
+		$this->assertSame( array( 'Edit', 'Trash', 'View', 'Retire' ), $this->row_actions( $rows[ $rod ] ) );
+		$this->assertSame( array( 'Edit', 'View', 'Retire' ), $this->row_actions( $rows[ $grub ] ), 'Gear in use can\'t go to the Trash.' );
+		$this->assertSame( array( 'Edit', 'Trash', 'Retire' ), $this->row_actions( $rows[ $spool ] ), 'A draft isn\'t on the Gear page.' );
+		$view = $this->find( $rows[ $rod ], './/span[' . $this->has_class( 'view' ) . ']/a' )[0];
+		$this->assertSame( get_permalink( Starting_Content::gear_page() ), $view->getAttribute( 'href' ), 'View opens the Gear page, as the editor\'s does.' );
+		$this->assertSame( array(), $this->find( $rows[ $rod ], './/*[@id="inline_' . $rod . '"]' ), 'No row holds Quick Edit\'s data.' );
+		$this->assertNotContains( 'edit', array_keys( $this->bulk_actions( $this->gear_list_screen( array() ) ) ), 'No Bulk edit.' );
+
+		// Sent anyway, neither changes an item.
+		$this->assertNotSame( '', $this->quick_edit( $rod, array( 'post_title' => 'Tidecaster Rod II' ) ) );
+		$this->assertSame( 'Tidecaster Rod', get_the_title( $rod ) );
+		$this->assertNotSame( '', $this->bulk_edit( Gear::POST_TYPE, array( $spool ), array( '_status' => 'publish' ) ) );
+		$this->assertSame( 'draft', get_post_status( $spool ) );
+	}
+
+	public function test_the_list_shows_photo_name_kind_and_catches(): void {
+		$columns = $this->columns( $this->gear_list_screen( array() ) );
+
+		$this->assertSame( array( 'Photo', 'Name', 'Kind', 'Catches' ), array_keys( $columns ), 'No date: when an item was added says nothing about it.' );
+		$this->assertNotContains( false, $columns, 'Each shows.' );
+	}
+
+	public function test_each_row_shows_the_photo_the_kind_with_its_type_and_the_catches_made_with_it(): void {
+		$rod   = $this->gear['Tidecaster Rod'];
+		$grub  = $this->gear['Glow Grub'];
+		$combo = $this->gear(
+			'Surf Combo',
+			array(
+				'kind' => 'combo',
+				'rod'  => $rod,
+			)
+		);
+		$this->assertTrue( Gear::update( $grub, array( 'photo' => $this->upload_to_media_library( $this->catch_photo(), 'glow-grub.jpg' )->get_data()['id'] ) ) );
+		// Picked directly, a draft and a published catch both count; the Trash doesn't.
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'bait'       => $grub,
+			)
+		);
+		$this->assertIsInt( Catches::create( array( 'bait' => $grub ) ) );
+		wp_trash_post( Catches::create( array( 'bait' => $grub ) ) );
+		// The rod counts the catches made with a combo that held it then, even once it's swapped out.
+		$this->assertIsInt( Catches::create( array( 'combo' => $combo ) ) );
+		$this->assertIsInt( Catches::create( array( 'rod' => $rod ) ) );
+		$this->assertTrue( Gear::update( $combo, array( 'rod' => 0 ) ) );
+		$this->assertIsInt( Catches::create( array( 'combo' => $combo ) ) );
+
+		$rows  = $this->rows( $this->gear_list_screen( array() ) );
+		$shown = array();
+		foreach ( array(
+			'Tidecaster Rod' => $rod,
+			'Glow Grub'      => $grub,
+			'Surf Combo'     => $combo,
+			'Landing Net'    => $this->gear['Landing Net'],
+		) as $name => $gear_id ) {
+			$shown[ $name ] = array(
+				'kind'    => $this->text_of( $this->cell( $rows[ $gear_id ], 'creel_kind' ) ),
+				'catches' => $this->text_of( $this->cell( $rows[ $gear_id ], 'creel_catches' ) ),
+			);
+		}
+
+		$this->assertSame(
+			array(
+				'Tidecaster Rod' => array(
+					'kind'    => 'Rod',
+					'catches' => '2',
+				),
+				'Glow Grub'      => array(
+					'kind'    => 'Bait · Soft plastic',
+					'catches' => '2',
+				),
+				'Surf Combo'     => array(
+					'kind'    => 'Combo',
+					'catches' => '2',
+				),
+				'Landing Net'    => array(
+					'kind'    => 'Other',
+					'catches' => '0',
+				),
+			),
+			$shown
+		);
+		$this->assertSame( 'glow-grub', $this->file_shown( $this->cell( $rows[ $grub ], 'creel_photo' ) ) );
+		$photo_link = $this->find( $this->cell( $rows[ $grub ], 'creel_photo' ), './a' )[0] ?? null;
+		$this->assertSame( get_edit_post_link( $grub, 'url' ), $photo_link?->getAttribute( 'href' ), 'The photo opens the editor, as the name does.' );
+		$this->assertSame( '', $this->file_shown( $this->cell( $rows[ $rod ], 'creel_photo' ) ), 'An item with no photo shows none.' );
+	}
+
+	public function test_the_list_counts_catches_for_every_row_in_one_query(): void {
+		foreach ( array(
+			array( 'rod' => $this->gear['Tidecaster Rod'] ),
+			array( 'bait' => $this->gear['Glow Grub'] ),
+			array( 'bait' => $this->gear['Deep Crank'] ),
+			array( 'tackle' => array( $this->gear['Octopus Hook'] ) ),
+		) as $gear ) {
+			$this->assertIsInt( Catches::create( $gear ) );
+		}
+		$asked = array();
+		$note  = static function ( string $query ) use ( &$asked ): string {
+			$asked[] = $query;
+
+			return $query;
+		};
+
+		add_filter( 'query', $note );
+		try {
+			$rows = $this->rows( $this->gear_list_screen( array() ) );
+		} finally {
+			remove_filter( 'query', $note );
+		}
+
+		$counts = array();
+		foreach ( $rows as $gear_id => $row ) {
+			$counts[ get_the_title( $gear_id ) ] = $this->text_of( $this->cell( $row, 'creel_catches' ) );
+		}
+		ksort( $counts );
+		$this->assertSame(
+			array(
+				'Deep Crank'     => '1',
+				'Glow Grub'      => '1',
+				'Landing Net'    => '0',
+				'Octopus Hook'   => '1',
+				'Tidecaster Rod' => '1',
+			),
+			$counts
+		);
+		// The others each ask whether one item is in use, for its row's Trash link.
+		$counting = array_filter( preg_grep( '/_creel_bait/', $asked ), static fn( string $query ): bool => ! preg_match( "/meta_value = '\\d+'/", $query ) );
+		$this->assertCount( 1, $counting, 'One query counts every row\'s catches.' );
+	}
+
+	public function test_the_list_is_a_to_z_by_name_drafts_too(): void {
+		global $wpdb;
+		$spool = $this->gear( 'spare Spool', array( 'kind' => 'reel' ) );
+		wp_update_post(
+			array(
+				'ID'          => $spool,
+				'post_status' => 'draft',
+			)
+		);
+		// The draft was edited last, which WordPress's Drafts view would put first.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Sets when the item was last edited, which no API takes.
+		$wpdb->update(
+			$wpdb->posts,
+			array(
+				'post_modified'     => '2026-12-02 09:00:00',
+				'post_modified_gmt' => '2026-12-02 09:00:00',
+			),
+			array( 'ID' => $spool )
+		);
+		clean_post_cache( $spool );
+		$names = fn( array $query ): array => array_map( 'get_the_title', array_keys( $this->rows( $this->gear_list_screen( $query ) ) ) );
+
+		$list = $this->gear_list_screen( array() );
+
+		$this->assertSame( array( 'Deep Crank', 'Glow Grub', 'Landing Net', 'Octopus Hook', 'spare Spool', 'Tidecaster Rod' ), $names( array() ), 'Whatever the case.' );
+		$this->assertSame( array( 'spare Spool' ), $names( array( 'post_status' => 'draft' ) ) );
+		$this->assertSame(
+			array( 'Tidecaster Rod', 'spare Spool', 'Octopus Hook', 'Landing Net', 'Glow Grub', 'Deep Crank' ),
+			$names(
+				array(
+					'orderby' => 'title',
+					'order'   => 'desc',
+				)
+			)
+		);
+		$name = $this->heading( $list, 'title' );
+		$this->assertSame( 'ascending', $name->getAttribute( 'aria-sort' ), 'The list starts sorted by Name.' );
+	}
+
+	public function test_the_list_opens_on_active_gear_with_retired_and_all_beside_it(): void {
+		$this->assertTrue( Gear::update( $this->gear['Tidecaster Rod'], array( 'retired' => true ) ) );
+		wp_update_post(
+			array(
+				'ID'          => $this->gear(
+					'Old Reel',
+					array(
+						'kind'    => 'reel',
+						'retired' => true,
+					)
+				),
+				'post_status' => 'draft',
+			)
+		);
+		wp_trash_post( $this->gear['Landing Net'] );
+		$names = fn( array $query ): array => array_map( 'get_the_title', array_keys( $this->rows( $this->gear_list_screen( $query ) ) ) );
+
+		$list  = $this->gear_list_screen( array() );
+		$views = $this->views( $list );
+
+		$this->assertSame( array( 'Active (3)', 'Retired (2)', 'All (5)', 'Published (4)', 'Draft (1)', 'Trash (1)' ), array_keys( $views ) );
+		$this->assertSame( array( 'Active (3)' ), array_keys( $views, true, true ) );
+		$this->assertSame( array( 'Deep Crank', 'Glow Grub', 'Octopus Hook' ), $names( array() ) );
+
+		$retired = $this->gear_list_screen( $this->query_of( $this->links( $list )['Retired (2)'] ) );
+		$this->assertSame( array( 'Old Reel', 'Tidecaster Rod' ), array_map( 'get_the_title', array_keys( $this->rows( $retired ) ) ) );
+		$this->assertSame( array( 'Retired (2)' ), array_keys( $this->views( $retired ), true, true ) );
+
+		$all = $this->gear_list_screen( $this->query_of( $this->links( $list )['All (5)'] ) );
+		$this->assertSame( array( 'Deep Crank', 'Glow Grub', 'Octopus Hook', 'Old Reel', 'Tidecaster Rod' ), array_map( 'get_the_title', array_keys( $this->rows( $all ) ) ) );
+		$this->assertSame( array( 'All (5)' ), array_keys( $this->views( $all ), true, true ) );
+
+		$this->assertSame( array( 'Old Reel' ), $names( array( 'post_status' => 'draft' ) ), 'A status lists its gear, retired or not.' );
+		$this->assertSame( array( 'Published (4)' ), array_keys( $this->views( $this->gear_list_screen( array( 'post_status' => 'publish' ) ) ), true, true ) );
+	}
+
+	public function test_filtering_or_searching_keeps_to_the_view(): void {
+		$this->assertTrue( Gear::update( $this->gear['Tidecaster Rod'], array( 'retired' => true ) ) );
+		$this->gear( 'Telescopic Rod', array( 'kind' => 'rod' ) );
+		$names = fn( array $query ): array => array_map( 'get_the_title', array_keys( $this->rows( $this->gear_list_screen( $query ) ) ) );
+
+		$this->assertStringContainsString( '<input type="hidden" name="creel_view" value="retired"', $this->gear_list_screen( array( 'creel_view' => 'retired' ) ) );
+		// As the list's form sends them, with WordPress's post_status=all.
+		$filtered = array(
+			'post_status' => 'all',
+			'creel_kind'  => 'rod',
+		);
+		$this->assertSame( array( 'Telescopic Rod' ), $names( $filtered ) );
+		$this->assertSame( array( 'Tidecaster Rod' ), $names( $filtered + array( 'creel_view' => 'retired' ) ) );
+		$this->assertSame( array( 'Telescopic Rod', 'Tidecaster Rod' ), $names( $filtered + array( 'creel_view' => 'all' ) ) );
+		$this->assertSame( array( 'Telescopic Rod' ), $names( array( 's' => 'Rod' ) ) );
+		$this->assertSame( array( 'Active (5)' ), array_keys( $this->views( $this->gear_list_screen( $filtered ) ), true, true ) );
+	}
+
+	public function test_retired_shows_while_no_gear_is_retired_so_the_angler_knows_where_it_goes(): void {
+		$this->assertSame( array( 'Active (5)', 'Retired (0)', 'All (5)', 'Published (5)' ), array_keys( $this->views( $this->gear_list_screen( array() ) ) ) );
+	}
+
+	public function test_the_kind_and_type_filters_stay_beside_wordpresss_month(): void {
+		$this->assertSame( array( 'm', 'creel_kind', 'creel_type' ), array_keys( $this->filters( $this->gear_list_screen( array() ) ) ) );
+	}
+
 	public function test_the_list_filters_by_kind(): void {
 		$this->assertSame( array( 'Deep Crank', 'Glow Grub' ), $this->listed( array( 'creel_kind' => 'bait' ) ) );
 		$this->assertSame( array( 'Landing Net' ), $this->listed( array( 'creel_kind' => 'other' ) ) );
@@ -67,7 +320,7 @@ final class Gear_List_Screen_Test extends Journal_Test_Case {
 	}
 
 	public function test_the_filters_offer_every_kind_and_type(): void {
-		$list = $this->gear_list( array( 'creel_kind' => 'bait' ) );
+		$list = $this->gear_list_screen( array( 'creel_kind' => 'bait' ) );
 
 		$this->assertSame( array( '', 'combo', 'rod', 'reel', 'line', 'bait', 'tackle', 'other' ), $this->options( $list, 'creel_kind' )['offered'] );
 		$this->assertSame( array( 'bait' ), $this->options( $list, 'creel_kind' )['picked'] );
@@ -75,27 +328,21 @@ final class Gear_List_Screen_Test extends Journal_Test_Case {
 		$this->assertContains( Gear::TACKLE_TYPE . ':' . get_term_by( 'name', 'Hook', Gear::TACKLE_TYPE )->slug, $this->options( $list, 'creel_type' )['offered'] );
 	}
 
-	public function test_each_item_shows_its_kind_and_type(): void {
-		$list = $this->gear_list( array() );
-
-		$this->assertMatchesRegularExpression( '#<tr id="post-' . $this->gear['Glow Grub'] . '".*?<td[^>]*column-creel_kind[^>]*>Bait: Soft plastic</td>#s', $list );
-		$this->assertMatchesRegularExpression( '#<tr id="post-' . $this->gear['Tidecaster Rod'] . '".*?<td[^>]*column-creel_kind[^>]*>Rod</td>#s', $list );
-	}
-
 	public function test_gear_is_retired_and_brought_back_from_the_list_and_labelled_while_retired(): void {
 		$rod = $this->gear['Tidecaster Rod'];
 
-		$this->follow_admin_link( $this->row_action( $this->gear_list( array() ), $rod, 'Retire' ) );
+		$this->follow_admin_link( $this->row_action( $this->gear_list_screen( array() ), $rod, 'Retire' ) );
 		$this->assertTrue( Gear::get( $rod )->retired );
-		$this->assertMatchesRegularExpression( '#<tr id="post-' . $rod . '".*?post-state[\'"]>Retired</span>#s', $this->gear_list( array() ) );
+		$retired = $this->gear_list_screen( array( 'creel_view' => 'retired' ) );
+		$this->assertMatchesRegularExpression( '#<tr id="post-' . $rod . '".*?post-state[\'"]>Retired</span>#s', $retired );
 
-		$this->follow_admin_link( $this->row_action( $this->gear_list( array() ), $rod, 'Un-retire' ) );
+		$this->follow_admin_link( $this->row_action( $retired, $rod, 'Un-retire' ) );
 		$this->assertFalse( Gear::get( $rod )->retired );
 	}
 
 	public function test_only_gears_editors_may_retire_gear(): void {
 		$rod  = $this->gear['Tidecaster Rod'];
-		$link = $this->row_action( $this->gear_list( array() ), $rod, 'Retire' );
+		$link = $this->row_action( $this->gear_list_screen( array() ), $rod, 'Retire' );
 
 		$this->sign_in_as( 'author' );
 		try {
@@ -106,50 +353,6 @@ final class Gear_List_Screen_Test extends Journal_Test_Case {
 		}
 	}
 
-	public function test_moving_gear_to_the_trash_in_bulk_leaves_gear_in_use_and_moves_the_rest(): void {
-		$grub = $this->gear['Glow Grub'];
-		$this->used_by_a_catch( $grub );
-
-		$notices = $this->notices( $this->bulk_trash( array( $this->gear['Tidecaster Rod'], $grub, $this->gear['Deep Crank'] ) ) );
-
-		$this->assertSame( 'trash', get_post_status( $this->gear['Tidecaster Rod'] ) );
-		$this->assertSame( 'trash', get_post_status( $this->gear['Deep Crank'] ) );
-		$this->assertNotSame( 'trash', get_post_status( $grub ) );
-		$this->assertStringContainsString( 'Glow Grub wasn\'t moved to the Trash: catches use it.', $notices );
-		$this->link( $notices, 'Retire it instead' );
-	}
-
-	public function test_moving_only_gear_in_use_to_the_trash_moves_nothing_and_offers_to_retire_it_instead(): void {
-		$grub  = $this->gear['Glow Grub'];
-		$crank = $this->gear['Deep Crank'];
-		$this->used_by_a_catch( $grub );
-		$this->used_by_a_catch( $crank );
-
-		$notices = $this->notices( $this->bulk_trash( array( $grub, $crank ) ) );
-
-		$this->assertNotSame( 'trash', get_post_status( $grub ) );
-		$this->assertNotSame( 'trash', get_post_status( $crank ) );
-		$this->assertStringContainsString( 'Nothing was moved to the Trash: catches use Glow Grub and Deep Crank.', $notices );
-
-		$this->follow_admin_link( $this->link( $notices, 'Retire them instead' ) );
-		$this->assertTrue( Gear::get( $grub )->retired );
-		$this->assertTrue( Gear::get( $crank )->retired );
-	}
-
-	public function test_the_list_doesnt_name_the_gear_in_use_again_after_its_next_action(): void {
-		$grub = $this->gear['Glow Grub'];
-		$this->used_by_a_catch( $grub );
-		$back_to = $this->bulk_trash( array( $grub ) );
-		wp_parse_str( (string) wp_parse_url( $back_to, PHP_URL_QUERY ), $query );
-
-		$found = preg_match( '#name="_wp_http_referer" value="([^"]*)"#', $this->gear_list( array_diff_key( $query, array( 'post_type' => true ) ) ), $referer );
-		$this->assertSame( 1, $found, 'The list\'s bulk actions should say where to go back to.' );
-		$this->assertStringNotContainsString( 'creel_in_use', $referer[1] );
-
-		// A browser without JavaScript keeps the address it came back to, and sends it as the referer.
-		$this->assertStringNotContainsString( 'Glow Grub', $this->notices( $this->bulk_trash( array( $this->gear['Tidecaster Rod'] ), $back_to ) ) );
-	}
-
 	/**
 	 * Makes a draft catch that uses a gear item as its bait.
 	 *
@@ -157,71 +360,6 @@ final class Gear_List_Screen_Test extends Journal_Test_Case {
 	 */
 	private function used_by_a_catch( int $gear_id ): void {
 		$this->assertIsInt( Catches::create( array( 'bait' => $gear_id ) ) );
-	}
-
-	/**
-	 * Moves the gear ticked to the Trash from the Gear screen as the signed-in user, as
-	 * wp-admin/edit.php's bulk Move to Trash does once wp-admin/admin.php has fired load-edit.php:
-	 * it stops on WordPress's error page at the first item the user may not delete.
-	 *
-	 * @param int[]  $gear_ids The gear ticked.
-	 * @param string $from     The list's address the form was sent from, its referer.
-	 * @return string Where WordPress goes back to afterwards.
-	 */
-	private function bulk_trash( array $gear_ids, string $from = '' ): string {
-		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		set_current_screen( 'edit-' . Gear::POST_TYPE );
-		$_GET                   = array(
-			'post_type' => Gear::POST_TYPE,
-			'action'    => 'trash',
-			'post'      => array_map( 'strval', $gear_ids ),
-		);
-		$_REQUEST               = $_GET;
-		$server                 = $_SERVER;
-		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?' . http_build_query( $_GET );
-		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
-		add_filter( 'wp_redirect', array( Redirect_Exception::class, 'raise' ), PHP_INT_MAX, 2 );
-		try {
-			do_action( 'load-edit.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
-
-			$back_to  = remove_query_arg( array( 'trashed', 'untrashed', 'deleted', 'locked', 'ids' ), $from ? $from : admin_url( 'edit.php?post_type=' . Gear::POST_TYPE ) );
-			$back_to  = add_query_arg( 'paged', 1, $back_to );
-			$post_ids = empty( $_REQUEST['post'] ) ? array() : array_map( 'intval', $_REQUEST['post'] );
-			if ( $post_ids ) {
-				foreach ( $post_ids as $post_id ) {
-					if ( ! current_user_can( 'delete_post', $post_id ) ) {
-						wp_die( 'Sorry, you are not allowed to move this item to the Trash.' );
-					}
-					$this->assertNotFalse( wp_trash_post( $post_id ) );
-				}
-				$back_to = add_query_arg(
-					array(
-						'trashed' => count( $post_ids ),
-						'ids'     => implode( ',', $post_ids ),
-						'locked'  => 0,
-					),
-					$back_to
-				);
-			}
-			wp_redirect( $back_to ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- As edit.php does.
-			$this->fail( 'Moving gear to the Trash should go back to the list.' );
-		} catch ( Redirect_Exception $redirect ) {
-			return $redirect->location;
-		} finally {
-			remove_filter( 'wp_redirect', array( Redirect_Exception::class, 'raise' ), PHP_INT_MAX );
-			$_SERVER  = $server; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Put back as it was.
-			$_GET     = array();
-			$_REQUEST = array();
-		}
-	}
-
-	/**
-	 * The notices at the top of the Gear screen WordPress goes back to, as the angler reads them.
-	 *
-	 * @param string $url The screen's address.
-	 */
-	private function notices( string $url ): string {
-		return html_entity_decode( $this->list_notices( $url ), ENT_QUOTES );
 	}
 
 	/**
@@ -245,43 +383,11 @@ final class Gear_List_Screen_Test extends Journal_Test_Case {
 	 * @return string[]
 	 */
 	private function listed( array $filters ): array {
-		preg_match_all( '#<tr id="post-(\d+)"#', $this->gear_list( $filters ), $rows );
+		preg_match_all( '#<tr id="post-(\d+)"#', $this->gear_list_screen( $filters ), $rows );
 		$names = array_map( static fn( string $id ): string => get_the_title( (int) $id ), $rows[1] );
 		sort( $names );
 
 		return $names;
-	}
-
-	/**
-	 * Draws the Gear screen's list as the signed-in user, as wp-admin/edit.php?post_type=creel_gear does
-	 * once wp-admin/admin.php has fired load-edit.php.
-	 *
-	 * @param array<string, string> $query   The address's query, such as the filters the screen's form
-	 *                                       sends.
-	 * @return string The list's HTML.
-	 */
-	private function gear_list( array $query ): string {
-		require_once ABSPATH . 'wp-admin/includes/admin.php';
-		set_current_screen( 'edit-' . Gear::POST_TYPE );
-		// The request wp-admin/edit.php answers, whatever an earlier test left.
-		$server                 = $_SERVER;
-		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?' . http_build_query( array( 'post_type' => Gear::POST_TYPE ) + $query );
-		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
-		$_GET                   = array( 'post_type' => Gear::POST_TYPE ) + $query;
-		$_REQUEST               = $_GET;
-		try {
-			do_action( 'load-edit.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
-			$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => get_current_screen() ) );
-			$table->prepare_items();
-			ob_start();
-			$table->display();
-
-			return (string) ob_get_clean();
-		} finally {
-			$_SERVER  = $server; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotValidated -- Put back as it was.
-			$_GET     = array();
-			$_REQUEST = array();
-		}
 	}
 
 	/**
@@ -299,16 +405,15 @@ final class Gear_List_Screen_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * The address of a link.
+	 * The query an address asks, by name.
 	 *
-	 * @param string $html  The HTML holding it.
-	 * @param string $label The link's words.
+	 * @param string $url The address.
+	 * @return array<string, string>
 	 */
-	private function link( string $html, string $label ): string {
-		$found = preg_match( '#<a href="([^"]+)"[^>]*>' . preg_quote( $label, '#' ) . '</a>#', $html, $link );
-		$this->assertSame( 1, $found, "There should be a link to {$label}." );
+	private function query_of( string $url ): array {
+		wp_parse_str( (string) wp_parse_url( html_entity_decode( $url ), PHP_URL_QUERY ), $query );
 
-		return html_entity_decode( $link[1] );
+		return array_diff_key( $query, array( 'post_type' => true ) );
 	}
 
 	/**

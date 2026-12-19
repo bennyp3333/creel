@@ -74,6 +74,12 @@ final class Catches {
 	public const UNPUBLISHED = array( 'draft', 'pending' );
 
 	/**
+	 * The statuses of every catch outside the Trash, as wp-admin's All counts them: published,
+	 * scheduled, unpublished and Private.
+	 */
+	private const OUTSIDE_THE_TRASH = array( 'publish', 'future', 'draft', 'pending', 'private' );
+
+	/**
 	 * The background job that makes catches' cells again at the site's cell size.
 	 */
 	public const REMAKE_CELLS = 'creel_remake_cells';
@@ -297,28 +303,31 @@ final class Catches {
 	}
 
 	/**
-	 * How many published catches were made with each gear item, in any of its gear fields, all
-	 * counted in one query. A catch keeps a copy of its combo's parts, so a rod, reel or line counts
-	 * the catches its combos made while it was in them.
+	 * How many catches were made with each gear item, in any of its gear fields, all counted in one
+	 * query: published catches, or drafts too. A catch keeps a copy of its combo's parts, so a rod,
+	 * reel or line counts the catches its combos made while it was in them. Catches in the Trash
+	 * aren't counted.
 	 *
-	 * @return array<int, int> Each item's count, by the item's ID, for the items published catches used.
+	 * @param bool $with_drafts Whether drafts count too, as on the Gear list.
+	 * @return array<int, int> Each item's count, by the item's ID, for the items those catches used.
 	 */
-	public static function counts_by_gear(): array {
+	public static function counts_by_gear( bool $with_drafts = false ): array {
 		global $wpdb;
 
 		$meta_keys = array_values( self::GEAR_KEYS );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for every item's count, once a Gear page or Gear card.
+		$statuses  = $with_drafts ? self::OUTSIDE_THE_TRASH : array( 'publish' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for every item's count, once a Gear page, Gear card or Gear list.
 		$counts = $wpdb->get_results(
-			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- A placeholder for each meta key, as many as there are.
+			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- A placeholder for each status and meta key, as many as there are.
 			$wpdb->prepare(
 				"SELECT meta.meta_value AS gear_id, COUNT( DISTINCT meta.post_id ) AS catches
 				FROM {$wpdb->postmeta} AS meta
 				INNER JOIN {$wpdb->posts} AS catches ON catches.ID = meta.post_id
 				WHERE catches.post_type = %s
-				AND catches.post_status = 'publish'
-				AND meta.meta_key IN (" . implode( ',', array_fill( 0, count( $meta_keys ), '%s' ) ) . ')
+				AND catches.post_status IN (" . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')
+				AND meta.meta_key IN (' . implode( ',', array_fill( 0, count( $meta_keys ), '%s' ) ) . ')
 				GROUP BY meta.meta_value',
-				array( self::POST_TYPE, ...$meta_keys )
+				array( self::POST_TYPE, ...$statuses, ...$meta_keys )
 			)
 		);
 
@@ -350,7 +359,7 @@ final class Catches {
 			return $tallies;
 		}
 
-		$statuses = array( 'publish', 'future', ...self::UNPUBLISHED, 'private' );
+		$statuses = self::OUTSIDE_THE_TRASH;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- One query for every row of All Sessions.
 		$catches = $wpdb->get_results(
 			// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- A placeholder for each session and status, as many as there are.
@@ -683,7 +692,7 @@ final class Catches {
 			get_posts(
 				array(
 					'post_type'      => self::POST_TYPE,
-					'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+					'post_status'    => self::OUTSIDE_THE_TRASH,
 					'posts_per_page' => -1,
 					'fields'         => 'ids',
 					'no_found_rows'  => true,
@@ -858,7 +867,7 @@ final class Catches {
 		$featured = new \WP_Query(
 			array(
 				'post_type'      => self::POST_TYPE,
-				'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+				'post_status'    => self::OUTSIDE_THE_TRASH,
 				'posts_per_page' => 1,
 				'fields'         => 'ids',
 				'meta_query'     => self::featured_only(), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- One count, for the catch list's Featured view.
@@ -906,7 +915,7 @@ final class Catches {
 			get_posts(
 				array(
 					'post_type'      => self::POST_TYPE,
-					'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+					'post_status'    => self::OUTSIDE_THE_TRASH,
 					'posts_per_page' => -1,
 					'fields'         => 'ids',
 					'no_found_rows'  => true,

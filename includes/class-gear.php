@@ -375,6 +375,25 @@ final class Gear {
 	}
 
 	/**
+	 * How many items in the catalog are retired, or aren't: every status but the Trash.
+	 *
+	 * @param bool $retired Whether to count retired gear.
+	 */
+	public static function count_in_catalog( bool $retired ): int {
+		$counted = new \WP_Query(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => self::IN_CATALOG,
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'meta_query'     => array( self::retired_query( $retired ) ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- A catalog of tens of items.
+			)
+		);
+
+		return (int) $counted->found_posts;
+	}
+
+	/**
 	 * The gear the angler fishes with now: published, and not retired.
 	 *
 	 * @return Gear_Fields[] The items, A to Z by name.

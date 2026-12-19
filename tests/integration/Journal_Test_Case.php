@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\Gear;
 use Creel\Record_Editor_Screen;
 use Creel\Sessions;
 use Creel\Starting_Content;
@@ -856,7 +857,19 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A post type's list as wp-admin/edit.php draws it for the signed-in user.
+	 * The Gear list as wp-admin/edit.php draws it for the signed-in user.
+	 *
+	 * @param array<string, string> $query What the list's address asks for besides the post type,
+	 *                                     such as a view, a filter or an order.
+	 * @return string The list's HTML, with its views, filters and bulk actions.
+	 */
+	protected function gear_list_screen( array $query = array() ): string {
+		return $this->post_list( Gear::POST_TYPE, $query );
+	}
+
+	/**
+	 * A post type's list as wp-admin/edit.php draws it for the signed-in user, once
+	 * wp-admin/admin.php has fired load-edit.php.
 	 *
 	 * @param string                $post_type The post type.
 	 * @param array<string, string> $query     What the list's address asks for besides the post type.
@@ -872,6 +885,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		$_SERVER['REQUEST_URI'] = '/wp-admin/edit.php?' . http_build_query( $_GET );
 		$_SERVER['PHP_SELF']    = '/wp-admin/edit.php';
 		try {
+			do_action( 'load-edit.php' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- WordPress's own hook.
 			$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => get_current_screen() ) );
 			$table->prepare_items();
 			ob_start();

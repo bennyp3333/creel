@@ -156,6 +156,26 @@ foreach ( array(
 	$gear_ids[ $name ] = creel_sample_made( Gear::create( $fields ), "the {$name}" );
 	$gear_names[]      = $fields['name'];
 }
+// The bait has a made-up photo, which the Gear list shows beside its name.
+$bait_photo = wp_tempnam( 'creel-sample-paddle-tail.jpg' );
+file_put_contents( $bait_photo, Sample_Image::jpeg( 300, 300 )->bytes() );
+creel_sample_made(
+	Gear::update(
+		$gear_ids['bait'],
+		array(
+			'photo' => creel_sample_made(
+				media_handle_sideload(
+					array(
+						'name'     => 'creel-sample-paddle-tail.jpg',
+						'tmp_name' => $bait_photo,
+					)
+				),
+				'the bait\'s photo'
+			),
+		)
+	),
+	'the bait\'s photo on it'
+);
 
 // The full catch has every section of a catch page: two photos, one wide and one tall, and a
 // video; a position and a location; gear; notes, the second paragraph of which holds a long link;

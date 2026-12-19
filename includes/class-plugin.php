@@ -108,15 +108,26 @@ final class Plugin {
 		add_filter( 'pre_trash_post', array( Gear::class, 'refuse_removing_in_use' ), 10, 2 );
 		add_filter( 'pre_delete_post', array( Gear::class, 'refuse_removing_in_use' ), 10, 2 );
 
+		// wp-admin's lists of catches, sessions and gear: Edit always opens the editor.
+		add_filter( 'quick_edit_enabled_for_post_type', array( List_Screens::class, 'turn_off_quick_edit' ), 10, 2 );
+		add_action( 'wp_ajax_inline-save', array( List_Screens::class, 'refuse_quick_edit' ), 0 );
+		add_action( 'load-edit.php', array( List_Screens::class, 'refuse_bulk_edit' ) );
+
 		// The Gear screen: its list.
+		add_action( 'admin_enqueue_scripts', array( Gear_List_Screen::class, 'enqueue_styles' ) );
+		add_filter( 'bulk_actions-edit-' . Gear::POST_TYPE, array( Gear_List_Screen::class, 'add_bulk_actions' ) );
+		add_filter( 'handle_bulk_actions-edit-' . Gear::POST_TYPE, array( Gear_List_Screen::class, 'set_retired_in_bulk' ), 10, 3 );
+		add_action( 'admin_notices', array( Gear_List_Screen::class, 'render_set_retired_notice' ) );
 		add_action( 'restrict_manage_posts', array( Gear_List_Screen::class, 'render_filters' ) );
-		add_action( 'pre_get_posts', array( Gear_List_Screen::class, 'apply_filters' ) );
-		add_filter( 'manage_' . Gear::POST_TYPE . '_posts_columns', array( Gear_List_Screen::class, 'add_kind_column' ) );
-		add_action( 'manage_' . Gear::POST_TYPE . '_posts_custom_column', array( Gear_List_Screen::class, 'render_kind_column' ), 10, 2 );
+		add_action( 'pre_get_posts', array( Gear_List_Screen::class, 'filter_and_order' ) );
+		add_filter( 'manage_edit-' . Gear::POST_TYPE . '_sortable_columns', array( Gear_List_Screen::class, 'make_name_sortable' ) );
+		add_filter( 'views_edit-' . Gear::POST_TYPE, array( Gear_List_Screen::class, 'add_views' ) );
+		add_filter( 'manage_' . Gear::POST_TYPE . '_posts_columns', array( Gear_List_Screen::class, 'change_columns' ) );
+		add_action( 'manage_' . Gear::POST_TYPE . '_posts_custom_column', array( Gear_List_Screen::class, 'render_column' ), 10, 2 );
 		add_filter( 'post_row_actions', array( Gear_List_Screen::class, 'add_row_actions' ), 10, 2 );
 		add_filter( 'display_post_states', array( Gear_List_Screen::class, 'add_states' ), 10, 2 );
 		add_action( 'admin_post_' . Gear_List_Screen::RETIRE, array( Gear_List_Screen::class, 'set_retired' ) );
-		add_action( 'load-edit.php', array( Gear_List_Screen::class, 'forget_in_use' ) );
+		add_action( 'load-edit.php', array( Gear_List_Screen::class, 'forget_notices' ) );
 		add_action( 'load-edit.php', array( Gear_List_Screen::class, 'keep_in_use_out_of_trash' ) );
 		add_filter( 'wp_redirect', array( Gear_List_Screen::class, 'add_in_use_to_address' ) );
 		add_action( 'admin_notices', array( Gear_List_Screen::class, 'render_in_use_notice' ) );
@@ -171,9 +182,6 @@ final class Plugin {
 		add_filter( 'post_row_actions', array( Catch_List_Screen::class, 'add_row_actions' ), 10, 2 );
 		add_filter( 'display_post_states', array( Catch_List_Screen::class, 'add_states' ), 10, 2 );
 		add_action( 'admin_post_' . Catch_List_Screen::FEATURE, array( Catch_List_Screen::class, 'set_featured' ) );
-		add_filter( 'quick_edit_enabled_for_post_type', array( Catch_List_Screen::class, 'turn_off_quick_edit' ), 10, 2 );
-		add_action( 'wp_ajax_inline-save', array( Catch_List_Screen::class, 'refuse_quick_edit' ), 0 );
-		add_action( 'load-edit.php', array( Catch_List_Screen::class, 'refuse_bulk_edit' ) );
 		add_action( 'load-edit.php', array( Catch_List_Screen::class, 'forget_notices' ) );
 		add_action( 'admin_enqueue_scripts', array( Catch_List_Screen::class, 'enqueue_styles' ) );
 		add_filter( 'bulk_actions-edit-' . Catches::POST_TYPE, array( Catch_List_Screen::class, 'add_bulk_actions' ) );
@@ -192,9 +200,6 @@ final class Plugin {
 		add_action( 'manage_' . Catches::POST_TYPE . '_posts_custom_column', array( Catch_List_Screen::class, 'render_column' ), 10, 2 );
 
 		// All Sessions.
-		add_filter( 'quick_edit_enabled_for_post_type', array( Session_List_Screen::class, 'turn_off_quick_edit' ), 10, 2 );
-		add_action( 'wp_ajax_inline-save', array( Session_List_Screen::class, 'refuse_quick_edit' ), 0 );
-		add_action( 'load-edit.php', array( Session_List_Screen::class, 'refuse_bulk_edit' ) );
 		add_action( 'load-edit.php', array( Session_List_Screen::class, 'forget_notices' ) );
 		add_action( 'admin_enqueue_scripts', array( Session_List_Screen::class, 'enqueue_styles' ) );
 		add_filter( 'bulk_actions-edit-' . Sessions::POST_TYPE, array( Session_List_Screen::class, 'add_bulk_actions' ) );

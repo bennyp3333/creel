@@ -50,67 +50,15 @@ final class Session_List_Screen {
 	private static array $tallies = array();
 
 	/**
-	 * Takes Quick Edit off All Sessions, so Edit always opens the session editor. Hooked to
-	 * quick_edit_enabled_for_post_type.
-	 *
-	 * @param bool   $enabled   Whether the list offers Quick Edit.
-	 * @param string $post_type The list's post type.
-	 */
-	public static function turn_off_quick_edit( bool $enabled, string $post_type ): bool {
-		return Sessions::POST_TYPE === $post_type ? false : $enabled;
-	}
-
-	/**
-	 * Refuses a Quick Edit save sent for a session anyway: a session changes in its editor. Hooked
-	 * to wp_ajax_inline-save at priority 0, before WordPress's own handler.
-	 */
-	public static function refuse_quick_edit(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Refusing changes nothing.
-		$post_id = isset( $_POST['post_ID'] ) ? absint( $_POST['post_ID'] ) : 0;
-		if ( $post_id && Sessions::POST_TYPE === get_post_type( $post_id ) ) {
-			wp_die( esc_html__( 'Fishing sessions have no Quick Edit: open the session with Edit.', 'creel' ), 403 );
-		}
-	}
-
-	/**
-	 * Refuses All Sessions' Bulk Edit form, sent anyway: sessions change in bulk through creel's own
-	 * bulk actions. Hooked to load-edit.php, before wp-admin/edit.php saves.
-	 */
-	public static function refuse_bulk_edit(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Refusing changes nothing.
-		if ( self::is_session_list() && isset( $_REQUEST['bulk_edit'] ) ) {
-			wp_die( esc_html__( 'Fishing sessions have no Bulk Edit: use the list\'s own bulk actions.', 'creel' ), 403 );
-		}
-	}
-
-	/**
-	 * Lays out the list's rows: each session's cover a small square just before its title, which
-	 * reads as part of the title cell. At phone width the cover stays beside the title, with Date
-	 * under it, and the rest behind WordPress's arrow. Hooked to admin_enqueue_scripts.
+	 * Lays out the list's rows: each session's cover just before its title, and at phone width
+	 * Date under it (see List_Screens::lay_out_rows()). Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The screen's file, such as edit.php.
 	 */
 	public static function enqueue_styles( string $hook_suffix ): void {
-		if ( 'edit.php' !== $hook_suffix || ! self::is_session_list() ) {
-			return;
+		if ( 'edit.php' === $hook_suffix && self::is_session_list() ) {
+			List_Screens::lay_out_rows( self::COLUMNS['cover'], self::COLUMNS['date'] );
 		}
-
-		$cover = '.column-' . self::COLUMNS['cover'];
-		$date  = '.column-' . self::COLUMNS['date'];
-		// WordPress hides the cells after the title at phone width and stacks them when a row is
-		// opened. The list's ID outranks its rules; a column hidden under Screen Options stays hidden.
-		$row = '#the-list tr:not(.inline-edit-row):not(.no-items)';
-		wp_add_inline_style(
-			'list-tables',
-			".wp-list-table {$cover} { width: 40px; }"
-			. " .wp-list-table td{$cover} { padding-right: 0; }"
-			. " .wp-list-table {$cover} img { display: block; width: 40px; height: 40px; object-fit: cover; border-radius: 4px; }"
-			. ' @media screen and (max-width: 782px) {'
-			. " {$row} td{$cover}:not(.hidden) { display: table-cell !important; width: 40px !important; padding: 10px 0 8px 10px; }"
-			. " {$row} td{$cover}::before { content: none; }"
-			. " {$row} td.column-title, {$row} td{$date}:not(.hidden) { display: block; }"
-			. ' }'
-		);
 	}
 
 	/**
@@ -364,33 +312,13 @@ final class Session_List_Screen {
 		}
 
 		$cell = match ( $column ) {
-			self::COLUMNS['cover']   => self::cover_cell( $session_id ),
+			self::COLUMNS['cover']   => List_Screens::picture_cell( Public_View::session_cover( $session_id ), $session_id ),
 			self::COLUMNS['catches'] => self::catches_cell( $session_id ),
 			self::COLUMNS['species'] => self::species_cell( $session_id ),
 			default                  => self::date_cell( Sessions::get( $session_id ) ),
 		};
 
 		echo $cell; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each cell's HTML is escaped as it's made.
-	}
-
-	/**
-	 * A session's cover, small, beside its title, as lists and cards show it (see
-	 * Public_View::session_cover()), or nothing for a session with none.
-	 *
-	 * @param int $session_id The session's ID.
-	 * @return string The cell's HTML.
-	 */
-	private static function cover_cell( int $session_id ): string {
-		$cover = Public_View::session_cover( $session_id );
-		if ( ! $cover ) {
-			return '';
-		}
-
-		$image = wp_get_attachment_image( $cover, array( 48, 48 ), false, array( 'alt' => '' ) );
-		$link  = current_user_can( 'edit_post', $session_id ) && 'trash' !== get_post_status( $session_id ) ? get_edit_post_link( $session_id, 'url' ) : '';
-
-		// It opens the editor as the title beside it does, which screen readers and the keyboard take instead.
-		return $link ? sprintf( '<a href="%s" tabindex="-1" aria-hidden="true">%s</a>', esc_url( $link ), $image ) : $image;
 	}
 
 	/**

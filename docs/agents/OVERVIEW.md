@@ -59,7 +59,8 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
-  class-catch-list-screen.php  All Catches: columns, filters, views, bulk actions
+  class-list-screens.php  what the lists share
+  class-catch-list-screen.php  All Catches
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
   -- sessions
@@ -79,7 +80,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- gear
   class-gear{,-fields}.php   the gear data layer (kinds, types, named(), shops(), the delete guard) and read model
   class-shop-link.php    a shop name, its address and the affiliate tick
-  class-gear-list-screen.php  the Gear list (filters, Retire)
+  class-gear-list-screen.php  the Gear list
   class-gear-{list,used,card}.php, class-public-gear.php   what those gear blocks get from Public_View
   class-gear-rest.php    the gear route's fields (the gear editor's), its publish check, retired=
   class-gear-html.php    rows, tiles, Gear page cards, shop links, disclosure
