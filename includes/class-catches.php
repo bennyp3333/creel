@@ -479,6 +479,7 @@ final class Catches {
 	/**
 	 * Moves a catch to another location, as merging locations does, whatever its status, trashed
 	 * included. Unlike update(), it doesn't save the catch's post, which a trashed catch can't be.
+	 * Its water is looked up again, from the other location's gauge.
 	 *
 	 * @param int         $catch_id      The catch's ID.
 	 * @param int         $location_id   The location's term ID.
@@ -491,6 +492,7 @@ final class Catches {
 			update_post_meta( $catch_id, self::META_KEYS['privacy_level'], $privacy_level );
 		}
 		wp_set_object_terms( $catch_id, array( $location_id ), Locations::TAXONOMY );
+		Conditions_Queue::queue_if_changed( $catch_id );
 	}
 
 	/**
@@ -1206,8 +1208,8 @@ final class Catches {
 			update_post_meta( $catch_id, self::TIME_ZONE_KEY, wp_timezone_string() );
 		}
 
-		// Its sun and moon follow its date, time, offset and position, and its weather is looked up
-		// again in the background.
+		// Its sun and moon follow its date, time, offset and position, and its weather and water are
+		// looked up again in the background.
 		Conditions::work_out_sun_and_moon( $catch_id );
 		Conditions_Queue::queue_if_changed( $catch_id );
 

@@ -19,7 +19,7 @@ final class Settings_Screen {
 	/**
 	 * The settings screen's slug, and the Settings API page its sections belong to.
 	 */
-	private const PAGE = 'creel';
+	public const PAGE = 'creel';
 
 	/**
 	 * The admin-post action that settles which settings creel uses after a move.
@@ -71,6 +71,8 @@ final class Settings_Screen {
 
 		add_settings_section( 'creel-conditions', __( 'Conditions', 'creel' ), '__return_null', self::PAGE );
 		add_settings_field( 'creel-look-up-weather', __( 'Weather', 'creel' ), array( self::class, 'render_look_up_weather_field' ), self::PAGE, 'creel-conditions' );
+		add_settings_field( 'creel-look-up-gauges', __( 'River gauges', 'creel' ), array( self::class, 'render_look_up_gauges_field' ), self::PAGE, 'creel-conditions' );
+		add_settings_field( 'creel-api-data-gov-key', __( 'api.data.gov key', 'creel' ), array( self::class, 'render_api_data_gov_key_field' ), self::PAGE, 'creel-conditions', array( 'label_for' => 'creel-api-data-gov-key' ) );
 
 		add_settings_section( 'creel-gear', __( 'Gear', 'creel' ), array( self::class, 'render_gear_intro' ), self::PAGE );
 		add_settings_field( 'creel-paid-link-label', __( 'Paid link label', 'creel' ), array( self::class, 'render_paid_link_label_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-paid-link-label' ) );
@@ -513,6 +515,41 @@ final class Settings_Screen {
 			<?php esc_html_e( 'Look up the weather', 'creel' ); ?>
 		</label>
 		<p class="description" id="creel-look-up-weather-help"><?php echo wp_kses( $help, array( 'a' => array( 'href' => true ) ) ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Conditions section's River gauges field: whether creel looks up the water
+	 * conditions of catches at a location with a gauge, from the USGS, with its policies beside it.
+	 */
+	public static function render_look_up_gauges_field(): void {
+		$help = sprintf(
+			/* translators: %s: the address of the USGS's policies and notices. */
+			__( 'Lets each location pick a USGS gauge, from those near its catches, on its screen under Catches › Locations. Each catch at a location with a gauge then gets the river\'s flow, level and water temperature at the time it was caught, looked up in the background soon after it\'s saved, and every catch already in your journal when ticked. US gauges only. The USGS is sent only an area around a location\'s catches, the gauge picked and the catches\' times, never a position. Recent readings may be provisional. See <a href="%s">the USGS\'s policies</a>.', 'creel' ),
+			esc_url( Gauge_Source::TERMS )
+		);
+		?>
+		<input type="hidden" name="<?php echo esc_attr( Settings::OPTION ); ?>[look_up_gauges]" value="0">
+		<label>
+			<input type="checkbox" name="<?php echo esc_attr( Settings::OPTION ); ?>[look_up_gauges]" value="1" aria-describedby="creel-look-up-gauges-help" <?php checked( Settings::looks_up_gauges() ); ?>>
+			<?php esc_html_e( 'Look up river gauges', 'creel' ); ?>
+		</label>
+		<p class="description" id="creel-look-up-gauges-help"><?php echo wp_kses( $help, array( 'a' => array( 'href' => true ) ) ); ?></p>
+		<?php
+	}
+
+	/**
+	 * Prints the Conditions section's api.data.gov key field, which the USGS is asked with.
+	 */
+	public static function render_api_data_gov_key_field(): void {
+		$help = sprintf(
+			/* translators: %s: the address of the page that gives api.data.gov keys for the USGS. */
+			__( 'Without a key, the USGS answers only a few lookups an hour, so looking up a whole journal takes days. <a href="%s">Get a free key</a>, which is sent to your email address, and paste it here. It stays on this site: a moved journal doesn\'t take it.', 'creel' ),
+			esc_url( Gauge_Source::KEY_SIGNUP )
+		);
+		?>
+		<input type="text" id="creel-api-data-gov-key" name="<?php echo esc_attr( Settings::OPTION ); ?>[api_data_gov_key]" value="<?php echo esc_attr( Settings::api_data_gov_key() ); ?>" class="regular-text code" autocomplete="off" spellcheck="false" aria-describedby="creel-api-data-gov-key-help">
+		<p class="description" id="creel-api-data-gov-key-help"><?php echo wp_kses( $help, array( 'a' => array( 'href' => true ) ) ); ?></p>
 		<?php
 	}
 

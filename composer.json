@@ -26,7 +26,7 @@
 	"scripts-descriptions": {
 		"test": "Run the PHP unit tests (no WordPress or database needed).",
 		"test:integration": "Run the integration tests against WordPress's test suite and a real database (see bin/install-wp-tests.sh).",
-		"test:live": "Check the base maps' live tiles still draw water in the colours creel expects, and Open-Meteo still answers with the weather creel reads (needs the internet).",
+		"test:live": "Check the base maps' live tiles still draw water in the colours creel expects, and Open-Meteo and the USGS still answer with the weather and water creel reads (needs the internet).",
 		"lint": "Check the PHP code against WordPress's coding standards and PHP 8.2 compatibility.",
 		"lint:fix": "Fix what the coding-standards check can fix by itself."
 	},

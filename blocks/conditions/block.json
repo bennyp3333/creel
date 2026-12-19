@@ -4,7 +4,7 @@
 	"name": "creel/conditions",
 	"title": "Conditions",
 	"category": "widgets",
-	"description": "The conditions when the catch shown on the page was made: a big tile for the weather, with the sky, air temperature, wind and pressure, then the sun stage and the moon's phase, each a small tile.",
+	"description": "The conditions when the catch shown on the page was made: a big tile for the weather, with the sky, air temperature, wind and pressure, then the sun stage and the moon's phase, and at a location with a river gauge the flow, level and water temperature, each a small tile.",
 	"keywords": [ "fishing", "weather", "sun", "moon", "dawn", "dusk", "wind", "temperature" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId", "postType" ],

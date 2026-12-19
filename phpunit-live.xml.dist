@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!--
 	creel's live checks: what it expects of the tile servers' base maps, checked against live tiles,
-	and of Open-Meteo's answers, checked against a live one. They need the internet, and the tiles'
+	and of Open-Meteo's and the USGS's answers, checked against live ones. They need the internet, and the tiles'
 	GD. Run them with `composer test:live`; CI runs them every Monday.
 
 	License: GPL-2.0-or-later

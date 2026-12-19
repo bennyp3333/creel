@@ -33,6 +33,7 @@ if ( empty( $args[0] ) ) {
 
 require_once __DIR__ . '/../support/Sample_Image.php';
 require_once __DIR__ . '/../support/Sample_Video.php';
+require_once __DIR__ . '/../support/Fake_Usgs.php';
 require_once ABSPATH . 'wp-admin/includes/file.php';
 require_once ABSPATH . 'wp-admin/includes/media.php';
 require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -226,7 +227,29 @@ $weather     = $recorded && $weather_for ? Weather_Source::at_hour( $recorded[0]
 if ( ! $weather ) {
 	WP_CLI::error( 'The full catch\'s weather isn\'t in the recorded answer.' );
 }
-Conditions::keep_weather( $full_id, $weather_for, $weather, time() );
+Conditions::keep( $full_id, Conditions::WEATHER, $weather_for, $weather, time() );
+
+// Its water, from a made-up gauge on its location, kept as a lookup keeps it from the faked USGS's
+// readings (tests/support/Fake_Usgs.php) at 11:30 UTC, the nearest to 6:32 am at -05:00. The site
+// never looks gauges up, so nothing reaches the USGS.
+$gauge = 'USGS-99990001';
+creel_sample_made(
+	Locations::update(
+		$location_id,
+		array(
+			'gauge' => array(
+				'id'   => $gauge,
+				'name' => Fake_Usgs::GAUGES[ $gauge ][0],
+			),
+		)
+	),
+	'the location\'s gauge'
+);
+$water_for = Conditions::water_inputs( $full_id );
+if ( ! $water_for ) {
+	WP_CLI::error( 'The full catch has nothing to look its water up for.' );
+}
+Conditions::keep( $full_id, Conditions::WATER, $water_for, Fake_Usgs::water_at( $gauge, '2026-06-14 11:30' ), time() );
 
 $other_id = creel_sample_made(
 	Catches::create(

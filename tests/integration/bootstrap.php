@@ -58,3 +58,4 @@ require __DIR__ . '/Test_Upgrade_Step.php';
 require dirname( __DIR__ ) . '/support/Sample_Image.php';
 require dirname( __DIR__ ) . '/support/Sample_Video.php';
 require dirname( __DIR__ ) . '/support/Fake_Open_Meteo.php';
+require dirname( __DIR__ ) . '/support/Fake_Usgs.php';

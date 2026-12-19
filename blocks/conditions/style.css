@@ -2,8 +2,9 @@
  * Conditions, the weather panel: its heading as Gear used's, the time after
  * it smaller and muted, then a big tile for the weather (the sky's icon
  * beside the air temperature, the sky's name and a line with the wind and
- * pressure), a line of small tiles, each a card of blocks/look.css with its
- * icon beside its label and value, and the credits.
+ * pressure), a line of small tiles and another for the water, each tile a
+ * card of blocks/look.css with its icon beside its label and value, and the
+ * credits.
  *
  * The tiles in a line stretch to fill it. Each is at least as wide as its
  * text, which never wraps: a tile that doesn't fit moves to the next line,
@@ -28,6 +29,11 @@
 	gap: 0.5rem;
 	margin: 0;
 	padding: 0;
+}
+
+/* The water's line, after the sun stage and moon's. */
+.wp-block-creel-conditions .creel-conditions-line + .creel-conditions-line {
+	margin-top: 0.5rem;
 }
 
 /*

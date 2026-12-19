@@ -6,12 +6,14 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Assets;
 use Creel\Catches;
 use Creel\Locations;
 
 /**
  * Catches › Locations, WordPress's own screen for a taxonomy's terms: it adds a location with a
- * privacy level, renames one, merges one into another, and won't delete one that has catches.
+ * privacy level, renames one, picks its gauge, merges one into another, and won't delete one that
+ * has catches.
  */
 final class Location_Screen_Test extends Journal_Test_Case {
 
@@ -51,6 +53,84 @@ final class Location_Screen_Test extends Journal_Test_Case {
 
 		$this->submit_location_form( $location_id, array( 'creel_location_level' => '' ) );
 		$this->assertSame( '', Locations::level( $location_id ) );
+	}
+
+	public function test_a_locations_gauge_is_picked_on_its_edit_screen_none_by_default(): void {
+		$this->look_up_gauges();
+		$location_id = Locations::create( 'Upper river' );
+		$this->sign_in_as( 'editor' );
+
+		$form = $this->location_edit_form( $location_id );
+
+		$this->assertSame( array( '' => 'None' ), $this->gauge_options( $form ) );
+		$this->assertSame( '', $this->form_fields( $form )['creel_gauge'], 'None, by default.' );
+		$this->assertStringContainsString( 'data-location="' . $location_id . '"', $form, 'Its script lists the gauges near its catches from the gauges route.' );
+		$this->assertTrue( $this->screen_loads_its_script(), 'The edit screen loads the script.' );
+
+		$this->submit_location_form(
+			$location_id,
+			array(
+				'creel_gauge'      => 'USGS-99990001',
+				'creel_gauge_name' => 'EXAMPLE RIVER NEAR MILLBROOK',
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'id'   => 'USGS-99990001',
+				'name' => 'EXAMPLE RIVER NEAR MILLBROOK',
+			),
+			Locations::gauge( $location_id )
+		);
+		$form = $this->location_edit_form( $location_id );
+		$this->assertSame(
+			array(
+				''              => 'None',
+				'USGS-99990001' => 'EXAMPLE RIVER NEAR MILLBROOK (USGS-99990001)',
+			),
+			$this->gauge_options( $form )
+		);
+		$this->assertSame( 'USGS-99990001', $this->form_fields( $form )['creel_gauge'] );
+
+		$this->submit_location_form( $location_id, array() );
+		$this->assertSame( 'USGS-99990001', Locations::gauge( $location_id )['id'] ?? null, 'Saving untouched keeps the gauge.' );
+
+		$this->submit_location_form( $location_id, array( 'creel_gauge' => '' ) );
+		$this->assertNull( Locations::gauge( $location_id ) );
+	}
+
+	public function test_while_river_gauges_are_off_a_locations_gauge_cant_be_picked_and_it_says_where_to_turn_them_on(): void {
+		$location_id = Locations::create( 'Upper river' );
+		$this->sign_in_as( 'editor' );
+
+		$form = $this->location_edit_form( $location_id );
+
+		$this->assertMatchesRegularExpression( '@<select[^>]*name="creel_gauge"[^>]*disabled@', $form );
+		$this->assertStringContainsString( 'Tick "Look up river gauges" in <a href="' . esc_url( admin_url( 'options-general.php?page=creel' ) ) . '">Settings › creel</a> to pick a gauge.', $form );
+		$this->assertStringNotContainsString( 'data-location=', $form, 'Its script asks for no gauges.' );
+	}
+
+	public function test_a_gauge_sent_malformed_keeps_the_one_picked(): void {
+		$this->look_up_gauges();
+		$location_id = Locations::create( 'Upper river' );
+		$this->sign_in_as( 'editor' );
+		$this->submit_location_form(
+			$location_id,
+			array(
+				'creel_gauge'      => 'USGS-99990001',
+				'creel_gauge_name' => 'EXAMPLE RIVER NEAR MILLBROOK',
+			)
+		);
+
+		$this->submit_location_form(
+			$location_id,
+			array(
+				'creel_gauge'      => '<script>alert(1)</script>',
+				'creel_gauge_name' => 'Anything',
+			)
+		);
+
+		$this->assertSame( 'USGS-99990001', Locations::gauge( $location_id )['id'] ?? null );
 	}
 
 	public function test_renaming_a_location_renames_it_on_its_catches_pages(): void {
@@ -298,6 +378,29 @@ final class Location_Screen_Test extends Journal_Test_Case {
 		$_GET = array();
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The Gauge field's options.
+	 *
+	 * @param string $form The location's edit screen's fields.
+	 * @return array<string, string> Each option's label, by its value.
+	 */
+	private function gauge_options( string $form ): array {
+		$this->assertSame( 1, preg_match( '@<select[^>]*name="creel_gauge"[^>]*>(.*?)</select>@s', $form, $select ), 'The edit screen should have a Gauge field.' );
+		preg_match_all( '@<option value="([^"]*)"[^>]*>([^<]*)</option>@', $select[1], $options, PREG_SET_ORDER );
+
+		return array_combine( array_column( $options, 1 ), array_map( 'html_entity_decode', array_column( $options, 2 ) ) );
+	}
+
+	/**
+	 * Whether a location's edit screen loads the location screen's script.
+	 */
+	private function screen_loads_its_script(): bool {
+		set_current_screen( 'edit-' . Locations::TAXONOMY );
+		do_action( 'admin_enqueue_scripts', 'term.php' );
+
+		return wp_script_is( Assets::LOCATION_SCREEN, 'enqueued' );
 	}
 
 	/**

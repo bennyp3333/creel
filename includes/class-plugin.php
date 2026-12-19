@@ -179,6 +179,8 @@ final class Plugin {
 		add_action( Locations::TAXONOMY . '_edit_form_fields', array( Location_Screen::class, 'render_edit_fields' ) );
 		add_action( 'created_' . Locations::TAXONOMY, array( Location_Screen::class, 'save_level' ) );
 		add_action( 'edited_' . Locations::TAXONOMY, array( Location_Screen::class, 'save_level' ) );
+		add_action( 'edited_' . Locations::TAXONOMY, array( Location_Screen::class, 'save_gauge' ) );
+		add_action( 'admin_enqueue_scripts', array( Location_Screen::class, 'enqueue_scripts' ) );
 		add_action( 'load-edit-tags.php', array( Location_Screen::class, 'merge_from_form' ) );
 		add_action( 'admin_notices', array( Location_Screen::class, 'render_notices' ) );
 		add_filter( 'manage_edit-' . Locations::TAXONOMY . '_columns', array( Location_Screen::class, 'add_columns' ) );

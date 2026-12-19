@@ -115,11 +115,23 @@ test.describe( 'A catch page', () => {
 					name: 'Weather data by Open-Meteo.com',
 				} ),
 			).toHaveAttribute( 'href', 'https://open-meteo.com/' );
-			const tiles = conditions.locator( '.creel-conditions-tile' );
-			await expect( tiles ).toHaveText( [
+			// The sun and moon on one line, then the water from its location's gauge on the next:
+			// 1,046 ft³/s, 2.46 ft and 19.6 °C.
+			const tileLines = conditions.locator( '.creel-conditions-line' );
+			await expect( tileLines.nth( 0 ).locator( '.creel-conditions-tile' ) ).toHaveText( [
 				'Sun stage Day',
 				'Moon New moon',
 			] );
+			await expect( tileLines.nth( 1 ).locator( '.creel-conditions-tile' ) ).toHaveText( [
+				'Flow 1,046 ft³/s',
+				'Level 2.46 ft',
+				'Water temperature 67°F',
+			] );
+			await expect(
+				conditions.getByRole( 'link', {
+					name: 'Water data: U.S. Geological Survey',
+				} ),
+			).toHaveAttribute( 'href', 'https://www.usgs.gov/' );
 			// No tile's text wraps: each label and value is on one line, and so is each part of
 			// the big tile (the wind's beside its arrow).
 			for ( const text of await conditions

@@ -37,6 +37,10 @@ final class Units {
 
 	private const HPA_PER_INHG = 33.8638866667;
 
+	private const M3_PER_FT3 = 0.028316846592;
+
+	private const M_PER_FOOT = 0.3048;
+
 	/**
 	 * A length as visitors read it: decimal inches or centimetres, such as "17.25 in".
 	 *
@@ -126,6 +130,38 @@ final class Units {
 		// With no thousands separator, as weather reports write it.
 		/* translators: %s: an air pressure in hectopascals, such as 1019. */
 		return sprintf( __( '%s hPa', 'creel' ), (string) (int) round( $hpa ) );
+	}
+
+	/**
+	 * A river's flow as visitors read it: whole ft³/s, such as "1,046 ft³/s", or m³/s to 1 decimal.
+	 *
+	 * @param float  $m3s    The flow in m³/s.
+	 * @param string $system The unit system.
+	 */
+	public static function flow( float $m3s, string $system ): string {
+		if ( self::IMPERIAL === $system ) {
+			/* translators: %s: a river's flow in cubic feet a second, such as 1,046. */
+			return sprintf( __( '%s ft³/s', 'creel' ), number_format_i18n( (int) round( $m3s / self::M3_PER_FT3 ) ) );
+		}
+
+		/* translators: %s: a river's flow in cubic metres a second, such as 29.6. */
+		return sprintf( __( '%s m³/s', 'creel' ), number_format_i18n( $m3s, 1 ) );
+	}
+
+	/**
+	 * A river's level at its gauge as visitors read it: ft or m to 2 decimals, such as "2.46 ft".
+	 *
+	 * @param float  $metres The level in m.
+	 * @param string $system The unit system.
+	 */
+	public static function level( float $metres, string $system ): string {
+		if ( self::IMPERIAL === $system ) {
+			/* translators: %s: a river's level in feet, such as 2.46. */
+			return sprintf( __( '%s ft', 'creel' ), number_format_i18n( $metres / self::M_PER_FOOT, 2 ) );
+		}
+
+		/* translators: %s: a river's level in metres, such as 0.75. */
+		return sprintf( __( '%s m', 'creel' ), number_format_i18n( $metres, 2 ) );
 	}
 
 	/**

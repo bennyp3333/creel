@@ -7,11 +7,13 @@
  * leads with the weather: the sky's icon, the air temperature in large type and the sky's name, and
  * under them one line with the wind ("Wind 4 mph NW", with an arrow showing where it blows) and the
  * pressure ("Pressure 30.05 inHg, falling"), in the journal's unit system. A line of small tiles
- * follows: the sun stage and the moon. Each tile is a card in the card style picked on the block
- * (see Look), a small one with its icon beside its label and value. A condition creel didn't find
- * leaves no gap: its tile or part goes, and the tiles left stretch to fill the line (style.css).
- * With neither sky nor air temperature, the big tile goes. "Weather data by Open-Meteo.com", linked,
- * sits under the panel when weather shows, as Open-Meteo's licence asks.
+ * follows: the sun stage and the moon. At a location with a USGS gauge, a second line has the
+ * river's flow, level and water temperature, left off a Hidden catch (Public_View). Each tile is a
+ * card in the card style picked on the block (see Look), a small one with its icon beside its label
+ * and value. A condition creel didn't find leaves no gap: its tile or part goes, and the tiles left
+ * stretch to fill the line (style.css). With neither sky nor air temperature, the big tile goes.
+ * "Weather data by Open-Meteo.com", linked, sits under the panel when weather shows, as Open-Meteo's
+ * licence asks, and "Water data: U.S. Geological Survey" when water shows.
  *
  * It prints nothing for a catch with no conditions, or in a feed or a REST answer, which carry
  * none. In an editor's preview, such as the Site Editor's, it shows what goes where.
@@ -30,10 +32,12 @@ $creel_units      = Creel\Settings::units();
 
 // After "Conditions", when they're for, as HTML; the big tile's sky icon, air temperature, sky's
 // name, wind, the direction the wind's arrow points (where it blows, in degrees) and pressure, ''
-// or null for each missing; and each small tile's icon, label and value.
+// or null for each missing; each line of small tiles, each tile's icon, label and value; and
+// whether water shows.
 $creel_when    = '';
 $creel_weather = null;
-$creel_tiles   = array();
+$creel_lines   = array();
+$creel_water   = false;
 if ( ( ! $creel_conditions || $creel_conditions->is_empty() ) && Creel\Output_Context::is_editor_preview() ) {
 	$creel_when    = esc_html__( 'at the time of the catch, if known', 'creel' );
 	$creel_weather = array(
@@ -44,10 +48,18 @@ if ( ( ! $creel_conditions || $creel_conditions->is_empty() ) && Creel\Output_Co
 		'blows_to'    => 180,
 		'pressure'    => __( 'Pressure and its trend', 'creel' ),
 	);
-	$creel_tiles   = array(
-		array( 'dawn', __( 'Sun stage', 'creel' ), __( 'Dawn, day, dusk or night', 'creel' ) ),
-		array( 'first-quarter', __( 'Moon', 'creel' ), __( 'Its phase', 'creel' ) ),
+	$creel_lines   = array(
+		array(
+			array( 'dawn', __( 'Sun stage', 'creel' ), __( 'Dawn, day, dusk or night', 'creel' ) ),
+			array( 'first-quarter', __( 'Moon', 'creel' ), __( 'Its phase', 'creel' ) ),
+		),
+		array(
+			array( 'flow', __( 'Flow', 'creel' ), __( 'At the location\'s gauge', 'creel' ) ),
+			array( 'level', __( 'Level', 'creel' ), __( 'At the gauge', 'creel' ) ),
+			array( 'water-temperature', __( 'Water temperature', 'creel' ), __( 'Where it\'s measured', 'creel' ) ),
+		),
 	);
+	$creel_water   = true;
 } elseif ( ! $creel_conditions || $creel_conditions->is_empty() || Creel\Output_Context::is_feed_or_rest() ) {
 	return;
 } else {
@@ -86,13 +98,31 @@ if ( ( ! $creel_conditions || $creel_conditions->is_empty() ) && Creel\Output_Co
 			},
 		);
 	}
-	if ( '' !== $creel_conditions->sun_stage ) {
-		$creel_tiles[] = array( $creel_conditions->sun_stage, __( 'Sun stage', 'creel' ), Creel\Conditions::sun_stages()[ $creel_conditions->sun_stage ] );
-	}
-	if ( '' !== $creel_conditions->moon_phase ) {
-		$creel_tiles[] = array( $creel_conditions->moon_phase, __( 'Moon', 'creel' ), Creel\Conditions::moon_phases()[ $creel_conditions->moon_phase ] );
-	}
+	$creel_lines = array(
+		array_filter(
+			array(
+				'' === $creel_conditions->sun_stage ? null : array( $creel_conditions->sun_stage, __( 'Sun stage', 'creel' ), Creel\Conditions::sun_stages()[ $creel_conditions->sun_stage ] ),
+				'' === $creel_conditions->moon_phase ? null : array( $creel_conditions->moon_phase, __( 'Moon', 'creel' ), Creel\Conditions::moon_phases()[ $creel_conditions->moon_phase ] ),
+			)
+		),
+		array_filter(
+			array(
+				null === $creel_conditions->flow ? null : array( 'flow', __( 'Flow', 'creel' ), Creel\Units::flow( $creel_conditions->flow, $creel_units ) ),
+				null === $creel_conditions->level ? null : array( 'level', __( 'Level', 'creel' ), Creel\Units::level( $creel_conditions->level, $creel_units ) ),
+				null === $creel_conditions->water_temperature ? null : array( 'water-temperature', __( 'Water temperature', 'creel' ), Creel\Units::temperature( $creel_conditions->water_temperature, $creel_units ) ),
+			)
+		),
+	);
+	$creel_water = $creel_conditions->has_water();
 }
+$creel_lines = array_filter( $creel_lines );
+// Under the panel, each source's credit, its link and its text.
+$creel_credits = array_filter(
+	array(
+		$creel_weather ? array( Creel\Weather_Source::CREDIT, __( 'Weather data by Open-Meteo.com', 'creel' ) ) : null,
+		$creel_water ? array( Creel\Gauge_Source::CREDIT, __( 'Water data: U.S. Geological Survey', 'creel' ) ) : null,
+	)
+);
 $creel_heading = esc_html__( 'Conditions', 'creel' ) . ( '' !== $creel_when ? ' <span class="creel-conditions-when">' . $creel_when . '</span>' : '' );
 ?>
 <div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
@@ -125,7 +155,7 @@ $creel_heading = esc_html__( 'Conditions', 'creel' ) . ( '' !== $creel_when ? ' 
 			</div>
 		</div>
 	<?php endif; ?>
-	<?php if ( $creel_tiles ) : ?>
+	<?php foreach ( $creel_lines as $creel_tiles ) : ?>
 		<dl class="creel-conditions-line">
 			<?php foreach ( $creel_tiles as list( $creel_icon, $creel_label, $creel_value ) ) : ?>
 				<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-conditions-tile' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
@@ -134,8 +164,13 @@ $creel_heading = esc_html__( 'Conditions', 'creel' ) . ( '' !== $creel_when ? ' 
 				</div>
 			<?php endforeach; ?>
 		</dl>
-	<?php endif; ?>
-	<?php if ( $creel_weather ) : ?>
-		<p class="creel-conditions-credits"><a href="<?php echo esc_url( Creel\Weather_Source::CREDIT ); ?>"><?php esc_html_e( 'Weather data by Open-Meteo.com', 'creel' ); ?></a></p>
+	<?php endforeach; ?>
+	<?php if ( $creel_credits ) : ?>
+		<p class="creel-conditions-credits">
+			<?php
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each part escaped as it's joined.
+			echo implode( ' · ', array_map( static fn( array $credit ): string => '<a href="' . esc_url( $credit[0] ) . '">' . esc_html( $credit[1] ) . '</a>', $creel_credits ) );
+			?>
+		</p>
 	<?php endif; ?>
 </div>

@@ -57,8 +57,8 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
-  class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
-  class-{conditions{,-queue},sun-moon,weather{,-source}}.php   conditions, lookups; sun, moon, sky (pure)
+  class-catch-{fields,gear}.php   the editors' read model (never the private note or position) and its gear
+  class-{conditions{,-queue},sun-moon,weather{,-source},gauge-source}.php   conditions, lookups; sun, moon, sky (pure)
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
   class-list-screens.php  what the lists share
   class-catch-list-screen.php  All Catches
@@ -71,13 +71,13 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-story-media-window.php  the story's Add Media window
   -- species
   class-species{,-fields}.php   the species data layer (duplicates, named(), merge()) and read model
-  class-species-list.php, class-species-routes.php   reads data/species-list.json; creel/v1/species
+  class-species-{list,routes}.php   reads data/species-list.json; creel/v1/species
   class-species-screen.php  Catches › Species (Add species, Merge into)
   class-species-visibility.php  merged species' redirects; species photos' status
   -- locations
   class-locations.php    the location data layer: level, by_distance(), suggestion(), merge(), the delete guard
   class-public-locations.php  locations in records' terms and lists by location
-  class-location-screen.php, class-location-routes.php   Catches › Locations (level, Merge into); the suggest route
+  class-location-{screen,routes}.php   Catches › Locations (level, Merge into, Gauge); routes: suggest, gauges
   -- gear
   class-gear{,-fields}.php   the gear data layer (kinds, types, named(), shops(), the delete guard) and read model
   class-shop-link.php    a shop name, its address and the affiliate tick
@@ -101,13 +101,13 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-video-{format,quality}.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
   class-{image,video}-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
   class-upload{s,-routes}.php   creel's uploader's server side (16 MB pieces, resume, clean-up), its route
-  class-photo-import-screen.php  Catches › Import photos (photo-import.js's page)
+  class-photo-import-screen.php  Catches › Import photos (photo-import.js)
   class-finish-catches-screen.php  Catches › Finish catches (count bubble), on photo import's app
   class-private-map-screen.php  Catches › Private map, for "see exact positions" only
   class-import-routes.php  creel/v1/import/: merge, split, move, delete, sessions, Fill in's prefill
   class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
   -- upgrades
-  class-upgrades.php     the data version (creel_data_version), steps(), background batches (WP-Cron), failure and try_again(), status()
+  class-upgrades.php     the data version (creel_data_version), steps(), WP-Cron batches, failure, try_again(), status()
   class-{,catch-}upgrade-step.php, class-upgrade-{status,notices}.php   a step, one through every catch; the status; the notice
   class-lock.php         the options-table lock that upgrade batches and web versions take
   class-updater.php      updates from GitHub releases
@@ -118,7 +118,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-feeds.php, class-first-published.php  the main feed, its dates
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
-  class-likes.php, class-like-routes.php   like counts; the public likes routes
+  class-like{s,-routes}.php   like counts; the public likes routes
   class-{catch-list,photos}-html.php   Catch list cards, rows; cover and strip, photo viewer
   class-session-list-html.php, class-sessions-page.php   the Session list's cards; the Sessions page's Load more
   class-map-{data,html,picture}.php   a Map's printed cells and newest four; its frame and legend; its editor picture
@@ -148,11 +148,11 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories
-  data-settings.js       Settings › creel › Data's confirmation
+  data-settings.js, location-screen.js   Settings › creel › Data's confirmation; a location's Gauge field
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
-  support/Sample_Image.php  made-up images with fake EXIF and GPS at sea; iphone_heic(): a real, MIT iPhone HEIC with no position
-  support/Sample_Video.php  made-up clips (ffmpeg, boxes-only skeletons) with fake GPS
+  support/Sample_Image.php  made-up images, fake EXIF and GPS at sea; iphone_heic(): a real MIT iPhone HEIC, no position
+  support/Sample_Video.php  made-up clips (ffmpeg, boxes-only skeletons), fake GPS
   support/imagick-reads-heic.php  what Imagick reads from that HEIC (CI runs it first)
   integration/           WordPress's test suite on a real database, <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
@@ -161,7 +161,7 @@ tests/
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
   browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press()…), layout.js;
                          map-look.spec.js: screenshots over saved tiles (tiles/)
-  live/                  tiles, Open-Meteo (composer test:live; Mondays in CI)
+  live/                  tiles, Open-Meteo, USGS (composer test:live; Mondays in CI)
 bin/                   install-wp-tests.sh (+ WordPress Importer), build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (debian-machine.sh's throwaway Debian, in Docker),
                        check-quick.sh (.githooks/pre-push), wsl-setup.sh, wsl-check.sh
@@ -196,7 +196,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Runtime:**
   - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
   - Leaflet 1.9.4, Leaflet.heat 1.0.1 (with simpleheat 1.0.0), Leaflet.markercluster 2.0.0 and ExifReader 4.58.0, bundled.
-  - Map tiles (OpenStreetMap, OpenTopoMap, USGS), GitHub's releases, Open-Meteo (readme.txt's "External services").
+  - Map tiles (OpenStreetMap, OpenTopoMap, USGS), USGS gauges, GitHub's releases, Open-Meteo (readme.txt's "External services").
 - **Planned:** in the specs. Outside data is kept with its record; no failed call blocks one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never contact them.
 - **Tooling:** `gh`, `package.json`'s and `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
@@ -210,7 +210,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Two `gh` accounts:** "not found" usually means the wrong one (`gh auth switch --user bennyp3333`).
 - **CI lists the zip's required files** (`ci.yml`): add each new built entry, block or layout; a new top file or folder joins `bin/build-zip.sh`. A bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops licences), or `licenses/` if it has none.
 - **Plugin Check:** CI skips page checks (no published catch), `plugin_updater`; each WordPress major fails it (bump `readme.txt`'s `Tested up to`); no `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit`.
-- **PHPCompatibility 9.3.5** misreads a multi-condition `match` arm then a ternary as chained (use a helper).
+- **PHPCompatibility 9.3.5** misreads a multi-condition `match` arm then a ternary as chained (wrap it in parentheses).
 - **Newest PHP deprecates a constant named `NAMESPACE`, and `getConstant()` of a missing one;** tests make deprecations errors.
 - **Git Bash rewrites leading-slash arguments** for Windows programs (or set `MSYS_NO_PATHCONV=1`).
 - **Local's PHP writes 17-digit JSON floats:** tests match a shorter prefix.

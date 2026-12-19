@@ -17,8 +17,9 @@ defined( 'ABSPATH' ) || exit;
  * Each comes from a source, which finds it from the catch's own fields. The sun and moon are
  * worked out on the server (see Sun_Moon) whenever the catch is saved with fields they hang on
  * that differ from those they were worked out from. The weather is looked up from Open-Meteo
- * (see Weather_Source) in the background, by Conditions_Queue; water joins as a source later.
- * A condition a source can't find is never stored.
+ * (see Weather_Source), and the water from the USGS gauge of the catch's location (see
+ * Gauge_Source), in the background, by Conditions_Queue. A condition a source can't find is never
+ * stored.
  *
  * Each is stored in the catch's meta, in metric:
  * - a condition's found value, in _creel_found_<condition>, such as _creel_found_sun_stage;
@@ -29,8 +30,8 @@ defined( 'ABSPATH' ) || exit;
  *   A source that's looked up keeps the inputs it waits to look up, and after a failed lookup its
  *   failure (Conditions::NO_ANSWER or NOT_YET), when (failed_at) and how many tries were made.
  *
- * The inputs hold the catch's exact position, or the weather's rounded one, so only the data layer
- * reads them. Public code reads conditions only through Public_View.
+ * The inputs hold the catch's exact position, the weather's rounded one or the water's gauge, so
+ * only the data layer reads them. Public code reads conditions only through Public_View.
  */
 final class Conditions {
 
@@ -76,6 +77,22 @@ final class Conditions {
 	public const PRESSURE_TREND = 'pressure_trend';
 
 	/**
+	 * The river's flow at the gauge of the catch's location, in m³/s. It, and the rest of the water,
+	 * needs the catch's date and time and a location with a gauge.
+	 */
+	public const FLOW = 'flow';
+
+	/**
+	 * The river's level there (its gage height), in m.
+	 */
+	public const LEVEL = 'level';
+
+	/**
+	 * The water's temperature there, in °C, where the gauge measures it.
+	 */
+	public const WATER_TEMPERATURE = 'water_temperature';
+
+	/**
 	 * A lookup's failure: the service didn't answer, or not with the weather asked for.
 	 */
 	public const NO_ANSWER = 'no_answer';
@@ -94,14 +111,25 @@ final class Conditions {
 	/**
 	 * The source that looks up the weather, from Open-Meteo.
 	 */
-	private const WEATHER_SOURCE = 'weather';
+	public const WEATHER = 'weather';
+
+	/**
+	 * The source that looks up the water, from the USGS gauge of the catch's location.
+	 */
+	public const WATER = 'water';
+
+	/**
+	 * The sources looked up in the background (see Conditions_Queue).
+	 */
+	public const LOOKED_UP = array( self::WEATHER, self::WATER );
 
 	/**
 	 * Each source, by name, and the conditions it finds.
 	 */
 	private const SOURCES = array(
 		self::SUN_AND_MOON_SOURCE => array( self::SUN_STAGE, self::MOON_PHASE ),
-		self::WEATHER_SOURCE      => array( self::SKY, self::AIR_TEMPERATURE, self::WIND_SPEED, self::WIND_DIRECTION, self::PRESSURE, self::PRESSURE_TREND ),
+		self::WEATHER             => array( self::SKY, self::AIR_TEMPERATURE, self::WIND_SPEED, self::WIND_DIRECTION, self::PRESSURE, self::PRESSURE_TREND ),
+		self::WATER               => array( self::FLOW, self::LEVEL, self::WATER_TEMPERATURE ),
 	);
 
 	/**
@@ -328,53 +356,94 @@ final class Conditions {
 	}
 
 	/**
-	 * The weather's record for a catch: the inputs it's found from or waits to be, and when it was
-	 * found or how its lookups failed.
+	 * What creel asks the USGS for a catch's water: its location's gauge, and the moment it was
+	 * caught. A change to either looks the water up again.
 	 *
 	 * @param int $catch_id The catch's ID.
-	 * @return array{inputs: array{latitude: string, longitude: string, hour: int}, found_at?: int, failure?: string, failed_at?: int, tries?: int}|null
-	 *         The record, or null for a catch whose weather creel never had inputs for.
+	 * @return array{gauge: string, moment: int}|null The gauge's ID and the moment as a Unix time;
+	 *                                                or null for a catch with no date or time, or
+	 *                                                at no location with a gauge.
 	 */
-	public static function weather_record( int $catch_id ): ?array {
-		return self::record( $catch_id, self::WEATHER_SOURCE );
+	public static function water_inputs( int $catch_id ): ?array {
+		$fields = Catches::get( $catch_id );
+		$gauge  = $fields?->location ? Locations::gauge( $fields->location->term_id ) : null;
+		if ( ! $fields || '' === $fields->local_date || '' === $fields->local_time || ! $gauge ) {
+			return null;
+		}
+
+		return array(
+			'gauge'  => $gauge['id'],
+			'moment' => Local_Time::moment( $fields->local_date, $fields->local_time, $fields->utc_offset, $fields->time_zone )->getTimestamp(),
+		);
 	}
 
 	/**
-	 * Sets a catch's weather waiting to be looked up for some inputs, with no tries made yet. What
-	 * was found for other inputs goes.
+	 * What a source looked up in the background asks for a catch (see weather_inputs() and
+	 * water_inputs()).
 	 *
-	 * @param int                                                   $catch_id The catch's ID.
-	 * @param array{latitude: string, longitude: string, hour: int} $inputs   As weather_inputs() gives them.
+	 * @param int    $catch_id The catch's ID.
+	 * @param string $source   WEATHER or WATER.
+	 * @return array<string, string|int>|null The inputs, or null if the catch has none for it.
 	 */
-	public static function wait_for_weather( int $catch_id, array $inputs ): void {
-		self::write_found( $catch_id, self::WEATHER_SOURCE, array() );
-		self::write_record( $catch_id, self::WEATHER_SOURCE, array( 'inputs' => $inputs ) );
+	public static function inputs( int $catch_id, string $source ): ?array {
+		return self::WATER === $source ? self::water_inputs( $catch_id ) : self::weather_inputs( $catch_id );
 	}
 
 	/**
-	 * Forgets a catch's weather, as for a catch with no inputs for it any more.
+	 * A source's record for a catch: the inputs its conditions are found from or wait to be, and
+	 * when they were found or how its lookups failed.
 	 *
-	 * @param int $catch_id The catch's ID.
+	 * @param int    $catch_id The catch's ID.
+	 * @param string $source   The source, such as WEATHER.
+	 * @return array{inputs: array<string, string|int>, found_at?: int, failure?: string, failed_at?: int, tries?: int}|null
+	 *         The record, or null for a catch the source never had inputs for.
 	 */
-	public static function forget_weather( int $catch_id ): void {
-		self::write_found( $catch_id, self::WEATHER_SOURCE, array() );
-		delete_post_meta( $catch_id, self::SOURCE_KEY . self::WEATHER_SOURCE );
+	public static function record( int $catch_id, string $source ): ?array {
+		$record = json_decode( (string) get_post_meta( $catch_id, self::SOURCE_KEY . $source, true ), true );
+
+		return is_array( $record ) && is_array( $record['inputs'] ?? null ) ? $record : null;
 	}
 
 	/**
-	 * Keeps the weather a lookup found for a catch.
+	 * Sets a catch's conditions from a source waiting to be looked up for some inputs, with no tries
+	 * made yet. What was found for other inputs goes.
 	 *
-	 * @param int                                                   $catch_id The catch's ID.
-	 * @param array{latitude: string, longitude: string, hour: int} $inputs   What was looked up.
-	 * @param array<string, string|float>                           $found    The weather, by condition, as
-	 *                                                                        Weather_Source::at_hour() gives it.
-	 * @param int                                                   $at       When, as a Unix time.
+	 * @param int                       $catch_id The catch's ID.
+	 * @param string                    $source   WEATHER or WATER.
+	 * @param array<string, string|int> $inputs   As inputs() gives them.
 	 */
-	public static function keep_weather( int $catch_id, array $inputs, array $found, int $at ): void {
-		self::write_found( $catch_id, self::WEATHER_SOURCE, $found );
+	public static function wait_for( int $catch_id, string $source, array $inputs ): void {
+		self::write_found( $catch_id, $source, array() );
+		self::write_record( $catch_id, $source, array( 'inputs' => $inputs ) );
+	}
+
+	/**
+	 * Forgets a catch's conditions from a source, as for a catch with no inputs for it any more.
+	 *
+	 * @param int    $catch_id The catch's ID.
+	 * @param string $source   WEATHER or WATER.
+	 */
+	public static function forget( int $catch_id, string $source ): void {
+		self::write_found( $catch_id, $source, array() );
+		delete_post_meta( $catch_id, self::SOURCE_KEY . $source );
+	}
+
+	/**
+	 * Keeps the conditions a lookup found for a catch.
+	 *
+	 * @param int                         $catch_id The catch's ID.
+	 * @param string                      $source   WEATHER or WATER.
+	 * @param array<string, string|int>   $inputs   What was looked up.
+	 * @param array<string, string|float> $found    The conditions, by condition, as
+	 *                                              Weather_Source::at_hour() or
+	 *                                              Gauge_Source::at_moment() gives them.
+	 * @param int                         $at       When, as a Unix time.
+	 */
+	public static function keep( int $catch_id, string $source, array $inputs, array $found, int $at ): void {
+		self::write_found( $catch_id, $source, $found );
 		self::write_record(
 			$catch_id,
-			self::WEATHER_SOURCE,
+			$source,
 			array(
 				'inputs'   => $inputs,
 				'found_at' => $at,
@@ -383,20 +452,21 @@ final class Conditions {
 	}
 
 	/**
-	 * Notes a failed lookup of a catch's weather.
+	 * Notes a failed lookup of a catch's conditions from a source.
 	 *
-	 * @param int                                                   $catch_id The catch's ID.
-	 * @param array{latitude: string, longitude: string, hour: int} $inputs   What was looked up.
-	 * @param string                                                $failure  NO_ANSWER or NOT_YET.
-	 * @param int                                                   $at       When, as a Unix time.
+	 * @param int                       $catch_id The catch's ID.
+	 * @param string                    $source   WEATHER or WATER.
+	 * @param array<string, string|int> $inputs   What was looked up.
+	 * @param string                    $failure  NO_ANSWER or NOT_YET.
+	 * @param int                       $at       When, as a Unix time.
 	 * @return int How many tries have failed for these inputs.
 	 */
-	public static function note_weather_failure( int $catch_id, array $inputs, string $failure, int $at ): int {
-		$record = self::weather_record( $catch_id );
+	public static function note_failure( int $catch_id, string $source, array $inputs, string $failure, int $at ): int {
+		$record = self::record( $catch_id, $source );
 		$tries  = ( $record && $record['inputs'] === $inputs ? (int) ( $record['tries'] ?? 0 ) : 0 ) + 1;
 		self::write_record(
 			$catch_id,
-			self::WEATHER_SOURCE,
+			$source,
 			array(
 				'inputs'    => $inputs,
 				'failure'   => $failure,
@@ -434,18 +504,5 @@ final class Conditions {
 	 */
 	private static function write_record( int $catch_id, string $source, array $record ): void {
 		update_post_meta( $catch_id, self::SOURCE_KEY . $source, wp_slash( (string) wp_json_encode( $record ) ) );
-	}
-
-	/**
-	 * A source's record for a catch: the inputs its conditions were found from, or wait to be.
-	 *
-	 * @param int    $catch_id The catch's ID.
-	 * @param string $source   The source, such as Conditions::SUN_AND_MOON_SOURCE.
-	 * @return array<string, mixed>|null The record, with its inputs, or null if the source has none.
-	 */
-	private static function record( int $catch_id, string $source ): ?array {
-		$record = json_decode( (string) get_post_meta( $catch_id, self::SOURCE_KEY . $source, true ), true );
-
-		return is_array( $record ) && is_array( $record['inputs'] ?? null ) ? $record : null;
 	}
 }

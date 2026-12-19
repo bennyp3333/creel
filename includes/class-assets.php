@@ -111,26 +111,32 @@ final class Assets {
 	public const DATA_SETTINGS = 'creel-data-settings';
 
 	/**
+	 * A location's edit screen: its Gauge field lists the USGS gauges near its catches.
+	 */
+	public const LOCATION_SCREEN = 'creel-location-screen';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
-		self::CATCH_MAP      => 'catch-map',
-		self::SPECIES_SCREEN => 'species-screen',
-		self::UPGRADE_NOTICE => 'upgrade-notice',
-		self::PHOTO_IMPORT   => 'photo-import',
-		self::RECORD_EDITOR  => 'record-editor',
-		self::CATCH_LIST     => 'catch-list',
-		self::SESSION_LIST   => 'session-list',
-		self::GEAR_CARD      => 'gear-card',
-		self::CATCH_FILTERS  => 'catch-filters',
-		self::MAP_BLOCK      => 'map-block',
-		self::MAP_SETTINGS   => 'map-settings',
-		self::PRIVATE_MAP    => 'private-map',
-		self::STORY_MEDIA    => 'story-media',
-		self::LIKE           => 'like',
-		self::GEAR_FOLDS     => 'gear-folds',
-		self::PHOTO_VIEWER   => 'photo-viewer',
-		self::DATA_SETTINGS  => 'data-settings',
+		self::CATCH_MAP       => 'catch-map',
+		self::SPECIES_SCREEN  => 'species-screen',
+		self::UPGRADE_NOTICE  => 'upgrade-notice',
+		self::PHOTO_IMPORT    => 'photo-import',
+		self::RECORD_EDITOR   => 'record-editor',
+		self::CATCH_LIST      => 'catch-list',
+		self::SESSION_LIST    => 'session-list',
+		self::GEAR_CARD       => 'gear-card',
+		self::CATCH_FILTERS   => 'catch-filters',
+		self::MAP_BLOCK       => 'map-block',
+		self::MAP_SETTINGS    => 'map-settings',
+		self::PRIVATE_MAP     => 'private-map',
+		self::STORY_MEDIA     => 'story-media',
+		self::LIKE            => 'like',
+		self::GEAR_FOLDS      => 'gear-folds',
+		self::PHOTO_VIEWER    => 'photo-viewer',
+		self::DATA_SETTINGS   => 'data-settings',
+		self::LOCATION_SCREEN => 'location-screen',
 	);
 
 	/**

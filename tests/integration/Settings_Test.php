@@ -299,6 +299,56 @@ final class Settings_Test extends Journal_Test_Case {
 		$this->assertFalse( Settings::looks_up_weather() );
 	}
 
+	public function test_settings_creel_offers_to_look_up_river_gauges_off_by_default_with_a_field_for_an_api_data_gov_key(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+		$this->sign_in_as( 'administrator' );
+
+		$screen = $this->settings_screen();
+
+		$this->assertFalse( Settings::looks_up_gauges() );
+		$this->assertSame( '', Settings::api_data_gov_key() );
+		$this->assertStringContainsString( 'Look up river gauges', $screen );
+		$this->assertSame(
+			array(
+				'offered' => array( '0', '1' ),
+				'picked'  => array( '0' ),
+			),
+			$this->choices( $screen, 'creel_settings[look_up_gauges]' ),
+			'It\'s a tick, off.'
+		);
+		$this->assertSame( array( '' ), $this->choices( $screen, 'creel_settings[api_data_gov_key]' )['picked'], 'The key\'s field is empty.' );
+		$this->assertStringContainsString( 'href="https://api.waterdata.usgs.gov/signup/"', $screen, 'It says where to get a key.' );
+		$this->assertStringContainsString( 'href="https://www.usgs.gov/policies-and-notices"', $screen, 'The USGS\'s policies are beside it.' );
+
+		update_option(
+			'creel_settings',
+			array(
+				'look_up_gauges'   => '1',
+				'api_data_gov_key' => "  0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3\n",
+			)
+		);
+
+		$this->assertTrue( Settings::looks_up_gauges() );
+		$this->assertSame( '0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3', Settings::api_data_gov_key(), 'Kept without the spaces around it.' );
+		$screen = $this->settings_screen();
+		$this->assertSame( array( '0', '1' ), $this->choices( $screen, 'creel_settings[look_up_gauges]' )['picked'], 'The tick shows.' );
+		$this->assertSame( array( '0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3' ), $this->choices( $screen, 'creel_settings[api_data_gov_key]' )['picked'] );
+
+		update_option( 'creel_settings', array( 'units' => 'metric' ) );
+		$this->assertTrue( Settings::looks_up_gauges(), 'Saving without the tick\'s field, as creel does, keeps it.' );
+		$this->assertSame( '0aB1cD2eF3gH4iJ5kL6mN7oP8qR9sT0uV1wX2yZ3', Settings::api_data_gov_key(), 'And the key.' );
+
+		update_option(
+			'creel_settings',
+			array(
+				'look_up_gauges'   => '0',
+				'api_data_gov_key' => '',
+			)
+		);
+		$this->assertFalse( Settings::looks_up_gauges() );
+		$this->assertSame( '', Settings::api_data_gov_key(), 'An emptied field forgets the key.' );
+	}
+
 	public function test_deleting_creel_keeps_its_data_unless_the_data_sections_tick_says_otherwise(): void {
 		$this->activate_fresh_install_in( 'en_US' );
 		$this->sign_in_as( 'administrator' );

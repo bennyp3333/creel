@@ -56,7 +56,7 @@ final class Settings {
 	/**
 	 * What the option holds that a move to another site leaves behind (see to_move()).
 	 */
-	private const NOT_MOVED = array( 'delete_data', 'look_up_weather' );
+	private const NOT_MOVED = array( 'delete_data', 'look_up_weather', 'look_up_gauges', 'api_data_gov_key' );
 
 	/**
 	 * The option that holds the settings a moved journal came with, while the angler hasn't chosen
@@ -168,6 +168,13 @@ final class Settings {
 		if ( array_key_exists( 'look_up_weather', $input ) ) {
 			$settings['look_up_weather'] = in_array( $input['look_up_weather'], array( true, '1', 1 ), true );
 		}
+		if ( array_key_exists( 'look_up_gauges', $input ) ) {
+			$settings['look_up_gauges'] = in_array( $input['look_up_gauges'], array( true, '1', 1 ), true );
+		}
+		// An emptied key is forgotten: the USGS is then asked without one.
+		if ( array_key_exists( 'api_data_gov_key', $input ) ) {
+			$settings['api_data_gov_key'] = trim( sanitize_text_field( (string) $input['api_data_gov_key'] ) );
+		}
 		if ( array_key_exists( 'delete_data', $input ) ) {
 			$settings['delete_data'] = in_array( $input['delete_data'], array( true, '1', 1 ), true );
 		}
@@ -249,8 +256,8 @@ final class Settings {
 	/**
 	 * Follows a change to the settings: catches' made titles are made again in a new unit system,
 	 * and their cells at a new cell size, and sessions' made titles with a new default level. Once
-	 * "Look up the weather" is ticked, every catch's weather is looked up. Hooked to
-	 * update_option_creel_settings.
+	 * "Look up the weather" is ticked, every catch's weather is looked up, and once "Look up river
+	 * gauges" is, or its key changes, every catch's water. Hooked to update_option_creel_settings.
 	 *
 	 * @param mixed $before The settings before.
 	 * @param mixed $after  The settings now.
@@ -263,7 +270,12 @@ final class Settings {
 
 		// Ticking "Look up the weather" looks up every catch's.
 		if ( self::looks_up_weather_in( $after ) && ! self::looks_up_weather_in( $before ) ) {
-			Conditions_Queue::queue_all();
+			Conditions_Queue::queue_all( Conditions::WEATHER );
+		}
+		// Ticking "Look up river gauges" looks up every catch's water, and so does a new key, for
+		// the lookups a missing or wrong one failed.
+		if ( self::looks_up_gauges_in( $after ) && ( ! self::looks_up_gauges_in( $before ) || self::api_data_gov_key_in( $after ) !== self::api_data_gov_key_in( $before ) ) ) {
+			Conditions_Queue::queue_all( Conditions::WATER );
 		}
 
 		self::remake(
@@ -381,8 +393,9 @@ final class Settings {
 
 	/**
 	 * The settings an export carries to another site (see Journal_Export): all the angler set, but
-	 * whether deleting creel deletes its data and whether it looks up the weather, which are each
-	 * site's own choice: a site sends nothing to Open-Meteo until its angler ticks it there.
+	 * whether deleting creel deletes its data and whether it looks up the weather and river gauges,
+	 * which are each site's own choice: a site sends nothing to Open-Meteo or the USGS until its
+	 * angler ticks it there. Nor does the api.data.gov key leave the site.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -536,6 +549,40 @@ final class Settings {
 	 */
 	private static function looks_up_weather_in( mixed $settings ): bool {
 		return is_array( $settings ) && true === ( $settings['look_up_weather'] ?? false );
+	}
+
+	/**
+	 * Whether creel looks up the water conditions of catches at a location with a gauge, from the
+	 * USGS (see Conditions_Queue), and lists the gauges near a location's catches on its screen
+	 * (see Location_Routes): off until the angler ticks it, as nothing is sent anywhere before.
+	 */
+	public static function looks_up_gauges(): bool {
+		return self::looks_up_gauges_in( self::saved() );
+	}
+
+	/**
+	 * Whether some settings look up river gauges.
+	 *
+	 * @param mixed $settings The settings, as the option holds them.
+	 */
+	private static function looks_up_gauges_in( mixed $settings ): bool {
+		return is_array( $settings ) && true === ( $settings['look_up_gauges'] ?? false );
+	}
+
+	/**
+	 * The api.data.gov key the USGS is asked with (see Gauge_Source), or '' to ask without one.
+	 */
+	public static function api_data_gov_key(): string {
+		return self::api_data_gov_key_in( self::saved() );
+	}
+
+	/**
+	 * The api.data.gov key in some settings.
+	 *
+	 * @param mixed $settings The settings, as the option holds them.
+	 */
+	private static function api_data_gov_key_in( mixed $settings ): string {
+		return is_array( $settings ) && is_string( $settings['api_data_gov_key'] ?? null ) ? $settings['api_data_gov_key'] : '';
 	}
 
 	/**

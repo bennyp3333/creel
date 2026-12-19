@@ -43,6 +43,7 @@ if ( empty( $args[0] ) ) {
 require_once __DIR__ . '/../support/Sample_Image.php';
 require_once __DIR__ . '/../support/Sample_Video.php';
 require_once __DIR__ . '/../support/Fake_Open_Meteo.php';
+require_once __DIR__ . '/../support/Fake_Usgs.php';
 require_once ABSPATH . 'wp-admin/includes/file.php';
 require_once ABSPATH . 'wp-admin/includes/media.php';
 require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -60,17 +61,23 @@ wp_set_current_user(
 	)
 );
 
-// Locations: one the public sees, and a Hidden one whose name no page may show.
+// Locations: one the public sees, on a river with a made-up gauge (Fake_Usgs's), and a Hidden one
+// whose name no page may show. A gauge's name and ID show only in wp-admin.
 $locations      = array(
 	'seen'   => array(
 		'name'          => 'Sample Breakwater',
 		'privacy_level' => 'exact',
 		'description'   => 'A made-up location for the upgrade check.',
+		'gauge'         => array(
+			'id'   => 'USGS-99990001',
+			'name' => Fake_Usgs::GAUGES['USGS-99990001'][0],
+		),
 	),
 	'hidden' => array(
 		'name'          => 'Sample Hidden Pond',
 		'privacy_level' => 'hidden',
 		'description'   => 'Sample description of a hidden location',
+		'gauge'         => null,
 	),
 );
 $made_locations = array();
@@ -82,8 +89,9 @@ foreach ( $locations as $name => $sample ) {
 			'description'   => $sample['description'],
 		)
 	);
-	if ( is_wp_error( $location_id ) ) {
-		WP_CLI::error( "Couldn't make the {$name} location: " . $location_id->get_error_message() );
+	$gauged      = is_wp_error( $location_id ) ? $location_id : Locations::update( $location_id, array( 'gauge' => $sample['gauge'] ) );
+	if ( is_wp_error( $gauged ) ) {
+		WP_CLI::error( "Couldn't make the {$name} location: " . $gauged->get_error_message() );
 	}
 	$made_locations[ $name ] = array( 'id' => $location_id ) + $sample;
 }
@@ -180,11 +188,19 @@ $catches = array(
 );
 
 // Uploaded video originals are kept, so the journal holds a kept original beside each video's web
-// version. Each catch's weather is looked up, from Open-Meteo faked with its recorded answer, so
-// the published catch, which has a time and position, has its weather.
+// version. Each catch's weather is looked up, from Open-Meteo faked with its recorded answer, and
+// its water, from the USGS faked, so the published catch, which has a time and position at the
+// location with a gauge, has its weather and water.
 update_option( Settings::OPTION, array( 'keep_video_originals' => true ) + (array) get_option( Settings::OPTION, array() ) );
 $open_meteo = new Fake_Open_Meteo();
-update_option( Settings::OPTION, array( 'look_up_weather' => true ) + (array) get_option( Settings::OPTION, array() ) );
+$usgs       = new Fake_Usgs();
+update_option(
+	Settings::OPTION,
+	array(
+		'look_up_weather' => true,
+		'look_up_gauges'  => true,
+	) + (array) get_option( Settings::OPTION, array() )
+);
 
 $made   = array();
 $videos = array();
@@ -523,16 +539,20 @@ foreach ( array(
 	);
 }
 
-// The catches' weather, looked up by the background job, as the check's site runs no WP-Cron.
+// The catches' weather and water, looked up by the background job, as the check's site runs no
+// WP-Cron.
 do_action( Conditions_Queue::JOB );
-if ( ! $open_meteo->calls ) {
-	WP_CLI::error( 'The published catch\'s weather wasn\'t looked up.' );
+if ( ! $open_meteo->calls || ! $usgs->calls ) {
+	WP_CLI::error( 'The published catch\'s weather or water wasn\'t looked up.' );
 }
 foreach ( $made as $name => $catch ) {
-	$made[ $name ]['conditions']     = Conditions::found( $catch['id'] );
-	$made[ $name ]['weather_record'] = Conditions::weather_record( $catch['id'] );
+	$made[ $name ]['conditions'] = Conditions::found( $catch['id'] );
+	foreach ( Conditions::LOOKED_UP as $source ) {
+		$made[ $name ][ "{$source}_record" ] = Conditions::record( $catch['id'], $source );
+	}
 }
 $open_meteo->stop();
+$usgs->stop();
 
 file_put_contents(
 	$args[0],

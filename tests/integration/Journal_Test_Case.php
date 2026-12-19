@@ -7,7 +7,9 @@
  */
 
 use Creel\Catches;
+use Creel\Gauge_Source;
 use Creel\Gear;
+use Creel\Locations;
 use Creel\Record_Editor_Screen;
 use Creel\Sessions;
 use Creel\Starting_Content;
@@ -64,6 +66,13 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	private ?Fake_Open_Meteo $open_meteo = null;
 
 	/**
+	 * The USGS Water Data API, faked while a test uses it (fake_usgs()).
+	 *
+	 * @var Fake_Usgs|null
+	 */
+	private ?Fake_Usgs $usgs = null;
+
+	/**
 	 * When the test first asked for a date some days ago (days_ago()), or null before.
 	 *
 	 * @var int|null
@@ -81,8 +90,10 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		// (as the embed route does) until a page is requested. A real request always has them.
 		_cleanup_query_vars();
 
-		// No test reaches Open-Meteo: one that looks the weather up fakes it (fake_open_meteo()).
+		// No test reaches Open-Meteo or the USGS: one that looks the weather or water up fakes them
+		// (fake_open_meteo(), fake_usgs()).
 		add_filter( 'pre_http_request', array( $this, 'refuse_open_meteo' ), 99, 3 );
+		add_filter( 'pre_http_request', array( $this, 'refuse_usgs' ), 99, 3 );
 	}
 
 	/**
@@ -103,6 +114,10 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		if ( $this->open_meteo ) {
 			$this->open_meteo->stop();
 			$this->open_meteo = null;
+		}
+		if ( $this->usgs ) {
+			$this->usgs->stop();
+			$this->usgs = null;
 		}
 		if ( $this->theme_json ) {
 			remove_filter( 'wp_theme_json_data_theme', $this->theme_json );
@@ -1129,6 +1144,81 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		update_option( 'creel_settings', array( 'look_up_weather' => true ) + (array) get_option( 'creel_settings', array() ) );
 
 		return $open_meteo;
+	}
+
+	/**
+	 * Fakes the USGS Water Data API for the rest of the test (see Fake_Usgs), so creel never
+	 * reaches it.
+	 *
+	 * @return Fake_Usgs The fake, which keeps each request it's sent.
+	 */
+	protected function fake_usgs(): Fake_Usgs {
+		$this->usgs ??= new Fake_Usgs();
+
+		return $this->usgs;
+	}
+
+	/**
+	 * Fails a test whose request would reach the USGS, unfaked. Hooked to pre_http_request, after
+	 * the fake.
+	 *
+	 * @param mixed                $pre  What answers the request so far: false to send it.
+	 * @param array<string, mixed> $args The request's arguments.
+	 * @param string               $url  Its address.
+	 * @return mixed What answers it.
+	 */
+	public function refuse_usgs( mixed $pre, array $args, string $url ): mixed {
+		if ( false === $pre && Gauge_Source::HOST === wp_parse_url( $url, PHP_URL_HOST ) ) {
+			$this->fail( 'A test reached the USGS: fake it with fake_usgs().' );
+		}
+
+		return $pre;
+	}
+
+	/**
+	 * Ticks Settings › creel's "Look up river gauges", with the USGS faked (fake_usgs()), so
+	 * catches at a location with a gauge get their water when the background jobs run
+	 * (run_background_jobs()).
+	 *
+	 * @param string $key The api.data.gov key to set, or '' for none.
+	 * @return Fake_Usgs The fake, which keeps each request it's sent.
+	 */
+	protected function look_up_gauges( string $key = '' ): Fake_Usgs {
+		$usgs = $this->fake_usgs();
+		update_option(
+			'creel_settings',
+			array(
+				'look_up_gauges'   => true,
+				'api_data_gov_key' => $key,
+			) + (array) get_option( 'creel_settings', array() )
+		);
+
+		return $usgs;
+	}
+
+	/**
+	 * A location with one of Fake_Usgs's gauges.
+	 *
+	 * @param string $name  Its name.
+	 * @param string $gauge The gauge's ID, one of Fake_Usgs::GAUGES.
+	 * @return int Its term ID.
+	 */
+	protected function location_with_gauge( string $name, string $gauge ): int {
+		$location_id = Locations::create( $name );
+		$this->assertIsInt( $location_id );
+		$this->assertTrue(
+			Locations::update(
+				$location_id,
+				array(
+					'gauge' => array(
+						'id'   => $gauge,
+						'name' => Fake_Usgs::GAUGES[ $gauge ][0],
+					),
+				)
+			)
+		);
+
+		return $location_id;
 	}
 
 	/**

@@ -23,6 +23,12 @@ use Creel\Position;
  * partly cloudy, 14.2 °C, wind 19.7 km/h from 345° and 1018.8 hPa, steady; at 11 pm UTC (4 pm
  * there) sunny, 15.0 °C, wind 31.5 km/h from 353° and 1017.9 hPa, falling; at 10 pm UTC sunny, 15.0
  * °C, wind 28.4 km/h from 359° and 1018.2 hPa, falling.
+ *
+ * At a location with a USGS gauge, a second line of small tiles follows the sun stage and moon: the
+ * river's flow, its level and its water temperature, where the gauge measures it, with "Water data:
+ * U.S. Geological Survey" under the panel. A Hidden catch leaves them off. The gauges are made up
+ * (see Fake_Usgs): at 12:15 UTC, nearest 5:10 am off Oregon, the river reads 1049 ft³/s, 2.49 ft
+ * and 19.9 °C.
  */
 final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 
@@ -30,6 +36,16 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 	 * Off Oregon.
 	 */
 	private const AT_SEA = array( 45.0012345, -125.0012345 );
+
+	/**
+	 * Fake_Usgs's made-up gauge that measures flow, level and water temperature.
+	 */
+	private const RIVER = 'USGS-99990001';
+
+	/**
+	 * Its made-up gauge that measures flow and level only.
+	 */
+	private const CREEK = 'USGS-99990002';
 
 	public function test_the_panel_sits_at_the_foot_of_the_catch_layout_after_gear_used_and_the_fishing_session_before_posts_and_like(): void {
 		$this->sign_in_as( 'administrator' );
@@ -264,6 +280,102 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		);
 	}
 
+	public function test_at_a_location_with_a_gauge_a_line_after_the_sun_and_moon_shows_the_flow_level_and_water_temperature_in_imperial(): void {
+		$this->set_privacy( array( 'units' => 'imperial' ) );
+		$this->look_up_weather();
+		$this->look_up_gauges();
+		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) + array( 'location' => $this->location_with_gauge( 'Upper river', self::RIVER ) ) );
+		$this->run_background_jobs();
+
+		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+
+		$this->assertSame(
+			array(
+				array(
+					array( 'dawn', 'Sun stage', 'Dawn' ),
+					array( 'first-quarter', 'Moon', 'First quarter' ),
+				),
+				array(
+					array( 'flow', 'Flow', '1,049 ft³/s' ),
+					array( 'level', 'Level', '2.49 ft' ),
+					array( 'water-temperature', 'Water temperature', '68°F' ),
+				),
+			),
+			$this->lines( $panel )
+		);
+		$this->assertSame(
+			array(
+				'Weather data by Open-Meteo.com'     => 'https://open-meteo.com/',
+				'Water data: U.S. Geological Survey' => 'https://www.usgs.gov/',
+			),
+			$this->credits( $panel )
+		);
+		$this->assertStringNotContainsString( 'USGS-', $this->page_as_visitor( $catch_id ), 'The gauge shows only in wp-admin.' );
+		$this->assertStringNotContainsString( Fake_Usgs::GAUGES[ self::RIVER ][0], $this->page_as_visitor( $catch_id ) );
+	}
+
+	public function test_in_metric_the_water_reads_in_cubic_metres_a_second_to_1_decimal_metres_to_2_and_whole_degrees_celsius(): void {
+		$this->set_privacy( array( 'units' => 'metric' ) );
+		$this->look_up_gauges();
+		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) + array( 'location' => $this->location_with_gauge( 'Upper river', self::RIVER ) ) );
+		$this->run_background_jobs();
+
+		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+
+		$this->assertSame(
+			array(
+				array( 'flow', 'Flow', '29.7 m³/s' ),
+				array( 'level', 'Level', '0.76 m' ),
+				array( 'water-temperature', 'Water temperature', '20°C' ),
+			),
+			$this->lines( $panel )[1]
+		);
+		$this->assertSame( array( 'Water data: U.S. Geological Survey' => 'https://www.usgs.gov/' ), $this->credits( $panel ), 'No weather shows, so only the water\'s credit.' );
+	}
+
+	public function test_a_gauge_that_doesnt_measure_water_temperature_leaves_no_gap(): void {
+		$this->set_privacy( array( 'units' => 'imperial' ) );
+		$this->look_up_gauges();
+		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) + array( 'location' => $this->location_with_gauge( 'Stony creek', self::CREEK ) ) );
+		$this->run_background_jobs();
+
+		$this->assertSame(
+			array(
+				array( 'flow', 'Flow', '1,049 ft³/s' ),
+				array( 'level', 'Level', '2.49 ft' ),
+			),
+			$this->lines( $this->panel( $this->page_as_visitor( $catch_id ) ) )[1]
+		);
+	}
+
+	public function test_a_hidden_catch_leaves_its_water_off_and_so_the_waters_credit(): void {
+		$this->look_up_weather();
+		$this->look_up_gauges();
+		$location = $this->location_with_gauge( 'Upper river', self::RIVER );
+		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) + array( 'location' => $location ) );
+		$hidden   = $this->publish_catch(
+			$this->caught_off_oregon( '05:10' ) + array(
+				'location'      => $location,
+				'privacy_level' => 'hidden',
+			)
+		);
+		$this->run_background_jobs();
+		$this->assertCount( 2, $this->lines( $this->panel( $this->page_as_visitor( $catch_id ) ) ), 'The catch that isn\'t Hidden shows its water.' );
+
+		$panel = $this->panel( $this->page_as_visitor( $hidden ) );
+
+		$this->assertSame(
+			array(
+				array(
+					array( 'dawn', 'Sun stage', 'Dawn' ),
+					array( 'first-quarter', 'Moon', 'First quarter' ),
+				),
+			),
+			$this->lines( $panel )
+		);
+		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->credits( $panel ), 'Its weather still shows.' );
+	}
+
 	public function test_the_panel_offers_tint_outline_and_accent_and_each_tile_is_a_card_in_the_style_picked(): void {
 		$styles = WP_Block_Styles_Registry::get_instance()->get_registered_styles_for_block( 'creel/conditions' );
 		$this->assertSame(
@@ -326,10 +438,21 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 					array( 'dawn', 'Sun stage', 'Dawn, day, dusk or night' ),
 					array( 'first-quarter', 'Moon', 'Its phase' ),
 				),
+				array(
+					array( 'flow', 'Flow', 'At the location\'s gauge' ),
+					array( 'level', 'Level', 'At the gauge' ),
+					array( 'water-temperature', 'Water temperature', 'Where it\'s measured' ),
+				),
 			),
 			$this->lines( $panel )
 		);
-		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->credits( $panel ) );
+		$this->assertSame(
+			array(
+				'Weather data by Open-Meteo.com'     => 'https://open-meteo.com/',
+				'Water data: U.S. Geological Survey' => 'https://www.usgs.gov/',
+			),
+			$this->credits( $panel )
+		);
 	}
 
 	public function test_the_panel_prints_nothing_outside_a_catch(): void {

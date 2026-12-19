@@ -11,11 +11,13 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * creel's location route, which suggests a location for a position or a fishing session's
- * (/wp-json/creel/v1/locations/suggest).
+ * creel's location routes: one suggests a location for a position or a fishing session's
+ * (/wp-json/creel/v1/locations/suggest), and one finds the USGS gauges near a location's catches,
+ * for its screen to pick one from (/wp-json/creel/v1/locations/<id>/gauges).
  *
- * It answers only creel's editors who may see exact positions: distances to each location's
- * nearest catch would tell anyone else where the catches are. It's never public.
+ * The suggestion answers only creel's editors who may see exact positions: distances to each
+ * location's nearest catch would tell anyone else where the catches are. The gauges answer only
+ * those who may edit the location. Neither is ever public.
  */
 final class Location_Routes {
 
@@ -54,6 +56,22 @@ final class Location_Routes {
 				),
 			)
 		);
+
+		register_rest_route(
+			Upload_Routes::REST_NAMESPACE,
+			'/locations/(?P<id>\d+)/gauges',
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( self::class, 'gauges' ),
+				'permission_callback' => array( self::class, 'may_ask_for_gauges' ),
+				'args'                => array(
+					'id' => array(
+						'description' => __( 'The location\'s term ID.', 'creel' ),
+						'type'        => 'integer',
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -76,6 +94,76 @@ final class Location_Routes {
 			__( 'Only the journal\'s editors who may see exact positions can ask for a location.', 'creel' ),
 			array( 'status' => rest_authorization_required_code() )
 		);
+	}
+
+	/**
+	 * Whether the signed-in user may ask for the gauges near a location's catches: one of creel's
+	 * editors who may edit the location, or who's told there's no such location.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 */
+	public static function may_ask_for_gauges( \WP_REST_Request $request ): bool|\WP_Error {
+		$location = get_term( (int) $request['id'], Locations::TAXONOMY );
+		if ( Permissions::is_editor_of( Locations::TAXONOMY ) && ( ! $location instanceof \WP_Term || current_user_can( 'edit_term', $location->term_id ) ) ) {
+			return true;
+		}
+
+		return new \WP_Error(
+			'rest_forbidden',
+			__( 'Only the journal\'s editors can ask for the gauges near a location.', 'creel' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
+	}
+
+	/**
+	 * Answers with the USGS gauges near a location's catches that read while they were caught,
+	 * nearest first (see Gauge_Source::gauges_near()), drafts included and trashed ones left out:
+	 * whether there was anywhere to look, as there isn't when no catch there has a position, and
+	 * each gauge's ID and name. It asks the USGS only while Settings › creel's "Look up river
+	 * gauges" is ticked.
+	 *
+	 * @param \WP_REST_Request $request The request.
+	 */
+	public static function gauges( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		$location_id = (int) $request['id'];
+		if ( ! get_term( $location_id, Locations::TAXONOMY ) instanceof \WP_Term ) {
+			return Locations::no_such_location();
+		}
+		if ( ! Settings::looks_up_gauges() ) {
+			return new \WP_Error( 'creel_gauges_off', __( 'Tick "Look up river gauges" in Settings › creel to pick a gauge.', 'creel' ), array( 'status' => 409 ) );
+		}
+
+		$positions = array();
+		$moments   = array();
+		foreach ( Locations::catch_ids( $location_id ) as $catch_id ) {
+			$position = Catches::position( $catch_id );
+			$fields   = Catches::get( $catch_id );
+			if ( $position && $fields ) {
+				$positions[] = $position;
+				if ( '' !== $fields->local_date ) {
+					$moments[] = Local_Time::moment( $fields->local_date, $fields->local_time, $fields->utc_offset, $fields->time_zone )->getTimestamp();
+				}
+			}
+		}
+		if ( ! $positions ) {
+			return new \WP_REST_Response(
+				array(
+					'searched' => false,
+					'gauges'   => array(),
+				)
+			);
+		}
+
+		$gauges = Gauge_Source::gauges_near( $positions, $moments ? min( $moments ) : null, $moments ? max( $moments ) : null );
+
+		return is_wp_error( $gauges )
+			? $gauges
+			: new \WP_REST_Response(
+				array(
+					'searched' => true,
+					'gauges'   => $gauges,
+				)
+			);
 	}
 
 	/**

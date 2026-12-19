@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Catches › Locations: WordPress's own screen for a taxonomy's terms, which adds, renames and
  * deletes locations. creel adds each location's privacy level, to the forms and the list, and on a
- * location's edit screen the choice to merge it into another. A location with catches has no
- * Delete link (see Locations::refuse_deleting_in_use()).
+ * location's edit screen its gauge and the choice to merge it into another. A location with
+ * catches has no Delete link (see Locations::refuse_deleting_in_use()).
  */
 final class Location_Screen {
 
@@ -32,6 +32,13 @@ final class Location_Screen {
 	 * The Merge into field: the term ID of the location to merge into, or '' to keep this one.
 	 */
 	private const MERGE_FIELD = 'creel_merge_into';
+
+	/**
+	 * The Gauge field: the gauge's ID, or '' for none; and the name of the gauge picked, which
+	 * location-screen.js keeps beside it.
+	 */
+	private const GAUGE_FIELD      = 'creel_gauge';
+	private const GAUGE_NAME_FIELD = 'creel_gauge_name';
 
 	/**
 	 * The list's privacy level column.
@@ -58,7 +65,7 @@ final class Location_Screen {
 	}
 
 	/**
-	 * Prints the privacy level and Merge into fields on a location's edit screen. Hooked to
+	 * Prints the privacy level, Gauge and Merge into fields on a location's edit screen. Hooked to
 	 * creel_location_edit_form_fields.
 	 *
 	 * @param \WP_Term $location The location.
@@ -74,6 +81,7 @@ final class Location_Screen {
 				<?php wp_nonce_field( self::NONCE, self::NONCE ); ?>
 			</td>
 		</tr>
+		<?php self::render_gauge_field( $location ); ?>
 		<tr class="form-field">
 			<th scope="row"><label for="creel-merge-into"><?php esc_html_e( 'Merge into', 'creel' ); ?></label></th>
 			<td>
@@ -103,6 +111,51 @@ final class Location_Screen {
 
 		// A level the browser sent malformed keeps the stored one.
 		Locations::update( $location_id, array( 'privacy_level' => sanitize_key( wp_unslash( $_POST[ self::LEVEL_FIELD ] ) ) ) );
+	}
+
+	/**
+	 * Saves the gauge picked on a location's edit screen, or none. Hooked to edited_creel_location.
+	 *
+	 * @param int $location_id The location's term ID.
+	 */
+	public static function save_gauge( int $location_id ): void {
+		if ( ! isset( $_POST[ self::NONCE ], $_POST[ self::GAUGE_FIELD ] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST[ self::NONCE ] ) ), self::NONCE )
+			|| ! current_user_can( 'edit_term', $location_id ) ) {
+			return;
+		}
+
+		// None is sent as ''. A gauge the browser sent malformed keeps the one picked, even one that
+		// sanitizing empties, such as markup.
+		$id = sanitize_text_field( wp_unslash( $_POST[ self::GAUGE_FIELD ] ) );
+		if ( '' === $_POST[ self::GAUGE_FIELD ] ) {
+			Locations::update( $location_id, array( 'gauge' => null ) );
+			return;
+		}
+		$name = sanitize_text_field( wp_unslash( $_POST[ self::GAUGE_NAME_FIELD ] ?? '' ) );
+		$was  = Locations::gauge( $location_id );
+		// One sent without its name, as without the script, keeps its name, or goes by its ID.
+		Locations::update(
+			$location_id,
+			array(
+				'gauge' => array(
+					'id'   => $id,
+					'name' => '' !== $name ? $name : ( ( $was['id'] ?? null ) === $id ? $was['name'] : $id ),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Loads the location's edit screen's script, which lists the gauges near its catches in its
+	 * Gauge field. Hooked to admin_enqueue_scripts.
+	 *
+	 * @param string $hook_suffix The screen's file, such as term.php.
+	 */
+	public static function enqueue_scripts( string $hook_suffix ): void {
+		$screen = get_current_screen();
+		if ( $screen && Locations::TAXONOMY === $screen->taxonomy && 'term.php' === $hook_suffix ) {
+			wp_enqueue_script( Assets::LOCATION_SCREEN );
+		}
 	}
 
 	/**
@@ -234,6 +287,58 @@ final class Location_Screen {
 		?>
 		<p class="description"><?php esc_html_e( 'A location that has catches or fishing sessions, drafts and trashed ones included, can\'t be deleted. Merge it into another location on its edit screen instead.', 'creel' ); ?></p>
 		<?php
+	}
+
+	/**
+	 * Prints the Gauge field: None, then the gauge picked, if any, then those near the location's
+	 * catches, which location-screen.js adds from the gauges route. While Settings › creel's "Look
+	 * up river gauges" isn't ticked, it can't be changed, and it says where to tick it. A gauge's
+	 * name and ID show only in wp-admin.
+	 *
+	 * @param \WP_Term $location The location.
+	 */
+	private static function render_gauge_field( \WP_Term $location ): void {
+		$gauge = Locations::gauge( $location->term_id );
+		$on    = Settings::looks_up_gauges();
+		?>
+		<tr class="form-field">
+			<th scope="row"><label for="creel-gauge"><?php esc_html_e( 'Gauge', 'creel' ); ?></label></th>
+			<td>
+				<select id="creel-gauge" name="<?php echo esc_attr( self::GAUGE_FIELD ); ?>" aria-describedby="creel-gauge-status creel-gauge-help" <?php echo $on ? 'data-location="' . esc_attr( (string) $location->term_id ) . '"' : 'disabled'; ?>>
+					<option value=""><?php echo esc_html_x( 'None', 'gauge', 'creel' ); ?></option>
+					<?php if ( $gauge ) : ?>
+						<option value="<?php echo esc_attr( $gauge['id'] ); ?>" data-name="<?php echo esc_attr( $gauge['name'] ); ?>" selected><?php echo esc_html( self::gauge_label( $gauge ) ); ?></option>
+					<?php endif; ?>
+				</select>
+				<input type="hidden" name="<?php echo esc_attr( self::GAUGE_NAME_FIELD ); ?>" value="<?php echo esc_attr( $gauge['name'] ?? '' ); ?>">
+				<p id="creel-gauge-status" class="description" role="status">
+					<?php
+					if ( ! $on ) {
+						echo wp_kses(
+							sprintf(
+								/* translators: %s: the address of Settings › creel. */
+								__( 'Tick "Look up river gauges" in <a href="%s">Settings › creel</a> to pick a gauge.', 'creel' ),
+								esc_url( admin_url( 'options-general.php?page=' . Settings_Screen::PAGE ) )
+							),
+							array( 'a' => array( 'href' => true ) )
+						);
+					}
+					?>
+				</p>
+				<p id="creel-gauge-help" class="description"><?php esc_html_e( 'The USGS gauge this location\'s catches take their flow, level and water temperature from, picked from those nearest its catches. Pick one on the water you fish here: a gauge on another stream, or by a lake, would give the wrong water. With None, its catches have no water conditions. The gauge\'s name and ID show only in wp-admin.', 'creel' ); ?></p>
+			</td>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * A gauge as the Gauge field lists it: its name, then its ID.
+	 *
+	 * @param array{id: string, name: string} $gauge The gauge.
+	 */
+	private static function gauge_label( array $gauge ): string {
+		/* translators: 1: a gauge's name, such as POTOMAC RIVER NEAR WASH, DC. 2: its ID, such as USGS-01646500. */
+		return sprintf( _x( '%1$s (%2$s)', 'gauge', 'creel' ), $gauge['name'], $gauge['id'] );
 	}
 
 	/**

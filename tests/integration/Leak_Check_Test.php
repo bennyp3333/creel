@@ -27,7 +27,7 @@ use Creel\Web_Versions;
  * Seeds a journal holding every kind of private data creel keeps, then requests every public
  * output, logged out and then signed in as the owner, and checks that none holds an exact
  * position (except the one Exact catch's own page), a private note, anything unpublished or a
- * location or species the public doesn't see, and that a catch's photos show only where the catch does. Its
+ * location or species the public doesn't see, a river gauge or a Hidden catch's water, and that a catch's photos show only where the catch does. Its
  * videos, once their web versions are made, show only on its own page, and their kept originals
  * nowhere. Gear shows only on the Gear page, and only what's current: its shop links nowhere else.
  * No stored file may say where it was taken, and nothing of the private map leaves wp-admin.
@@ -343,6 +343,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// Each catch's weather is looked up, from Open-Meteo faked, in the background jobs that make
 		// the web versions: it's sent the catch's position rounded, which no output shows.
 		$this->look_up_weather();
+		// And its water, from the USGS faked, at a location with a gauge, sent the api.data.gov key.
+		$this->look_up_gauges( 'LeakcheckApiDataGovKey0123456789abcdefgh' );
+		$this->secrets['the api.data.gov key'] = $this->pattern_for( 'LeakcheckApiDataGovKey' );
 
 		// Locations: one the public sees, and the ones it doesn't. A Hidden location's name and
 		// description are kept off the site, and so is a location whose catches are all unpublished
@@ -359,6 +362,31 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->seed_location( $name );
 			$this->secrets[ $secret ] = $this->pattern_for( strtok( $name, ' ' ) );
 		}
+		// Gauges: the one the public sees, the Exact catch's, and a Hidden catch's and a Hidden
+		// location's. No gauge's name or ID shows anywhere, nor a Hidden catch's water: the tiles,
+		// and so the credit, show only where the Exact catch's panel does, and never two catches'.
+		foreach ( array(
+			'Breakwater Light' => 'USGS-99990001',
+			'Gullwing Shoal'   => 'USGS-99990002',
+			'Hushwater Pond'   => 'USGS-99990002',
+		) as $name => $gauge ) {
+			$this->assertTrue(
+				Locations::update(
+					$this->locations[ $name ],
+					array(
+						'gauge' => array(
+							'id'   => $gauge,
+							'name' => Fake_Usgs::GAUGES[ $gauge ][0],
+						),
+					)
+				)
+			);
+		}
+		$this->secrets['a gauge\'s ID']          = '@9999000[12]@';
+		$this->secrets['the gauge\'s name']      = $this->pattern_for( 'millbrook' );
+		$this->secrets['a Hidden gauge\'s name'] = $this->pattern_for( 'stony ford' );
+		$this->secrets['a catch\'s water']       = '@creel-icon-(?:flow|level|water-temperature)\b|Water data: U\.S\. Geological Survey@i';
+		$this->secrets['two catches\' water']    = '@creel-icon-flow\b.*creel-icon-flow\b@is';
 
 		// A species no catch has, as the species field adds them. Until a published catch has
 		// it, none of its names shows.
@@ -714,6 +742,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->seed_posts();
 		$this->seed_comments();
 		$this->make_web_versions();
+		foreach ( array( 'Hidden', 'At a Hidden location', 'Exact' ) as $name ) {
+			$this->assertArrayHasKey( Conditions::FLOW, Conditions::found( $this->published[ $name ] ), "The {$name} catch should have its water: the check has to reach it." );
+		}
 
 		// The private map, in wp-admin, holds every catch at its exact position: nothing of it, its
 		// script and style included, reaches a public output.
@@ -1236,8 +1267,14 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			// A published catch's photos show where the catch does: its page, its embed card's cover
 			// and the list. Nowhere else lists them, such as WordPress's media route.
 			$outputs[ "the {$name} catch's page" ]['shows'][] = sanitize_title( $name ) . '-catch-photo';
-			// Its weather shows there, a Hidden catch's too.
+			// Its weather shows there, a Hidden catch's too, and the Exact catch's water.
 			$outputs[ "the {$name} catch's page" ]['shows'][] = 'Weather data by Open-Meteo.com';
+			if ( 'Exact' === $name ) {
+				foreach ( array( "the {$name} catch's page", 'the page listing catches' ) as $output ) {
+					$outputs[ $output ]['shows'][] = 'Water data: U.S. Geological Survey';
+					$this->may_hold[ $output ][]   = 'a catch\'s water';
+				}
+			}
 			// Its video plays only on its page, and has a page of its own.
 			if ( isset( $this->videos[ $name ] ) ) {
 				$outputs[ "the {$name} catch's page" ]['shows'][] = sanitize_title( $name ) . '-catch-video.mp4';
@@ -1255,7 +1292,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$outputs['the Exact catch\'s page']['shows'][] = $this->degrees_as_written( Catches::position( $this->published['Exact'] )->latitude );
 
 		// A catch's weather panel holds no position at any privacy level, even on the Exact catch's
-		// page, which may: the sun stage was worked out from it when the catch was saved.
+		// page, which may: the sun stage was worked out from it when the catch was saved. Only the
+		// Exact catch's holds its water.
 		foreach ( $this->published as $name => $catch_id ) {
 			$outputs[ "the {$name} catch's weather panel" ] = array(
 				'page'  => get_permalink( $catch_id ),
@@ -1263,6 +1301,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'shows' => array( 'Sun stage', 'Moon' ),
 			);
 		}
+		$outputs['the Exact catch\'s weather panel']['shows'][] = 'Water data: U.S. Geological Survey';
+		$this->may_hold['the Exact catch\'s weather panel']     = array( 'a catch\'s water' );
 
 		// The location the public sees is shown where its catch is, and listed; the others are not
 		// found at any address.

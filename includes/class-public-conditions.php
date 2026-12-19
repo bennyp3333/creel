@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * What the public may see of a catch's conditions, as Public_View gives them to the weather panel,
  * in metric. It holds no position: the sun stage was worked out from it when the catch was saved,
- * and the weather looked up from it rounded.
+ * and the weather looked up from it rounded. Nor does it hold the gauge the water was read at.
  */
 final class Public_Conditions {
 
@@ -34,6 +34,9 @@ final class Public_Conditions {
 	 * @param float|null $pressure        The air pressure at sea level in hPa, or null.
 	 * @param string     $pressure_trend  Its trend over the 3 hours before, one of Weather::TRENDS,
 	 *                                    or ''.
+	 * @param float|null $flow              The river's flow at the location's gauge in m³/s, or null.
+	 * @param float|null $level             Its level there in m, or null.
+	 * @param float|null $water_temperature Its water temperature there in °C, or null.
 	 */
 	public function __construct(
 		public readonly string $local_time,
@@ -45,13 +48,16 @@ final class Public_Conditions {
 		public readonly ?float $wind_direction,
 		public readonly ?float $pressure,
 		public readonly string $pressure_trend,
+		public readonly ?float $flow,
+		public readonly ?float $level,
+		public readonly ?float $water_temperature,
 	) {}
 
 	/**
 	 * Whether no condition was found.
 	 */
 	public function is_empty(): bool {
-		return '' === $this->sun_stage && '' === $this->moon_phase && ! $this->has_weather();
+		return '' === $this->sun_stage && '' === $this->moon_phase && ! $this->has_weather() && ! $this->has_water();
 	}
 
 	/**
@@ -60,5 +66,12 @@ final class Public_Conditions {
 	public function has_weather(): bool {
 		return '' !== $this->sky || '' !== $this->pressure_trend
 			|| array() !== array_filter( array( $this->air_temperature, $this->wind_speed, $this->wind_direction, $this->pressure ), static fn( ?float $value ): bool => null !== $value );
+	}
+
+	/**
+	 * Whether any of the water was found.
+	 */
+	public function has_water(): bool {
+		return null !== $this->flow || null !== $this->level || null !== $this->water_temperature;
 	}
 }

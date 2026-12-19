@@ -14,8 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * creel's data layer for locations: every read and write of a location goes through here.
  *
  * A location is a term of the flat creel_location taxonomy: a name the angler fishes at, with an
- * optional description (WordPress's own) and a privacy level of its own, or none to go by the
- * site's default. It has no boundary or position: it sits wherever its catches are.
+ * optional description (WordPress's own), a privacy level of its own, or none to go by the site's
+ * default, and on a river the USGS gauge its catches take their water conditions from, or none.
+ * It has no boundary or position: it sits wherever its catches are.
  */
 final class Locations {
 
@@ -34,6 +35,17 @@ final class Locations {
 	 * Where a location keeps its own privacy level, as term meta.
 	 */
 	private const PRIVACY_LEVEL_KEY = '_creel_privacy_level';
+
+	/**
+	 * Where a location keeps its gauge, as term meta: the gauge's ID and name, as JSON. A gauge's
+	 * name and ID show only in wp-admin.
+	 */
+	private const GAUGE_KEY = '_creel_gauge';
+
+	/**
+	 * What a gauge's ID looks like: its agency's code and its number, such as USGS-01646500.
+	 */
+	private const GAUGE_ID = '/^[A-Z]{1,10}-[0-9A-Za-z]{1,20}$/';
 
 	/**
 	 * The statuses of the catches a location's distance is measured to: every catch but those in
@@ -90,16 +102,19 @@ final class Locations {
 			)
 		);
 
-		// Registered to declare it (ADR 0001), and kept out of REST: only this class reads and writes it.
-		register_term_meta(
-			self::TAXONOMY,
-			self::PRIVACY_LEVEL_KEY,
-			array(
-				'type'         => 'string',
-				'single'       => true,
-				'show_in_rest' => false,
-			)
-		);
+		// Registered to declare them (ADR 0001), and kept out of REST: only this class reads and
+		// writes them.
+		foreach ( array( self::PRIVACY_LEVEL_KEY, self::GAUGE_KEY ) as $meta_key ) {
+			register_term_meta(
+				self::TAXONOMY,
+				$meta_key,
+				array(
+					'type'         => 'string',
+					'single'       => true,
+					'show_in_rest' => false,
+				)
+			);
+		}
 	}
 
 	/**
@@ -185,9 +200,12 @@ final class Locations {
 	 *
 	 * @param int                  $location_id The location's term ID.
 	 * @param array<string, mixed> $changes     The fields that change: name, description (kept as
-	 *                                          WordPress keeps a term's description) and
+	 *                                          WordPress keeps a term's description),
 	 *                                          privacy_level (one of Privacy_Rules::LEVELS, or ''
-	 *                                          for the site's default).
+	 *                                          for the site's default) and gauge (its id and name,
+	 *                                          as gauge() gives them, or null for none). A new
+	 *                                          gauge has the location's catches' water looked up
+	 *                                          again.
 	 * @return true|\WP_Error True once they're saved, or why they couldn't be.
 	 */
 	public static function update( int $location_id, array $changes ): true|\WP_Error {
@@ -210,8 +228,29 @@ final class Locations {
 		if ( array_key_exists( 'privacy_level', $changes ) ) {
 			self::write_level( $location_id, $changes['privacy_level'] );
 		}
+		if ( array_key_exists( 'gauge', $changes ) && self::gauge( $location_id ) !== $changes['gauge'] ) {
+			self::write_gauge( $location_id, $changes['gauge'] );
+		}
 
 		return true;
+	}
+
+	/**
+	 * A location's gauge, which its catches take their water conditions from.
+	 *
+	 * @param int $location_id The location's term ID.
+	 * @return array{id: string, name: string}|null The gauge's ID, such as USGS-01646500, and its
+	 *                                              name as the USGS gives it; or null for none.
+	 */
+	public static function gauge( int $location_id ): ?array {
+		$gauge = json_decode( (string) get_term_meta( $location_id, self::GAUGE_KEY, true ), true );
+
+		return self::is_gauge( $gauge )
+			? array(
+				'id'   => $gauge['id'],
+				'name' => $gauge['name'],
+			)
+			: null;
 	}
 
 	/**
@@ -500,6 +539,7 @@ final class Locations {
 				'name'          => is_string( $value ) && '' !== trim( $value ) ? '' : __( 'A location needs a name.', 'creel' ),
 				'description'   => is_string( $value ) ? '' : __( 'A location\'s description must be text.', 'creel' ),
 				'privacy_level' => '' === $value || in_array( $value, Privacy_Rules::LEVELS, true ) ? '' : __( 'A location\'s privacy level must be exact, approximate, location_name or hidden, or empty to go by the site\'s default.', 'creel' ),
+				'gauge'         => ( null === $value || self::is_gauge( $value ) ? '' : __( 'A location\'s gauge must be a gauge\'s ID, such as USGS-01646500, with its name, or none.', 'creel' ) ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default         => sprintf( __( 'Locations have no field called %s.', 'creel' ), $field ),
 			};
@@ -537,6 +577,70 @@ final class Locations {
 	}
 
 	/**
+	 * The catches at a location, drafts included and trashed ones left out.
+	 *
+	 * @param int $location_id The location's term ID.
+	 * @return int[] Their IDs.
+	 */
+	public static function catch_ids( int $location_id ): array {
+		return get_posts(
+			array(
+				'post_type'      => Catches::POST_TYPE,
+				'post_status'    => self::PLACED_BY,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- Asked for only as a location's gauge is looked for or changed.
+					array(
+						'taxonomy' => self::TAXONOMY,
+						'terms'    => $location_id,
+					),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Saves a location's gauge, or removes it, and has its catches' water looked up again.
+	 *
+	 * @param int                                  $location_id The location's term ID.
+	 * @param array{id: string, name: string}|null $gauge       The gauge, already validated, or null.
+	 */
+	private static function write_gauge( int $location_id, ?array $gauge ): void {
+		if ( null === $gauge ) {
+			delete_term_meta( $location_id, self::GAUGE_KEY );
+		} else {
+			update_term_meta(
+				$location_id,
+				self::GAUGE_KEY,
+				wp_slash(
+					(string) wp_json_encode(
+						array(
+							'id'   => $gauge['id'],
+							'name' => trim( $gauge['name'] ),
+						)
+					)
+				)
+			);
+		}
+
+		foreach ( self::catch_ids( $location_id ) as $catch_id ) {
+			Conditions_Queue::queue_if_changed( $catch_id );
+		}
+	}
+
+	/**
+	 * Whether something is a gauge, as gauge() gives one: an ID such as USGS-01646500, and a name.
+	 *
+	 * @param mixed $gauge The thing.
+	 */
+	private static function is_gauge( mixed $gauge ): bool {
+		return is_array( $gauge ) && 2 === count( $gauge )
+			&& is_string( $gauge['id'] ?? null ) && 1 === preg_match( self::GAUGE_ID, $gauge['id'] )
+			&& is_string( $gauge['name'] ?? null ) && '' !== trim( $gauge['name'] );
+	}
+
+	/**
 	 * The catches and fishing sessions at a location, in any status and trashed ones included.
 	 *
 	 * @param int $location_id The location's term ID.
@@ -562,7 +666,7 @@ final class Locations {
 	/**
 	 * Why a location can't be read or changed when there's no such location.
 	 */
-	private static function no_such_location(): \WP_Error {
+	public static function no_such_location(): \WP_Error {
 		return new \WP_Error( 'creel_no_such_location', __( 'There is no such location.', 'creel' ), array( 'status' => 404 ) );
 	}
 }

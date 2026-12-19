@@ -107,6 +107,13 @@ foreach ( $journal['locations'] ?? array() as $name => $made ) {
 	if ( 'hidden' === $made['privacy_level'] ) {
 		$private[] = $made['name'];
 	}
+	// Its gauge, which loaders of releases before them didn't pick. A gauge's name and ID are private.
+	if ( array_key_exists( 'gauge', $made ) ) {
+		$expect( "The {$name} location's gauge", $made['gauge'], Locations::gauge( $location->term_id ), $problems );
+		if ( $made['gauge'] ) {
+			array_push( $private, $made['gauge']['id'], $made['gauge']['name'] );
+		}
+	}
 }
 
 foreach ( $journal['catches'] as $name => $made ) {
@@ -143,13 +150,15 @@ foreach ( $journal['catches'] as $name => $made ) {
 	if ( array_key_exists( 'first_published', $made ) ) {
 		$expect( "When the {$name} catch was first published", $made['first_published'], First_Published::of( $catch_id )?->format( DATE_ATOM ), $problems );
 	}
-	// Its sun stage, moon phase and weather, which loaders of releases before them didn't note,
-	// and what its weather was looked up from, and when.
+	// Its sun stage, moon phase, weather and water, which loaders of releases before them didn't
+	// note, and what its weather and water were looked up from, and when.
 	if ( array_key_exists( 'conditions', $made ) ) {
 		$expect( "The {$name} catch's conditions", $made['conditions'], Conditions::found( $catch_id ), $problems );
 	}
-	if ( array_key_exists( 'weather_record', $made ) ) {
-		$expect( "The {$name} catch's weather record", $made['weather_record'], Conditions::weather_record( $catch_id ), $problems );
+	foreach ( Conditions::LOOKED_UP as $source ) {
+		if ( array_key_exists( "{$source}_record", $made ) ) {
+			$expect( "The {$name} catch's {$source} record", $made[ "{$source}_record" ], Conditions::record( $catch_id, $source ), $problems );
+		}
 	}
 	if ( array_key_exists( 'location', $made ) ) {
 		$expect( "The {$name} catch's location", $made['location'], $catch->location ? Locations::plain_name( $catch->location ) : null, $problems );
