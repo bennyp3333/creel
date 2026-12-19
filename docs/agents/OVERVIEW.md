@@ -58,7 +58,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
-  class-record-editor-screen.php  the catch and session editors (Add New, Edit, ?creel_session=), a session warning
+  class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
   class-catch-list-screen.php  the catch list: Feature, Quick Edit, bulk actions, Session column
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
@@ -79,9 +79,9 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- gear
   class-gear{,-fields}.php   the gear data layer (kinds, types, named(), shops(), the delete guard) and read model
   class-shop-link.php    a shop name, its address and the affiliate tick
-  class-gear-edit-screen.php, class-gear-list-screen.php   the gear edit screen; the Gear list (filters, Retire)
+  class-gear-list-screen.php  the Gear list (filters, Retire)
   class-gear-{list,used,card}.php, class-public-gear.php   what those gear blocks get from Public_View
-  class-gear-rest.php    the gear route's kind, parts and retired=
+  class-gear-rest.php    the gear route's fields (the gear editor's), its publish check, retired=
   class-gear-html.php    rows, tiles, Gear page cards, shop links, disclosure
   -- public reading and privacy
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
@@ -138,12 +138,12 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   private-map.js         the private map's pins in numbered bubbles (Leaflet.markercluster)
   combobox/              the species, location and gear fields' list (React, ARIA; options.js pure)
   species-screen.js      Catches › Species: Add species is Fill in's species field
-  gear-edit.js           the gear edit screen (affiliate default)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/, with uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js)
-  record-editor.js       the catch (record-editor/, on Fill in) and session editors (session*.js; story-editor.js: wp.editor, wpautop on; both use photo-import/editor-page.js)
+  record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
+                         affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories
   data-settings.js       Settings › creel › Data's confirmation

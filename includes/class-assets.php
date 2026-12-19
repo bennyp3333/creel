@@ -34,12 +34,6 @@ final class Assets {
 	public const SPECIES_SCREEN = 'creel-species-screen';
 
 	/**
-	 * A gear item's edit screen: the fields of the kind picked, adding and removing shop links, and
-	 * the Affiliate link tick set as an address is typed.
-	 */
-	public const GEAR_EDIT = 'creel-gear-edit';
-
-	/**
 	 * The wp-admin notice that counts up while creel upgrades the journal's data, through Heartbeat.
 	 */
 	public const UPGRADE_NOTICE = 'creel-upgrade-notice';
@@ -51,8 +45,8 @@ final class Assets {
 	public const PHOTO_IMPORT = 'creel-photo-import';
 
 	/**
-	 * creel's editor for a catch, on Add New and Edit: photo import's Fill in screen under a bar,
-	 * a React app too, with photo import's style under its own.
+	 * creel's editors for a catch, a fishing session and a gear item, on Add New and Edit, each
+	 * under a bar: a React app too, with photo import's style under its own.
 	 */
 	public const RECORD_EDITOR = 'creel-record-editor';
 
@@ -122,7 +116,6 @@ final class Assets {
 	private const BUILT = array(
 		self::CATCH_MAP      => 'catch-map',
 		self::SPECIES_SCREEN => 'species-screen',
-		self::GEAR_EDIT      => 'gear-edit',
 		self::UPGRADE_NOTICE => 'upgrade-notice',
 		self::PHOTO_IMPORT   => 'photo-import',
 		self::RECORD_EDITOR  => 'record-editor',

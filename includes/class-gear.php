@@ -18,9 +18,10 @@ defined( 'ABSPATH' ) || exit;
  * item is of one fixed kind, has a name (the post's title), a photo (WordPress's featured image),
  * a note and shop links, and can be retired. A bait or terminal tackle has a type, from the bait
  * type and tackle type taxonomies. A combo holds a rod, a reel, a main line and a leader, each
- * optional and picked from gear of that kind. As with catches, WordPress itself writes an item's
- * post when it's saved on the edit screen, so the screen declares creel's fields first and the
- * hooks here write them once the post is saved.
+ * optional and picked from gear of that kind. A draft may have no name yet, but a published item
+ * needs one (publish_refusal()). As with catches, WordPress itself writes an item's
+ * post when the gear editor saves it through the gear route, so the route declares creel's fields
+ * first (Gear_Rest) and the hooks here write them once the post is saved.
  */
 final class Gear {
 
@@ -181,7 +182,7 @@ final class Gear {
 					),
 					'public'             => false,
 					'show_ui'            => true,
-					// The edit screen's Kind box picks the type, and an item has one.
+					// The gear editor picks the type, and an item has one.
 					'meta_box_cb'        => false,
 					'show_in_quick_edit' => false,
 					'show_in_rest'       => true,
@@ -753,8 +754,27 @@ final class Gear {
 	}
 
 	/**
+	 * Why a gear item can't be published, or null when it can: it needs a name.
+	 *
+	 * @param int         $gear_id The item's ID, or 0 for a new one.
+	 * @param string|null $name    The name a save gives it, or null for the one it has. The item
+	 *                             Add New made has none yet, whatever WordPress titled it.
+	 * @return \WP_Error|null An error with HTTP status 400, or null.
+	 */
+	public static function publish_refusal( int $gear_id, ?string $name ): ?\WP_Error {
+		if ( null === $name ) {
+			$name = $gear_id && 'auto-draft' !== get_post_status( $gear_id ) ? get_post_field( 'post_title', $gear_id, 'raw' ) : '';
+		}
+
+		return '' === trim( (string) $name )
+			? new \WP_Error( 'creel_cannot_publish', __( 'A gear item needs a name to be published.', 'creel' ), array( 'status' => 400 ) )
+			: null;
+	}
+
+	/**
 	 * Takes up the changes declared for a save, and gives the item the name declared as its
-	 * title. Hooked to wp_insert_post_data.
+	 * title. The item Add New made, saved without a name, has none, not WordPress's "Auto Draft".
+	 * Hooked to wp_insert_post_data.
 	 *
 	 * @param array<string, mixed> $data    The post's fields WordPress is about to save, slashed.
 	 * @param array<string, mixed> $postarr What it was asked to save.
@@ -768,6 +788,8 @@ final class Gear {
 
 		if ( isset( $changes['name'] ) ) {
 			$data['post_title'] = wp_slash( trim( $changes['name'] ) );
+		} elseif ( 'auto-draft' === get_post_status( (int) ( $postarr['ID'] ?? 0 ) ) ) {
+			$data['post_title'] = '';
 		}
 
 		return $data;

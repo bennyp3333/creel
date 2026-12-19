@@ -148,10 +148,21 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * What the gear editor is told of a gear item and the site, as its screen prints it for the
+	 * signed-in user (see Record_Editor_Screen::gear_settings()).
+	 *
+	 * @param int $gear_id The gear item.
+	 * @return array<string, mixed> The settings.
+	 */
+	protected function gear_editor_settings( int $gear_id ): array {
+		return $this->record_editor_settings( $gear_id, 'gear' );
+	}
+
+	/**
 	 * What one of creel's editors is told of its record and the site, as its screen prints it.
 	 *
 	 * @param int    $post_id The record.
-	 * @param string $record  The editor the screen should hold: catch or session.
+	 * @param string $record  The editor the screen should hold: catch, session or gear.
 	 * @return array<string, mixed> The settings.
 	 */
 	private function record_editor_settings( int $post_id, string $record ): array {

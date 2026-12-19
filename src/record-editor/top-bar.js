@@ -71,11 +71,11 @@ export function TopBar( {
 }
 
 /**
- * The ⋯ menu of a record's rarer actions.
+ * The ⋯ menu of a record's rarer actions. An item greyed out says why under its label.
  *
- * @param {Object}                                                                             props
- * @param {Array<{label: string, href?: string, onClick?: () => void, destructive?: boolean}>} props.items    Its items: each a link or an action.
- * @param {boolean}                                                                            props.disabled Whether it can't be opened now.
+ * @param {Object}                                                                                                                props
+ * @param {Array<{label: string, href?: string, onClick?: () => void, destructive?: boolean, disabled?: boolean, info?: string}>} props.items    Its items: each a link or an action.
+ * @param {boolean}                                                                                                               props.disabled Whether it can't be opened now.
  * @return {Element} The menu's button.
  */
 export function MoreMenu( { items, disabled } ) {
@@ -107,7 +107,12 @@ export function MoreMenu( { items, disabled } ) {
 						<MenuItem
 							key={ item.label }
 							href={ item.href }
-							isDestructive={ item.destructive }
+							isDestructive={
+								item.destructive && ! item.disabled
+							}
+							disabled={ item.disabled }
+							accessibleWhenDisabled={ item.disabled }
+							info={ item.info }
 							onClick={
 								item.onClick &&
 								( () => {

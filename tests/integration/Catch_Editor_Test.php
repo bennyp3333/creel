@@ -7,13 +7,12 @@
  */
 
 use Creel\Catches;
-use Creel\Gear;
 use Creel\Sessions;
 
 /**
  * Add New and Edit for a catch open creel's editor in place of WordPress's edit screen, at
  * WordPress's own addresses. A new catch opened from its fishing session's Add a catch link starts
- * in that session, on its date. Gear keeps WordPress's screen.
+ * in that session, on its date.
  */
 final class Catch_Editor_Test extends Journal_Test_Case {
 
@@ -96,20 +95,5 @@ final class Catch_Editor_Test extends Journal_Test_Case {
 		$this->assertSame( '', $printed, 'The editor should be drawn once, where post.php asks for it.' );
 		$this->assertSame( 'post', $screen->base );
 		$this->assertFalse( $screen->is_block_editor() );
-	}
-
-	public function test_gear_keeps_wordpresss_edit_screen(): void {
-		$this->sign_in_as( 'editor' );
-		$gear_id = Gear::create(
-			array(
-				'kind' => 'bait',
-				'name' => 'Made-up spinner',
-			)
-		);
-
-		ob_start();
-		$replaced = apply_filters( 'replace_editor', false, get_post( $gear_id ) );
-		$this->assertSame( '', ob_get_clean() );
-		$this->assertFalse( $replaced, 'Gear should keep WordPress\'s edit screen.' );
 	}
 }

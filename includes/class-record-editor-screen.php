@@ -11,17 +11,20 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * creel's editors for a catch and a fishing session, in place of WordPress's edit screen on Add
- * New and Edit, each under a bar holding the record's title and its Save draft, Publish and ⋯
- * actions: for a catch, photo import's Fill in screen; for a session, its title and story in a
- * wide column, with When, Where, Cover, Catches and More boxes beside them. It's a React app
- * (src/record-editor.js) that reads and saves the record through its REST route, and adds files
- * through creel's uploader; this prints where it goes and what it needs to know.
+ * creel's editors for a catch, a fishing session and a gear item, in place of WordPress's edit
+ * screen on Add New and Edit, each under a bar holding the record's title and its Save draft,
+ * Publish and ⋯ actions: for a catch, photo import's Fill in screen; for a session, its title and
+ * story in a wide column, with When, Where, Cover, Catches and More boxes beside them; for a gear
+ * item, one column of its kind, photo, name and note, type or parts, and shop links, with Retire
+ * in the bar. It's a React app (src/record-editor.js) that reads and saves the record through its
+ * REST route, and adds files through creel's uploader or WordPress's media window; this prints
+ * where it goes and what it needs to know.
  *
  * WordPress's own addresses stay (post-new.php and post.php), so every Edit link keeps working, but
  * none of its boxes show: no Publish box, featured image, Discussion or slug, and no post locking
  * or autosave, as creel has one angler. A session's story is still written in WordPress's classic
- * editor, with its Add Media window (see Story_Media_Window).
+ * editor, with its Add Media window (see Story_Media_Window), and a gear item's photo is picked in
+ * WordPress's media window.
  */
 final class Record_Editor_Screen {
 
@@ -37,10 +40,11 @@ final class Record_Editor_Screen {
 	private const EDITORS = array(
 		Catches::POST_TYPE  => 'catch',
 		Sessions::POST_TYPE => 'session',
+		Gear::POST_TYPE     => 'gear',
 	);
 
 	/**
-	 * Keeps catches and sessions off the block editor, wherever WordPress asks before it asks
+	 * Keeps catches, sessions and gear off the block editor, wherever WordPress asks before it asks
 	 * whether the editor is replaced. Hooked to use_block_editor_for_post_type.
 	 *
 	 * @param bool   $use_block_editor Whether WordPress would use the block editor.
@@ -51,8 +55,8 @@ final class Record_Editor_Screen {
 	}
 
 	/**
-	 * Draws creel's editor in place of WordPress's edit screen for a catch or a fishing session, on
-	 * Add New and Edit. WordPress has drawn nothing yet, and draws the page's foot after. Hooked to
+	 * Draws creel's editor in place of WordPress's edit screen for a catch, a fishing session or a
+	 * gear item, on Add New and Edit. WordPress has drawn nothing yet, and draws the page's foot after. Hooked to
 	 * replace_editor.
 	 *
 	 * @param bool     $replace Whether another plugin replaces the editor.
@@ -76,6 +80,9 @@ final class Record_Editor_Screen {
 			// The story's classic editor, and its Add Media window, whose uploads join the session.
 			wp_enqueue_editor();
 			wp_enqueue_media( array( 'post' => $post ) );
+		} elseif ( Gear::POST_TYPE === $post->post_type ) {
+			// The photo's media window, whose uploads join the item.
+			wp_enqueue_media( array( 'post' => $post ) );
 		}
 
 		require_once ABSPATH . 'wp-admin/admin-header.php';
@@ -87,18 +94,27 @@ final class Record_Editor_Screen {
 	/**
 	 * Prints where the editor goes, with what it needs to know of the record and the site.
 	 *
-	 * @param \WP_Post $post The catch or fishing session.
+	 * @param \WP_Post $post The catch, fishing session or gear item.
 	 */
 	public static function print_editor( \WP_Post $post ): void {
-		$is_session = Sessions::POST_TYPE === $post->post_type;
-		$settings   = $is_session ? self::session_settings( $post ) : self::catch_settings( $post );
+		$record   = self::EDITORS[ $post->post_type ];
+		$settings = match ( $record ) {
+			'session' => self::session_settings( $post ),
+			'gear'    => self::gear_settings( $post ),
+			default   => self::catch_settings( $post ),
+		};
+		$needs_js = array(
+			'catch'   => __( 'The catch editor needs JavaScript.', 'creel' ),
+			'session' => __( 'The session editor needs JavaScript.', 'creel' ),
+			'gear'    => __( 'The gear editor needs JavaScript.', 'creel' ),
+		);
 		?>
 		<div class="wrap creel-editor-wrap">
 			<?php // wp-admin puts its notices here, above the editor, not after the first heading. ?>
 			<hr class="wp-header-end">
-			<div class="creel-record-editor" data-record="<?php echo esc_attr( self::EDITORS[ $post->post_type ] ); ?>" data-settings="<?php echo esc_attr( (string) wp_json_encode( $settings ) ); ?>">
+			<div class="creel-record-editor" data-record="<?php echo esc_attr( $record ); ?>" data-settings="<?php echo esc_attr( (string) wp_json_encode( $settings ) ); ?>">
 				<h1><?php echo esc_html( self::heading( $post ) ); ?></h1>
-				<p class="hide-if-js"><?php $is_session ? esc_html_e( 'The session editor needs JavaScript.', 'creel' ) : esc_html_e( 'The catch editor needs JavaScript.', 'creel' ); ?></p>
+				<p class="hide-if-js"><?php echo esc_html( $needs_js[ $record ] ); ?></p>
 			</div>
 		</div>
 		<?php
@@ -175,6 +191,90 @@ final class Record_Editor_Screen {
 	}
 
 	/**
+	 * What the gear editor needs to know: the item, the heading over its name, where All Gear, Add
+	 * Gear Item and the Gear page are, and what its fields offer. It reads the item itself through
+	 * the gear route.
+	 *
+	 * @param \WP_Post $post The gear item.
+	 * @return array<string, mixed> The settings: gear (its ID), heading, editHeading (the heading
+	 *                              once it's saved), listUrl, addNewUrl, editUrl, gearPageUrl ('' with
+	 *                              no Gear page), kinds (each kind, its label and its icon as SVG, in
+	 *                              order), types (the bait and tackle types' names, A to Z), parts (a
+	 *                              combo's parts, each with its label and the gear it's picked from)
+	 *                              and shops (the shops linked to before, with whether the last link
+	 *                              to each was an affiliate link).
+	 */
+	private static function gear_settings( \WP_Post $post ): array {
+		$kinds = array();
+		foreach ( Gear::kind_labels() as $kind => $label ) {
+			$kinds[] = array(
+				'kind'  => $kind,
+				'label' => $label,
+				'icon'  => Icons::svg( $kind ),
+			);
+		}
+		$types = array();
+		foreach ( Gear::KINDS as $kind ) {
+			$taxonomy = Gear::type_taxonomy( $kind );
+			if ( $taxonomy ) {
+				$types[ $kind ] = array_map( static fn( \WP_Term $type ): string => $type->name, Gear::types( $taxonomy ) );
+			}
+		}
+
+		return array(
+			'gear'        => $post->ID,
+			'heading'     => self::heading( $post ),
+			'editHeading' => get_post_type_object( Gear::POST_TYPE )->labels->edit_item,
+			'listUrl'     => admin_url( 'edit.php?post_type=' . Gear::POST_TYPE ),
+			'addNewUrl'   => admin_url( 'post-new.php?post_type=' . Gear::POST_TYPE ),
+			'editUrl'     => admin_url( 'post.php' ),
+			'gearPageUrl' => Journal_Pages::address( Journal_Pages::GEAR ),
+			'kinds'       => $kinds,
+			'types'       => $types,
+			'parts'       => self::part_choices( $post ),
+			'shops'       => Gear::shops(),
+		);
+	}
+
+	/**
+	 * A combo's parts as the gear editor offers them: each part's label, and the gear of its kind,
+	 * retired gear left out but for a part picked before it was retired, which stays picked.
+	 *
+	 * @param \WP_Post $post The gear item.
+	 * @return array<int, array{part: string, label: string, options: array<int, array{id: int, name: string}>}>
+	 */
+	private static function part_choices( \WP_Post $post ): array {
+		$picked  = Gear::get( $post->ID )?->parts() ?? array();
+		$choices = array();
+		foreach ( Gear::part_labels() as $part => $label ) {
+			$offered = Gear::of_kind( Gear::PARTS[ $part ] );
+			$options = array_map(
+				static fn( Gear_Fields $item ): array => array(
+					'id'   => $item->id,
+					'name' => $item->name,
+				),
+				$offered
+			);
+			$kept    = (int) ( $picked[ $part ] ?? 0 );
+			$item    = $kept ? Gear::get( $kept ) : null;
+			if ( $item && ! in_array( $kept, array_column( $options, 'id' ), true ) ) {
+				$options[] = array(
+					'id'   => $kept,
+					/* translators: %s: a gear item's name. */
+					'name' => $item->retired ? sprintf( __( '%s (retired)', 'creel' ), $item->name ) : $item->name,
+				);
+			}
+			$choices[] = array(
+				'part'    => $part,
+				'label'   => $label,
+				'options' => $options,
+			);
+		}
+
+		return $choices;
+	}
+
+	/**
 	 * A fishing session's title as wp-admin writes it, or "(no title)".
 	 *
 	 * @param int $session_id The session's ID.
@@ -237,10 +337,10 @@ final class Record_Editor_Screen {
 	}
 
 	/**
-	 * The heading over the record's title: Add New Catch or Add Fishing Session for the one Add New
-	 * made, else Edit Catch or Edit Fishing Session.
+	 * The heading over the record's title: Add New Catch, Add Fishing Session or Add Gear Item for
+	 * the one Add New made, else Edit Catch, Edit Fishing Session or Edit Gear Item.
 	 *
-	 * @param \WP_Post $post The catch or session.
+	 * @param \WP_Post $post The catch, session or gear item.
 	 */
 	private static function heading( \WP_Post $post ): string {
 		$labels = get_post_type_object( $post->post_type )->labels;

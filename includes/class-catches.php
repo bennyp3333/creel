@@ -257,6 +257,26 @@ final class Catches {
 	 * @param int $gear_id The item's ID.
 	 */
 	public static function gear_in_use( int $gear_id ): bool {
+		return (bool) get_posts( self::using_gear( $gear_id ) + array( 'no_found_rows' => true ) );
+	}
+
+	/**
+	 * How many catches use a gear item, counted as gear_in_use() asks: catches of every status,
+	 * trashed ones included.
+	 *
+	 * @param int $gear_id The item's ID.
+	 */
+	public static function count_using_gear( int $gear_id ): int {
+		return (int) ( new \WP_Query( self::using_gear( $gear_id ) ) )->found_posts;
+	}
+
+	/**
+	 * The query for the catches that use a gear item, in any of their gear fields, one at a time.
+	 *
+	 * @param int $gear_id The item's ID.
+	 * @return array<string, mixed> The query, as WP_Query takes it.
+	 */
+	private static function using_gear( int $gear_id ): array {
 		$fields = array( 'relation' => 'OR' );
 		foreach ( self::GEAR_KEYS as $meta_key ) {
 			$fields[] = array(
@@ -265,15 +285,12 @@ final class Catches {
 			);
 		}
 
-		return (bool) get_posts(
-			array(
-				'post_type'      => self::POST_TYPE,
-				'post_status'    => array_values( get_post_stati() ),
-				'posts_per_page' => 1,
-				'fields'         => 'ids',
-				'no_found_rows'  => true,
-				'meta_query'     => $fields, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Asked only when gear is about to be deleted.
-			)
+		return array(
+			'post_type'      => self::POST_TYPE,
+			'post_status'    => array_values( get_post_stati() ),
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'meta_query'     => $fields, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Asked when gear is about to be deleted, as wp-admin checks a Trash link, and as the gear editor opens.
 		);
 	}
 

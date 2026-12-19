@@ -100,19 +100,13 @@ final class Plugin {
 		add_action( 'save_post_' . Gear::POST_TYPE, array( Gear::class, 'write_declared_changes' ) );
 		add_filter( 'request', array( Gear::class, 'refuse_front_end_addresses' ) );
 		add_action( 'rest_api_init', array( Gear_Rest::class, 'register_fields' ) );
+		add_filter( 'rest_pre_insert_' . Gear::POST_TYPE, array( Gear_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_filter( 'rest_' . Gear::POST_TYPE . '_collection_params', array( Gear_Rest::class, 'add_retired_param' ) );
 		add_filter( 'rest_' . Gear::POST_TYPE . '_query', array( Gear_Rest::class, 'apply_retired_param' ), 10, 2 );
 		// Gear a catch uses is never deleted, so catches keep their history.
 		add_filter( 'map_meta_cap', array( Gear::class, 'refuse_deleting_in_use' ), 10, 4 );
 		add_filter( 'pre_trash_post', array( Gear::class, 'refuse_removing_in_use' ), 10, 2 );
 		add_filter( 'pre_delete_post', array( Gear::class, 'refuse_removing_in_use' ), 10, 2 );
-
-		// The gear edit screen.
-		add_action( 'add_meta_boxes_' . Gear::POST_TYPE, array( Gear_Edit_Screen::class, 'add_meta_boxes' ) );
-		add_action( 'load-post.php', array( Gear_Edit_Screen::class, 'declare_form_changes' ) );
-		add_action( 'post_submitbox_misc_actions', array( Gear_Edit_Screen::class, 'render_retired_tick' ) );
-		add_filter( 'enter_title_here', array( Gear_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
-		add_action( 'admin_enqueue_scripts', array( Gear_Edit_Screen::class, 'enqueue_scripts' ) );
 
 		// The Gear screen: its list.
 		add_action( 'restrict_manage_posts', array( Gear_List_Screen::class, 'render_filters' ) );
