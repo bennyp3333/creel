@@ -14,7 +14,19 @@
 
 /* The recent species are those given to catches, and each is
    already on the list. */
-.creel-add-species .creel-species-chips {
+.creel-add-species .creel-import-species-chips {
+	display: none;
+}
+
+/* The field as wide as its list under it. */
+.creel-add-species .creel-combobox input {
+	width: 100%;
+}
+
+/* The species field's own messages, such as "Adding the species…",
+   and what it says of a species already there. */
+.creel-add-species .creel-import-hint:empty,
+.creel-species-message:empty {
 	display: none;
 }
 

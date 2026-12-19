@@ -1,5 +1,5 @@
 # creel: Overview
-Last verified: 2026-12-18
+Last verified: 2026-12-19
 
 A map, not documentation: where things are, not how features behave. Under 25 KB; a task edits only its lines (a new file one line, a real surprise one gotcha).
 
@@ -58,7 +58,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
-  class-record-editor-screen.php  the catch editor (Add New, Edit); class-catch-edit-screen.php's boxes, unused
+  class-record-editor-screen.php  the catch editor (Add New, Edit, ?creel_session=), its session warning
   class-catch-list-screen.php  the catch list: Feature, Quick Edit, bulk actions, Session column
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
@@ -136,14 +136,13 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          (squares.js merges cells), popup.js a popup's catch; catch-map.js draws the Map block, map-block.js its sidebar
   map-settings.js        Settings › creel › Maps' preview (preview-look.js: Map_Look in JS)
   private-map.js         the private map's pins in numbered bubbles (Leaflet.markercluster)
-  catch-position.js, location-picker.js   the Where box's pin map; its location field (dropdown.js, Fill in's too)
-  species-picker.js, species-screen.js   the Details box's species picker (photo import's too); Catches › Species
-  catch-photos.js        the Photos & videos box, on creel's uploader (uploader/; photo import reuses it)
-  gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
+  combobox/              the species, location and gear fields' list (React, ARIA; options.js pure)
+  species-screen.js      Catches › Species: Add species is Fill in's species field
+  gear-edit.js           the gear edit screen (affiliate default)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
-  photo-import.js        photo import (React; photo-import/)
+  photo-import.js        photo import (React; photo-import/, with uploader/, catch-photos/, location-picker/, species-picker/)
   record-editor.js       the catch editor (record-editor/, on Fill in)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories

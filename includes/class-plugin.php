@@ -131,18 +131,10 @@ final class Plugin {
 		add_filter( 'redirect_post_location', array( Publish_Notice::class, 'flag_refused_publish' ), 10, 2 );
 		add_action( 'admin_notices', array( Publish_Notice::class, 'render' ) );
 
-		// The catch editor, in place of WordPress's edit screen; the classic one's boxes stay unused.
+		// The catch editor, in place of WordPress's edit screen.
 		add_filter( 'replace_editor', array( Record_Editor_Screen::class, 'replace_editor' ), 10, 2 );
-
-		// The catch edit screen.
-		add_filter( 'use_block_editor_for_post_type', array( Catch_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
-		add_action( 'add_meta_boxes_' . Catches::POST_TYPE, array( Catch_Edit_Screen::class, 'add_meta_boxes' ) );
-		add_action( 'load-post.php', array( Catch_Edit_Screen::class, 'declare_form_changes' ) );
-		add_action( 'post_submitbox_misc_actions', array( Catch_Edit_Screen::class, 'render_featured_tick' ) );
-		add_filter( 'enter_title_here', array( Catch_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
-		add_action( 'edit_form_after_title', array( Catch_Edit_Screen::class, 'render_title_help' ) );
-		add_action( 'admin_enqueue_scripts', array( Catch_Edit_Screen::class, 'enqueue_scripts' ) );
-		add_action( 'admin_notices', array( Catch_Edit_Screen::class, 'render_session_warning' ) );
+		add_filter( 'use_block_editor_for_post_type', array( Record_Editor_Screen::class, 'use_block_editor' ), 10, 2 );
+		add_action( 'admin_notices', array( Record_Editor_Screen::class, 'render_session_warning' ) );
 
 		// The session edit screen.
 		add_filter( 'use_block_editor_for_post_type', array( Session_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
@@ -161,7 +153,7 @@ final class Plugin {
 		add_filter( 'map_meta_cap', array( Species::class, 'refuse_deleting_in_use' ), 10, 4 );
 		add_action( 'pre_delete_term', array( Species::class, 'refuse_deleting' ), 10, 2 );
 
-		// The Species screen: adding with the species picker, editing, and merging.
+		// The Species screen: adding with the species field, editing, and merging.
 		add_action( Species::TAXONOMY . '_pre_add_form', array( Species_Screen::class, 'hold_back_add_form' ) );
 		add_action( Species::TAXONOMY . '_add_form', array( Species_Screen::class, 'render_add_form' ) );
 		add_action( Species::TAXONOMY . '_edit_form_fields', array( Species_Screen::class, 'render_edit_fields' ) );

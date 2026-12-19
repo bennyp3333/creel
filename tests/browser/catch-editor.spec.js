@@ -158,6 +158,15 @@ test( 'Add New starts from photos, its title follows the fields, and Save draft 
 		await expect( publish ).toBeEnabled();
 	} );
 
+	await test.step( 'A name typed over the species is none until one is picked', async () => {
+		await editor.getByRole( 'combobox', { name: 'Species' } ).fill( 'Rock Ba' );
+		await expect( publish ).toBeDisabled();
+		await expect( bar ).toContainText( 'Needs a species' );
+		await pickSpecies( editor, 'Rock Bass', hasTouch );
+		await expect( title ).toHaveText( /^Rock Bass · 9\.5 (in|cm)$/ );
+		await expect( publish ).toBeEnabled();
+	} );
+
 	let cover;
 
 	await test.step( 'Make cover puts the photo shown first', async () => {

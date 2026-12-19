@@ -192,12 +192,12 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$video_id = $this->upload_file( $this->samsung_clip()->bytes(), '20260614_073213.mp4', array( 'record' => $catch_id ) )->get_data()['added']['attachment'] ?? 0;
 
 		$this->without_ffmpeg();
-		$boxes = $this->catch_edit_screen_boxes( $catch_id );
+		$files = $this->read_catch( $catch_id )['files'];
 
 		$this->assertFileExists( get_attached_file( $video_id ) );
 		$this->assertSame( array( $video_id ), Catches::get( $catch_id )->media );
 		$this->assertSame( get_post_thumbnail_id( $video_id ), get_post_thumbnail_id( $catch_id ), 'The cover stays the video\'s poster.' );
-		$this->assertStringContainsString( wp_get_attachment_url( $video_id ), $boxes, 'The Photos & videos box still shows it.' );
+		$this->assertSame( wp_get_attachment_url( $video_id ), $files[0]['url'], 'The editor still shows it.' );
 	}
 
 	public function test_site_health_says_whether_creel_has_ffmpeg_for_videos(): void {

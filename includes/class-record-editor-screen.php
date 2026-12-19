@@ -24,6 +24,23 @@ defined( 'ABSPATH' ) || exit;
 final class Record_Editor_Screen {
 
 	/**
+	 * The argument a fishing session's Add a catch link opens Add New with
+	 * (post-new.php?creel_session=): the session's ID. The new catch starts in it.
+	 */
+	public const SESSION_FIELD = 'creel_session';
+
+	/**
+	 * Keeps catches off the block editor, wherever WordPress asks before it asks whether the editor
+	 * is replaced. Hooked to use_block_editor_for_post_type.
+	 *
+	 * @param bool   $use_block_editor Whether WordPress would use the block editor.
+	 * @param string $post_type        The post type being edited.
+	 */
+	public static function use_block_editor( bool $use_block_editor, string $post_type ): bool {
+		return Catches::POST_TYPE === $post_type ? false : $use_block_editor;
+	}
+
+	/**
 	 * Draws the catch editor in place of WordPress's edit screen for a catch, on Add New and Edit.
 	 * WordPress has drawn nothing yet, and draws the page's foot after. Hooked to replace_editor.
 	 *
@@ -42,8 +59,6 @@ final class Record_Editor_Screen {
 			return true;
 		}
 
-		// The classic boxes' scripts have nothing to work on here.
-		remove_action( 'admin_enqueue_scripts', array( Catch_Edit_Screen::class, 'enqueue_scripts' ) );
 		wp_enqueue_script( Assets::RECORD_EDITOR );
 		wp_enqueue_style( Assets::RECORD_EDITOR );
 
@@ -84,7 +99,7 @@ final class Record_Editor_Screen {
 	 *                              null.
 	 */
 	private static function catch_settings( \WP_Post $post ): array {
-		$session_id = Catch_Edit_Screen::session_asked_for( $post );
+		$session_id = self::session_asked_for( $post );
 		$session    = $session_id ? Sessions::get( $session_id ) : null;
 
 		return Photo_Import_Screen::settings() + array(
@@ -96,11 +111,59 @@ final class Record_Editor_Screen {
 			'addNewUrl'   => admin_url( 'post-new.php?post_type=' . Catches::POST_TYPE ),
 			'session'     => $session ? array(
 				'id'    => $session_id,
-				'title' => Catch_Edit_Screen::session_title( $session_id ),
+				'title' => self::session_title( $session_id ),
 				'draft' => Sessions::is_unpublished( $session_id ),
 				'date'  => $session->local_date,
 			) : null,
 		);
+	}
+
+	/**
+	 * A fishing session's title as wp-admin writes it, or "(no title)".
+	 *
+	 * @param int $session_id The session's ID.
+	 */
+	public static function session_title( int $session_id ): string {
+		$title = (string) Sessions::get( $session_id )?->title;
+
+		return '' !== $title ? $title : __( '(no title)', 'creel' );
+	}
+
+	/**
+	 * Warns over the catch editor when the catch was made outside its fishing session's times. It's
+	 * saved as it is. Hooked to admin_notices.
+	 */
+	public static function render_session_warning(): void {
+		$screen = get_current_screen();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only decides whether to show a notice.
+		$catch_id = isset( $_GET['post'] ) ? absint( $_GET['post'] ) : 0;
+		if ( ! $screen || 'post' !== $screen->base || Catches::POST_TYPE !== $screen->post_type || ! Sessions::is_outside_times( $catch_id ) ) {
+			return;
+		}
+
+		wp_admin_notice(
+			esc_html(
+				sprintf(
+					/* translators: %s: when the catch's fishing session ran, such as "December 11, 2026, 6:00 am to 11:30 am". */
+					__( 'This catch\'s time is outside its fishing session\'s times (%s). It\'s saved as it is: check the time, or the session\'s times.', 'creel' ),
+					Session_Edit_Screen::times_label( Sessions::get( Catches::get( $catch_id )->session ) )
+				)
+			),
+			array( 'type' => 'warning' )
+		);
+	}
+
+	/**
+	 * The fishing session a new catch was opened from, by the session's Add a catch link.
+	 *
+	 * @param \WP_Post $post The catch being edited.
+	 * @return int The session's ID, or 0 for none or a catch that isn't new.
+	 */
+	private static function session_asked_for( \WP_Post $post ): int {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only starts the editor in a session, which saving it checks.
+		$session_id = isset( $_GET[ self::SESSION_FIELD ] ) ? absint( $_GET[ self::SESSION_FIELD ] ) : 0;
+
+		return 'auto-draft' === $post->post_status && true === Catches::validate( array( 'session' => $session_id ) ) && current_user_can( 'edit_post', $session_id ) ? $session_id : 0;
 	}
 
 	/**

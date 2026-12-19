@@ -105,99 +105,6 @@ final class Catch_Position_Test extends Journal_Test_Case {
 		$this->assertEquals( new Position( 12.5, -45.6789123 ), Catches::position( $catch_id ) );
 	}
 
-	public function test_on_the_edit_screen_the_angler_places_the_position(): void {
-		$catch_id = Catches::create( array( 'species' => 'Walleye' ) );
-		$this->sign_in_as( 'editor' );
-
-		// The pin fills in the latitude and longitude, which can also be typed.
-		$this->submit_catch_form(
-			$catch_id,
-			array(
-				'creel_latitude'  => '12.3456789',
-				'creel_longitude' => '-45.6789123',
-			),
-			'save'
-		);
-
-		$this->assertEquals( new Position( 12.3456789, -45.6789123 ), Catches::position( $catch_id ) );
-		$this->assertNotNull( Catches::cell( $catch_id ) );
-	}
-
-	public function test_on_the_edit_screen_saving_untouched_keeps_the_position(): void {
-		$catch_id = Catches::create( array( 'position' => new Position( 12.3456789, -45.6789123 ) ) );
-		$this->sign_in_as( 'editor' );
-
-		$this->submit_catch_form( $catch_id, array(), 'save' );
-
-		$this->assertEquals( new Position( 12.3456789, -45.6789123 ), Catches::position( $catch_id ) );
-	}
-
-	public function test_on_the_edit_screen_removing_the_pin_leaves_no_position(): void {
-		$catch_id = Catches::create( array( 'position' => new Position( 12.3456789, -45.6789123 ) ) );
-		$this->sign_in_as( 'editor' );
-
-		$this->submit_catch_form(
-			$catch_id,
-			array(
-				'creel_latitude'  => '',
-				'creel_longitude' => '',
-			),
-			'save'
-		);
-
-		$this->assertNull( Catches::position( $catch_id ) );
-	}
-
-	public function test_on_the_edit_screen_half_a_position_or_a_mistyped_one_keeps_the_one_saved(): void {
-		$catch_id = Catches::create( array( 'position' => new Position( 12.3456789, -45.6789123 ) ) );
-		$this->sign_in_as( 'editor' );
-
-		$this->submit_catch_form(
-			$catch_id,
-			array(
-				'creel_latitude'  => '13',
-				'creel_longitude' => '',
-			),
-			'save'
-		);
-		$this->submit_catch_form(
-			$catch_id,
-			array(
-				'creel_latitude'  => '95',
-				'creel_longitude' => '10',
-			),
-			'save'
-		);
-
-		$this->assertEquals( new Position( 12.3456789, -45.6789123 ), Catches::position( $catch_id ) );
-	}
-
-	public function test_on_the_edit_screen_the_angler_picks_a_more_private_level(): void {
-		$catch_id = Catches::create( array( 'species' => 'Walleye' ) );
-		$this->sign_in_as( 'editor' );
-
-		$this->submit_catch_form( $catch_id, array( 'creel_privacy_level' => 'location_name' ), 'save' );
-
-		$this->assertSame( 'location_name', Catches::get( $catch_id )->privacy_level );
-	}
-
-	public function test_the_edit_screen_says_what_visitors_see(): void {
-		update_option( 'creel_settings', array( 'default_level' => 'approximate' ) );
-		$catch_id = Catches::create(
-			array(
-				'species'       => 'Walleye',
-				'local_date'    => '2026-06-14',
-				'privacy_level' => 'hidden',
-			)
-		);
-		$this->sign_in_as( 'editor' );
-
-		$boxes = $this->catch_edit_screen_boxes( $catch_id );
-
-		$this->assertStringContainsString( 'The site&#039;s default: Approximate', $boxes );
-		$this->assertStringContainsString( 'Visitors see: Hidden', $boxes );
-	}
-
 	public function test_an_editor_without_see_exact_positions_neither_reads_nor_changes_a_position(): void {
 		$catch_id = Catches::create(
 			array(
@@ -212,11 +119,9 @@ final class Catch_Position_Test extends Journal_Test_Case {
 		$this->assertNull( $edited['latitude'] );
 		$this->assertNull( $edited['longitude'] );
 		$this->assertSame( 403, $this->rest( 'POST', "/wp/v2/catches/{$catch_id}", array( 'latitude' => 1.5 ) )->get_status() );
+		$this->assertFalse( $this->catch_editor_settings( $catch_id )['seesPositions'], 'The editor shows no position.' );
 
-		$boxes = $this->catch_edit_screen_boxes( $catch_id );
-		$this->assertStringNotContainsString( '12.3456789', $boxes );
-		$this->assertStringNotContainsString( 'creel_latitude', $boxes );
-		$this->submit_catch_form( $catch_id, array(), 'save' );
+		$this->save_catch( $catch_id, array( 'notes' => 'Off the point.' ) );
 		$this->assertEquals( new Position( 12.3456789, -45.6789123 ), Catches::position( $catch_id ) );
 	}
 

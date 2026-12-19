@@ -71,14 +71,9 @@ final class Catch_Session_Test extends Journal_Test_Case {
 		$this->assertSame( '2026-12-11', Catches::get( $catch_id )->local_date );
 	}
 
-	public function test_the_edit_screen_picks_the_catchs_session(): void {
+	public function test_the_editor_puts_a_catch_in_a_session_or_none(): void {
 		$this->sign_in_as( 'editor' );
-		$session_id = $this->publish_session(
-			array(
-				'local_date' => '2026-12-11',
-				'location'   => 'Milwaukee River',
-			)
-		);
+		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
 		$catch_id   = $this->publish_catch(
 			array(
 				'species'    => 'Walleye',
@@ -86,33 +81,11 @@ final class Catch_Session_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->assertStringContainsString( 'Milwaukee River · 11 Dec 2026', $this->catch_edit_screen_boxes( $catch_id ) );
-
-		$this->submit_catch_form( $catch_id, array( 'creel_session' => (string) $session_id ), 'save' );
+		$this->save_catch( $catch_id, array( 'session' => $session_id ) );
 		$this->assertSame( $session_id, Catches::get( $catch_id )->session );
 
-		$this->submit_catch_form( $catch_id, array( 'creel_session' => '' ), 'save' );
+		$this->save_catch( $catch_id, array( 'session' => 0 ) );
 		$this->assertSame( 0, Catches::get( $catch_id )->session );
-	}
-
-	public function test_a_catch_added_from_its_session_starts_in_it_on_its_date(): void {
-		$this->sign_in_as( 'editor' );
-		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
-
-		// As the session's Add a catch link opens post-new.php.
-		$_GET['creel_session'] = (string) $session_id;
-		$catch_id              = get_default_post_to_edit( Catches::POST_TYPE, true )->ID;
-		$form                  = $this->form_fields( $this->catch_edit_screen_boxes( $catch_id ) );
-		unset( $_GET['creel_session'] );
-
-		$this->assertSame( (string) $session_id, $form['creel_session'] );
-		$this->assertSame( '2026-12-11', $form['creel_local_date'] );
-
-		// The browser sends the form as it was drawn, with the species typed in.
-		$this->submit_catch_form( $catch_id, array( 'creel_species' => 'Walleye' ) + $form );
-
-		$this->assertSame( $session_id, Catches::get( $catch_id )->session );
-		$this->assertSame( '2026-12-11', Catches::get( $catch_id )->local_date );
 	}
 
 	public function test_a_catch_outside_its_sessions_times_gets_a_warning_and_is_saved_anyway(): void {
@@ -132,12 +105,11 @@ final class Catch_Session_Test extends Journal_Test_Case {
 				'session'    => $session_id,
 			)
 		);
+		$this->assertStringNotContainsString( 'outside', $this->editor_notices( $catch_id ) );
 
-		$this->assertStringNotContainsString( 'outside', $this->submit_catch_form( $catch_id, array(), 'save' ) );
+		$this->save_catch( $catch_id, array( 'local_time' => '12:15' ) );
 
-		$notices = $this->submit_catch_form( $catch_id, array( 'creel_local_time' => '12:15' ) );
-
-		$this->assertStringContainsString( 'time is outside its fishing session', $notices );
+		$this->assertStringContainsString( 'time is outside its fishing session', $this->editor_notices( $catch_id ) );
 		$this->assertSame( '12:15', Catches::get( $catch_id )->local_time );
 		$this->assertSame( 'publish', get_post_status( $catch_id ) );
 	}
@@ -227,5 +199,25 @@ final class Catch_Session_Test extends Journal_Test_Case {
 				'session'    => $session_id,
 			)
 		);
+	}
+
+	/**
+	 * The notices over the catch editor as it opens a catch (post.php?post=).
+	 *
+	 * @param int $catch_id The catch.
+	 * @return string The notices.
+	 */
+	private function editor_notices( int $catch_id ): string {
+		require_once ABSPATH . 'wp-admin/includes/admin.php';
+		$_GET['post'] = (string) $catch_id;
+		set_current_screen( Catches::POST_TYPE );
+		ob_start();
+		try {
+			do_action( 'admin_notices' );
+		} finally {
+			unset( $_GET['post'] );
+		}
+
+		return (string) ob_get_clean();
 	}
 }

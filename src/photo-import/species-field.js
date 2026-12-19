@@ -1,10 +1,10 @@
 /**
- * Fill in's species field: the species picker of the catch edit screen (species-picker.js), as a
- * React control, with the angler's recent species as chips over the search. Typing searches the
- * angler's species and the species list in the browser (species-picker/search.js); picking a list
- * fish, or "Add "…" as a new species", adds the species through creel's route first. The catch gets
- * a species only by a pick: a name typed over it leaves the catch with none until one is picked.
- * The screen draws a new field for each catch.
+ * The species field of the catch editor and Fill in, and of Catches › Species' Add species: the
+ * angler's recent species as chips over a search, its suggestions in creel's combobox list
+ * (combobox/). Typing searches the angler's species and the species list in the browser
+ * (species-picker/search.js); picking a list fish, or "Add "…" as a new species", adds the species
+ * through creel's route first. The field holds a species only by a pick: a name typed over it
+ * leaves none until one is picked. The screen draws a new field for each catch.
  *
  * On a PC, Tab skips the chips, and Enter picks the top match (or the one chosen with the arrow
  * keys) and moves on to the next field.
@@ -19,6 +19,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { Combobox } from '../combobox/combobox';
 import { createSearch } from '../species-picker/search';
 import {
 	addSpecies,
@@ -35,14 +36,16 @@ const SUGGESTIONS = 8;
 /**
  * The species field.
  *
- * @param {Object}                   props
- * @param {number}                   props.value    The species picked, by term ID, or 0.
- * @param {(id: number) => void}     props.onChange Picks a species, or 0 for none.
- * @param {Object[]|null}            props.mine     The angler's species, or null until they're in.
- * @param {(mine: Object[]) => void} props.setMine  Keeps a species added among them.
- * @param {string}                   props.listUrl  The species list's address.
- * @param {Object}                   props.inputRef Takes the search box, for the screen to focus.
- * @param {() => void}               props.onDone   Moves on to the next field, as Enter does.
+ * @param {Object}                                       props
+ * @param {number}                                       props.value      The species picked, by term ID, or 0.
+ * @param {(id: number, how?: {added: boolean}) => void} props.onChange   Picks a species, saying whether it was just
+ *                                                                        added, or 0 for none.
+ * @param {Object[]|null}                                props.mine       The angler's species, or null until they're in.
+ * @param {(mine: Object[]) => void}                     props.setMine    Keeps a species added among them.
+ * @param {string}                                       props.listUrl    The species list's address.
+ * @param {Object}                                       [props.inputRef] Takes the search box, for the screen to focus.
+ * @param {() => void}                                   props.onDone     Moves on to the next field, as Enter does.
+ * @param {string}                                       [props.helpId]   A help text's id, which describes the field too.
  * @return {Element} The field.
  */
 export function SpeciesField( {
@@ -53,6 +56,7 @@ export function SpeciesField( {
 	listUrl,
 	inputRef,
 	onDone,
+	helpId,
 } ) {
 	const id = useId();
 	const nameOf = ( speciesId ) =>
@@ -61,16 +65,21 @@ export function SpeciesField( {
 	const [ text, setText ] = useState( nameOf( value ) );
 	const [ fish, setFish ] = useState( [] );
 	const [ listLoading, setListLoading ] = useState( true );
-	const [ open, setOpen ] = useState( false );
-	const [ active, setActive ] = useState( -1 );
 	const [ message, setMessage ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
 	// Whether the species went because a name was typed over it, which then stays as typed.
 	const typedOver = useRef( false );
+	// A name typed, with no species picked.
+	const typed = ! value && '' !== text.trim();
+
+	// The species the text was last set for, so the angler's species coming in leaves a name typed.
+	const shownFor = useRef( value );
 
 	// A species picked another way, or the angler's species coming in, shows its name.
 	useEffect( () => {
-		if ( ! value && typedOver.current ) {
+		const changed = shownFor.current !== value;
+		shownFor.current = value;
+		if ( ! value && ( typedOver.current || ! changed ) ) {
 			return;
 		}
 		typedOver.current = false;
@@ -92,9 +101,32 @@ export function SpeciesField( {
 			suggestions.push( { kind: 'add', name: found.addable } );
 		}
 
-		return suggestions;
+		return suggestions.map( ( suggestion ) => ( {
+			key: `${ suggestion.kind }-${
+				suggestion.species ?? suggestion.fish ?? suggestion.name
+			}`,
+			suggestion,
+			variant: 'add' === suggestion.kind ? 'creel-combobox-add' : '',
+			label:
+				'add' === suggestion.kind ? (
+					sprintf(
+						/* translators: %s: a species' name, as the angler typed it. */
+						__( 'Add “%s” as a new species', 'creel' ),
+						suggestion.name
+					)
+				) : (
+					<>
+						<span>{ suggestion.name }</span>
+						{ suggestion.scientific &&
+							suggestion.scientific !== suggestion.name && (
+								<i className="creel-combobox-detail">
+									{ suggestion.scientific }
+								</i>
+							) }
+					</>
+				),
+		} ) );
 	}, [ search, text, listLoading ] );
-	const expanded = open && shown.length > 0;
 	const recent = useMemo(
 		() => recentSpecies( mine ?? [], CHIPS ),
 		[ mine ]
@@ -121,7 +153,6 @@ export function SpeciesField( {
 		if ( busy ) {
 			return;
 		}
-		setOpen( false );
 		if ( 'mine' === suggestion.kind ) {
 			setText( suggestion.name );
 			onChange( suggestion.species );
@@ -138,7 +169,7 @@ export function SpeciesField( {
 			setMine( [ ...( mine ?? [] ), added ] );
 			setText( added.name );
 			setMessage( '' );
-			onChange( added.id );
+			onChange( added.id, { added: true } );
 		} catch ( error ) {
 			setMessage(
 				error?.message ??
@@ -149,35 +180,17 @@ export function SpeciesField( {
 		}
 	};
 
+	// A name typed takes the top match, or the one chosen with the arrow keys (the list picks it),
+	// and Enter goes on to the next field. The screen leaves an Enter already handled alone.
 	const onKeyDown = ( event ) => {
-		if ( 'ArrowDown' === event.key || 'ArrowUp' === event.key ) {
-			event.preventDefault();
-			setOpen( true );
-			if ( shown.length ) {
-				// Round from the last suggestion to the first, and back.
-				const last = shown.length - 1;
-				if ( 'ArrowDown' === event.key ) {
-					setActive( active >= last ? 0 : active + 1 );
-				} else {
-					setActive( active <= 0 ? last : active - 1 );
-				}
-			}
-		} else if ( 'Enter' === event.key && ! event.nativeEvent.isComposing ) {
-			// A name typed takes the top match, or the one chosen with the arrow keys, and Enter
-			// goes on to the next field. The screen leaves an Enter already handled alone.
-			event.preventDefault();
-			const typed = ! value && '' !== text.trim();
-			if ( typed && ! shown.length ) {
-				// Nothing to pick yet, so the name stays to be picked rather than left behind.
-				return;
-			}
-			if ( typed ) {
-				pick( shown[ expanded ? Math.max( active, 0 ) : 0 ] );
-			}
+		if ( 'Enter' !== event.key || event.nativeEvent.isComposing ) {
+			return;
+		}
+		const picked = event.isDefaultPrevented();
+		event.preventDefault();
+		// With nothing to pick yet, the name stays to be picked rather than left behind.
+		if ( picked || ! typed ) {
 			onDone();
-		} else if ( 'Escape' === event.key && expanded ) {
-			event.preventDefault();
-			setOpen( false );
 		}
 	};
 
@@ -211,85 +224,32 @@ export function SpeciesField( {
 					) ) }
 				</div>
 			) }
-			<div className="creel-import-species-search">
-				<input
-					ref={ inputRef }
-					id={ id }
-					type="text"
-					value={ text }
-					placeholder={ __( 'Search species…', 'creel' ) }
-					autoComplete="off"
-					role="combobox"
-					aria-autocomplete="list"
-					aria-expanded={ expanded }
-					aria-controls={ `${ id }-suggestions` }
-					aria-activedescendant={
-						expanded && active >= 0
-							? `${ id }-suggestion-${ active }`
-							: undefined
+			<Combobox
+				id={ id }
+				inputRef={ inputRef }
+				value={ text }
+				options={ () => shown }
+				onPick={ ( option ) => pick( option.suggestion ) }
+				listLabel={ __( 'Species', 'creel' ) }
+				pickTop={ typed }
+				openOnPress={ false }
+				placeholder={ __( 'Search species…', 'creel' ) }
+				aria-describedby={ [ helpId, `${ id }-message` ]
+					.filter( Boolean )
+					.join( ' ' ) }
+				aria-busy={ busy || undefined }
+				enterKeyHint="next"
+				onFocus={ loadList }
+				onChange={ ( typedText ) => {
+					setText( typedText );
+					setMessage( '' );
+					if ( value ) {
+						typedOver.current = true;
+						onChange( 0 );
 					}
-					aria-describedby={ `${ id }-message` }
-					aria-busy={ busy || undefined }
-					enterKeyHint="next"
-					onFocus={ loadList }
-					onChange={ ( event ) => {
-						setText( event.target.value );
-						setOpen( true );
-						setActive( -1 );
-						setMessage( '' );
-						if ( value ) {
-							typedOver.current = true;
-							onChange( 0 );
-						}
-					} }
-					onBlur={ () => setOpen( false ) }
-					onKeyDown={ onKeyDown }
-				/>
-				<ul
-					id={ `${ id }-suggestions` }
-					className="creel-import-species-suggestions"
-					role="listbox"
-					aria-label={ __( 'Species', 'creel' ) }
-					hidden={ ! expanded }
-				>
-					{ shown.map( ( suggestion, index ) => (
-						// Picked before the field loses focus; the field's arrow keys choose too.
-						// eslint-disable-next-line jsx-a11y/click-events-have-key-events
-						<li
-							key={ `${ suggestion.kind }-${
-								suggestion.species ??
-								suggestion.fish ??
-								suggestion.name
-							}` }
-							id={ `${ id }-suggestion-${ index }` }
-							className={ `creel-import-species-suggestion${
-								'add' === suggestion.kind ? ' is-add' : ''
-							}` }
-							role="option"
-							aria-selected={ index === active }
-							onMouseDown={ ( event ) => event.preventDefault() }
-							onClick={ () => pick( suggestion ) }
-						>
-							{ 'add' === suggestion.kind ? (
-								sprintf(
-									/* translators: %s: a species' name, as the angler typed it. */
-									__( 'Add “%s” as a new species', 'creel' ),
-									suggestion.name
-								)
-							) : (
-								<>
-									<span>{ suggestion.name }</span>
-									{ suggestion.scientific &&
-										suggestion.scientific !==
-											suggestion.name && (
-											<i>{ suggestion.scientific }</i>
-										) }
-								</>
-							) }
-						</li>
-					) ) }
-				</ul>
-			</div>
+				} }
+				onKeyDown={ onKeyDown }
+			/>
 			<p
 				id={ `${ id }-message` }
 				className="creel-import-hint"

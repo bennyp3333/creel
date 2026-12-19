@@ -214,6 +214,21 @@ export async function catchesOn( requestUtils, day ) {
 }
 
 /**
+ * Picks a gear item in a gear field of the catch editor or Fill in: types its name, and presses
+ * it in the list under the field. A field then holds the item's name, but an "Add …" field
+ * hands it to a new field and empties.
+ *
+ * @param {import('@playwright/test').Locator}                            field The gear field.
+ * @param {(target: import('@playwright/test').Locator) => Promise<void>} press Presses as the
+ *                                                                              device would.
+ * @param {string}                                                        name  The item's name.
+ */
+export async function pickGear( field, press, name ) {
+	await field.fill( name );
+	await press( field.page().getByRole( 'option', { name, exact: true } ) );
+}
+
+/**
  * Uploads the samples and moves on through Groups, which puts the day's catches in one fishing
  * session, to Fill in's first catch.
  *

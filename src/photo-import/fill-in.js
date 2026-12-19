@@ -302,7 +302,7 @@ export function rebased( sent, now, saved ) {
  * The form once files uploaded onto the catch are in: the catch as the site now holds it, with
  * the files added and what a photo filled in of its empty date, time and position, but what the
  * angler typed or moved since the catch was read. Added files go at the end of the angler's order,
- * and a time a photo filled in is taken only beside its own date (see fields-to-fill.js).
+ * and a time a photo filled in is taken only beside its own date.
  *
  * @param {Form} before The form of the catch as it was read before the files.
  * @param {Form} now    The form now.
@@ -399,7 +399,7 @@ function partsOf( from ) {
 
 /**
  * A stored size as the form shows it: in the site's units, with at most two decimals and no
- * trailing zeros, as Units::length_for_input() writes it.
+ * trailing zeros.
  *
  * @param {number|null} metric The size in centimetres or kilograms, or null for none.
  * @param {number}      per    How many of those make one of the site's units.

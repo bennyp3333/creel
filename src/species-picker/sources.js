@@ -1,7 +1,7 @@
 /**
- * Where the species picker gets what it searches, and adds species: the species list, downloaded
- * once and kept by the browser until creel's next version, and creel's species routes. Every
- * species picker uses it, with the search (search.js).
+ * Where the species field (photo-import/species-field.js) gets what it searches, and adds
+ * species: the species list, downloaded once and kept by the browser until creel's next version,
+ * and creel's species routes.
  *
  * License: GPL-2.0-or-later
  */
@@ -83,12 +83,12 @@ export function addSpecies( from ) {
 }
 
 /**
- * How many recent species a species picker shows as chips.
+ * How many recent species the species field shows as chips.
  */
 export const CHIPS = 6;
 
 /**
- * The angler's species they last gave to a catch, most recent first: the picker's chips.
+ * The angler's species they last gave to a catch, most recent first: the field's chips.
  *
  * @param {import('./search').Species[]} mine  The angler's species.
  * @param {number}                       count How many at most.

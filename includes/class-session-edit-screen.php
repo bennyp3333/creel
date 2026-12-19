@@ -221,8 +221,8 @@ final class Session_Edit_Screen {
 		if ( 'auto-draft' !== $post->post_status && current_user_can( get_post_type_object( Catches::POST_TYPE )->cap->create_posts ) ) {
 			$add = add_query_arg(
 				array(
-					'post_type'                      => Catches::POST_TYPE,
-					Catch_Edit_Screen::SESSION_FIELD => $post->ID,
+					'post_type'                         => Catches::POST_TYPE,
+					Record_Editor_Screen::SESSION_FIELD => $post->ID,
 				),
 				admin_url( 'post-new.php' )
 			);

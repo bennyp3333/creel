@@ -119,89 +119,60 @@ final class Location_Suggestion_Test extends Journal_Test_Case {
 		$this->assertSame( 403, $this->rest( 'GET', '/creel/v1/locations/suggest', $this->here() )->get_status() );
 	}
 
-	public function test_the_edit_screen_fills_an_empty_location_with_the_suggestion(): void {
+	public function test_the_editor_fills_an_empty_location_with_the_suggestion(): void {
 		$reef     = $this->catch_at( 'The Reef', 0.0144 );
-		$catch_id = Catches::create(
-			array(
-				'species'  => 'Walleye',
-				'position' => new Position( ...self::HERE ),
-			)
-		);
+		$catch_id = $this->catch_here();
 		$this->sign_in_as( 'editor' );
 
-		$this->assertStringContainsString( 'value="The Reef"', $this->location_field( $catch_id ) );
+		$suggested = $this->editor_suggestion( $catch_id );
 
-		// The angler sees it filled in, so saving the form keeps it.
-		$this->submit_catch_form( $catch_id, array(), 'save' );
-		$this->assertSame( $reef, Catches::get( $catch_id )->location->term_id );
+		$this->assertSame( $reef, $suggested['id'] ?? null );
+		$this->assertEqualsWithDelta( $this->metres( 0.0144 ), $suggested['distance'] ?? null, 1.0 );
 	}
 
-	public function test_the_edit_screen_leaves_the_location_empty_with_nothing_near(): void {
+	public function test_the_editor_leaves_the_location_empty_with_nothing_near(): void {
 		$this->catch_at( 'Far Shoal', 0.1044 );
-		$catch_id = Catches::create(
-			array(
-				'species'  => 'Walleye',
-				'position' => new Position( ...self::HERE ),
-			)
-		);
+		$catch_id = $this->catch_here();
 		$this->sign_in_as( 'editor' );
 
-		$this->assertStringContainsString( 'value=""', $this->location_field( $catch_id ) );
-		$this->submit_catch_form( $catch_id, array(), 'save' );
-		$this->assertNull( Catches::get( $catch_id )->location );
+		$this->assertNull( $this->editor_suggestion( $catch_id ) );
 	}
 
-	public function test_the_edit_screen_lists_locations_by_distance(): void {
-		$far      = $this->catch_at( 'Far Shoal', 0.1044 );
-		$reef     = $this->catch_at( 'The Reef', 0.0144 );
-		$catch_id = Catches::create(
-			array(
-				'species'  => 'Walleye',
-				'position' => new Position( ...self::HERE ),
-			)
-		);
-		$this->sign_in_as( 'editor' );
-
-		$field = new WP_HTML_Tag_Processor( $this->location_field( $catch_id ) );
-		$field->next_tag( 'input' );
-		$listed = json_decode( (string) $field->get_attribute( 'data-locations' ), true );
-
-		$this->assertSame( array( $reef, $far ), wp_list_pluck( $listed, 'id' ) );
-		$this->assertEqualsWithDelta( $this->metres( 0.0144 ), $listed[0]['distance'], 1.0 );
-	}
-
-	public function test_the_edit_screen_suggests_nothing_to_those_who_may_not_see_the_position(): void {
+	public function test_the_editor_suggests_nothing_to_those_who_may_not_see_the_position(): void {
 		$this->catch_at( 'The Reef', 0.0144 );
-		$this->catch_at( 'Far Shoal', 0.1044 );
-		$catch_id = Catches::create(
-			array(
-				'species'  => 'Walleye',
-				'position' => new Position( ...self::HERE ),
-			)
-		);
+		$catch_id = $this->catch_here();
 		$this->sign_in_as( 'editor' );
 		wp_get_current_user()->add_cap( 'creel_see_exact_positions', false );
 
-		$field = new WP_HTML_Tag_Processor( $this->location_field( $catch_id ) );
-		$field->next_tag( 'input' );
-		$listed = json_decode( (string) $field->get_attribute( 'data-locations' ), true );
-
-		$this->assertSame( '', $field->get_attribute( 'value' ), 'A suggestion would tell where the catch was made.' );
-		$this->assertSame( array( 'Far Shoal', 'The Reef' ), wp_list_pluck( $listed, 'name' ), 'Without the position, locations are listed by name.' );
-		$this->assertSame( array( null, null ), wp_list_pluck( $listed, 'distance' ) );
+		$this->assertNull( $this->editor_suggestion( $catch_id ), 'A suggestion would tell where the catch was made.' );
 	}
 
 	/**
-	 * The location field of a catch's edit screen, as the signed-in user sees it.
+	 * Adds a catch at HERE, with no location.
 	 *
-	 * @param int $catch_id The catch's ID.
-	 * @return string The field's input.
+	 * @return int The catch's ID.
 	 */
-	private function location_field( int $catch_id ): string {
-		$found = preg_match( '#<input[^>]*name="creel_location"[^>]*>#', $this->catch_edit_screen_boxes( $catch_id ), $field );
-		$this->assertSame( 1, $found, 'The edit screen should have a location field.' );
+	private function catch_here(): int {
+		return Catches::create(
+			array(
+				'species'  => 'Walleye',
+				'position' => new Position( ...self::HERE ),
+			)
+		);
+	}
 
-		return $field[0];
+	/**
+	 * The location the catch editor fills in for a catch as it opens, as Fill in's prefill route
+	 * gives it to the signed-in user.
+	 *
+	 * @param int $catch_id The catch.
+	 * @return array<string, mixed>|null The location suggested, or null for none.
+	 */
+	private function editor_suggestion( int $catch_id ): ?array {
+		$response = $this->rest( 'GET', '/creel/v1/import/prefill', array( 'catch' => $catch_id ) );
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data()['location'];
 	}
 
 	/**

@@ -1,5 +1,5 @@
 /**
- * Tests for the angler's recent species: the species picker's chips.
+ * Tests for the angler's recent species: the species field's chips.
  *
  * License: GPL-2.0-or-later
  */

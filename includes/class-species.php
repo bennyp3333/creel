@@ -134,7 +134,7 @@ final class Species {
 				'public'            => true,
 				'show_ui'           => true,
 				'show_admin_column' => true,
-				// The edit screen's Details box holds the species picker.
+				// The catch editor's Species field picks the species.
 				'meta_box_cb'       => false,
 				'show_in_rest'      => true,
 				// Its REST route answers only creel's editors (Rest_Lockdown).

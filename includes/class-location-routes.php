@@ -11,8 +11,8 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * creel's location route, which the location picker asks as a position is placed or a catch's
- * fishing session is picked (/wp-json/creel/v1/locations/suggest).
+ * creel's location route, which suggests a location for a position or a fishing session's
+ * (/wp-json/creel/v1/locations/suggest).
  *
  * It answers only creel's editors who may see exact positions: distances to each location's
  * nearest catch would tell anyone else where the catches are. It's never public.

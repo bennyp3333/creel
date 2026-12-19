@@ -1,5 +1,5 @@
 /**
- * The species list's file, data/species-list.json: the list the species picker searches in the
+ * The species list's file, data/species-list.json: the list the species field searches in the
  * browser. It's JSON, a header line, then one fish per line, so a refresh's changes read fish by
  * fish in a diff:
  *

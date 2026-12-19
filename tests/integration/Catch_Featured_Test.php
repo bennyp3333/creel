@@ -9,12 +9,12 @@
 use Creel\Catches;
 
 /**
- * The angler features a catch to show it off, such as on their home page: with a tick on its edit
- * screen, or in one click from the catch list.
+ * The angler features a catch to show it off, such as on their home page: with Feature in the
+ * catch editor's bar, or in one click from the catch list.
  */
 final class Catch_Featured_Test extends Journal_Test_Case {
 
-	public function test_the_featured_tick_on_the_edit_screen_features_a_catch_and_unticking_stops_it(): void {
+	public function test_feature_in_the_editor_features_a_catch_and_pressing_it_again_stops_it(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = $this->publish_catch(
 			array(
@@ -23,9 +23,9 @@ final class Catch_Featured_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form( $catch_id, array( 'creel_featured' => '1' ), 'save' );
+		$this->save_catch( $catch_id, array( 'featured' => true ) );
 		$ticked = Catches::get( $catch_id )->featured;
-		$this->submit_catch_form( $catch_id, array( 'creel_featured' => null ), 'save' );
+		$this->save_catch( $catch_id, array( 'featured' => false ) );
 
 		$this->assertTrue( $ticked );
 		$this->assertFalse( Catches::get( $catch_id )->featured );

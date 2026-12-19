@@ -149,17 +149,6 @@ final class Record_Comments_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Saves a catch as the catch editor does, through the catches route.
-	 *
-	 * @param int                  $catch_id The catch.
-	 * @param array<string, mixed> $fields   What's saved, as the route takes it.
-	 */
-	private function save_catch( int $catch_id, array $fields ): void {
-		$response = $this->rest( 'POST', "/wp/v2/catches/{$catch_id}", $fields );
-		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
-	}
-
-	/**
 	 * A catch's comment status, as the catch editor reads it: open or closed.
 	 *
 	 * @param int $catch_id The catch.

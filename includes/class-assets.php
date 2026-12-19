@@ -28,31 +28,8 @@ final class Assets {
 	public const MAP_BLOCK = 'creel-map-block';
 
 	/**
-	 * The pin map in a catch's Where box, on its edit screen.
-	 */
-	public const CATCH_POSITION = 'creel-catch-position';
-
-	/**
-	 * The Photos & videos box on a catch's edit screen: creel's uploader, and the photos to order
-	 * and remove.
-	 */
-	public const CATCH_PHOTOS = 'creel-catch-photos';
-
-	/**
-	 * The location field in a catch's Where box, which lists locations under it as they're typed,
-	 * and those nearest the pin as it moves.
-	 */
-	public const LOCATION_PICKER = 'creel-location-picker';
-
-	/**
-	 * The species picker in a catch's Details box: recent species as chips over a search of the
-	 * angler's species and the species list.
-	 */
-	public const SPECIES_PICKER = 'creel-species-picker';
-
-	/**
-	 * Catches › Species: adding a species with the species picker, and a species' photo from the
-	 * Media Library.
+	 * Catches › Species: adding a species with the catch editor's species field, and a species'
+	 * photo from the Media Library.
 	 */
 	public const SPECIES_SCREEN = 'creel-species-screen';
 
@@ -61,12 +38,6 @@ final class Assets {
 	 * the Affiliate link tick set as an address is typed.
 	 */
 	public const GEAR_EDIT = 'creel-gear-edit';
-
-	/**
-	 * The Gear box on a catch's edit screen: a combo's parts filled in as it's picked, with the bait
-	 * and tackle of its latest catch in the session, and adding and removing terminal tackle.
-	 */
-	public const GEAR_PICKER = 'creel-gear-picker';
 
 	/**
 	 * The wp-admin notice that counts up while creel upgrades the journal's data, through Heartbeat.
@@ -149,29 +120,24 @@ final class Assets {
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
-		self::CATCH_MAP       => 'catch-map',
-		self::CATCH_POSITION  => 'catch-position',
-		self::CATCH_PHOTOS    => 'catch-photos',
-		self::LOCATION_PICKER => 'location-picker',
-		self::SPECIES_PICKER  => 'species-picker',
-		self::SPECIES_SCREEN  => 'species-screen',
-		self::GEAR_EDIT       => 'gear-edit',
-		self::GEAR_PICKER     => 'gear-picker',
-		self::UPGRADE_NOTICE  => 'upgrade-notice',
-		self::PHOTO_IMPORT    => 'photo-import',
-		self::RECORD_EDITOR   => 'record-editor',
-		self::CATCH_LIST      => 'catch-list',
-		self::SESSION_LIST    => 'session-list',
-		self::GEAR_CARD       => 'gear-card',
-		self::CATCH_FILTERS   => 'catch-filters',
-		self::MAP_BLOCK       => 'map-block',
-		self::MAP_SETTINGS    => 'map-settings',
-		self::PRIVATE_MAP     => 'private-map',
-		self::STORY_MEDIA     => 'story-media',
-		self::LIKE            => 'like',
-		self::GEAR_FOLDS      => 'gear-folds',
-		self::PHOTO_VIEWER    => 'photo-viewer',
-		self::DATA_SETTINGS   => 'data-settings',
+		self::CATCH_MAP      => 'catch-map',
+		self::SPECIES_SCREEN => 'species-screen',
+		self::GEAR_EDIT      => 'gear-edit',
+		self::UPGRADE_NOTICE => 'upgrade-notice',
+		self::PHOTO_IMPORT   => 'photo-import',
+		self::RECORD_EDITOR  => 'record-editor',
+		self::CATCH_LIST     => 'catch-list',
+		self::SESSION_LIST   => 'session-list',
+		self::GEAR_CARD      => 'gear-card',
+		self::CATCH_FILTERS  => 'catch-filters',
+		self::MAP_BLOCK      => 'map-block',
+		self::MAP_SETTINGS   => 'map-settings',
+		self::PRIVATE_MAP    => 'private-map',
+		self::STORY_MEDIA    => 'story-media',
+		self::LIKE           => 'like',
+		self::GEAR_FOLDS     => 'gear-folds',
+		self::PHOTO_VIEWER   => 'photo-viewer',
+		self::DATA_SETTINGS  => 'data-settings',
 	);
 
 	/**
@@ -179,7 +145,6 @@ final class Assets {
 	 */
 	private const ALSO_NEEDS = array(
 		self::UPGRADE_NOTICE => array( 'heartbeat' ),
-		self::CATCH_PHOTOS   => array( 'heartbeat' ),
 		self::PHOTO_IMPORT   => array( 'heartbeat' ),
 		self::RECORD_EDITOR  => array( 'heartbeat' ),
 		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),

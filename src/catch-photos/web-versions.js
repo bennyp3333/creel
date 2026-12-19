@@ -1,9 +1,9 @@
 /**
- * What the Photos & videos box asks WordPress's Heartbeat about its videos' web versions, and what
+ * What Fill in's photos ask WordPress's Heartbeat about their videos' web versions, and what
  * creel's answer changes (see Video_Screens::heartbeat()).
  *
  * A video's state is creel's: waiting, ready or failed, or '' for a video creel didn't make a web
- * version of. A video added to the box without one known yet is unknown until the answer comes.
+ * version of. A video added without one known yet is unknown until the answer comes.
  *
  * License: GPL-2.0-or-later
  */

@@ -1,7 +1,6 @@
 /**
  * What a file's row says about where it is in creel's uploader: waiting, sent so far, added,
- * already on the catch, refused, failed or cancelled. The Photos & videos box and Fill in's
- * photos both show it.
+ * already on the catch, refused, failed or cancelled. Fill in's photos show it.
  *
  * License: GPL-2.0-or-later
  */

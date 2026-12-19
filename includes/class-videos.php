@@ -226,7 +226,7 @@ final class Videos {
 	}
 
 	/**
-	 * The address of a video's poster, at the size the Photos & videos box shows it.
+	 * The address of a video's poster, at the size Fill in's photos show it.
 	 *
 	 * @param int $video_id The video's attachment ID.
 	 * @return string The address, or '' if it has no poster.

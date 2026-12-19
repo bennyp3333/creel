@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The species list: the world's fish that ship with creel as suggestions (data/species-list.json,
- * built by bin/species-list/). The species picker searches it in the browser; the server reads it
+ * built by bin/species-list/). The species field searches it in the browser; the server reads it
  * only to fill in a species added from one of its fish.
  *
  * The file has a header line, then one fish per line, each an array of its list ID, scientific

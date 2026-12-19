@@ -74,7 +74,7 @@ final class Locations {
 				'public'                => true,
 				'show_ui'               => true,
 				'show_admin_column'     => true,
-				// The edit screen's Where box picks the location, and a catch has one.
+				// The catch editor's Location field picks the location, and a catch has one.
 				'meta_box_cb'           => false,
 				'show_in_quick_edit'    => false,
 				'show_in_rest'          => true,
@@ -464,8 +464,7 @@ final class Locations {
 	}
 
 	/**
-	 * A location with its distance, as the catch's edit screen and its route give it to the
-	 * location picker.
+	 * A location with its distance, as the routes that suggest a location give it.
 	 *
 	 * @param array{location: \WP_Term, distance: float|null} $located The location and its distance.
 	 * @return array{id: int, name: string, distance: float|null} The name as plain text, and the

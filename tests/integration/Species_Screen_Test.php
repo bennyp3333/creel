@@ -11,25 +11,25 @@ use Creel\Species;
 
 /**
  * Catches › Species, WordPress's own screen for a taxonomy's terms: it lists the angler's species,
- * adds one with the species picker, edits a species' fields, merges one into another, and won't
- * delete one that catches use.
+ * adds one with the catch editor's species field, edits a species' fields, merges one into
+ * another, and won't delete one that catches use.
  */
 final class Species_Screen_Test extends Journal_Test_Case {
 
-	public function test_add_species_is_the_species_picker(): void {
+	public function test_add_species_is_where_the_species_field_goes(): void {
 		$this->sign_in_as( 'editor' );
 
 		$form = $this->add_form();
 
 		$this->assertStringNotContainsString( 'id="addtag"', $form, 'WordPress\'s own Add form should be gone.' );
 		$this->assertStringContainsString( '<h2>Add species</h2>', $form );
-		$picker = new WP_HTML_Tag_Processor( $form );
-		$this->assertTrue( $picker->next_tag( array( 'class_name' => 'creel-species' ) ) );
-		$this->assertStringContainsString( 'species-list', (string) $picker->get_attribute( 'data-list' ) );
-		$this->assertTrue( $picker->next_tag( array( 'tag_name' => 'input' ) ) );
-		$this->assertSame( 'creel-species', $picker->get_attribute( 'id' ) );
-		$this->assertTrue( $picker->next_tag( array( 'tag_name' => 'input' ) ) );
-		$this->assertSame( 'creel-species-id', $picker->get_attribute( 'id' ) );
+		$adding = new WP_HTML_Tag_Processor( $form );
+		$this->assertTrue( $adding->next_tag( array( 'class_name' => 'creel-species' ) ) );
+		$this->assertStringContainsString( 'species-list', (string) $adding->get_attribute( 'data-list' ) );
+		$this->assertTrue( $adding->next_tag( array( 'class_name' => 'creel-species-field' ) ), 'Its script draws the species field here.' );
+		$this->assertTrue( $adding->next_tag( array( 'tag_name' => 'input' ) ) );
+		$this->assertSame( 'creel-species', $adding->get_attribute( 'id' ) );
+		$this->assertSame( 'tag-name', $adding->get_attribute( 'name' ) );
 	}
 
 	public function test_without_its_script_the_add_form_adds_a_species_by_name(): void {
@@ -53,7 +53,7 @@ final class Species_Screen_Test extends Journal_Test_Case {
 		$species_id = Species::create( array( 'name' => 'Tiger Muskie' ) );
 		$this->sign_in_as( 'editor' );
 
-		// Where species-screen.js goes once the picker adds a species.
+		// Where species-screen.js goes once the species field adds a species.
 		$picker = new WP_HTML_Tag_Processor( $this->add_form() );
 		$this->assertTrue( $picker->next_tag( array( 'class_name' => 'creel-species' ) ) );
 		$list = add_query_arg( (string) $picker->get_attribute( 'data-added-arg' ), $species_id, html_entity_decode( (string) $picker->get_attribute( 'data-added' ) ) );

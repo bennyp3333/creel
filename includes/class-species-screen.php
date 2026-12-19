@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Catches › Species: WordPress's own screen for a taxonomy's terms, which lists the angler's
- * species. creel puts the species picker in place of WordPress's Add form, and on a species' edit
+ * species. creel puts the species field in place of WordPress's Add form, and on a species' edit
  * screen adds its scientific name, other names, description and photo, and the choice to merge it
  * into another. creel saves the edit screen itself, through Species, so a rename keeps the
  * duplicate rule; WordPress's own Slug and Description fields are hidden (a species keeps the
@@ -47,7 +47,7 @@ final class Species_Screen {
 	private const MERGE_FIELD = 'creel_merge_into';
 
 	/**
-	 * The list's address argument that names the species the picker just added.
+	 * The list's address argument that names the species the species field just added.
 	 */
 	private const ADDED_ARG = 'creel_added';
 
@@ -75,11 +75,12 @@ final class Species_Screen {
 	}
 
 	/**
-	 * Prints the species picker in place of WordPress's Add form: picking a fish on the species
-	 * list, or "Add "…" as a new species", adds it through creel's species route, and the list
-	 * says so. Without the picker's script, the form adds a species by the name typed, as
-	 * WordPress's own does. WordPress closes the form and its box after this hook. Hooked to
-	 * creel_species_add_form, the last thing in WordPress's form.
+	 * Prints Add species in place of WordPress's Add form. Its script makes the field the species
+	 * field of the catch editor and Fill in: picking a fish on the species list, or "Add "…" as a
+	 * new species", adds it through creel's species route, and the list says so. Without the
+	 * script, the form adds a species by the name typed, as WordPress's own does. WordPress closes
+	 * the form and its box after this hook. Hooked to creel_species_add_form, the last thing in
+	 * WordPress's form.
 	 */
 	public static function render_add_form(): void {
 		ob_end_clean();
@@ -101,9 +102,10 @@ final class Species_Screen {
 			<input type="hidden" name="post_type" value="<?php echo esc_attr( Catches::POST_TYPE ); ?>">
 			<?php wp_nonce_field( 'add-tag', '_wpnonce_add-tag' ); ?>
 			<div class="form-field creel-species" data-list="<?php echo esc_url( Species_List::url() ); ?>" data-added="<?php echo esc_url( $list ); ?>" data-added-arg="<?php echo esc_attr( self::ADDED_ARG ); ?>" data-edit="<?php echo esc_url( $edit ); ?>">
-				<label for="creel-species"><?php esc_html_e( 'Species', 'creel' ); ?></label>
-				<input type="text" id="creel-species" name="tag-name" value="" autocomplete="off" aria-describedby="creel-species-help">
-				<input type="hidden" id="creel-species-id" value="">
+				<div class="creel-species-field">
+					<label for="creel-species"><?php esc_html_e( 'Species', 'creel' ); ?></label>
+					<input type="text" id="creel-species" name="tag-name" value="" autocomplete="off" aria-describedby="creel-species-help">
+				</div>
 				<p id="creel-species-help"><?php esc_html_e( 'Pick a fish from the species list, or type a new name to add it, such as a hybrid or "Unknown bass". Its description and photo are added on its edit screen.', 'creel' ); ?></p>
 			</div>
 			<p class="submit hide-if-js"><?php submit_button( __( 'Add species', 'creel' ), 'primary', 'submit', false ); ?></p>
@@ -133,7 +135,7 @@ final class Species_Screen {
 			<th scope="row"><label for="creel-other-names"><?php esc_html_e( 'Other names', 'creel' ); ?></label></th>
 			<td>
 				<textarea id="creel-other-names" name="<?php echo esc_attr( self::OTHER_NAMES_FIELD ); ?>" rows="3" aria-describedby="creel-other-names-help"><?php echo esc_textarea( implode( "\n", $species->other_names ) ); ?></textarea>
-				<p id="creel-other-names-help" class="description"><?php esc_html_e( 'One name per line. The species picker finds the species by them, and its page shows them as "Also called". No two species share a name.', 'creel' ); ?></p>
+				<p id="creel-other-names-help" class="description"><?php esc_html_e( 'One name per line. The species field finds the species by them, and its page shows them as "Also called". No two species share a name.', 'creel' ); ?></p>
 			</td>
 		</tr>
 		<tr class="form-field">
@@ -242,7 +244,7 @@ final class Species_Screen {
 	}
 
 	/**
-	 * Says on the list which species the picker added, or which was merged into which. Hooked to
+	 * Says on the list which species the species field added, or which was merged into which. Hooked to
 	 * admin_notices.
 	 */
 	public static function render_notices(): void {
@@ -333,8 +335,8 @@ final class Species_Screen {
 	}
 
 	/**
-	 * Loads the Species screen's scripts: the species picker on the list, and the photo's Media
-	 * Library window on a species' edit screen. Hooked to admin_enqueue_scripts.
+	 * Loads the Species screen's script: Add species on the list, and the photo's Media Library
+	 * window on a species' edit screen. Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The screen's file, such as edit-tags.php.
 	 */
@@ -344,10 +346,7 @@ final class Species_Screen {
 			return;
 		}
 
-		if ( 'edit-tags.php' === $hook_suffix ) {
-			wp_enqueue_script( Assets::SPECIES_PICKER );
-			wp_enqueue_style( Assets::SPECIES_PICKER );
-		} else {
+		if ( 'term.php' === $hook_suffix ) {
 			wp_enqueue_media();
 		}
 		wp_enqueue_script( Assets::SPECIES_SCREEN );

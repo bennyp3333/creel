@@ -336,21 +336,9 @@ final class Catches {
 	}
 
 	/**
-	 * The gear a combo used earlier in a fishing session comes back with when a catch there switches
-	 * to it: that of the combo's latest catch before it in the session, its parts, bait and tackle as
-	 * they were on it, so two or three rigged combos each keep their own gear.
-	 *
-	 * @param int $session_id The session's ID.
-	 * @param int $combo_id   The combo switched to.
-	 * @param int $catch_id   The catch switching, or 0 for one not made yet.
-	 * @return Catch_Gear|null The gear, or null if no catch before it in the session used the combo.
-	 */
-	public static function recalled_gear( int $session_id, int $combo_id, int $catch_id = 0 ): ?Catch_Gear {
-		return self::recalled_gear_by_combo( $session_id, $catch_id )[ $combo_id ] ?? null;
-	}
-
-	/**
-	 * The gear each combo used in a fishing session comes back with (see recalled_gear()).
+	 * The gear each combo used earlier in a fishing session comes back with when a catch there
+	 * switches to it: that of the combo's latest catch before it in the session, its parts, bait
+	 * and tackle as they were on it, so two or three rigged combos each keep their own gear.
 	 *
 	 * @param int $session_id The session's ID.
 	 * @param int $catch_id   The catch switching combos, or 0 for one not made yet.

@@ -53,7 +53,7 @@ final class Catch_Time_Test extends Journal_Test_Case {
 		$this->assertSame( '-05:00', Catches::get( $in_summer )->utc_offset );
 	}
 
-	public function test_on_the_edit_screen_correcting_the_date_across_a_clock_change_follows_the_sites_time_zone(): void {
+	public function test_in_the_editor_correcting_the_date_across_a_clock_change_follows_the_sites_time_zone(): void {
 		update_option( 'timezone_string', 'America/Chicago' );
 		$this->sign_in_as( 'editor' );
 		$catch_id = $this->publish_catch(
@@ -64,7 +64,7 @@ final class Catch_Time_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form( $catch_id, array( 'creel_local_date' => '2026-01-10' ), 'save' );
+		$this->save_catch( $catch_id, array( 'local_date' => '2026-01-10' ) );
 
 		$this->assertSame( '-06:00', Catches::get( $catch_id )->utc_offset );
 		$this->assertSame( '2026-01-10 15:00:00', get_post( $catch_id )->post_date_gmt );

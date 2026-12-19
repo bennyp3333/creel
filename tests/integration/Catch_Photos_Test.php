@@ -6,7 +6,6 @@
  * @license GPL-2.0-or-later
  */
 
-use Creel\Assets;
 use Creel\Catches;
 use Creel\Position;
 
@@ -27,37 +26,16 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 		$this->assertSame( $first, get_post_thumbnail_id( $catch_id ), 'The first photo should be the cover.' );
 	}
 
-	public function test_the_edit_screen_shows_the_photos_in_order_and_labels_the_cover(): void {
+	public function test_the_editor_gets_the_photos_in_order(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create( array() );
-		$first    = $this->add_photo( $catch_id, '2026:06:14 06:32:10' );
-		$second   = $this->add_photo( $catch_id, '2026:06:14 06:33:10' );
-		$this->rest( 'PUT', "/wp/v2/catches/{$catch_id}", array( 'media' => array( $second, $first ) ) );
+		$this->assertSame( array(), $this->read_catch( $catch_id )['files'] );
+		$first  = $this->add_photo( $catch_id, '2026:06:14 06:32:10' );
+		$second = $this->add_photo( $catch_id, '2026:06:14 06:33:10' );
 
-		$box = new WP_HTML_Tag_Processor( $this->catch_edit_screen_boxes( $catch_id ) );
-		$this->assertTrue( $box->next_tag( array( 'class_name' => 'creel-photos' ) ), 'The edit screen should have a Photos & videos box.' );
-		$this->assertSame( (string) $catch_id, $box->get_attribute( 'data-catch' ), 'The box should say which catch its photos join.' );
+		$this->save_catch( $catch_id, array( 'media' => array( $second, $first ) ) );
 
-		$tiles  = array();
-		$covers = array();
-		while ( $box->next_tag() ) {
-			if ( $box->has_class( 'creel-photo' ) ) {
-				$tiles[] = (int) $box->get_attribute( 'data-attachment' );
-			} elseif ( $box->has_class( 'creel-photo-cover' ) ) {
-				$covers[] = end( $tiles );
-			}
-		}
-		$this->assertSame( array( $second, $first ), $tiles );
-		$this->assertSame( array( $second ), $covers, 'Only the first photo should be labelled the cover.' );
-	}
-
-	public function test_a_catch_without_photos_has_an_empty_photos_box(): void {
-		$this->sign_in_as( 'editor' );
-		$catch_id = Catches::create( array() );
-
-		$box = new WP_HTML_Tag_Processor( $this->catch_edit_screen_boxes( $catch_id ) );
-		$this->assertTrue( $box->next_tag( array( 'class_name' => 'creel-photos' ) ), 'The edit screen should have a Photos & videos box.' );
-		$this->assertFalse( $box->next_tag( array( 'class_name' => 'creel-photo' ) ) );
+		$this->assertSame( array( $second, $first ), array_column( $this->read_catch( $catch_id )['files'], 'id' ) );
 	}
 
 	public function test_photos_added_on_a_new_catchs_screen_stay_with_it(): void {
@@ -70,18 +48,6 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 		$this->assertSame( array( $photo ), $this->media_of( $catch_id ) );
 		$this->assertSame( '2026-06-14', Catches::get( $catch_id )->local_date );
 		$this->assertSame( 'draft', get_post_status( $catch_id ), 'A new catch holding a photo should be kept as a draft, not cleared away with unused new catches.' );
-	}
-
-	public function test_the_edit_screen_loads_the_uploader(): void {
-		$this->sign_in_as( 'editor' );
-		$catch_id = Catches::create( array() );
-		set_current_screen( Catches::POST_TYPE );
-		$GLOBALS['post'] = get_post( $catch_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- The edit screen sets it too.
-
-		do_action( 'admin_enqueue_scripts', 'post.php' );
-
-		$this->assertTrue( wp_script_is( Assets::CATCH_PHOTOS ), 'The Photos & videos box should load its script.' );
-		$this->assertTrue( wp_style_is( Assets::CATCH_PHOTOS ), 'The Photos & videos box should load its style.' );
 	}
 
 	public function test_photos_dragged_into_another_order_keep_it_and_the_new_first_is_the_cover(): void {

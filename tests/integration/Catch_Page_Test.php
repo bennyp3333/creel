@@ -63,7 +63,7 @@ final class Catch_Page_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form( $released, array( 'creel_kept_or_released' => 'released' ), 'save' );
+		$this->save_catch( $released, array( 'kept_or_released' => 'released' ) );
 
 		$this->assertStringContainsString( 'Released', $this->section( 'catch-facts', $this->request_page( get_permalink( $released ) )['html'] ) );
 		$this->assertStringNotContainsString( 'Kept or released', $this->section( 'catch-facts', $this->request_page( get_permalink( $not_recorded ) )['html'] ) );

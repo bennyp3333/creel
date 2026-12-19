@@ -10,27 +10,10 @@ use Creel\Catches;
 
 /**
  * Sizes are typed and shown in the site's unit system (Settings › creel), and always stored in
- * metric, so switching the system changes what's shown, never what's stored.
+ * metric, so switching the system changes what's shown, never what's stored. The catch editor
+ * sends what's typed in metric (fill-in.test.js), and a size left as it was not at all.
  */
 final class Catch_Size_Test extends Journal_Test_Case {
-
-	public function test_sizes_typed_in_imperial_on_the_edit_screen_are_stored_in_metric(): void {
-		update_option( 'creel_settings', array( 'units' => 'imperial' ) );
-		$this->sign_in_as( 'editor' );
-		$catch_id = Catches::create( array( 'species' => 'Smallmouth Bass' ) );
-
-		$this->submit_catch_form(
-			$catch_id,
-			array(
-				'creel_length' => '17.25',
-				'creel_weight' => '3.3',
-			),
-			'save'
-		);
-
-		$this->assertEqualsWithDelta( 43.815, Catches::get( $catch_id )->length_cm, 0.0001 );
-		$this->assertEqualsWithDelta( 1.4969, Catches::get( $catch_id )->weight_kg, 0.0001 );
-	}
 
 	public function test_imperial_catch_facts_show_decimal_inches_and_pounds_and_ounces(): void {
 		update_option( 'creel_settings', array( 'units' => 'imperial' ) );
@@ -49,7 +32,7 @@ final class Catch_Size_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( '3 lb 5 oz', $facts );
 	}
 
-	public function test_a_metric_site_takes_and_shows_centimetres_and_kilograms(): void {
+	public function test_a_metric_site_shows_centimetres_and_kilograms(): void {
 		update_option( 'creel_settings', array( 'units' => 'metric' ) );
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create(
@@ -59,11 +42,12 @@ final class Catch_Size_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form(
+		$this->save_catch(
 			$catch_id,
 			array(
-				'creel_length' => '81.5',
-				'creel_weight' => '4.25',
+				'length_cm' => 81.5,
+				'weight_kg' => 4.25,
+				'status'    => 'publish',
 			)
 		);
 
@@ -88,11 +72,10 @@ final class Catch_Size_Test extends Journal_Test_Case {
 
 		update_option( 'creel_settings', array( 'units' => 'metric' ) );
 		$facts = $this->section( 'catch-facts', $this->request_page( get_permalink( $catch_id ) )['html'] );
-		$this->submit_catch_form( $catch_id, array(), 'save' );
 
 		$this->assertStringContainsString( '43.82 cm', $facts );
 		$this->assertStringContainsString( '1.5 kg', $facts );
-		$this->assertSame( 43.815, Catches::get( $catch_id )->length_cm, 'Saving the form untouched should keep the stored length.' );
-		$this->assertSame( 1.4969, Catches::get( $catch_id )->weight_kg, 'Saving the form untouched should keep the stored weight.' );
+		$this->assertSame( 43.815, Catches::get( $catch_id )->length_cm );
+		$this->assertSame( 1.4969, Catches::get( $catch_id )->weight_kg );
 	}
 }

@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\Species;
 
 /**
  * A catch lives at /catches/<species>-<date>/, so links are readable and never name where it was caught.
@@ -110,9 +111,15 @@ final class Catch_Address_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create( array( 'local_date' => '2026-05-02' ) );
 
-		// Publish is refused for want of a species, then pressed again once it's given.
-		$this->submit_catch_form( $catch_id, array( 'post_title' => 'Walleye at Hidden Lake' ) );
-		$this->submit_catch_form( $catch_id, array( 'creel_species' => 'Walleye' ) );
+		// Saved as a draft with its title, then published once it has a species.
+		$this->save_catch( $catch_id, array( 'title' => 'Walleye at Hidden Lake' ) );
+		$this->save_catch(
+			$catch_id,
+			array(
+				'species' => array( Species::create( array( 'name' => 'Walleye' ) ) ),
+				'status'  => 'publish',
+			)
+		);
 
 		$this->assertSame( home_url( '/catches/walleye-2026-05-02/' ), get_permalink( $catch_id ) );
 		$this->assertSame( 404, $this->request_page( home_url( '/catches/walleye-at-hidden-lake/' ) )['status'] );

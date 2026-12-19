@@ -9,7 +9,7 @@
  * License: GPL-2.0-or-later
  */
 
-import { test, expect, catchesOn, whenOf } from './fixtures';
+import { test, expect, catchesOn, pickGear, whenOf } from './fixtures';
 import { spillingSideways } from './layout';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
@@ -216,10 +216,14 @@ test.describe( 'Photo import: Fill in', () => {
 			await press( suggestions.getByRole( 'option', { name: 'Sample Breakwater' } ) );
 			await expect( location ).toHaveValue( 'Sample Breakwater' );
 			await expect( suggestions ).toBeHidden();
-			await app.getByLabel( 'Combo' ).selectOption( { label: 'Sample Surf Combo' } );
-			await app.getByLabel( 'Bait' ).selectOption( { label: 'Sample Paddle Tail' } );
-			await app.getByLabel( 'Add terminal tackle' ).selectOption( { label: 'Sample Jig Head' } );
-			await expect( app.getByLabel( 'Terminal tackle 1' ) ).toHaveValue( /\d+/ );
+			// The gear is listed under its fields as it's typed in too.
+			await pickGear( app.getByLabel( 'Combo' ), press, 'Sample Surf Combo' );
+			await expect( app.getByLabel( 'Combo' ) ).toHaveValue( 'Sample Surf Combo' );
+			await pickGear( app.getByLabel( 'Bait' ), press, 'Sample Paddle Tail' );
+			await expect( app.getByLabel( 'Bait' ) ).toHaveValue( 'Sample Paddle Tail' );
+			await pickGear( app.getByLabel( 'Add terminal tackle' ), press, 'Sample Jig Head' );
+			await expect( app.getByLabel( 'Terminal tackle 1' ) ).toHaveValue( 'Sample Jig Head' );
+			await expect( app.getByLabel( 'Add terminal tackle' ) ).toHaveValue( '' );
 		} );
 
 		await test.step( '"More" holds the notes, and stays open', async () => {

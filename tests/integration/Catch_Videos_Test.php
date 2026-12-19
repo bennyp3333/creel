@@ -10,49 +10,49 @@ use Creel\Catches;
 use Creel\Videos;
 
 /**
- * The Photos & videos box takes MP4 and MOV clips where creel has ffmpeg, and says why it doesn't
+ * The catch editor's photos take MP4 and MOV clips where creel has ffmpeg, and says why it doesn't
  * elsewhere. A video shows as a player with its poster, and "Use this frame" makes the frame the
  * video is paused at its poster.
  */
 final class Catch_Videos_Test extends Journal_Test_Case {
 
-	public function test_a_catchs_photos_box_offers_mp4_and_mov_clips_where_creel_has_ffmpeg(): void {
+	public function test_the_editor_takes_mp4_and_mov_clips_where_creel_has_ffmpeg(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'editor' );
 
-		$picker = $this->photo_picker( Catches::create( array() ) );
+		$settings = $this->catch_editor_settings( Catches::create( array() ) );
 
-		$this->assertStringContainsString( 'video/mp4', $picker['accept'] );
-		$this->assertStringContainsString( 'video/quicktime', $picker['accept'] );
-		$this->assertStringContainsString( 'MP4 or MOV clips up to 500 MB', $picker['description'] );
+		$this->assertTrue( $settings['videos'] );
+		$this->assertContains( 'video/mp4', $settings['types'] );
+		$this->assertContains( 'video/quicktime', $settings['types'] );
+		$this->assertSame( 500000000, $settings['videoLimit'] );
+		$this->assertStringContainsString( 'MP4 and MOV videos', $settings['refusals']['refused'] );
 	}
 
-	public function test_without_ffmpeg_the_box_offers_no_videos_and_says_why(): void {
+	public function test_without_ffmpeg_the_editor_takes_no_videos_and_says_why(): void {
 		$this->without_ffmpeg();
 		$this->sign_in_as( 'editor' );
 
-		$picker = $this->photo_picker( Catches::create( array() ) );
+		$settings = $this->catch_editor_settings( Catches::create( array() ) );
 
-		$this->assertStringNotContainsString( 'video', $picker['accept'] );
-		$this->assertStringContainsString( 'Videos need ffmpeg on the server, so creel can remove their location.', $picker['description'] );
+		$this->assertFalse( $settings['videos'] );
+		$this->assertEmpty( preg_grep( '#^video/#', $settings['types'] ) );
+		$this->assertSame( 'Videos need ffmpeg on the server, so creel can remove their location.', $settings['refusals']['noVideos'] );
 	}
 
-	public function test_a_catchs_video_shows_as_a_player_with_its_poster_and_use_this_frame(): void {
+	public function test_a_catchs_video_comes_to_the_editor_with_its_poster_as_the_cover(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
 		$catch_id = Catches::create( array() );
 		$video_id = $this->add_clip( $catch_id );
 
-		$tile = new WP_HTML_Tag_Processor( $this->catch_edit_screen_boxes( $catch_id ) );
+		$file = $this->read_catch( $catch_id )['files'][0];
 
-		$this->assertTrue( $tile->next_tag( array( 'class_name' => 'creel-photo' ) ) );
-		$this->assertSame( (string) $video_id, $tile->get_attribute( 'data-attachment' ) );
-		$this->assertTrue( $tile->next_tag( 'video' ), 'The video should show as a player.' );
-		$this->assertSame( wp_get_attachment_url( $video_id ), $tile->get_attribute( 'src' ) );
-		$this->assertSame( wp_get_attachment_image_url( get_post_thumbnail_id( $video_id ), 'medium' ), $tile->get_attribute( 'poster' ) );
-		$this->assertSame( 'metadata', $tile->get_attribute( 'preload' ) );
-		$this->assertTrue( $tile->next_tag( array( 'class_name' => 'creel-photo-cover' ) ), 'Its poster is the cover of a catch with no photo.' );
-		$this->assertTrue( $tile->next_tag( array( 'class_name' => 'creel-video-poster' ) ), 'It should have a Use this frame button.' );
+		$this->assertSame( $video_id, $file['id'] );
+		$this->assertSame( 'video', $file['kind'] );
+		$this->assertSame( wp_get_attachment_url( $video_id ), $file['url'] );
+		$this->assertSame( wp_get_attachment_image_url( get_post_thumbnail_id( $video_id ), 'medium' ), $file['poster'] );
+		$this->assertSame( get_post_thumbnail_id( $video_id ), get_post_thumbnail_id( $catch_id ), 'Its poster is the cover of a catch with no photo.' );
 	}
 
 	public function test_the_upload_answer_gives_a_clips_poster_and_that_it_waits_for_its_web_version(): void {
@@ -66,21 +66,19 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		$this->assertSame( 'waiting', $added['web_version'] ?? null );
 	}
 
-	public function test_a_video_waiting_for_its_web_version_says_so_and_plays_the_upload(): void {
+	public function test_a_video_waiting_for_its_web_version_plays_the_upload_meanwhile(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
 		$catch_id = Catches::create( array() );
 		$video_id = $this->add_clip( $catch_id );
 
-		$tile = $this->video_tile( $catch_id );
+		$file = $this->read_catch( $catch_id )['files'][0];
 
-		$this->assertSame( 'waiting', $tile['state'] );
-		$this->assertStringContainsString( 'Making web version…', $tile['text'] );
-		$this->assertSame( wp_get_attachment_url( $video_id ), $tile['src'], 'It plays the upload meanwhile, where the browser can.' );
-		$this->assertFalse( $tile['try_again'] );
+		$this->assertSame( 'waiting', $file['web_version'] );
+		$this->assertSame( wp_get_attachment_url( $video_id ), $file['url'], 'It plays the upload meanwhile, where the browser can.' );
 	}
 
-	public function test_a_video_whose_web_version_failed_offers_try_again_and_remove(): void {
+	public function test_a_video_whose_web_version_failed_says_so(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
 		$catch_id = Catches::create( array() );
@@ -88,25 +86,17 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		file_put_contents( get_attached_file( $video_id ), 'Not a video any more.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Spoilt on purpose.
 		$this->run_background_jobs();
 
-		$tile = $this->video_tile( $catch_id );
-
-		$this->assertSame( 'failed', $tile['state'] );
-		$this->assertStringContainsString( 'Couldn’t make web version', $tile['text'] );
-		$this->assertTrue( $tile['try_again'] );
-		$this->assertTrue( $tile['remove'] );
+		$this->assertSame( 'failed', $this->read_catch( $catch_id )['files'][0]['web_version'] );
 	}
 
-	public function test_a_ready_video_says_nothing_of_its_web_version(): void {
+	public function test_a_ready_video_says_so(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
 		$catch_id = Catches::create( array() );
 		$this->add_clip( $catch_id );
 		$this->run_background_jobs();
 
-		$tile = $this->video_tile( $catch_id );
-
-		$this->assertSame( 'ready', $tile['state'] );
-		$this->assertStringNotContainsString( 'web version', $tile['text'] );
+		$this->assertSame( 'ready', $this->read_catch( $catch_id )['files'][0]['web_version'] );
 	}
 
 	public function test_use_this_frame_makes_the_paused_frame_the_videos_poster_and_the_catchs_cover(): void {
@@ -214,30 +204,6 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		wp_set_current_user( 0 );
 
 		$this->assertStringNotContainsString( 'wp-block-creel-photos-and-videos', $this->request_page( get_permalink( $catch_id ) )['html'] );
-	}
-
-	/**
-	 * The first video's tile in a catch's Photos & videos box.
-	 *
-	 * @param int $catch_id The catch.
-	 * @return array{state: string, text: string, src: string, try_again: bool, remove: bool} Where
-	 *         its web version stands, as the tile says it and in words, what it plays, and its buttons.
-	 */
-	private function video_tile( int $catch_id ): array {
-		$found = preg_match( '#<li class="creel-photo creel-video".*?</li>#s', $this->catch_edit_screen_boxes( $catch_id ), $html );
-		$this->assertSame( 1, $found, 'The box should show the video.' );
-		$tile = new WP_HTML_Tag_Processor( $html[0] );
-		$tile->next_tag( 'li' );
-		$state = (string) $tile->get_attribute( 'data-web-version' );
-		$tile->next_tag( 'video' );
-
-		return array(
-			'state'     => $state,
-			'text'      => wp_strip_all_tags( $html[0] ),
-			'src'       => (string) $tile->get_attribute( 'src' ),
-			'try_again' => str_contains( $html[0], 'creel-video-try-again' ),
-			'remove'    => str_contains( $html[0], 'creel-photo-remove' ),
-		);
 	}
 
 	/**

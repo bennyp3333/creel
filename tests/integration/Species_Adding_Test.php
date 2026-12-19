@@ -10,7 +10,7 @@ use Creel\Catches;
 use Creel\Species;
 
 /**
- * The species picker adds a species through creel's route: from a fish on the species list, with
+ * The species field adds a species through creel's route: from a fish on the species list, with
  * its names filled in, or under any name typed. Two species never share a name. The fish are on a
  * made-up list (use_sample_list()), except where the list as it ships is read.
  */

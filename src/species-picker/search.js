@@ -1,8 +1,7 @@
 /**
- * The species search: what the species picker suggests for what the angler types. It runs in the
- * browser, on the species list and the angler's own species, so nothing goes to the server per
- * letter typed. Every species picker uses it: the catch edit screen's, photo import's and the
- * Species screen's.
+ * The species search: what the species field (photo-import/species-field.js) suggests for what
+ * the angler types. It runs in the browser, on the species list and the angler's own species, so
+ * nothing goes to the server per letter typed.
  *
  * License: GPL-2.0-or-later
  */

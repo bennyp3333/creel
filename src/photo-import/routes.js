@@ -35,7 +35,7 @@ const LISTED = [
 ];
 
 /**
- * A fishing session's statuses, but the Trash, as Sessions::all() lists them.
+ * A fishing session's statuses, but the Trash.
  */
 const SESSION_STATUSES = [ 'publish', 'future', 'draft', 'pending', 'private' ];
 

@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Lengths and weights in a unit system. Catches store them in metric, centimetres and kilograms;
- * these turn them into what an angler types and reads in the site's system, and back.
+ * these turn them into what an angler reads in the site's system. The catch editor turns what's
+ * typed into metric itself (src/photo-import/fill-in.js).
  */
 final class Units {
 
@@ -55,7 +56,7 @@ final class Units {
 	public static function weight( float $kg, string $system ): string {
 		if ( self::IMPERIAL !== $system ) {
 			/* translators: 1: a weight, such as 1.5. 2: its unit, kg. */
-			return sprintf( __( '%1$s %2$s', 'creel' ), self::readable_number( $kg ), self::weight_unit( $system ) );
+			return sprintf( __( '%1$s %2$s', 'creel' ), self::readable_number( $kg ), _x( 'kg', 'kilograms', 'creel' ) );
 		}
 
 		$ounces = (int) round( $kg / self::KG_PER_POUND * self::OUNCES_PER_POUND );
@@ -75,63 +76,12 @@ final class Units {
 	}
 
 	/**
-	 * A length typed in a unit system (inches or centimetres), in centimetres.
-	 *
-	 * @param float  $typed  The length as typed.
-	 * @param string $system The unit system it was typed in.
-	 */
-	public static function length_to_cm( float $typed, string $system ): float {
-		return self::IMPERIAL === $system ? $typed * self::CM_PER_INCH : $typed;
-	}
-
-	/**
-	 * A weight typed in a unit system (decimal pounds or kilograms), in kilograms.
-	 *
-	 * @param float  $typed  The weight as typed.
-	 * @param string $system The unit system it was typed in.
-	 */
-	public static function weight_to_kg( float $typed, string $system ): float {
-		return self::IMPERIAL === $system ? $typed * self::KG_PER_POUND : $typed;
-	}
-
-	/**
-	 * A length as a form shows it for typing over: decimal inches or centimetres, such as 17.25.
-	 *
-	 * @param float|null $cm     The length in centimetres, or null for none.
-	 * @param string     $system The unit system.
-	 * @return string The number, with a point for decimals, or '' for none.
-	 */
-	public static function length_for_input( ?float $cm, string $system ): string {
-		return null === $cm ? '' : self::plain_number( self::IMPERIAL === $system ? $cm / self::CM_PER_INCH : $cm );
-	}
-
-	/**
-	 * A weight as a form shows it for typing over: decimal pounds or kilograms, such as 3.3.
-	 *
-	 * @param float|null $kg     The weight in kilograms, or null for none.
-	 * @param string     $system The unit system.
-	 * @return string The number, with a point for decimals, or '' for none.
-	 */
-	public static function weight_for_input( ?float $kg, string $system ): string {
-		return null === $kg ? '' : self::plain_number( self::IMPERIAL === $system ? $kg / self::KG_PER_POUND : $kg );
-	}
-
-	/**
-	 * The unit lengths are typed and shown in: in or cm.
+	 * The unit lengths are shown in: in or cm.
 	 *
 	 * @param string $system The unit system.
 	 */
-	public static function length_unit( string $system ): string {
+	private static function length_unit( string $system ): string {
 		return self::IMPERIAL === $system ? _x( 'in', 'inches', 'creel' ) : _x( 'cm', 'centimetres', 'creel' );
-	}
-
-	/**
-	 * The unit weights are typed in: lb or kg.
-	 *
-	 * @param string $system The unit system.
-	 */
-	public static function weight_unit( string $system ): string {
-		return self::IMPERIAL === $system ? _x( 'lb', 'pounds', 'creel' ) : _x( 'kg', 'kilograms', 'creel' );
 	}
 
 	/**
@@ -148,7 +98,7 @@ final class Units {
 	}
 
 	/**
-	 * A number with at most two decimals and no trailing zeros, written with a point, as forms take it.
+	 * A number with at most two decimals and no trailing zeros, written with a point, to count its decimals.
 	 *
 	 * @param float $number The number.
 	 */

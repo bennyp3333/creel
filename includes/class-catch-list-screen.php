@@ -153,7 +153,7 @@ final class Catch_List_Screen {
 
 		Catches::declare_changes(
 			$catch_id,
-			Catch_Edit_Screen::title_change( sanitize_text_field( wp_unslash( $_POST['post_title'] ) ), Catches::get( $catch_id ) )
+			self::title_change( sanitize_text_field( wp_unslash( $_POST['post_title'] ) ), Catches::get( $catch_id ) )
 		);
 	}
 
@@ -174,7 +174,7 @@ final class Catch_List_Screen {
 		$actions[ self::GROUP ] = __( 'Group into new session', 'creel' );
 		$near                   = array();
 		foreach ( self::sessions_near_listed() as $session_id ) {
-			$near[ self::ADD_TO . $session_id ] = Catch_Edit_Screen::session_label( $session_id );
+			$near[ self::ADD_TO . $session_id ] = self::session_label( $session_id );
 		}
 		if ( $near ) {
 			$actions[ __( 'Add to session', 'creel' ) ] = $near;
@@ -401,7 +401,7 @@ final class Catch_List_Screen {
 			return;
 		}
 
-		$title   = Catch_Edit_Screen::session_title( $session_id );
+		$title   = Record_Editor_Screen::session_title( $session_id );
 		$message = $new
 			/* translators: 1: how many catches, such as 3. 2: the new session's title, such as Milwaukee River · 11 Dec 2026. */
 			? sprintf( _n( '%1$d catch grouped into a new draft session, %2$s.', '%1$d catches grouped into a new draft session, %2$s.', $count, 'creel' ), $count, $title )
@@ -451,9 +451,39 @@ final class Catch_List_Screen {
 
 		$link = current_user_can( 'edit_post', $session_id ) ? get_edit_post_link( $session_id, 'url' ) : '';
 		if ( $link ) {
-			printf( '<a href="%s">%s</a>', esc_url( $link ), esc_html( Catch_Edit_Screen::session_label( $session_id ) ) );
+			printf( '<a href="%s">%s</a>', esc_url( $link ), esc_html( self::session_label( $session_id ) ) );
 		} else {
-			echo esc_html( Catch_Edit_Screen::session_label( $session_id ) );
+			echo esc_html( self::session_label( $session_id ) );
 		}
+	}
+
+	/**
+	 * What Quick Edit's title box means for a catch's title. A title typed over the one shown is
+	 * the angler's own, and emptying the box brings back the one made from the species and size. A
+	 * title left as shown stays as it was, made or given.
+	 *
+	 * @param string       $typed  What the title box held.
+	 * @param Catch_Fields $stored The catch as it was shown.
+	 * @return array<string, string> The title to declare, or nothing.
+	 */
+	private static function title_change( string $typed, Catch_Fields $stored ): array {
+		return $typed === $stored->title ? array() : array( 'title' => $typed );
+	}
+
+	/**
+	 * A fishing session as the catch list offers it to pick: its title, and its status unless it's
+	 * published.
+	 *
+	 * @param int $session_id The session's ID.
+	 */
+	private static function session_label( int $session_id ): string {
+		$title  = Record_Editor_Screen::session_title( $session_id );
+		$status = get_post_status( $session_id );
+		if ( 'publish' === $status ) {
+			return $title;
+		}
+
+		/* translators: 1: a fishing session's title. 2: its status, such as Draft. */
+		return sprintf( __( '%1$s (%2$s)', 'creel' ), $title, get_post_status_object( $status )->label );
 	}
 }

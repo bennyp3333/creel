@@ -1,5 +1,5 @@
 /**
- * Tests for what the Photos & videos box asks WordPress's Heartbeat about its videos' web versions,
+ * Tests for what Fill in's photos ask WordPress's Heartbeat about their videos' web versions,
  * and what an answer changes.
  *
  * License: GPL-2.0-or-later

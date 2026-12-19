@@ -104,7 +104,7 @@ final class Catch_Access_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $this->rest( 'GET', "/wp/v2/species/{$walleye}" )->get_status() );
 	}
 
-	public function test_catches_are_edited_on_the_classic_edit_screen(): void {
+	public function test_catches_never_open_the_block_editor(): void {
 		$this->assertFalse( use_block_editor_for_post_type( Catches::POST_TYPE ) );
 	}
 

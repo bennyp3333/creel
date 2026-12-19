@@ -260,9 +260,8 @@ jobs:
             echo "::error::Everything in creel.zip must sit in its creel/ folder."; exit 1
           fi
           for required in creel/creel.php creel/uninstall.php creel/readme.txt creel/LICENSE creel/languages/creel.pot \
-            creel/build/catch-map.asset.php creel/build/catch-position.asset.php creel/build/catch-photos.asset.php \
-            creel/build/location-picker.asset.php creel/build/species-picker.asset.php creel/build/upgrade-notice.asset.php \
-            creel/build/gear-edit.asset.php creel/build/gear-picker.asset.php creel/build/photo-import.asset.php creel/build/record-editor.asset.php \
+            creel/build/catch-map.asset.php creel/build/upgrade-notice.asset.php \
+            creel/build/gear-edit.asset.php creel/build/photo-import.asset.php creel/build/record-editor.asset.php \
             creel/build/species-screen.asset.php creel/build/catch-list.asset.php creel/build/catch-filters.asset.php \
             creel/build/map-block.asset.php creel/build/map-settings.asset.php creel/build/private-map.asset.php \
             creel/build/story-media.asset.php creel/build/session-list.asset.php creel/build/gear-card.asset.php \

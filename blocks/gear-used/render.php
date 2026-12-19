@@ -49,7 +49,7 @@ if ( ( ! $creel_used || $creel_used->is_empty() ) && Creel\Output_Context::is_ed
 				'main_line' => $creel_example( __( 'Its main line', 'creel' ), 'line' ),
 				'leader'    => $creel_example( __( 'Its leader', 'creel' ), 'line' ),
 			),
-			__( 'From the catch\'s Gear box, each piece with its photo, note and shop links.', 'creel' )
+			__( 'From the catch\'s gear, each piece with its photo, note and shop links.', 'creel' )
 		),
 		array(),
 		$creel_example( __( 'Its bait', 'creel' ), 'bait' ),

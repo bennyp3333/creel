@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the angler's species as the species picker reads them.
+ * Tests for the angler's species as the species field reads them.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -10,7 +10,7 @@ use Creel\Catches;
 use Creel\Species;
 
 /**
- * The species picker asks once for the angler's species (creel/v1/species/mine), with their other
+ * The species field asks once for the angler's species (creel/v1/species/mine), with their other
  * names, the list fish they came from and when the angler last gave each to a catch, and searches
  * them in the browser. Its recent-species chips are the ones last used.
  */
@@ -71,7 +71,8 @@ final class Species_Mine_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create( array() );
 
-		$this->submit_catch_form( $catch_id, array( 'creel_species' => 'Rock Bass' ), 'save' );
+		// As Quick Edit's species box gives it.
+		$this->quick_edit_catch( $catch_id, array( 'tax_input' => array( Catches::SPECIES => 'Rock Bass' ) ) );
 
 		$this->assertNotNull( $this->last_used()['Rock Bass'] );
 	}

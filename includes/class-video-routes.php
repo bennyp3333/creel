@@ -11,7 +11,7 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The route the Photos & videos box sets a video's poster through ("Use this frame"):
+ * The route Fill in's photos set a video's poster through ("Use this frame"):
  * POST /wp-json/creel/v1/videos/<id>/poster, with the time the video is paused at.
  *
  * It answers only creel's editors who may upload files and edit the catch or fishing session the

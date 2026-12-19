@@ -240,12 +240,13 @@ final class Catch_Gear_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->assertEquals( Catches::get( $latest_on_4 )->gear, Catches::recalled_gear( $session_id, $combo_4['combo'], $on_2 ), 'Switching back to Combo 4 brings back its gear as on its latest catch.' );
-		$this->assertNull( Catches::recalled_gear( $session_id, $this->gear( 'Combo 7', 'combo' ), $on_2 ), 'A combo not used in the session brings nothing back.' );
-		$this->assertNull( Catches::recalled_gear( $session_id, $combo_2, $on_2 ), 'The catch switching doesn\'t count.' );
-		$this->assertNull( Catches::recalled_gear( $this->publish_session( array( 'local_date' => '2026-06-15' ) ), $combo_4['combo'] ), 'Only the same session counts.' );
-		$this->assertNull( Catches::recalled_gear( $session_id, $combo_2, $first ), 'Only catches caught before it count.' );
-		$this->assertEquals( Catches::get( $first )->gear, Catches::recalled_gear( $session_id, $combo_4['combo'], $latest_on_4 ) );
+		$recalled = Catches::recalled_gear_by_combo( $session_id, $on_2 );
+		$this->assertEquals( Catches::get( $latest_on_4 )->gear, $recalled[ $combo_4['combo'] ], 'Switching back to Combo 4 brings back its gear as on its latest catch.' );
+		$this->assertArrayNotHasKey( $this->gear( 'Combo 7', 'combo' ), $recalled, 'A combo not used in the session brings nothing back.' );
+		$this->assertArrayNotHasKey( $combo_2, $recalled, 'The catch switching doesn\'t count.' );
+		$this->assertSame( array(), Catches::recalled_gear_by_combo( $this->publish_session( array( 'local_date' => '2026-06-15' ) ) ), 'Only the same session counts.' );
+		$this->assertArrayNotHasKey( $combo_2, Catches::recalled_gear_by_combo( $session_id, $first ), 'Only catches caught before it count.' );
+		$this->assertEquals( Catches::get( $first )->gear, Catches::recalled_gear_by_combo( $session_id, $latest_on_4 )[ $combo_4['combo'] ] );
 		$this->assertEquals( Catches::get( $first )->gear, Catches::carried_over_gear( $session_id, $latest_on_4 ), 'A catch\'s previous catch is the one caught before it.' );
 		$this->assertTrue( Catches::carried_over_gear( $session_id, $first )->is_empty() );
 	}

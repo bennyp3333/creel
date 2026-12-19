@@ -11,8 +11,8 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * creel's species routes, which the species picker uses (/wp-json/creel/v1/species): the
- * angler's species, and adding one from a fish on the species list or a typed name. The picker
+ * creel's species routes, which the species field uses (/wp-json/creel/v1/species): the
+ * angler's species, and adding one from a fish on the species list or a typed name. The field
  * searches the list and the angler's species itself, in the browser, so there's no search route.
  *
  * They answer only creel's editors of species. They're never public.

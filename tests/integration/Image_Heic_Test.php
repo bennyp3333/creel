@@ -142,25 +142,26 @@ final class Image_Heic_Test extends Journal_Test_Case {
 		$this->assertSame( 201, $response->get_status(), $this->refusal( $response ) );
 	}
 
-	public function test_a_catchs_photos_box_offers_heic_photos_where_creel_converts_them(): void {
+	public function test_the_editor_takes_heic_photos_where_creel_converts_them(): void {
 		$this->needs_heic_photos();
 		$this->sign_in_as( 'editor' );
 
-		$picker = $this->photo_picker( Catches::create( array() ) );
+		$settings = $this->catch_editor_settings( Catches::create( array() ) );
 
-		$this->assertStringContainsString( 'image/heic', $picker['accept'] );
-		$this->assertStringContainsString( '.heic', $picker['accept'], 'Browsers that don\'t know HEIC go by its name.' );
-		$this->assertStringContainsString( 'HEIC', $picker['description'] );
+		$this->assertTrue( $settings['heic'] );
+		$this->assertContains( 'image/heic', $settings['types'] );
+		$this->assertStringContainsString( 'HEIC', $settings['refusals']['refused'] );
 	}
 
-	public function test_a_catchs_photos_box_offers_no_heic_photos_where_creel_cannot_convert_them(): void {
+	public function test_the_editor_takes_no_heic_photos_where_creel_cannot_convert_them(): void {
 		$this->without_heic_photos();
 		$this->sign_in_as( 'editor' );
 
-		$picker = $this->photo_picker( Catches::create( array() ) );
+		$settings = $this->catch_editor_settings( Catches::create( array() ) );
 
-		$this->assertStringNotContainsString( 'heic', $picker['accept'] );
-		$this->assertStringNotContainsString( 'HEIC', $picker['description'] );
+		$this->assertFalse( $settings['heic'] );
+		$this->assertNotContains( 'image/heic', $settings['types'] );
+		$this->assertStringNotContainsString( 'HEIC', $settings['refusals']['refused'] );
 	}
 
 	public function test_a_heic_sent_as_bits_is_refused_saying_to_upload_it_in_the_media_library(): void {

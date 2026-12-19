@@ -43,73 +43,6 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 		$this->assertSame( 'draft', get_post_status( $catch_id ) );
 	}
 
-	public function test_on_the_edit_screen_a_catch_given_a_species_and_a_date_is_published_at_its_address(): void {
-		$this->sign_in_as( 'editor' );
-		$catch_id = Catches::create( array() );
-
-		$this->submit_catch_form(
-			$catch_id,
-			array(
-				'creel_species'    => 'Largemouth Bass',
-				'creel_local_date' => '2026-07-04',
-				'creel_local_time' => '06:15',
-			)
-		);
-
-		$this->assertSame( 'publish', get_post_status( $catch_id ) );
-		$this->assertSame( '06:15', Catches::get( $catch_id )->local_time );
-		$this->assertSame( home_url( '/catches/largemouth-bass-2026-07-04/' ), get_permalink( $catch_id ) );
-	}
-
-	public function test_on_the_edit_screen_publishing_without_a_species_saves_a_draft_and_says_why(): void {
-		$this->sign_in_as( 'editor' );
-		$catch_id = Catches::create( array() );
-
-		$notices = $this->submit_catch_form( $catch_id, array( 'creel_local_date' => '2026-07-04' ) );
-
-		$this->assertSame( 'draft', get_post_status( $catch_id ) );
-		$this->assertSame( '2026-07-04', Catches::get( $catch_id )->local_date, 'The date typed should still be saved.' );
-		$this->assertStringContainsString( 'needs a species', $notices );
-		$this->assertStringNotContainsString( 'needs a species and a date', $notices );
-	}
-
-	public function test_on_the_edit_screen_updating_a_published_catch_without_its_species_saves_a_draft_and_says_why(): void {
-		$this->sign_in_as( 'editor' );
-		$catch_id = $this->publish_catch(
-			array(
-				'species'    => 'Rock Bass',
-				'local_date' => '2026-07-04',
-			)
-		);
-
-		$notices = $this->submit_catch_form( $catch_id, array( 'creel_species' => '' ), 'save' );
-
-		$this->assertSame( 'draft', get_post_status( $catch_id ) );
-		$this->assertStringContainsString( 'needs a species', $notices );
-	}
-
-	public function test_on_the_edit_screen_unpublishing_a_catch_on_purpose_says_nothing_more(): void {
-		$this->sign_in_as( 'editor' );
-		$catch_id = $this->publish_catch(
-			array(
-				'species'    => 'Rock Bass',
-				'local_date' => '2026-07-04',
-			)
-		);
-
-		$notices = $this->submit_catch_form(
-			$catch_id,
-			array(
-				'creel_species' => '',
-				'post_status'   => 'draft',
-			),
-			'save'
-		);
-
-		$this->assertSame( 'draft', get_post_status( $catch_id ) );
-		$this->assertStringNotContainsString( 'needs a species', $notices );
-	}
-
 	public function test_in_quick_edit_a_second_species_replaces_the_first(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create(
@@ -181,5 +114,42 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( '2026-06-14', Catches::get( $catch_id )->local_date );
+	}
+
+	public function test_through_rest_removing_a_published_catchs_species_is_refused(): void {
+		$this->sign_in_as( 'editor' );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Rock Bass',
+				'local_date' => '2026-07-04',
+			)
+		);
+
+		$response = $this->rest( 'POST', "/wp/v2/catches/{$catch_id}", array( 'species' => array() ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'publish', get_post_status( $catch_id ) );
+		$this->assertSame( 'Rock Bass', Catches::get( $catch_id )->species->name );
+	}
+
+	public function test_a_catch_switched_to_draft_may_lose_its_species(): void {
+		$this->sign_in_as( 'editor' );
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Rock Bass',
+				'local_date' => '2026-07-04',
+			)
+		);
+
+		$this->save_catch(
+			$catch_id,
+			array(
+				'status'  => 'draft',
+				'species' => array(),
+			)
+		);
+
+		$this->assertSame( 'draft', get_post_status( $catch_id ) );
+		$this->assertNull( Catches::get( $catch_id )->species );
 	}
 }

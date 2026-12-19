@@ -1,18 +1,13 @@
 /**
- * creel's maps: the Where box's size, creel's pin and cell, and an
- * overview map's shading and popups. The Map block's size and legend
+ * creel's maps: creel's pin and cell, and an overview map's shading and
+ * popups. The Map block's size and legend
  * are in blocks/map/style.css, as they show without JavaScript too.
  *
  * License: GPL-2.0-or-later
  */
 
-.creel-map,
-.creel-position-map {
+.creel-map {
 	z-index: 0;
-}
-
-.creel-position-map {
-	height: 320px;
 }
 
 /* Shading at its map's strength; the squares beneath it can be pointed at. */
@@ -118,10 +113,6 @@
 	display: inline;
 	font-weight: 600;
 	text-decoration: underline;
-}
-
-.creel-position-map {
-	margin: 0.5em 0;
 }
 
 /* The zoom hint, over Leaflet's panes and controls (z-index 1000). */

@@ -15,7 +15,7 @@ Decided on [Front-end toolchain: which languages, build tools and libraries does
 
 Amended on [Catch editor: Add New and Edit catch open the Fill in screen under a top bar](https://github.com/bennyp3333/creel/issues/133), from [Spec: creel's first release, round 2](https://github.com/bennyp3333/creel/issues/122).
 
-React also runs creel's wp-admin editors for catches, fishing sessions and gear, which take over WordPress's edit screen through its `replace_editor` filter. They are photo import's Fill in screen, so a catch is edited on one screen wherever it's opened. One built entry, `src/record-editor.js`, mounts the editor its page names: the catch editor now, the session and gear editors as they're built. Public pages stay plain JavaScript over PHP-drawn HTML, and the Interactivity API stays rejected.
+React also runs creel's wp-admin editors for catches, fishing sessions and gear, which take over WordPress's edit screen through its `replace_editor` filter. They are photo import's Fill in screen, so a catch is edited on one screen wherever it's opened. One built entry, `src/record-editor.js`, mounts the editor its page names: the catch editor now, the session and gear editors as they're built. Catches › Species's Add species is the editor's species field too, so React draws that one field there (`src/species-screen.js`), over a PHP form that still adds a typed name without JavaScript. Public pages stay plain JavaScript over PHP-drawn HTML, and the Interactivity API stays rejected.
 
 ## Consequences
 

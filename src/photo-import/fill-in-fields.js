@@ -6,8 +6,10 @@
  * License: GPL-2.0-or-later
  */
 import { Button } from '@wordpress/components';
-import { useEffect, useId, useRef } from '@wordpress/element';
+import { useEffect, useId, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { Combobox } from '../combobox/combobox';
+import { leftHolding, matching } from '../combobox/options';
 import { createMap, pinIcon, PIN_ZOOM, L } from '../map/base-map';
 
 /**
@@ -58,10 +60,10 @@ export function KeptOrReleased( { value, choices, onChange } ) {
 
 /**
  * The gear: the combo, which brings its rod, reel and lines with it on the server, the bait, and
- * the terminal tackle in order. Each offers the angler's current gear of its kind; an item the
- * catch holds that isn't offered (retired gear) shows by its name all the same. The tackle ends
- * with an empty choice that adds an item, and choosing "—" for an item takes it off. What picking
- * a combo changes is the screen's to say (combo recall).
+ * the terminal tackle in order. Each lists the angler's current gear of its kind under it as it's
+ * typed (combobox/); an item the catch holds that isn't offered (retired gear) shows by its name
+ * all the same. The tackle ends with an empty field that adds an item, and emptying an item's
+ * field takes it off. What picking a combo changes is the screen's to say (combo recall).
  *
  * @param {Object}                                            props
  * @param {Object}                                            props.form    The form.
@@ -138,7 +140,10 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
 }
 
 /**
- * One gear choice.
+ * One gear field. It holds an item only by a pick, or by the item's whole name typed: leaving it
+ * with a name that's no item's brings back the one it held, and leaving it empty takes the item
+ * off. Enter takes the top match for a name typed, or what the field holds once left, before it
+ * means Next.
  *
  * @param {Object}                            props
  * @param {string}                            props.label    Its label.
@@ -146,34 +151,70 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
  * @param {Array<{id: number, name: string}>} props.items    The items offered.
  * @param {Object<number, string>}            props.names    Names of items held but not offered.
  * @param {(id: number) => void}              props.onChange Takes the item chosen, or 0.
- * @return {Element} The choice.
+ * @return {Element} The field.
  */
 function GearChoice( { label, value, items, names, onChange } ) {
 	const id = useId();
-	const offered = items.some( ( item ) => item.id === value );
+	const held = items.find( ( item ) => item.id === value );
+	const heldName = value ? ( held?.name ?? names[ value ] ?? '…' ) : '';
+	const [ text, setText ] = useState( heldName );
+	// The item held, and the one not offered among the items a name can take.
+	const listed =
+		value && ! held ? [ ...items, { id: value, name: heldName } ] : items;
+	const typed = '' !== text.trim() && text !== heldName;
+
+	// An item picked, carried over or copied shows its name.
+	useEffect( () => setText( heldName ), [ heldName ] );
+
+	const leave = () => {
+		const kept = leftHolding( text, value, listed );
+		setText( kept ? listed.find( ( item ) => item.id === kept ).name : '' );
+		if ( kept !== value ) {
+			onChange( kept );
+		}
+
+		return kept !== value;
+	};
 
 	return (
 		<div className="creel-import-gear-choice">
 			<label htmlFor={ id }>{ label }</label>
-			<select
+			<Combobox
 				id={ id }
-				value={ String( value ) }
-				onChange={ ( event ) =>
-					onChange( Number( event.target.value ) )
+				value={ text }
+				onChange={ setText }
+				options={ ( browsing ) =>
+					matching( items, browsing && ! typed ? '' : text ).map(
+						( item ) => ( {
+							key: String( item.id ),
+							id: item.id,
+							label: item.name,
+						} )
+					)
 				}
-			>
-				<option value="0">—</option>
-				{ value && ! offered ? (
-					<option value={ String( value ) }>
-						{ names[ value ] ?? '…' }
-					</option>
-				) : null }
-				{ items.map( ( item ) => (
-					<option key={ item.id } value={ String( item.id ) }>
-						{ item.name }
-					</option>
-				) ) }
-			</select>
+				onPick={ ( option ) => {
+					setText(
+						items.find( ( item ) => item.id === option.id ).name
+					);
+					onChange( option.id );
+				} }
+				// Not the field's own label, which names it.
+				listLabel={ __( 'Suggestions', 'creel' ) }
+				pickTop={ typed }
+				enterKeyHint="next"
+				onKeyDown={ ( event ) => {
+					// What's typed is taken before Enter means Next, which saves the form.
+					if (
+						'Enter' === event.key &&
+						! event.isDefaultPrevented() &&
+						! event.nativeEvent.isComposing &&
+						leave()
+					) {
+						event.preventDefault();
+					}
+				} }
+				onBlur={ leave }
+			/>
 		</div>
 	);
 }

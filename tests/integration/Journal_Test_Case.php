@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\Record_Editor_Screen;
 use Creel\Sessions;
 use Creel\Starting_Content;
 
@@ -125,24 +126,20 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The Photos & videos box's file picker on a catch's edit screen: the kinds of file it offers,
-	 * and what it says under it.
+	 * What the catch editor is told of a catch and the site, as its screen prints it for the
+	 * signed-in user (see Record_Editor_Screen::catch_settings()).
 	 *
 	 * @param int $catch_id The catch.
-	 * @return array{accept: string, description: string}
+	 * @return array<string, mixed> The settings.
 	 */
-	protected function photo_picker( int $catch_id ): array {
-		$box    = $this->catch_edit_screen_boxes( $catch_id );
-		$picker = new WP_HTML_Tag_Processor( $box );
-		$this->assertTrue( $picker->next_tag( array( 'class_name' => 'creel-photos-drop' ) ), 'The box should have a file picker.' );
-		$this->assertTrue( $picker->next_tag( 'input' ) );
-		$accept = (string) $picker->get_attribute( 'accept' );
-		$this->assertSame( 1, preg_match( '#<p class="description">(.*?)</p>#s', substr( $box, (int) strpos( $box, 'creel-photos-drop' ) ), $description ) );
+	protected function catch_editor_settings( int $catch_id ): array {
+		ob_start();
+		Record_Editor_Screen::print_editor( get_post( $catch_id ) );
+		$screen = new WP_HTML_Tag_Processor( (string) ob_get_clean() );
+		$this->assertTrue( $screen->next_tag( array( 'class_name' => 'creel-record-editor' ) ), 'The screen should hold the editor.' );
+		$this->assertSame( 'catch', $screen->get_attribute( 'data-record' ) );
 
-		return array(
-			'accept'      => $accept,
-			'description' => trim( $description[1] ),
-		);
+		return json_decode( (string) $screen->get_attribute( 'data-settings' ), true );
 	}
 
 	/**
@@ -627,16 +624,19 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Fills in a catch's edit screen as the signed-in user and presses a button (see submit_edit_form()).
+	 * Saves a catch as the catch editor does, through the catches route as the signed-in user,
+	 * and checks it was saved.
 	 *
-	 * @param int                    $catch_id The catch's ID.
-	 * @param array<string, ?string> $typed    What the user types or picks, by field name, such as
-	 *                                         creel_local_date or creel_species. Null unticks a box.
-	 * @param string                 $button   The button pressed: publish (Publish) or save (Save Draft).
-	 * @return string The notices on the edit screen WordPress returns to.
+	 * @param int                  $catch_id The catch's ID.
+	 * @param array<string, mixed> $changes  The fields changed, as the route takes them, such as
+	 *                                       local_date, species (term IDs) or status.
+	 * @return array<string, mixed> The route's answer.
 	 */
-	protected function submit_catch_form( int $catch_id, array $typed, string $button = 'publish' ): string {
-		return $this->submit_edit_form( $catch_id, $typed, $button );
+	protected function save_catch( int $catch_id, array $changes ): array {
+		$response = $this->rest( 'POST', "/wp/v2/catches/{$catch_id}", $changes );
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data();
 	}
 
 	/**
@@ -1012,16 +1012,6 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		}
 
 		$this->fail( 'creel\'s background jobs should finish.' );
-	}
-
-	/**
-	 * Draws the meta boxes of a catch's edit screen, as wp-admin/post.php does.
-	 *
-	 * @param int $catch_id The catch's ID.
-	 * @return string The boxes' HTML.
-	 */
-	protected function catch_edit_screen_boxes( int $catch_id ): string {
-		return $this->edit_screen_boxes( $catch_id );
 	}
 
 	/**

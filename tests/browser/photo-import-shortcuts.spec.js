@@ -8,7 +8,7 @@
  * License: GPL-2.0-or-later
  */
 
-import { test, expect, catchesOn, openFillIn } from './fixtures';
+import { test, expect, catchesOn, openFillIn, pickGear } from './fixtures';
 
 // Signed in as the site's admin, as in photo-import.spec.js.
 test.use( { storageState: process.env.STORAGE_STATE_PATH } );
@@ -36,15 +36,17 @@ test.describe( 'Photo import: Fill in shortcuts', () => {
 		await test.step( 'The first catch starts blank, and names a new place', async () => {
 			await expect( sameAsPrevious, 'There is no catch before the first.' ).toBeDisabled();
 			await expect( location, 'Nothing is near enough to suggest.' ).toHaveValue( '' );
-			await expect( combo.locator( 'option:checked' ) ).toHaveText( '—' );
+			await expect( combo ).toHaveValue( '' );
 
 			await species.fill( 'Rock Bass' );
 			await press( app.getByRole( 'option', { name: /^Rock Bass/ } ).first() );
 			await expect( species ).toHaveValue( 'Rock Bass' );
 			await press( kept );
 			await location.fill( 'Sample Jetty' );
-			await combo.selectOption( { label: 'Sample Surf Combo' } );
-			await bait.selectOption( { label: 'Sample Paddle Tail' } );
+			await pickGear( combo, press, 'Sample Surf Combo' );
+			await expect( combo ).toHaveValue( 'Sample Surf Combo' );
+			await pickGear( bait, press, 'Sample Paddle Tail' );
+			await expect( bait ).toHaveValue( 'Sample Paddle Tail' );
 			await press( next );
 			await expect( current ).toHaveText( /Fill in: catch 2 of 3/ );
 		} );
@@ -52,8 +54,8 @@ test.describe( 'Photo import: Fill in shortcuts', () => {
 		await test.step( 'The next catch has the session\'s gear and the place named, and nothing else', async () => {
 			await expect( location ).toHaveValue( 'Sample Jetty' );
 			await expect( app.getByText( 'Suggested, as one of its catches was made 0.2 km from the pin.' ) ).toBeVisible();
-			await expect( combo.locator( 'option:checked' ) ).toHaveText( 'Sample Surf Combo' );
-			await expect( bait.locator( 'option:checked' ) ).toHaveText( 'Sample Paddle Tail' );
+			await expect( combo ).toHaveValue( 'Sample Surf Combo' );
+			await expect( bait ).toHaveValue( 'Sample Paddle Tail' );
 			await expect( species ).toHaveValue( '' );
 			await expect( kept ).toHaveAttribute( 'aria-pressed', 'false' );
 			await expect( app.getByLabel( 'Length (in)' ) ).toHaveValue( '' );
@@ -61,11 +63,13 @@ test.describe( 'Photo import: Fill in shortcuts', () => {
 		} );
 
 		await test.step( '"Same as previous" copies the species, gear and kept or released', async () => {
-			await bait.selectOption( { label: '—' } );
+			// Emptied, the field takes the bait off as it's left.
+			await bait.clear();
+			await bait.blur();
 			await press( sameAsPrevious );
 			await expect( species ).toHaveValue( 'Rock Bass' );
 			await expect( kept ).toHaveAttribute( 'aria-pressed', 'true' );
-			await expect( bait.locator( 'option:checked' ), 'The bait taken off comes back.' ).toHaveText( 'Sample Paddle Tail' );
+			await expect( bait, 'The bait taken off comes back.' ).toHaveValue( 'Sample Paddle Tail' );
 			await expect( chip( 'Rock Bass' ) ).toHaveAttribute( 'aria-pressed', 'true' );
 			await press( next );
 			await expect( current ).toHaveText( /Fill in: catch 3 of 3/ );

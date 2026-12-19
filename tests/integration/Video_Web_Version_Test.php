@@ -364,7 +364,7 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Sends what the catch edit screen's Heartbeat sends about its videos, as WordPress's Heartbeat
+	 * Sends what the catch editor's Heartbeat sends about its videos, as WordPress's Heartbeat
 	 * request hands it to plugins.
 	 *
 	 * @param array<string, int[]> $asked The videos asked about (ask), and those to try again (try_again).

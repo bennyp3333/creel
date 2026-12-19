@@ -164,8 +164,8 @@ final class Map_Look {
 	}
 
 	/**
-	 * The look of a map in wp-admin where the angler places a catch's pin, such as the Where box
-	 * and photo import's Fill in: the site's base map, colours and water, with zoom buttons. The
+	 * The look of a map in wp-admin where the angler places a catch's pin, such as the catch
+	 * editor's and photo import's Fill in: the site's base map, colours and water, with zoom buttons. The
 	 * mouse wheel scrolls the screen unless Ctrl is held, and there's no full-screen button.
 	 *
 	 * @param Map_Settings $site The site's map settings.

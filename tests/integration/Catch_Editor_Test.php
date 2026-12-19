@@ -8,7 +8,6 @@
 
 use Creel\Catches;
 use Creel\Gear;
-use Creel\Record_Editor_Screen;
 use Creel\Sessions;
 
 /**
@@ -22,7 +21,7 @@ final class Catch_Editor_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$catch_id = get_default_post_to_edit( Catches::POST_TYPE, true )->ID;
 
-		$settings = $this->editor_settings( $catch_id );
+		$settings = $this->catch_editor_settings( $catch_id );
 
 		$this->assertSame( $catch_id, $settings['catch'] );
 		$this->assertTrue( $settings['isNew'] );
@@ -38,7 +37,7 @@ final class Catch_Editor_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create( array( 'species' => 'Walleye' ) );
 
-		$settings = $this->editor_settings( $catch_id );
+		$settings = $this->catch_editor_settings( $catch_id );
 		$this->assertFalse( $settings['isNew'] );
 		$this->assertSame( 'Edit Catch', $settings['heading'] );
 	}
@@ -55,7 +54,7 @@ final class Catch_Editor_Test extends Journal_Test_Case {
 		// As the session's Add a catch link opens post-new.php.
 		$_GET['creel_session'] = (string) $session_id;
 		$catch_id              = get_default_post_to_edit( Catches::POST_TYPE, true )->ID;
-		$settings              = $this->editor_settings( $catch_id );
+		$settings              = $this->catch_editor_settings( $catch_id );
 		unset( $_GET['creel_session'] );
 
 		$this->assertSame(
@@ -75,7 +74,7 @@ final class Catch_Editor_Test extends Journal_Test_Case {
 		$catch_id   = Catches::create( array( 'species' => 'Walleye' ) );
 
 		$_GET['creel_session'] = (string) $session_id;
-		$settings              = $this->editor_settings( $catch_id );
+		$settings              = $this->catch_editor_settings( $catch_id );
 		unset( $_GET['creel_session'] );
 
 		$this->assertNull( $settings['session'] );
@@ -115,21 +114,5 @@ final class Catch_Editor_Test extends Journal_Test_Case {
 			$this->assertSame( '', ob_get_clean() );
 			$this->assertFalse( $replaced, get_post_type( $post_id ) . ' should keep WordPress\'s edit screen.' );
 		}
-	}
-
-	/**
-	 * What the editor is told of a catch, as its screen prints it.
-	 *
-	 * @param int $catch_id The catch.
-	 * @return array<string, mixed> The settings.
-	 */
-	private function editor_settings( int $catch_id ): array {
-		ob_start();
-		Record_Editor_Screen::print_editor( get_post( $catch_id ) );
-		$screen = new WP_HTML_Tag_Processor( (string) ob_get_clean() );
-		$this->assertTrue( $screen->next_tag( array( 'class_name' => 'creel-record-editor' ) ), 'The screen should hold the editor.' );
-		$this->assertSame( 'catch', $screen->get_attribute( 'data-record' ) );
-
-		return json_decode( (string) $screen->get_attribute( 'data-settings' ), true );
 	}
 }

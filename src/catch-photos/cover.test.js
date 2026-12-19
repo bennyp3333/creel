@@ -1,5 +1,5 @@
 /**
- * Tests for which of a catch's photos and videos the Photos & videos box labels as the cover. It
+ * Tests for which of a catch's photos and videos Fill in's photos label as the cover. It
  * must follow the server's rule (Catches::save_media()): the first photo, skipping videos, or
  * else the first video that has a poster.
  *

@@ -35,33 +35,20 @@ final class Catch_Location_Test extends Journal_Test_Case {
 		$this->assertNull( Catches::get( $catch_id )->location );
 	}
 
-	public function test_on_the_edit_screen_the_angler_picks_a_location_or_types_a_new_one(): void {
+	public function test_in_the_editor_the_angler_picks_a_location_or_types_a_new_one(): void {
 		$marina   = Catches::get( Catches::create( array( 'location' => 'McKinley Marina' ) ) )->location;
 		$catch_id = Catches::create( array( 'species' => 'Walleye' ) );
 		$this->sign_in_as( 'editor' );
 
-		$this->submit_catch_form( $catch_id, array( 'creel_location' => 'McKinley Marina' ), 'save' );
+		$this->save_catch( $catch_id, array( 'location_name' => 'McKinley Marina' ) );
 		$this->assertSame( $marina->term_id, Catches::get( $catch_id )->location->term_id );
 
-		$this->submit_catch_form( $catch_id, array( 'creel_location' => 'Bob & Sons\' Pond' ), 'save' );
+		$this->save_catch( $catch_id, array( 'location_name' => 'Bob & Sons\' Pond' ) );
 		$this->assertSame( 'Bob & Sons\' Pond', html_entity_decode( Catches::get( $catch_id )->location->name, ENT_QUOTES ) );
+		$this->assertSame( 'Bob & Sons\' Pond', $this->read_catch( $catch_id )['location_name'], 'The editor shows the name as typed.' );
 
-		$this->submit_catch_form( $catch_id, array(), 'save' );
-		$this->assertSame( 'Bob & Sons\' Pond', html_entity_decode( Catches::get( $catch_id )->location->name, ENT_QUOTES ), 'Saving untouched should keep the location.' );
-
-		$this->submit_catch_form( $catch_id, array( 'creel_location' => '' ), 'save' );
+		$this->save_catch( $catch_id, array( 'location_name' => '' ) );
 		$this->assertNull( Catches::get( $catch_id )->location );
-	}
-
-	public function test_the_edit_screen_offers_every_location(): void {
-		Catches::create( array( 'location' => 'McKinley Marina' ) );
-		Catches::create( array( 'location' => 'Milwaukee River' ) );
-		$catch_id = Catches::create( array( 'species' => 'Walleye' ) );
-		$this->sign_in_as( 'editor' );
-
-		$boxes = $this->catch_edit_screen_boxes( $catch_id );
-
-		$this->assertMatchesRegularExpression( '#<option value="McKinley Marina"[ >].*<option value="Milwaukee River"[ >]#s', $boxes );
 	}
 
 	public function test_over_rest_a_catch_takes_the_last_location_given(): void {

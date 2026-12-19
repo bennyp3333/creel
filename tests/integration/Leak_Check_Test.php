@@ -175,7 +175,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $maps_page;
 
 	/**
-	 * A species no catch has, as the species picker adds them.
+	 * A species no catch has, as the species field adds them.
 	 *
 	 * @var int
 	 */
@@ -354,7 +354,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->secrets[ $secret ] = $this->pattern_for( strtok( $name, ' ' ) );
 		}
 
-		// A species no catch has, as the species picker adds them. Until a published catch has
+		// A species no catch has, as the species field adds them. Until a published catch has
 		// it, none of its names shows.
 		$this->unused_species = Species::create(
 			array(

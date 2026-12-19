@@ -1,0 +1,61 @@
+/**
+ * The options listed under a combobox field (combobox.js), in wp-admin's
+ * colours.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.creel-combobox {
+	position: relative;
+}
+
+.creel-combobox-list {
+	position: absolute;
+	z-index: 100;
+	top: 100%;
+	right: 0;
+	left: 0;
+	box-sizing: border-box;
+	max-height: 320px;
+	margin: 2px 0 0;
+	padding: 0;
+	overflow-y: auto;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	background: #fff;
+	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+	list-style: none;
+}
+
+.creel-combobox-list[hidden] {
+	display: none;
+}
+
+.creel-combobox-option {
+	display: flex;
+	box-sizing: border-box;
+	flex-wrap: wrap;
+	gap: 0 6px;
+	align-items: baseline;
+	min-height: 40px;
+	margin: 0;
+	padding: 10px 12px;
+	color: #1d2327;
+	cursor: pointer;
+}
+
+.creel-combobox-option[aria-selected="true"],
+.creel-combobox-option:hover {
+	background: #f0f6fc;
+}
+
+/* What follows the name, such as a species' scientific name. */
+.creel-combobox-detail {
+	color: #646970;
+}
+
+/* An option that adds what's typed, such as a new species. */
+.creel-combobox-add {
+	color: var(--wp-admin-theme-color, #2271b1);
+	font-weight: 600;
+}

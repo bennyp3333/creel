@@ -7,6 +7,7 @@
  */
 
 use Creel\Catches;
+use Creel\Species;
 
 /**
  * A catch's title is made from its species and size, so the angler never has to invent one. A
@@ -49,19 +50,18 @@ final class Catch_Title_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form(
+		$this->save_catch(
 			$catch_id,
 			array(
-				'creel_species' => 'Largemouth Bass',
-				'creel_length'  => '18',
-			),
-			'save'
+				'species'   => array( Species::create( array( 'name' => 'Largemouth Bass' ) ) ),
+				'length_cm' => 45.72,
+			)
 		);
 
 		$this->assertSame( 'Largemouth Bass · 18 in', get_the_title( $catch_id ) );
 	}
 
-	public function test_a_title_typed_on_the_edit_screen_sticks(): void {
+	public function test_a_title_typed_in_the_editor_sticks(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create(
 			array(
@@ -70,13 +70,13 @@ final class Catch_Title_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form( $catch_id, array( 'post_title' => 'First smallie of the year' ), 'save' );
-		$this->submit_catch_form( $catch_id, array( 'creel_length' => '18' ), 'save' );
+		$this->save_catch( $catch_id, array( 'title' => 'First smallie of the year' ) );
+		$this->save_catch( $catch_id, array( 'length_cm' => 45.72 ) );
 
 		$this->assertSame( 'First smallie of the year', get_the_title( $catch_id ) );
 	}
 
-	public function test_emptying_the_title_on_the_edit_screen_brings_back_the_made_one(): void {
+	public function test_emptying_the_title_in_the_editor_brings_back_the_made_one(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create(
 			array(
@@ -86,7 +86,7 @@ final class Catch_Title_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form( $catch_id, array( 'post_title' => '' ), 'save' );
+		$this->save_catch( $catch_id, array( 'title' => '' ) );
 
 		$this->assertSame( 'Smallmouth Bass · 17.25 in', get_the_title( $catch_id ) );
 	}

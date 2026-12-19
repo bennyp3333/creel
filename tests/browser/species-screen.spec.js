@@ -1,6 +1,6 @@
 /**
  * Catches › Species, as the angler uses it on a PC and a phone: "Add species" with the species
- * picker, and a species' photo set from the Media Library window. Each device adds a fish of its
+ * field, and a species' photo set from the Media Library window. Each device adds a fish of its
  * own, which no other test uses.
  *
  * License: GPL-2.0-or-later
@@ -23,7 +23,7 @@ const PHOTO = Buffer.from(
 );
 
 test.describe( 'The Species screen', () => {
-	test( 'adds a species with the picker and sets its photo', async ( {
+	test( 'adds a species with the species field and sets its photo', async ( {
 		page,
 		admin,
 		press,

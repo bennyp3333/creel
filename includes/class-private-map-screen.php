@@ -66,7 +66,7 @@ final class Private_Map_Screen {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Private map', 'creel' ); ?></h1>
 			<?php if ( ! $pins ) : ?>
-				<p><?php esc_html_e( 'No catch has a position yet. Place a catch\'s pin in its Where box, or import photos that say where they were taken.', 'creel' ); ?></p>
+				<p><?php esc_html_e( 'No catch has a position yet. Place a catch\'s pin on its Position map, or import photos that say where they were taken.', 'creel' ); ?></p>
 			<?php else : ?>
 				<p class="description"><?php esc_html_e( 'Every catch at its exact position, published or not. Only you, and those who may see exact positions, can open this map.', 'creel' ); ?></p>
 				<p class="hide-if-js"><?php esc_html_e( 'The private map needs JavaScript.', 'creel' ); ?></p>

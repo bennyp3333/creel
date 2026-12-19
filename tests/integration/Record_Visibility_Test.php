@@ -181,7 +181,8 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 	 */
 	private function submit_form( string $kind, int $record_id, array $typed ): void {
 		if ( 'catch' === $kind ) {
-			$this->submit_catch_form( $record_id, $typed );
+			// No screen of creel's sends it, but WordPress still takes the form at post.php.
+			$this->submit_edit_form( $record_id, $typed );
 		} else {
 			$this->submit_session_form( $record_id, $typed );
 		}

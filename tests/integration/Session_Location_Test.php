@@ -63,7 +63,8 @@ final class Session_Location_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form( $on_screen, array( 'creel_session' => (string) $session_id ), 'save' );
+		$this->sign_in_as( 'editor' );
+		$this->save_catch( $on_screen, array( 'session' => $session_id ) );
 
 		$this->assertSame( 'McKinley Marina', Sessions::get( $session_id )->location?->name );
 
@@ -174,12 +175,10 @@ final class Session_Location_Test extends Journal_Test_Case {
 		$this->assertSame( $river, Locations::suggestion( null, $session_id )['location']->term_id );
 		$this->assertNull( Locations::suggestion( null, 0 ) );
 
-		$boxes = $this->edit_screen_boxes( $catch_id );
-		$this->assertSame( 'Milwaukee River', $this->form_fields( $boxes )['creel_location'] );
-		$this->assertStringContainsString( 'Suggested: its fishing session&#039;s location.', $boxes );
-
-		$this->submit_catch_form( $catch_id, array(), 'save' );
-		$this->assertSame( $river, Catches::get( $catch_id )->location->term_id );
+		$this->sign_in_as( 'editor' );
+		$suggested = $this->rest( 'GET', '/creel/v1/import/prefill', array( 'catch' => $catch_id ) )->get_data()['location'];
+		$this->assertSame( $river, $suggested['id'] ?? null, 'The editor fills it in.' );
+		$this->assertNull( $suggested['distance'], 'Its note says it\'s the session\'s location.' );
 	}
 
 	public function test_the_route_suggests_the_sessions_location(): void {

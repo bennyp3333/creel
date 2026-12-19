@@ -14,7 +14,7 @@ use Creel\Catches;
  */
 final class Catch_Notes_Test extends Journal_Test_Case {
 
-	public function test_notes_typed_on_the_edit_screen_are_the_catch_content_so_search_finds_them(): void {
+	public function test_notes_typed_in_the_editor_are_the_catch_content_so_search_finds_them(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create(
 			array(
@@ -23,7 +23,13 @@ final class Catch_Notes_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form( $catch_id, array( 'creel_notes' => "Took a tube jig\r\noff the rock pile." ) );
+		$this->save_catch(
+			$catch_id,
+			array(
+				'notes'  => "Took a tube jig\r\noff the rock pile.",
+				'status' => 'publish',
+			)
+		);
 
 		$this->assertSame( "Took a tube jig\noff the rock pile.", get_post_field( 'post_content', $catch_id ) );
 		$this->assertSame( array( $catch_id ), $this->search_as_a_visitor( 'rock pile' ) );
@@ -76,11 +82,12 @@ final class Catch_Notes_Test extends Journal_Test_Case {
 			)
 		);
 
-		$this->submit_catch_form(
+		$this->save_catch(
 			$catch_id,
 			array(
-				'creel_notes'        => 'Trolled <b>crankbaits</b> at dusk.',
-				'creel_private_note' => 'Behind the old dam, east bank.',
+				'notes'        => 'Trolled <b>crankbaits</b> at dusk.',
+				'private_note' => 'Behind the old dam, east bank.',
+				'status'       => 'publish',
 			)
 		);
 		$saved = Catches::private_note( $catch_id );

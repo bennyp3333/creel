@@ -602,30 +602,6 @@ final class Sessions {
 	}
 
 	/**
-	 * Every session but those in the Trash, newest first, as the edit screens offer them.
-	 *
-	 * @return int[] Their IDs.
-	 */
-	public static function all(): array {
-		return array_map(
-			'intval',
-			get_posts(
-				array(
-					'post_type'      => self::POST_TYPE,
-					'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
-					'posts_per_page' => -1,
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-					'orderby'        => array(
-						'date' => 'DESC',
-						'ID'   => 'DESC',
-					),
-				)
-			)
-		);
-	}
-
-	/**
 	 * The sessions dated between two dates, newest first, but for those in the Trash.
 	 *
 	 * @param string $from The first date, as YYYY-MM-DD.
