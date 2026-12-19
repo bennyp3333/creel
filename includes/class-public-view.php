@@ -911,6 +911,24 @@ final class Public_View {
 	}
 
 	/**
+	 * The conditions the public sees of a fishing session, as its weather panel shows them, gathered
+	 * from those of the catches it lists (see Public_Conditions::gathered()). A Hidden catch isn't one
+	 * of them, so its water never shows there.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return Public_Conditions|null The conditions, or null if the public can't see the session (see
+	 *                                session()) or sees none of its catches.
+	 */
+	public static function session_conditions( int $session_id ): ?Public_Conditions {
+		$session = self::session( $session_id );
+		if ( ! $session ) {
+			return null;
+		}
+
+		return Public_Conditions::gathered( array_values( array_filter( array_map( array( self::class, 'conditions' ), $session->catches ) ) ) );
+	}
+
+	/**
 	 * The gear the public sees a catch was made on, as its Gear used block shows it: published gear
 	 * only, retired gear included. A combo shows the parts the catch had, not its parts now, and
 	 * with no combo the public sees, the parts show on their own. Its shop links are for creel's

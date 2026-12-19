@@ -50,12 +50,9 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 	public function test_the_panel_sits_at_the_foot_of_the_catch_layout_after_gear_used_and_the_fishing_session_before_posts_and_like(): void {
 		$this->sign_in_as( 'administrator' );
 
-		$layouts = $this->rest( 'GET', '/wp/v2/templates' )->get_data();
-		$layout  = current( wp_list_filter( $layouts, array( 'slug' => 'single-creel_catch' ) ) );
-
 		$this->assertSame(
 			array( 'catch-facts', 'photos-and-videos', 'map', 'gear-used', 'notes', 'fishing-session', 'conditions', 'posts', 'like' ),
-			$this->creel_blocks( parse_blocks( $layout['content']['raw'] ) )
+			$this->layout_blocks( 'single-creel_catch' )
 		);
 	}
 
@@ -70,7 +67,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			)
 		);
 
-		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 
 		$this->assertSame( 'Conditions at 5:10 am', $this->text_of( $this->find( $panel, './h2' )[0] ) );
 		$this->assertSame(
@@ -80,7 +77,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 					array( 'first-quarter', 'Moon', 'First quarter' ),
 				),
 			),
-			$this->lines( $panel )
+			$this->panel_lines( $panel )
 		);
 	}
 
@@ -90,7 +87,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
 		$this->run_background_jobs();
 
-		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 
 		$this->assertSame(
 			array(
@@ -109,15 +106,15 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 					array( 'first-quarter', 'Moon', 'First quarter' ),
 				),
 			),
-			$this->lines( $panel ),
+			$this->panel_lines( $panel ),
 			'The sun stage and moon follow, in small tiles.'
 		);
-		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->credits( $panel ) );
+		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->panel_credits( $panel ) );
 
 		$this->assertTrue( Catches::update( $catch_id, array( 'local_time' => '16:30' ) ) );
 		$this->run_background_jobs();
 
-		$tile = $this->weather_tile( $this->panel( $this->page_as_visitor( $catch_id ) ) );
+		$tile = $this->weather_tile( $this->conditions_panel( $this->page_as_visitor( $catch_id ) ) );
 		$this->assertSame( array( 'sunny', '59°F', 'Sunny' ), array( $tile['icon'], $tile['temperature'], $tile['sky'] ) );
 		$this->assertSame( array( 'Wind 20 mph N', 'Pressure 30.06 inHg, falling' ), $tile['line'] );
 	}
@@ -129,11 +126,11 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		$afternoon = $this->publish_catch( $this->caught_off_oregon( '16:30' ) );
 		$this->run_background_jobs();
 
-		$tile = $this->weather_tile( $this->panel( $this->page_as_visitor( $morning ) ) );
+		$tile = $this->weather_tile( $this->conditions_panel( $this->page_as_visitor( $morning ) ) );
 		$this->assertSame( '14°C', $tile['temperature'] );
 		$this->assertSame( array( 'Wind 20 km/h N', 'Pressure 1019 hPa, steady' ), $tile['line'] );
 
-		$tile = $this->weather_tile( $this->panel( $this->page_as_visitor( $afternoon ) ) );
+		$tile = $this->weather_tile( $this->conditions_panel( $this->page_as_visitor( $afternoon ) ) );
 		$this->assertSame( '15°C', $tile['temperature'] );
 		$this->assertSame( array( 'Wind 32 km/h N', 'Pressure 1018 hPa, falling' ), $tile['line'] );
 	}
@@ -152,10 +149,10 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		);
 		$this->run_background_jobs();
 
-		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 
 		$this->assertSame( array( 'clear', 'Clear' ), array( $this->weather_tile( $panel )['icon'], $this->weather_tile( $panel )['sky'] ) );
-		$this->assertSame( array( 'night', 'Sun stage', 'Night' ), $this->lines( $panel )[0][0] );
+		$this->assertSame( array( 'night', 'Sun stage', 'Night' ), $this->panel_lines( $panel )[0][0] );
 	}
 
 	public function test_a_missing_part_of_the_weather_leaves_no_gap_and_with_neither_sky_nor_air_temperature_the_big_tile_goes(): void {
@@ -166,7 +163,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
 			$this->run_background_jobs();
 
-			return $this->panel( $this->page_as_visitor( $catch_id ) );
+			return $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 		};
 
 		$this->assertSame(
@@ -208,17 +205,17 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		$panel = $weather_of( 'weather_code', 'temperature_2m' );
 
 		$this->assertNull( $this->weather_tile( $panel ), 'Neither sky nor air temperature.' );
-		$this->assertSame( array(), $this->credits( $panel ), 'No weather shows, so no credit.' );
-		$this->assertCount( 1, $this->lines( $panel ), 'The sun stage and moon still show.' );
+		$this->assertSame( array(), $this->panel_credits( $panel ), 'No weather shows, so no credit.' );
+		$this->assertCount( 1, $this->panel_lines( $panel ), 'The sun stage and moon still show.' );
 	}
 
 	public function test_a_catch_with_no_weather_has_no_big_tile_and_no_credit(): void {
 		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
 
-		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 
 		$this->assertNull( $this->weather_tile( $panel ) );
-		$this->assertSame( array(), $this->credits( $panel ) );
+		$this->assertSame( array(), $this->panel_credits( $panel ) );
 	}
 
 	public function test_the_big_tile_is_a_card_in_the_style_picked(): void {
@@ -233,7 +230,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		) as $style => $settings ) {
 			$this->customise_catch_layout( '<!-- wp:creel/conditions ' . ( $settings ? wp_json_encode( $settings ) . ' ' : '' ) . '/-->' );
 
-			$tile = $this->find( $this->panel( $this->page_as_visitor( $catch_id ) ), './/*[' . $this->has_class( 'creel-conditions-weather' ) . ']' );
+			$tile = $this->find( $this->conditions_panel( $this->page_as_visitor( $catch_id ) ), './/*[' . $this->has_class( 'creel-conditions-weather' ) . ']' );
 
 			$this->assertCount( 1, $tile );
 			$this->assertContains( 'creel-card', $this->classes( $tile[0] ) );
@@ -251,10 +248,10 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			)
 		);
 
-		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 
 		$this->assertSame( 'Conditions', $this->text_of( $this->find( $panel, './h2' )[0] ) );
-		$this->assertSame( array( array( array( 'full-moon', 'Moon', 'Full moon' ) ) ), $this->lines( $panel ) );
+		$this->assertSame( array( array( array( 'full-moon', 'Moon', 'Full moon' ) ) ), $this->panel_lines( $panel ) );
 	}
 
 	public function test_a_hidden_catch_shows_its_sun_stage_and_moon_like_any_other(): void {
@@ -276,7 +273,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 					array( 'first-quarter', 'Moon', 'First quarter' ),
 				),
 			),
-			$this->lines( $this->panel( $this->page_as_visitor( $catch_id ) ) )
+			$this->panel_lines( $this->conditions_panel( $this->page_as_visitor( $catch_id ) ) )
 		);
 	}
 
@@ -287,7 +284,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) + array( 'location' => $this->location_with_gauge( 'Upper river', self::RIVER ) ) );
 		$this->run_background_jobs();
 
-		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 
 		$this->assertSame(
 			array(
@@ -301,14 +298,14 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 					array( 'water-temperature', 'Water temperature', '68°F' ),
 				),
 			),
-			$this->lines( $panel )
+			$this->panel_lines( $panel )
 		);
 		$this->assertSame(
 			array(
 				'Weather data by Open-Meteo.com'     => 'https://open-meteo.com/',
 				'Water data: U.S. Geological Survey' => 'https://www.usgs.gov/',
 			),
-			$this->credits( $panel )
+			$this->panel_credits( $panel )
 		);
 		$this->assertStringNotContainsString( 'USGS-', $this->page_as_visitor( $catch_id ), 'The gauge shows only in wp-admin.' );
 		$this->assertStringNotContainsString( Fake_Usgs::GAUGES[ self::RIVER ][0], $this->page_as_visitor( $catch_id ) );
@@ -320,7 +317,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) + array( 'location' => $this->location_with_gauge( 'Upper river', self::RIVER ) ) );
 		$this->run_background_jobs();
 
-		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $catch_id ) );
 
 		$this->assertSame(
 			array(
@@ -328,9 +325,9 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 				array( 'level', 'Level', '0.76 m' ),
 				array( 'water-temperature', 'Water temperature', '20°C' ),
 			),
-			$this->lines( $panel )[1]
+			$this->panel_lines( $panel )[1]
 		);
-		$this->assertSame( array( 'Water data: U.S. Geological Survey' => 'https://www.usgs.gov/' ), $this->credits( $panel ), 'No weather shows, so only the water\'s credit.' );
+		$this->assertSame( array( 'Water data: U.S. Geological Survey' => 'https://www.usgs.gov/' ), $this->panel_credits( $panel ), 'No weather shows, so only the water\'s credit.' );
 	}
 
 	public function test_a_gauge_that_doesnt_measure_water_temperature_leaves_no_gap(): void {
@@ -344,7 +341,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 				array( 'flow', 'Flow', '1,049 ft³/s' ),
 				array( 'level', 'Level', '2.49 ft' ),
 			),
-			$this->lines( $this->panel( $this->page_as_visitor( $catch_id ) ) )[1]
+			$this->panel_lines( $this->conditions_panel( $this->page_as_visitor( $catch_id ) ) )[1]
 		);
 	}
 
@@ -360,9 +357,9 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			)
 		);
 		$this->run_background_jobs();
-		$this->assertCount( 2, $this->lines( $this->panel( $this->page_as_visitor( $catch_id ) ) ), 'The catch that isn\'t Hidden shows its water.' );
+		$this->assertCount( 2, $this->panel_lines( $this->conditions_panel( $this->page_as_visitor( $catch_id ) ) ), 'The catch that isn\'t Hidden shows its water.' );
 
-		$panel = $this->panel( $this->page_as_visitor( $hidden ) );
+		$panel = $this->conditions_panel( $this->page_as_visitor( $hidden ) );
 
 		$this->assertSame(
 			array(
@@ -371,9 +368,9 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 					array( 'first-quarter', 'Moon', 'First quarter' ),
 				),
 			),
-			$this->lines( $panel )
+			$this->panel_lines( $panel )
 		);
-		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->credits( $panel ), 'Its weather still shows.' );
+		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->panel_credits( $panel ), 'Its weather still shows.' );
 	}
 
 	public function test_the_panel_offers_tint_outline_and_accent_and_each_tile_is_a_card_in_the_style_picked(): void {
@@ -404,7 +401,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		) as $style => $settings ) {
 			$this->customise_catch_layout( '<!-- wp:creel/conditions ' . ( $settings ? wp_json_encode( $settings ) . ' ' : '' ) . '/-->' );
 
-			$tiles = $this->find( $this->panel( $this->page_as_visitor( $catch_id ) ), './/dl/div' );
+			$tiles = $this->find( $this->conditions_panel( $this->page_as_visitor( $catch_id ) ), './/dl/div' );
 
 			$this->assertCount( 2, $tiles );
 			foreach ( $tiles as $tile ) {
@@ -417,11 +414,9 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 	public function test_in_the_site_editor_the_panel_shows_what_goes_there(): void {
 		$this->sign_in_as( 'administrator' );
 
-		$document = new DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->preview_block( 'creel/conditions' ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$panel = ( new DOMXPath( $document ) )->query( '//body/div' )->item( 0 );
+		$panel = $this->conditions_panel( $this->preview_block( 'creel/conditions' ) );
 
-		$this->assertSame( 'Conditions at the time of the catch, if known', $this->text_of( $this->find( $panel, './h2' )[0] ) );
+		$this->assertSame( 'Conditions at the catch\'s time, or from a fishing session\'s first catch', $this->text_of( $this->find( $panel, './h2' )[0] ) );
 		$this->assertSame(
 			array(
 				'icon'        => 'partly-cloudy',
@@ -444,14 +439,14 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 					array( 'water-temperature', 'Water temperature', 'Where it\'s measured' ),
 				),
 			),
-			$this->lines( $panel )
+			$this->panel_lines( $panel )
 		);
 		$this->assertSame(
 			array(
 				'Weather data by Open-Meteo.com'     => 'https://open-meteo.com/',
 				'Water data: U.S. Geological Survey' => 'https://www.usgs.gov/',
 			),
-			$this->credits( $panel )
+			$this->panel_credits( $panel )
 		);
 	}
 
@@ -483,7 +478,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		);
 
 		// On the page, the loop's catch shows its panel.
-		$this->assertSame( 'Conditions at 5:10 am', $this->text_of( $this->find( $this->panel( $this->request_page( get_permalink( $page_id ) )['html'] ), './h2' )[0] ) );
+		$this->assertSame( 'Conditions at 5:10 am', $this->text_of( $this->find( $this->conditions_panel( $this->request_page( get_permalink( $page_id ) )['html'] ), './h2' )[0] ) );
 
 		$route = $this->rest( 'GET', "/wp/v2/pages/{$page_id}" );
 		$this->assertSame( 200, $route->get_status() );
@@ -513,110 +508,6 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			'local_time' => $time,
 			'utc_offset' => '-07:00',
 			'position'   => new Position( ...self::AT_SEA ),
-		);
-	}
-
-	/**
-	 * The panel's big tile: its icon's name, the air temperature, the sky's name, the texts on its
-	 * line (the wind and the pressure), and how the wind's arrow is turned; null for each it lacks.
-	 *
-	 * @param DOMElement $panel The Conditions block.
-	 * @return array{icon: ?string, temperature: ?string, sky: ?string, line: string[], arrow: ?string}|null
-	 *         The tile, or null if the panel has none.
-	 */
-	private function weather_tile( DOMElement $panel ): ?array {
-		$tile = $this->find( $panel, './*[' . $this->has_class( 'creel-conditions-weather' ) . ']' );
-		if ( ! $tile ) {
-			return null;
-		}
-		$this->assertCount( 1, $tile );
-		$icon  = $this->find( $tile[0], './*[local-name()="svg"]' );
-		$text  = fn( string $class_name ): ?string => ( $this->find( $tile[0], './/*[' . $this->has_class( $class_name ) . ']' )[0] ?? null ) ? $this->text_of( $this->find( $tile[0], './/*[' . $this->has_class( $class_name ) . ']' )[0] ) : null;
-		$arrow = $this->find( $tile[0], './/*[' . $this->has_class( 'creel-conditions-arrow' ) . ']' );
-		if ( $icon ) {
-			$this->assertSame( 'true', $icon[0]->getAttribute( 'aria-hidden' ), 'The sky\'s name says what the icon shows.' );
-		}
-
-		return array(
-			'icon'        => $icon ? (string) preg_replace( '/^.*\bcreel-icon-(\S+).*$/', '$1', $icon[0]->getAttribute( 'class' ) ) : null,
-			'temperature' => $text( 'creel-conditions-temperature' ),
-			'sky'         => $text( 'creel-conditions-sky' ),
-			'line'        => array_map( fn( DOMElement $part ): string => $this->text_of( $part ), $this->find( $tile[0], './/*[' . $this->has_class( 'creel-conditions-wind-and-pressure' ) . ']/span' ) ),
-			'arrow'       => $arrow ? (string) preg_replace( '/^.*transform:\s*(rotate\([^)]*\)).*$/', '$1', $arrow[0]->getAttribute( 'style' ) ) : null,
-		);
-	}
-
-	/**
-	 * The credits under the panel: each one's text and where it links.
-	 *
-	 * @param DOMElement $panel The Conditions block.
-	 * @return array<string, string>
-	 */
-	private function credits( DOMElement $panel ): array {
-		$credits = array();
-		foreach ( $this->find( $panel, './*[' . $this->has_class( 'creel-conditions-credits' ) . ']//a' ) as $link ) {
-			$credits[ $this->text_of( $link ) ] = $link->getAttribute( 'href' );
-		}
-
-		return $credits;
-	}
-
-	/**
-	 * The creel blocks in a layout, in order, by name without creel/.
-	 *
-	 * @param array<int, array<string, mixed>> $blocks The layout's blocks, as parse_blocks() gives them.
-	 * @return string[]
-	 */
-	private function creel_blocks( array $blocks ): array {
-		$names = array();
-		foreach ( $blocks as $block ) {
-			if ( str_starts_with( (string) $block['blockName'], 'creel/' ) ) {
-				$names[] = substr( $block['blockName'], strlen( 'creel/' ) );
-			}
-			array_push( $names, ...$this->creel_blocks( $block['innerBlocks'] ) );
-		}
-
-		return $names;
-	}
-
-	/**
-	 * The Conditions block on a page.
-	 *
-	 * @param string $html The page.
-	 * @return DOMElement The block.
-	 */
-	private function panel( string $html ): DOMElement {
-		$document = new DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'conditions', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$panel = ( new DOMXPath( $document ) )->query( '//body/div' )->item( 0 );
-		$this->assertInstanceOf( DOMElement::class, $panel );
-
-		return $panel;
-	}
-
-	/**
-	 * The panel's lines of tiles, each tile its icon's name, its label and its value.
-	 *
-	 * @param DOMElement $panel The Conditions block.
-	 * @return array<int, array<int, array{string, string, string}>>
-	 */
-	private function lines( DOMElement $panel ): array {
-		return array_map(
-			fn( DOMElement $line ): array => array_map(
-				function ( DOMElement $tile ): array {
-					$icon = $this->find( $tile, './dt/*[local-name()="svg"]' );
-					$this->assertCount( 1, $icon, 'A tile should have its icon in its term.' );
-					$this->assertSame( 'true', $icon[0]->getAttribute( 'aria-hidden' ), 'The label says what the icon shows.' );
-
-					return array(
-						(string) preg_replace( '/^.*\bcreel-icon-(\S+).*$/', '$1', $icon[0]->getAttribute( 'class' ) ),
-						$this->text_of( $this->find( $tile, './dt' )[0] ),
-						$this->text_of( $this->find( $tile, './dd' )[0] ),
-					);
-				},
-				$this->find( $line, './div' )
-			),
-			$this->find( $panel, './/dl' )
 		);
 	}
 }

@@ -1384,6 +1384,131 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The creel blocks in one of creel's Site Editor layouts, in order, by name without creel/, as
+	 * the signed-in user gets the layout.
+	 *
+	 * @param string $slug The layout's slug, such as single-creel_catch.
+	 * @return string[]
+	 */
+	protected function layout_blocks( string $slug ): array {
+		$layout = current( wp_list_filter( $this->rest( 'GET', '/wp/v2/templates' )->get_data(), array( 'slug' => $slug ) ) );
+		$this->assertNotFalse( $layout, "The Site Editor should list the {$slug} layout." );
+		$names = static function ( array $blocks ) use ( &$names ): array {
+			$found = array();
+			foreach ( $blocks as $block ) {
+				if ( str_starts_with( (string) $block['blockName'], 'creel/' ) ) {
+					$found[] = substr( $block['blockName'], strlen( 'creel/' ) );
+				}
+				array_push( $found, ...$names( $block['innerBlocks'] ) );
+			}
+
+			return $found;
+		};
+
+		return $names( parse_blocks( $layout['content']['raw'] ) );
+	}
+
+	/**
+	 * The Conditions block, the weather panel, on a page.
+	 *
+	 * @param string $html The page.
+	 * @return DOMElement The block.
+	 */
+	protected function conditions_panel( string $html ): DOMElement {
+		$document = new DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'conditions', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
+		$panel = ( new DOMXPath( $document ) )->query( '//body/div' )->item( 0 );
+		$this->assertInstanceOf( DOMElement::class, $panel );
+
+		return $panel;
+	}
+
+	/**
+	 * The weather panel's lines of small tiles, each tile its icon's name, its label and its value.
+	 *
+	 * @param DOMElement $panel The Conditions block.
+	 * @return array<int, array<int, array{string, string, string}>>
+	 */
+	protected function panel_lines( DOMElement $panel ): array {
+		return array_map(
+			fn( DOMElement $line ): array => array_map(
+				function ( DOMElement $tile ): array {
+					$icon = $this->find( $tile, './dt/*[local-name()="svg"]' );
+					$this->assertCount( 1, $icon, 'A tile should have its icon in its term.' );
+					$this->assertSame( 'true', $icon[0]->getAttribute( 'aria-hidden' ), 'The label says what the icon shows.' );
+
+					return array(
+						$this->icon_name( $icon[0] ),
+						$this->text_of( $this->find( $tile, './dt' )[0] ),
+						$this->text_of( $this->find( $tile, './dd' )[0] ),
+					);
+				},
+				$this->find( $line, './div' )
+			),
+			$this->find( $panel, './/dl' )
+		);
+	}
+
+	/**
+	 * The weather panel's big tile: its icon's name, the air temperature, the sky's name, the texts
+	 * on its line (the wind and the pressure), and how the wind's arrow is turned; null for each it
+	 * lacks.
+	 *
+	 * @param DOMElement $panel The Conditions block.
+	 * @return array{icon: ?string, temperature: ?string, sky: ?string, line: string[], arrow: ?string}|null
+	 *         The tile, or null if the panel has none.
+	 */
+	protected function weather_tile( DOMElement $panel ): ?array {
+		$tile = $this->find( $panel, './*[' . $this->has_class( 'creel-conditions-weather' ) . ']' );
+		if ( ! $tile ) {
+			return null;
+		}
+		$this->assertCount( 1, $tile );
+		$icon  = $this->find( $tile[0], './*[local-name()="svg"]' );
+		$text  = function ( string $class_name ) use ( $tile ): ?string {
+			$part = $this->find( $tile[0], './/*[' . $this->has_class( $class_name ) . ']' );
+
+			return $part ? $this->text_of( $part[0] ) : null;
+		};
+		$arrow = $this->find( $tile[0], './/*[' . $this->has_class( 'creel-conditions-arrow' ) . ']' );
+		if ( $icon ) {
+			$this->assertSame( 'true', $icon[0]->getAttribute( 'aria-hidden' ), 'The sky\'s name says what the icon shows.' );
+		}
+
+		return array(
+			'icon'        => $icon ? $this->icon_name( $icon[0] ) : null,
+			'temperature' => $text( 'creel-conditions-temperature' ),
+			'sky'         => $text( 'creel-conditions-sky' ),
+			'line'        => array_map( fn( DOMElement $part ): string => $this->text_of( $part ), $this->find( $tile[0], './/*[' . $this->has_class( 'creel-conditions-wind-and-pressure' ) . ']/span' ) ),
+			'arrow'       => $arrow ? (string) preg_replace( '/^.*transform:\s*(rotate\([^)]*\)).*$/', '$1', $arrow[0]->getAttribute( 'style' ) ) : null,
+		);
+	}
+
+	/**
+	 * The credits under the weather panel: each one's text and where it links.
+	 *
+	 * @param DOMElement $panel The Conditions block.
+	 * @return array<string, string>
+	 */
+	protected function panel_credits( DOMElement $panel ): array {
+		$credits = array();
+		foreach ( $this->find( $panel, './*[' . $this->has_class( 'creel-conditions-credits' ) . ']//a' ) as $link ) {
+			$credits[ $this->text_of( $link ) ] = $link->getAttribute( 'href' );
+		}
+
+		return $credits;
+	}
+
+	/**
+	 * The name of the creel icon an svg draws, such as dawn, from its creel-icon-dawn class.
+	 *
+	 * @param DOMElement $icon The svg.
+	 */
+	private function icon_name( DOMElement $icon ): string {
+		return (string) preg_replace( '/^.*\bcreel-icon-(\S+).*$/', '$1', $icon->getAttribute( 'class' ) );
+	}
+
+	/**
 	 * The name of the photo or video an element is or shows, without its extension or size: its
 	 * photo's, its video's (a story's names its file in its source), or its video's poster's.
 	 *

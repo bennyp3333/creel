@@ -1,7 +1,7 @@
 <?php
 /**
  * Renders the Conditions block, the weather panel: at the foot of a catch's page, the conditions
- * when the fish was caught (decided in #115).
+ * when the fish was caught, and under a fishing session's catch list, its catches' (decided in #115).
  *
  * Under its heading, "Conditions at 7:42 am" or, for a catch with no time, "Conditions", a big tile
  * leads with the weather: the sky's icon, the air temperature in large type and the sky's name, and
@@ -15,8 +15,14 @@
  * "Weather data by Open-Meteo.com", linked, sits under the panel when weather shows, as Open-Meteo's
  * licence asks, and "Water data: U.S. Geological Survey" when water shows.
  *
- * It prints nothing for a catch with no conditions, or in a feed or a REST answer, which carry
- * none. In an editor's preview, such as the Site Editor's, it shows what goes where.
+ * Under a fishing session's catch list, it shows the conditions gathered from the catches the session
+ * lists (Public_Conditions::gathered()), under "Conditions from 7:05 am", the time of its first catch:
+ * the air temperature as the range over them, such as "43–56°F", and every other condition from the
+ * earliest catch that has it.
+ *
+ * It prints nothing for a catch with no conditions, a session with no catches, or in a feed or a
+ * REST answer, which carry none. In an editor's preview, such as the Site Editor's, it shows what
+ * goes where.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -27,7 +33,9 @@
 
 defined( 'ABSPATH' ) || exit;
 
-$creel_conditions = Creel\Public_View::conditions( (int) ( $block->context['postId'] ?? 0 ) );
+$creel_record_id  = (int) ( $block->context['postId'] ?? 0 );
+$creel_of_session = Creel\Sessions::POST_TYPE === get_post_type( $creel_record_id );
+$creel_conditions = $creel_of_session ? Creel\Public_View::session_conditions( $creel_record_id ) : Creel\Public_View::conditions( $creel_record_id );
 $creel_units      = Creel\Settings::units();
 
 // After "Conditions", when they're for, as HTML; the big tile's sky icon, air temperature, sky's
@@ -39,7 +47,7 @@ $creel_weather = null;
 $creel_lines   = array();
 $creel_water   = false;
 if ( ( ! $creel_conditions || $creel_conditions->is_empty() ) && Creel\Output_Context::is_editor_preview() ) {
-	$creel_when    = esc_html__( 'at the time of the catch, if known', 'creel' );
+	$creel_when    = esc_html__( 'at the catch\'s time, or from a fishing session\'s first catch', 'creel' );
 	$creel_weather = array(
 		'icon'        => 'partly-cloudy',
 		'temperature' => __( 'Air temperature', 'creel' ),
@@ -65,8 +73,11 @@ if ( ( ! $creel_conditions || $creel_conditions->is_empty() ) && Creel\Output_Co
 } else {
 	if ( '' !== $creel_conditions->local_time ) {
 		$creel_when = sprintf(
-			/* translators: %s: The time conditions are for, such as 7:42 am, as the site writes times. */
-			esc_html__( 'at %s', 'creel' ),
+			$creel_of_session
+				/* translators: %s: The time of a fishing session's first catch, which its conditions are from, such as 7:05 am, as the site writes times. */
+				? esc_html__( 'from %s', 'creel' )
+				/* translators: %s: The time conditions are for, such as 7:42 am, as the site writes times. */
+				: esc_html__( 'at %s', 'creel' ),
 			'<time datetime="' . esc_attr( $creel_conditions->local_time ) . '">' . esc_html( Creel\Local_Time::time_label( $creel_conditions->local_time ) ) . '</time>'
 		);
 	}
@@ -84,7 +95,7 @@ if ( ( ! $creel_conditions || $creel_conditions->is_empty() ) && Creel\Output_Co
 
 		$creel_weather = array(
 			'icon'        => $creel_sky,
-			'temperature' => null === $creel_conditions->air_temperature ? '' : Creel\Units::temperature( $creel_conditions->air_temperature, $creel_units ),
+			'temperature' => null === $creel_conditions->air_temperature ? '' : Creel\Units::temperature_range( $creel_conditions->air_temperature, $creel_conditions->highest_air_temperature ?? $creel_conditions->air_temperature, $creel_units ),
 			'sky'         => '' === $creel_sky ? '' : Creel\Conditions::skies()[ $creel_sky ],
 			/* translators: %s: the wind's speed and the compass point it comes from, such as 4 mph NW. */
 			'wind'        => $creel_wind ? sprintf( __( 'Wind %s', 'creel' ), implode( ' ', $creel_wind ) ) : '',

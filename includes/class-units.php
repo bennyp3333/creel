@@ -92,11 +92,45 @@ final class Units {
 	public static function temperature( float $celsius, string $system ): string {
 		if ( self::IMPERIAL === $system ) {
 			/* translators: %s: a temperature in degrees Fahrenheit, such as 58. */
-			return sprintf( __( '%s°F', 'creel' ), number_format_i18n( (int) round( $celsius * 9 / 5 + 32 ) ) );
+			return sprintf( __( '%s°F', 'creel' ), number_format_i18n( self::degrees( $celsius, $system ) ) );
 		}
 
 		/* translators: %s: a temperature in degrees Celsius, such as 14. */
-		return sprintf( __( '%s°C', 'creel' ), number_format_i18n( (int) round( $celsius ) ) );
+		return sprintf( __( '%s°C', 'creel' ), number_format_i18n( self::degrees( $celsius, $system ) ) );
+	}
+
+	/**
+	 * Temperatures from lowest to highest as visitors read them, such as "43–56°F", or as one
+	 * temperature, such as "56°F", where both read the same in whole degrees.
+	 *
+	 * @param float  $lowest  The lowest temperature in °C.
+	 * @param float  $highest The highest in °C.
+	 * @param string $system  The unit system.
+	 */
+	public static function temperature_range( float $lowest, float $highest, string $system ): string {
+		$from = self::degrees( $lowest, $system );
+		$to   = self::degrees( $highest, $system );
+		if ( $from === $to ) {
+			return self::temperature( $lowest, $system );
+		}
+
+		if ( self::IMPERIAL === $system ) {
+			/* translators: 1: the lowest of some temperatures in degrees Fahrenheit, such as 43. 2: the highest, such as 56. */
+			return sprintf( __( '%1$s–%2$s°F', 'creel' ), number_format_i18n( $from ), number_format_i18n( $to ) );
+		}
+
+		/* translators: 1: the lowest of some temperatures in degrees Celsius, such as 6. 2: the highest, such as 13. */
+		return sprintf( __( '%1$s–%2$s°C', 'creel' ), number_format_i18n( $from ), number_format_i18n( $to ) );
+	}
+
+	/**
+	 * A temperature in whole degrees of a unit system: °F or °C.
+	 *
+	 * @param float  $celsius The temperature in °C.
+	 * @param string $system  The unit system.
+	 */
+	private static function degrees( float $celsius, string $system ): int {
+		return (int) round( self::IMPERIAL === $system ? $celsius * 9 / 5 + 32 : $celsius );
 	}
 
 	/**

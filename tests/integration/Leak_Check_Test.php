@@ -364,7 +364,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 		// Gauges: the one the public sees, the Exact catch's, and a Hidden catch's and a Hidden
 		// location's. No gauge's name or ID shows anywhere, nor a Hidden catch's water: the tiles,
-		// and so the credit, show only where the Exact catch's panel does, and never two catches'.
+		// and so the credit, show only where the Exact catch's panel or its session's does, and never
+		// two catches'.
 		foreach ( array(
 			'Breakwater Light' => 'USGS-99990001',
 			'Gullwing Shoal'   => 'USGS-99990002',
@@ -1303,6 +1304,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 		$outputs['the Exact catch\'s weather panel']['shows'][] = 'Water data: U.S. Geological Survey';
 		$this->may_hold['the Exact catch\'s weather panel']     = array( 'a catch\'s water' );
+		// A session's gathers the catches it lists: the Published session's holds the Exact catch's
+		// water, never the Hidden catch's beside it. The session at a Hidden location, whose only catch
+		// is Hidden, holds none.
+		$outputs['the Published session\'s weather panel']        = array(
+			'page'  => get_permalink( $this->published_sessions['Published'] ),
+			'part'  => 'conditions',
+			'shows' => array( 'creel-conditions-when">from', 'Sun stage', 'Moon', 'Weather data by Open-Meteo.com', 'Water data: U.S. Geological Survey' ),
+		);
+		$this->may_hold['the Published session\'s weather panel'] = array( 'a catch\'s water' );
+		$this->may_hold['the Published session\'s page'][]        = 'a catch\'s water';
 
 		// The location the public sees is shown where its catch is, and listed; the others are not
 		// found at any address.

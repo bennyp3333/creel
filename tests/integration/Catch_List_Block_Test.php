@@ -70,7 +70,7 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 
 		$page = $this->request_page( get_permalink( $session_id ) )['html'];
 
-		$this->assertGreaterThan( strpos( $page, 'Fog on the water.' ), strpos( $page, 'wp-block-creel-catch-list' ), 'The catches come after the story.' );
+		$this->assertGreaterThan( strpos( $page, 'Fog on the water.' ), strpos( $page, $this->section( 'catch-list', $page ) ), 'The catches come after the story.' );
 		$this->assertSame( array( $first, $second ), $this->listed( $this->section( 'catch-list', $page ) ), 'A Hidden catch is kept apart from its session.' );
 		$this->assertNotContains( $hidden, $this->listed( $page ) );
 	}
