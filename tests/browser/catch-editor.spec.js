@@ -371,10 +371,15 @@ test( 'publishes a draft with its fishing session, features it, and moves it to 
 			'Move to Trash',
 		] );
 		await press( menu.getByRole( 'menuitem', { name: 'Move to Trash' } ) );
-		await expect( page ).toHaveURL(
-			new RegExp( `/edit\\.php\\?post_type=creel_catch&trashed=1&ids=${ sample.catch }$` ),
+		// WordPress takes trashed= and ids= off the address as the list loads, so its Undo link says
+		// which catch went.
+		await expect( page ).toHaveURL( /\/edit\.php\?post_type=creel_catch(&|$)/ );
+		const moved = page.locator( '#message' );
+		await expect( moved ).toContainText( 'moved to the Trash' );
+		await expect( moved.getByRole( 'link', { name: 'Undo' } ) ).toHaveAttribute(
+			'href',
+			new RegExp( `[?&]ids=${ sample.catch }(&|$)` ),
 		);
-		await expect( page.locator( '#message' ) ).toContainText( 'moved to the Trash' );
 		expect( await read( 'catches', sample.catch, 'status' ) ).toBe( 'trash' );
 	} );
 } );
