@@ -27,6 +27,58 @@ final class Catch_List_Html {
 	);
 
 	/**
+	 * A Catch list block's catches in the display picked on it: Photo cards in its card shape and
+	 * columns, or List rows in a card, in its card style and with the colour, border and padding
+	 * set on it (see Look).
+	 *
+	 * @param Public_Catch[]       $catches     The catches, in order.
+	 * @param array<string, mixed> $attributes  The block's attributes.
+	 * @param bool                 $anchored    Whether each card or row is a place an address can
+	 *                                          go to (see anchor()).
+	 * @param bool                 $single      Whether it's one catch, which Photo cards show as one
+	 *                                          large card.
+	 * @param bool                 $time_caught Whether each Photo card shows the time caught in
+	 *                                          place of the date, as on a session's page.
+	 */
+	public static function html( array $catches, array $attributes, bool $anchored = false, bool $single = false, bool $time_caught = false ): string {
+		return self::is_list( $attributes )
+			? self::rows( $catches, Look::card_attributes( $attributes, 'creel-catch-rows' ), $anchored )
+			: self::cards( $catches, (string) ( $attributes['cardShape'] ?? '3:4' ), (int) ( $attributes['columns'] ?? 4 ), $single, $anchored, $time_caught );
+	}
+
+	/**
+	 * What a Catch list block's wrapper takes besides WordPress's own, as
+	 * get_block_wrapper_attributes() takes them: the background, text colour, border and padding
+	 * set on the block, which the List display's rows take instead (see html()).
+	 *
+	 * @param array<string, mixed> $attributes The block's attributes.
+	 * @param string               $classes    More classes for the wrapper, or ''.
+	 * @return array{class?: string, style?: string} Its classes and CSS, each left out if none.
+	 */
+	public static function wrapper_attributes( array $attributes, string $classes = '' ): array {
+		$settings = self::is_list( $attributes ) ? array(
+			'class' => '',
+			'style' => '',
+		) : Look::card_settings( $attributes );
+
+		return array_filter(
+			array(
+				'class' => trim( $classes . ' ' . $settings['class'] ),
+				'style' => $settings['style'],
+			)
+		);
+	}
+
+	/**
+	 * Whether a Catch list block shows its catches as List rows, not Photo cards.
+	 *
+	 * @param array<string, mixed> $attributes The block's attributes.
+	 */
+	private static function is_list( array $attributes ): bool {
+		return 'list' === ( $attributes['display'] ?? 'cards' );
+	}
+
+	/**
 	 * Catches as Photo cards: each one's cover filling the card, cropped from the centre to the
 	 * card's shape, with its text over it: the date in a top corner, and the species, size and
 	 * location at its foot.
@@ -42,7 +94,7 @@ final class Catch_List_Html {
 	 * @param bool           $time_caught Whether each card shows the time caught in place of the
 	 *                                    date, as on a session's page.
 	 */
-	public static function cards( array $catches, string $shape, int $columns, bool $single = false, bool $anchored = false, bool $time_caught = false ): string {
+	private static function cards( array $catches, string $shape, int $columns, bool $single, bool $anchored, bool $time_caught ): string {
 		$classes = array( 'creel-catch-cards', self::shape_class( $shape ), $single ? 'is-single' : self::columns_class( $columns ) );
 		$today   = current_time( 'Y-m-d' );
 
@@ -75,16 +127,19 @@ final class Catch_List_Html {
 	}
 
 	/**
-	 * Catches as List rows: each one's small photo, title, date and time, location, weight, bait,
-	 * and whether it was released or kept.
+	 * Catches as List rows in a card: each one's small square photo, its title, then its date and
+	 * location on one line.
 	 *
 	 * @param Public_Catch[] $catches  The catches, in order.
+	 * @param string         $card     The card's attributes, escaped (see Look::card_attributes()).
 	 * @param bool           $anchored Whether each row is a place an address can go to (see anchor()).
 	 */
-	public static function rows( array $catches, bool $anchored = false ): string {
-		$html = '<ul class="creel-catch-rows">';
+	private static function rows( array $catches, string $card, bool $anchored ): string {
+		$today = current_time( 'Y-m-d' );
+
+		$html = '<ul ' . $card . '>';
 		foreach ( $catches as $item ) {
-			$html .= self::row( $item, $anchored );
+			$html .= self::row( $item, $anchored, $today );
 		}
 
 		return $html . '</ul>';
@@ -188,29 +243,15 @@ final class Catch_List_Html {
 	 *
 	 * @param Public_Catch $item     The catch.
 	 * @param bool         $anchored Whether it's a place an address can go to.
+	 * @param string       $today    Today's date where the site is, as YYYY-MM-DD.
 	 */
-	private static function row( Public_Catch $item, bool $anchored ): string {
+	private static function row( Public_Catch $item, bool $anchored, string $today ): string {
 		$facts = array();
 		if ( '' !== $item->local_date ) {
-			$when = '' !== $item->local_time
-				/* translators: 1: a date, such as June 3, 2026. 2: a time of day, such as 6:40 am. */
-				? sprintf( __( '%1$s at %2$s', 'creel' ), Local_Time::date_label( $item->local_date ), Local_Time::time_label( $item->local_time ) )
-				: Local_Time::date_label( $item->local_date );
-			$facts[] = '<time class="creel-catch-row-when" datetime="' . esc_attr( trim( $item->local_date . 'T' . $item->local_time, 'T' ) ) . '">' . esc_html( $when ) . '</time>';
+			$facts[] = '<time class="creel-catch-row-date" datetime="' . esc_attr( $item->local_date ) . '">' . esc_html( Local_Time::short_date_label( $item->local_date, $today ) ) . '</time>';
 		}
 		if ( $item->location ) {
 			$facts[] = '<span class="creel-catch-row-location">' . esc_html( $item->location->name ) . '</span>';
-		}
-		if ( null !== $item->weight_kg ) {
-			$facts[] = '<span class="creel-catch-row-weight">' . esc_html( Units::weight( $item->weight_kg, Settings::units() ) ) . '</span>';
-		}
-		$bait = Public_View::gear_used( $item->id )?->bait;
-		if ( $bait ) {
-			$facts[] = '<span class="creel-catch-row-bait">' . esc_html( $bait->name ) . '</span>';
-		}
-		$kept_or_released = Catches::kept_or_released_choices()[ $item->kept_or_released ] ?? '';
-		if ( '' !== $kept_or_released ) {
-			$facts[] = '<span class="creel-catch-row-kept-or-released">' . esc_html( $kept_or_released ) . '</span>';
 		}
 
 		$html  = self::item( 'creel-catch-row', $item, $anchored );

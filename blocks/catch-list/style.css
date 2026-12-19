@@ -4,18 +4,20 @@
  * dark fade at the top and foot, so it reads on every theme and photo. The
  * cards sit in up to the block's number of columns, stepping down where the
  * block is too narrow for them, so none is under about 150px wide, and never
- * fewer than two. One catch is one large card. List rows put a small photo
- * beside the facts.
+ * fewer than two. One catch is one large card. List rows sit in a card, as
+ * Gear used's gear does.
  *
  * The rules sit inside :where() so a theme, or the Site Editor's colour and
- * link settings, win over them, bar the white of the text over the photo.
+ * link settings, win over them, bar the white of the text over the photo, and
+ * a List row's title, in the text colour as a card's text is, unless the block
+ * or the theme sets a link colour for Catch lists.
  *
  * License: GPL-2.0-or-later
  */
 
 /* The block's width sets how many columns of cards fit. */
 .wp-block-creel-catch-list {
-	container-type: inline-size;
+	container: creel-catch-list / inline-size;
 }
 
 :where(.wp-block-creel-catch-list) .creel-catch-cards,
@@ -265,27 +267,53 @@
 	font-size: 0.9em;
 }
 
-/* List rows */
+/*
+ * List rows: one card in the block's card style (see Look), a hairline between
+ * rows, and two columns of them when the block is wide. A row is a small square
+ * photo, then the catch's title, then its date and location on one line, the
+ * location cut short with … where there's no room. The title is the row's one
+ * link, and it covers the whole row.
+ */
 
+/* One column as wide as the block: a long line is cut, not widening it. */
 :where(.wp-block-creel-catch-list) .creel-catch-rows {
-	display: flex;
-	flex-direction: column;
-	gap: 1em;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	padding-block: 0.3rem;
 }
 
 :where(.wp-block-creel-catch-list) .creel-catch-row {
+	position: relative;
 	display: flex;
-	align-items: flex-start;
-	gap: 0.75em;
+	align-items: center;
+	gap: 0.85rem;
+	padding: 0.55rem 1rem;
 }
 
+:where(.wp-block-creel-catch-list) .creel-catch-row + .creel-catch-row {
+	border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+@container creel-catch-list (min-width: 52rem) {
+
+	:where(.wp-block-creel-catch-list) .creel-catch-rows {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	/* The second row tops the second column. */
+	:where(.wp-block-creel-catch-list) .creel-catch-row:nth-child(2) {
+		border-top: 0;
+	}
+}
+
+/* Cropped square from the centre, whatever shape the site's thumbnails are. */
 :where(.wp-block-creel-catch-list) .creel-catch-row-photo {
-	flex: 0 0 4em;
-	width: 4em;
+	flex: none;
+	width: 3.5rem;
 	overflow: hidden;
-	border-radius: 4px;
+	border-radius: 10px;
 	aspect-ratio: 1;
-	background: color-mix(in srgb, currentcolor 12%, transparent);
+	background: color-mix(in srgb, currentcolor 6%, transparent);
 }
 
 :where(.wp-block-creel-catch-list) .creel-catch-row-photo img {
@@ -300,15 +328,42 @@
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
-	overflow-wrap: anywhere;
+	line-height: 1.35;
 }
 
 :where(.wp-block-creel-catch-list) .creel-catch-row-title {
+	color: inherit;
 	font-weight: 600;
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row-title::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row:hover .creel-catch-row-title,
+:where(.wp-block-creel-catch-list) .creel-catch-row-title:focus-visible {
+	text-decoration: underline;
+}
+
+/*
+ * In the Accent style, each title takes the theme's accent colour, as the rows
+ * have no header to fill, unless the card has a background of its own. A link
+ * colour set on the block, or for every Catch list, still wins.
+ */
+:where(.wp-block-creel-catch-list .creel-catch-rows.is-style-accent:not(.has-background)) .creel-catch-row-title {
+	color: var(--creel-accent, inherit);
 }
 
 :where(.wp-block-creel-catch-list) .creel-catch-row-facts {
-	font-size: 0.875em;
+	overflow: hidden;
+	font-size: 0.86em;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+	opacity: 0.75;
 }
 
 /* In an editor's preview only: a catch visitors won't see. */

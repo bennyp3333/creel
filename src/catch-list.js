@@ -21,6 +21,8 @@ import {
 } from '@wordpress/components';
 import { CardShape, Columns } from './catch-list/card-layout';
 import { isOneCatch } from './catch-list/picks';
+import { cardSettings } from './look/card-settings';
+import metadata from '../blocks/catch-list/block.json';
 import {
 	ChosenCatches,
 	EVERY_CATCH,
@@ -201,6 +203,23 @@ function Settings( { attributes, setAttributes } ) {
 	);
 }
 
+/**
+ * The settings the server draws the preview with: the block's own, as its block.json lists them,
+ * and those its rows' card takes (or, with Photo cards, its wrapper). WordPress's others, such as
+ * its margin and type, stay on the editor's own wrapper round the preview, so none applies twice.
+ *
+ * @param {Object} attributes The block's settings.
+ * @return {Object} The settings to draw the preview with.
+ */
+function previewAttributes( attributes ) {
+	const own = Object.keys( metadata.attributes ).map( ( name ) => [
+		name,
+		attributes[ name ],
+	] );
+
+	return { ...Object.fromEntries( own ), ...cardSettings( attributes ) };
+}
+
 registerBlockType( 'creel/catch-list', {
 	edit: function Edit( { attributes, setAttributes } ) {
 		return (
@@ -215,8 +234,7 @@ registerBlockType( 'creel/catch-list', {
 					<Disabled>
 						<ServerSideRender
 							block="creel/catch-list"
-							attributes={ attributes }
-							skipBlockSupportAttributes
+							attributes={ previewAttributes( attributes ) }
 						/>
 					</Disabled>
 				</div>

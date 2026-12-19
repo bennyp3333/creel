@@ -5,7 +5,9 @@
  * Its source says which catches (see Catch_Source): featured ones, a fishing session's, a
  * species', a location's, chosen ones, in the order picked, or all. It also sets how many and in which order: one
  * catch in Photo cards is one large card, as the block menu's Catch shows it. Photo cards sit in
- * up to the block's number of columns, and on a session's page each shows the time caught.
+ * up to the block's number of columns, and on a session's page each shows the time caught. List
+ * rows sit in one card in the card style picked on the block (see Look), which takes the colour,
+ * border and padding set on the block; with Photo cards, the block keeps them.
  *
  * Every catch with its filters shown is the Catches page (see Catches_Page and Catch_Filters_Html): visitors filter and
  * sort the catches through the page's address, and how many is how many a page shows before Load
@@ -37,8 +39,8 @@ $creel_found    = $creel_filtered ? Creel\Public_View::filtered_catches( Creel\C
 if ( $creel_found && $creel_found->years ) {
 	wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
 	?>
-	<div <?php echo get_block_wrapper_attributes( array( 'class' => 'has-filters' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-		<?php echo Creel\Catch_Filters_Html::html( $creel_found, (string) ( $attributes['display'] ?? 'cards' ), (string) ( $attributes['cardShape'] ?? '3:4' ), (int) ( $attributes['columns'] ?? 4 ), Creel\Catches_Page::base_address(), Creel\Journal_Pages::address( Creel\Journal_Pages::MAP ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
+	<div <?php echo get_block_wrapper_attributes( Creel\Catch_List_Html::wrapper_attributes( $attributes, 'has-filters' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+		<?php echo Creel\Catch_Filters_Html::html( $creel_found, $attributes, Creel\Catches_Page::base_address(), Creel\Journal_Pages::address( Creel\Journal_Pages::MAP ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_Filters_Html escapes it. ?>
 	</div>
 	<?php
 	return;
@@ -64,7 +66,8 @@ if ( ! $creel_catches ) {
 			default                      => __( 'The catches you choose show here. Search for them in this block\'s settings.', 'creel' ),
 		};
 		?>
-		<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+		<?php // With no rows to take them, the block takes its colour, border and padding. ?>
+		<div <?php echo get_block_wrapper_attributes( Creel\Look::card_settings( $attributes ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
 			<p><?php echo esc_html( $creel_hint ); ?></p>
 		</div>
 		<?php
@@ -75,10 +78,7 @@ if ( ! $creel_catches ) {
 // On a session's page, the date is the page's: its cards show the time each catch was caught.
 $creel_on_its_page = 'session' === $creel_source && (int) ( $block->context['postId'] ?? 0 ) === $creel_from->record_id;
 
-$creel_html = 'list' === ( $attributes['display'] ?? 'cards' )
-	? Creel\Catch_List_Html::rows( $creel_catches )
-	: Creel\Catch_List_Html::cards( $creel_catches, (string) ( $attributes['cardShape'] ?? '3:4' ), (int) ( $attributes['columns'] ?? 4 ), single: 1 === $creel_count, time_caught: $creel_on_its_page );
 ?>
-<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-	<?php echo $creel_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_List_Html escapes it. ?>
+<div <?php echo get_block_wrapper_attributes( Creel\Catch_List_Html::wrapper_attributes( $attributes ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+	<?php echo Creel\Catch_List_Html::html( $creel_catches, $attributes, single: 1 === $creel_count, time_caught: $creel_on_its_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Catch_List_Html escapes it. ?>
 </div>

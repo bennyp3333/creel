@@ -1295,7 +1295,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// WordPress draws that page, and the session, species and location pages, which list theirs.
 		$outputs['the page of Catch lists']         = array(
 			'page'  => get_permalink( $this->catch_lists_page ),
-			'shows' => array( ...$titles, 'Breakwater Light', 'Glow Grub', 'creel-catch-cards is-shape-3-4 is-single' ),
+			'shows' => array( ...$titles, 'Breakwater Light', 'creel-catch-rows', 'creel-catch-cards is-shape-3-4 is-single' ),
 		);
 		$outputs['the search for Catch lists']      = array( 'page' => home_url( '/?s=catch-list' ) );
 		$outputs['the search feed for Catch lists'] = array(

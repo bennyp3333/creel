@@ -14,6 +14,7 @@ import apiFetch from '@wordpress/api-fetch';
 import { Disabled, PanelBody, ToggleControl } from '@wordpress/components';
 import { ChosenRecords } from './catch-list/sources';
 import { inOrder, pickGear } from './gear-card/items';
+import { cardSettings } from './look/card-settings';
 
 const { registerBlockType } = window.wp.blocks;
 const { InspectorControls, useBlockProps } = window.wp.blockEditor;
@@ -121,30 +122,9 @@ function Settings( { attributes, setAttributes } ) {
  * @return {Object} The settings to draw the preview with.
  */
 function previewAttributes( attributes ) {
-	const {
-		items,
-		showCatchCounts,
-		className,
-		backgroundColor,
-		textColor,
-		borderColor,
-		style = {},
-	} = attributes;
+	const { items, showCatchCounts } = attributes;
 
-	return {
-		items,
-		showCatchCounts,
-		// The card style, of the classes WordPress keeps in className.
-		className: className?.match( /(?:^|\s)(is-style-\S+)/ )?.[ 1 ],
-		backgroundColor,
-		textColor,
-		borderColor,
-		style: {
-			color: style.color,
-			border: style.border,
-			spacing: { padding: style.spacing?.padding },
-		},
-	};
+	return { items, showCatchCounts, ...cardSettings( attributes ) };
 }
 
 registerBlockType( 'creel/gear-card', {

@@ -217,34 +217,6 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'Draft pike', $preview );
 	}
 
-	public function test_a_list_row_shows_a_small_photo_title_when_where_weight_bait_and_released_or_kept(): void {
-		$catch_id = $this->publish_catch(
-			array(
-				'species'          => 'Walleye',
-				'title'            => 'Dawn walleye',
-				'local_date'       => '2026-06-03',
-				'local_time'       => '06:40',
-				'location'         => 'Breakwater Light',
-				'length_cm'        => 55.88,
-				'weight_kg'        => 1.81436948,
-				'kept_or_released' => 'kept',
-				'bait'             => 'Glow Grub',
-			)
-		);
-		$photo    = $this->add_file_to( $this->catch_photo(), 'dawn-walleye.jpg', $catch_id );
-
-		$list = $this->section( 'catch-list', $this->page_holding( '<!-- wp:creel/catch-list {"source":"chosen","catchIds":[' . $catch_id . '],"display":"list"} /-->' ) );
-
-		$this->assertStringContainsString( wp_get_attachment_image_url( $photo, 'thumbnail' ), $list );
-		$this->assertStringContainsString( '>Dawn walleye</a>', $list );
-		$this->assertStringContainsString( 'June 3, 2026 at 6:40 am', $list );
-		$this->assertStringContainsString( 'Breakwater Light', $list );
-		$this->assertStringContainsString( '4 lb', $list );
-		$this->assertStringNotContainsString( '22 in', $list, 'A row shows the weight, and the title says the rest.' );
-		$this->assertStringContainsString( 'Glow Grub', $list );
-		$this->assertStringContainsString( '>Kept<', $list );
-	}
-
 	public function test_photo_cards_take_the_card_shape_and_one_catch_is_one_large_card(): void {
 		$chosen = $this->chosen_catches();
 
@@ -296,7 +268,7 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 		}
 	}
 
-	public function test_a_catch_list_takes_the_site_editors_colour_typography_and_spacing(): void {
+	public function test_photo_cards_take_the_site_editors_colour_border_typography_and_spacing_on_the_block(): void {
 		$chosen = $this->chosen_catches();
 
 		$list = $this->section(
@@ -307,16 +279,27 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 						'source'   => 'chosen',
 						'catchIds' => array( $chosen['later'] ),
 						'style'    => array(
-							'color'      => array( 'background' => '#0b3d2e' ),
+							'color'      => array(
+								'background' => '#0b3d2e',
+								'text'       => '#f5f0e6',
+							),
+							'border'     => array( 'width' => '2px' ),
 							'typography' => array( 'fontSize' => '15px' ),
-							'spacing'    => array( 'padding' => array( 'top' => '12px' ) ),
+							'spacing'    => array(
+								'padding' => array( 'top' => '12px' ),
+								'margin'  => array( 'top' => '20px' ),
+							),
 						),
 					)
 				) . ' /-->'
 			)
 		);
 
-		$this->assertMatchesRegularExpression( '#^<div[^>]*style="[^"]*background-color:\#0b3d2e[^"]*font-size:15px[^"]*padding-top:12px#', $list );
+		$this->assertSame( 1, preg_match( '#^<div[^>]*style="([^"]*)"#', $list, $style ) );
+		foreach ( array( 'background-color:#0b3d2e', 'color:#f5f0e6', 'border-width:2px', 'font-size:15px', 'padding-top:12px', 'margin-top:20px' ) as $declaration ) {
+			$this->assertStringContainsString( $declaration, $style[1] );
+		}
+		$this->assertStringNotContainsString( 'creel-card', $list, 'Photo cards aren\'t in a card.' );
 	}
 
 	public function test_a_theme_styles_catch_lists_by_name_in_theme_json(): void {

@@ -707,6 +707,46 @@ $session_card_page_id = creel_sample_made(
 	'the page of session cards'
 );
 
+// A page of two Catch lists in the List display, in the content column and wide, of the catch
+// cards' catches and one more, at the session cards' long location, whose date and location
+// can't fit a phone's line.
+$long_row_catch_id = creel_sample_made(
+	Catches::create(
+		array(
+			'species'    => 'Longear Sunfish',
+			'length_cm'  => 17.78,
+			'local_date' => '2016-08-11',
+			'utc_offset' => '-05:00',
+			'location'   => $card_places['shown'],
+		)
+	),
+	"the catch rows' long-located catch"
+);
+creel_sample_made( Catches::publish( $long_row_catch_id ), "the catch rows' long-located catch public" );
+$row_catches = array( $long_row_catch_id, ...$card_catches );
+$row_lists   = array();
+foreach ( array( array(), array( 'align' => 'wide' ) ) as $row_width ) {
+	$row_lists[] = '<!-- wp:creel/catch-list ' . wp_json_encode(
+		array(
+			'source'   => 'chosen',
+			'catchIds' => $row_catches,
+			'display'  => 'list',
+		) + $row_width
+	) . ' /-->';
+}
+$row_page_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Catch Rows',
+			'post_content' => implode( "\n\n", $row_lists ),
+		),
+		true
+	),
+	'the page of catch rows'
+);
+
 /**
  * A catch as the tests know it.
  *
@@ -756,6 +796,12 @@ file_put_contents(
 			'catchCards'   => array(
 				'url'     => (string) get_permalink( $card_page_id ),
 				'columns' => $card_columns,
+			),
+			// A page of two Catch lists in the List display, in the content column then wide, and
+			// how many rows each has.
+			'catchRows'    => array(
+				'url'   => (string) get_permalink( $row_page_id ),
+				'count' => count( $row_catches ),
 			),
 			// A page of Session lists, and the Columns each is set to, in order: the last two wide.
 			'sessionCards' => array(

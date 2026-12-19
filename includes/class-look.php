@@ -46,9 +46,10 @@ final class Look {
 	/**
 	 * creel's blocks drawn as cards, which offer the card styles. Each is a .creel-card, or holds
 	 * one under its heading, or several, as the Gear list and the Gear card's tiles do (see
-	 * card_attributes()), with a card's header in .creel-card-head.
+	 * card_attributes()), with a card's header in .creel-card-head. The Catch list's List display
+	 * is one, its rows the card; its Photo cards aren't.
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/catch-list' );
 
 	/**
 	 * The palette colours that are a theme's accent, the first a theme has.
@@ -111,6 +112,22 @@ final class Look {
 	 * @return string The card's class and style attributes, escaped.
 	 */
 	public static function card_attributes( array $attributes, string $classes = '' ): string {
+		$settings    = self::card_settings( $attributes );
+		$all_classes = trim( 'creel-card is-style-' . self::card_style( $attributes ) . ' ' . $classes . ' ' . $settings['class'] );
+
+		return 'class="' . esc_attr( $all_classes ) . '"' . ( '' === $settings['style'] ? '' : ' style="' . esc_attr( $settings['style'] ) . '"' );
+	}
+
+	/**
+	 * The background, text colour, border and padding set on a card block, which it leaves off its
+	 * own wrapper for its card (see card_attributes()), as classes and styles. A block drawn with
+	 * no card in some forms, as the Catch list's Photo cards are, gives them back to its wrapper:
+	 * get_block_wrapper_attributes() takes them as they are.
+	 *
+	 * @param array<string, mixed> $attributes The block's attributes.
+	 * @return array{class: string, style: string} The classes and the CSS, '' for none.
+	 */
+	public static function card_settings( array $attributes ): array {
 		$style = is_array( $attributes['style'] ?? null ) ? $attributes['style'] : array();
 		// A palette colour picked on the block: its slug, as the style engine takes it.
 		$preset = static fn( string $setting ): ?string => is_string( $attributes[ $setting ] ?? null ) ? 'var:preset|color|' . $attributes[ $setting ] : null;
@@ -140,10 +157,10 @@ final class Look {
 			)
 		);
 
-		$all_classes = trim( 'creel-card is-style-' . self::card_style( $attributes ) . ' ' . $classes . ' ' . ( $colours['classnames'] ?? '' ) . ' ' . ( $border_and_padding['classnames'] ?? '' ) );
-		$css         = trim( ( $colours['css'] ?? '' ) . ( $border_and_padding['css'] ?? '' ) );
-
-		return 'class="' . esc_attr( $all_classes ) . '"' . ( '' === $css ? '' : ' style="' . esc_attr( $css ) . '"' );
+		return array(
+			'class' => trim( ( $colours['classnames'] ?? '' ) . ' ' . ( $border_and_padding['classnames'] ?? '' ) ),
+			'style' => trim( ( $colours['css'] ?? '' ) . ( $border_and_padding['css'] ?? '' ) ),
+		);
 	}
 
 	/**

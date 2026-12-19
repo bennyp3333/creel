@@ -84,11 +84,20 @@
 		"color": {
 			"background": true,
 			"text": true,
-			"link": true
+			"link": true,
+			"__experimentalSkipSerialization": [ "background", "text" ]
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true,
+			"__experimentalSkipSerialization": true
 		},
 		"spacing": {
 			"margin": true,
-			"padding": true
+			"padding": true,
+			"__experimentalSkipSerialization": [ "padding" ]
 		},
 		"typography": {
 			"fontSize": true,
@@ -96,6 +105,6 @@
 		}
 	},
 	"editorScript": "creel-catch-list",
-	"style": "file:./style.css",
+	"style": [ "creel-look", "file:./style.css" ],
 	"render": "file:./render.php"
 }
