@@ -38,8 +38,8 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$record_id = $this->published( $kind );
 
-		$this->submit_form(
-			$kind,
+		// No screen of creel's sends it, but WordPress still takes the form at post.php.
+		$this->submit_edit_form(
 			$record_id,
 			array(
 				'visibility'    => 'password',
@@ -62,7 +62,7 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$record_id = $this->published( $kind );
 
-		$this->submit_form( $kind, $record_id, array( 'visibility' => 'private' ) );
+		$this->submit_edit_form( $record_id, array( 'visibility' => 'private' ) );
 
 		$this->assertSame( 'draft', $this->status_of( $record_id ) );
 	}
@@ -170,21 +170,5 @@ final class Record_Visibility_Test extends Journal_Test_Case {
 		$table->inline_edit();
 
 		return (string) ob_get_clean();
-	}
-
-	/**
-	 * Fills in a record's edit screen and presses Update.
-	 *
-	 * @param string                 $kind      catch or session.
-	 * @param int                    $record_id The record's ID.
-	 * @param array<string, ?string> $typed     What the user types or picks, by field name.
-	 */
-	private function submit_form( string $kind, int $record_id, array $typed ): void {
-		if ( 'catch' === $kind ) {
-			// No screen of creel's sends it, but WordPress still takes the form at post.php.
-			$this->submit_edit_form( $record_id, $typed );
-		} else {
-			$this->submit_session_form( $record_id, $typed );
-		}
 	}
 }

@@ -126,3 +126,239 @@
 		width: min(560px, calc((100vh - 250px - var(--creel-above)) * 0.75));
 	}
 }
+
+/*
+ * The session editor: the title and story in a wide column, and boxes
+ * down the side, 360px wide on a PC. On a phone the boxes come under
+ * the story.
+ */
+.creel-session-columns {
+	display: grid;
+	gap: 16px;
+}
+
+.creel-session-main,
+.creel-session-side {
+	display: grid;
+	gap: 14px;
+	align-content: start;
+	min-width: 0;
+}
+
+.creel-session-editor input[type="text"],
+.creel-session-editor input[type="date"],
+.creel-session-editor input[type="time"],
+.creel-session-editor select,
+.creel-session-editor textarea:not(.wp-editor-area) {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	min-height: 40px;
+	font-size: 16px;
+}
+
+.creel-session-title {
+	margin: 0;
+}
+
+.creel-session-editor .creel-session-title input[type="text"] {
+	min-height: 44px;
+	padding: 0 10px;
+	font-size: 20px;
+}
+
+/* WordPress's editor, on white like its classic screen. */
+.creel-session-story .wp-editor-container {
+	background: #fff;
+}
+
+.creel-session-story .wp-editor-area {
+	box-sizing: border-box;
+	width: 100%;
+	font-size: 15px;
+}
+
+.creel-session-box {
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.creel-session-box > h2 {
+	display: flex;
+	gap: 6px;
+	align-items: center;
+	margin: 0;
+	padding: 8px 12px;
+	border-bottom: 1px solid #c3c4c7;
+	font-size: 14px;
+}
+
+.creel-session-count {
+	color: #646970;
+	font-weight: 400;
+}
+
+.creel-session-box-in {
+	display: grid;
+	gap: 10px;
+	padding: 12px;
+}
+
+.creel-session-box-in > .creel-import-field,
+.creel-session-box-in > .creel-import-hint {
+	margin: 0;
+}
+
+/* Date across, From and To side by side. */
+.creel-session-when {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.creel-session-when > .creel-import-field {
+	margin: 0;
+}
+
+.creel-session-date {
+	grid-column: 1 / -1;
+}
+
+.creel-session-zone > summary {
+	color: #2271b1;
+	font-size: 12px;
+	cursor: pointer;
+}
+
+.creel-session-zone[open] > summary {
+	margin-bottom: 6px;
+}
+
+.creel-session-zone > .creel-import-field {
+	margin: 0;
+}
+
+.creel-session-cover {
+	display: block;
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	border-radius: 3px;
+	object-fit: cover;
+}
+
+/* Change cover's strip: Automatic, the photos, then the upload tile. */
+.creel-session-covers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.creel-session-cover-tile {
+	position: relative;
+	box-sizing: border-box;
+	flex: none;
+	width: 72px;
+	height: 72px;
+	overflow: hidden;
+	border: 2px solid transparent;
+	border-radius: 5px;
+	background: #dcdcde;
+	cursor: pointer;
+}
+
+.creel-session-cover-tile img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.creel-session-cover-tile.is-picked {
+	border-color: #2271b1;
+	box-shadow: 0 0 0 1px #2271b1;
+}
+
+.creel-session-cover-tile:focus-within,
+.creel-session-upload:focus-visible + .creel-session-cover-tile {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.creel-session-cover-name {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	background: rgba(0, 0, 0, 0.62);
+	color: #fff;
+	font-size: 10px;
+	line-height: 1.5;
+	text-align: center;
+}
+
+.creel-session-cover-tile.is-upload {
+	display: grid;
+	place-items: center;
+	border: 1px dashed #2271b1;
+	background: #fff;
+	color: #2271b1;
+	font-size: 24px;
+}
+
+.creel-session-catches {
+	display: grid;
+	gap: 0;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.creel-session-catches li {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	margin: 0;
+	padding: 4px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+
+.creel-session-catches img,
+.creel-session-no-cover {
+	flex: none;
+	width: 36px;
+	height: 36px;
+	border-radius: 3px;
+	background: #dcdcde;
+	object-fit: cover;
+}
+
+.creel-session-catch {
+	display: grid;
+	flex: 1;
+	gap: 1px;
+	min-width: 0;
+}
+
+.creel-session-catch > a {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.creel-session-catch > .creel-import-hint {
+	margin: 0;
+}
+
+.creel-session-outside {
+	color: #8a2424;
+}
+
+@media (min-width: 1000px) {
+
+	.creel-session-columns {
+		grid-template-columns: minmax(0, 1fr) 360px;
+		align-items: start;
+	}
+}

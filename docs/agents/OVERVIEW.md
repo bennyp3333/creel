@@ -58,13 +58,13 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
-  class-record-editor-screen.php  the catch editor (Add New, Edit, ?creel_session=), its session warning
+  class-record-editor-screen.php  the catch and session editors (Add New, Edit, ?creel_session=), a session warning
   class-catch-list-screen.php  the catch list: Feature, Quick Edit, bulk actions, Session column
   class-catch-rest.php   the catch REST fields and the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
   -- sessions
   class-session{s,-fields}.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
-  class-session-edit-screen.php, class-session-rest.php   its edit screen and REST fields
+  class-session-rest.php  its REST fields (the editor's too)
   class-story-{files,html}.php   a story's placed files, taking one out (pure); its page's grids, viewer
   class-story-media-window.php  the story's Add Media window
   -- species
@@ -143,7 +143,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/, with uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js)
-  record-editor.js       the catch editor (record-editor/, on Fill in)
+  record-editor.js       the catch (record-editor/, on Fill in) and session editors (session*.js; story-editor.js: wp.editor, wpautop on; both use photo-import/editor-page.js)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories
   data-settings.js       Settings › creel › Data's confirmation

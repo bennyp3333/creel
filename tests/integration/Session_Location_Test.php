@@ -32,11 +32,8 @@ final class Session_Location_Test extends Journal_Test_Case {
 		$this->catch_in( $session_id, '07:10', array( 'location' => $marina ) );
 		$this->catch_in( $session_id, '09:00', array( 'location' => 'Breakwater' ) );
 
-		$this->assertSame( 'McKinley Marina', $this->form_fields( $this->edit_screen_boxes( $session_id ) )['creel_location'] );
-
-		$this->submit_session_form( $session_id, array(), 'save' );
-
 		$this->assertSame( $marina, Sessions::get( $session_id )->location->term_id );
+		$this->assertSame( 'McKinley Marina', $this->location_shown( $session_id ), 'The session editor\'s Where box shows it.' );
 	}
 
 	public function test_a_catch_hidden_by_its_own_level_doesnt_fill_in_its_sessions_location(): void {
@@ -51,7 +48,7 @@ final class Session_Location_Test extends Journal_Test_Case {
 		);
 		$this->catch_in( $session_id, '07:10', array( 'location' => 'McKinley Marina' ) );
 
-		$this->assertSame( 'McKinley Marina', $this->form_fields( $this->edit_screen_boxes( $session_id ) )['creel_location'] );
+		$this->assertSame( 'McKinley Marina', $this->location_shown( $session_id ) );
 	}
 
 	public function test_a_catch_joining_a_session_fills_in_its_empty_location(): void {
@@ -117,7 +114,7 @@ final class Session_Location_Test extends Journal_Test_Case {
 		);
 		$this->catch_in( $session_id, '07:10', array( 'location' => 'McKinley Marina' ) );
 
-		$this->assertSame( 'Milwaukee River', $this->form_fields( $this->edit_screen_boxes( $session_id ) )['creel_location'] );
+		$this->assertSame( 'Milwaukee River', $this->location_shown( $session_id ) );
 	}
 
 	public function test_the_suggestion_falls_back_to_the_sessions_location_when_no_catch_is_close(): void {
@@ -239,5 +236,15 @@ final class Session_Location_Test extends Journal_Test_Case {
 		$this->assertIsInt( $catch_id );
 
 		return $catch_id;
+	}
+
+	/**
+	 * The location the session editor's Where box shows, as it reads it through the sessions route.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return string The location's name, or '' for none.
+	 */
+	private function location_shown( int $session_id ): string {
+		return $this->rest( 'GET', "/wp/v2/sessions/{$session_id}", array( 'context' => 'edit' ) )->get_data()['location_name'];
 	}
 }

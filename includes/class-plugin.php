@@ -131,18 +131,12 @@ final class Plugin {
 		add_filter( 'redirect_post_location', array( Publish_Notice::class, 'flag_refused_publish' ), 10, 2 );
 		add_action( 'admin_notices', array( Publish_Notice::class, 'render' ) );
 
-		// The catch editor, in place of WordPress's edit screen.
+		// The catch and session editors, in place of WordPress's edit screen.
 		add_filter( 'replace_editor', array( Record_Editor_Screen::class, 'replace_editor' ), 10, 2 );
 		add_filter( 'use_block_editor_for_post_type', array( Record_Editor_Screen::class, 'use_block_editor' ), 10, 2 );
 		add_action( 'admin_notices', array( Record_Editor_Screen::class, 'render_session_warning' ) );
 
-		// The session edit screen.
-		add_filter( 'use_block_editor_for_post_type', array( Session_Edit_Screen::class, 'use_block_editor' ), 10, 2 );
-		add_action( 'add_meta_boxes_' . Sessions::POST_TYPE, array( Session_Edit_Screen::class, 'add_meta_boxes' ) );
-		add_action( 'load-post.php', array( Session_Edit_Screen::class, 'declare_form_changes' ) );
-		add_filter( 'enter_title_here', array( Session_Edit_Screen::class, 'title_placeholder' ), 10, 2 );
-		add_action( 'edit_form_after_title', array( Session_Edit_Screen::class, 'render_title_help' ) );
-		add_filter( 'admin_post_thumbnail_html', array( Session_Edit_Screen::class, 'render_cover_help' ), 10, 2 );
+		// The session story's Add Media window.
 		add_filter( 'ajax_query_attachments_args', array( Story_Media_Window::class, 'put_session_files_first' ) );
 		add_filter( 'posts_orderby', array( Story_Media_Window::class, 'order_first' ), 10, 2 );
 		add_filter( 'wp_prepare_attachment_for_js', array( Story_Media_Window::class, 'mark_place' ), 10, 2 );

@@ -529,21 +529,59 @@ final class Public_View {
 				return $photo_id;
 			}
 		}
+
+		return self::cover_past_story( $story, $catches )['id'];
+	}
+
+	/**
+	 * What a fishing session's cover falls back to when the angler picked none and its story places
+	 * no photo, for the session editor's Cover box, which follows the story as it's written (see
+	 * session_cover()).
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return array{id: int, from: string} The cover's attachment ID, and where it's from: catch
+	 *                                      (its first catch visitors see's cover) or video (the
+	 *                                      poster of the first video in its story); 0 and '' for
+	 *                                      none.
+	 */
+	public static function session_cover_past_story( int $session_id ): array {
+		$fields = Sessions::get( $session_id );
+
+		return $fields ? self::cover_past_story( $fields->story, self::seen_catches( $fields ) ) : self::cover_past_story( '', array() );
+	}
+
+	/**
+	 * A session's cover past its picked cover and its story's photos (see cover_of()).
+	 *
+	 * @param string $story   Its story, as the public sees it.
+	 * @param int[]  $catches Its catches the public sees, in the order caught.
+	 * @return array{id: int, from: string} The cover and where it's from (see session_cover_past_story()).
+	 */
+	private static function cover_past_story( string $story, array $catches ): array {
 		foreach ( $catches as $catch_id ) {
 			$cover = (int) self::listed_catch( $catch_id )?->cover;
 			if ( $cover ) {
-				return $cover;
+				return array(
+					'id'   => $cover,
+					'from' => 'catch',
+				);
 			}
 		}
 		foreach ( Story_Files::videos( $story ) as $addresses ) {
 			$video_id  = (int) current( array_filter( array_map( array( Videos::class, 'at' ), $addresses ) ) );
 			$poster_id = $video_id && Web_Versions::is_ready( $video_id ) ? Videos::poster_of( $video_id ) : 0;
 			if ( $poster_id ) {
-				return $poster_id;
+				return array(
+					'id'   => $poster_id,
+					'from' => 'video',
+				);
 			}
 		}
 
-		return 0;
+		return array(
+			'id'   => 0,
+			'from' => '',
+		);
 	}
 
 	/**

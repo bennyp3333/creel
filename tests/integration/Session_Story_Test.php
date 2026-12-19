@@ -92,7 +92,17 @@ final class Session_Story_Test extends Journal_Test_Case {
 		$stored     = $this->files_in_uploads();
 
 		$placed = $this->placed_in_story( $session_id, $photo_id );
-		$this->submit_session_form( $session_id, array( 'content' => "Fog until nine.\n\n{$placed}\n\nThen the bite came on." ) );
+		$this->assertSame(
+			200,
+			$this->rest(
+				'POST',
+				"/wp/v2/sessions/{$session_id}",
+				array(
+					'status'  => 'publish',
+					'content' => "Fog until nine.\n\n{$placed}\n\nThen the bite came on.",
+				)
+			)->get_status()
+		);
 
 		$this->assertSame( $stored, $this->files_in_uploads(), 'Placing the photo stores no new file.' );
 		$this->assertSame( $catch_id, wp_get_post_parent_id( $photo_id ) );

@@ -53,6 +53,7 @@ import {
 	sameAsPrevious,
 	withFilesAdded,
 } from './fill-in';
+import { useEditAddress, useLeaveWarning } from './editor-page';
 import { GearFields, KeptOrReleased, PositionField } from './fill-in-fields';
 import { Photos, useWebVersions } from './fill-in-photos';
 import { useUploads } from './fill-in-uploads';
@@ -420,40 +421,14 @@ export function FillInScreen( {
 		}
 	}, [ shownIsOpened ] );
 
-	// In the catch editor, the catch Add New made takes its own address once it's saved, as
-	// WordPress gives it, so going back to it, or reloading, opens it again.
-	const status = answer?.status;
-	useEffect( () => {
-		if (
-			bar &&
-			status &&
-			'auto-draft' !== status &&
-			window.location.pathname.endsWith( '/post-new.php' )
-		) {
-			window.history.replaceState(
-				null,
-				'',
-				`${ settings.editUrl }?post=${ catchId }&action=edit`
-			);
-		}
-	}, [ status ] ); // eslint-disable-line react-hooks/exhaustive-deps -- Only once saved.
-
-	// Leaving the page with changes not saved, or files on their way, asks first.
-	const unsaved = edited || uploads.underway;
-	useEffect( () => {
-		if ( ! unsaved ) {
-			return;
-		}
-		const warn = ( event ) => {
-			if ( ! leaving.current ) {
-				event.preventDefault();
-				event.returnValue = '';
-			}
-		};
-		window.addEventListener( 'beforeunload', warn );
-
-		return () => window.removeEventListener( 'beforeunload', warn );
-	}, [ unsaved ] );
+	// In the catch editor, the catch Add New made takes its own address once it's saved.
+	useEditAddress( {
+		status: answer?.status,
+		editUrl: settings.editUrl,
+		id: catchId,
+		on: Boolean( bar ),
+	} );
+	useLeaveWarning( edited || uploads.underway, leaving );
 
 	// A change that comes in while the catch opens again has no form to change.
 	const set = ( change ) =>
@@ -1290,13 +1265,13 @@ function NumberField( {
  * the catch says why.
  *
  * @param {Object}                                            props
- * @param {string}                                            props.value     The location's name, or ''.
- * @param {Array<{id: number, name: string}>}                 props.locations The angler's locations.
- * @param {(name: string) => void}                            props.onChange  Takes the name typed.
- * @param {import('../location-picker/listing').Located|null} props.suggested The suggested location while it's shown, or null.
+ * @param {string}                                            props.value       The location's name, or ''.
+ * @param {Array<{id: number, name: string}>}                 props.locations   The angler's locations.
+ * @param {(name: string) => void}                            props.onChange    Takes the name typed.
+ * @param {import('../location-picker/listing').Located|null} [props.suggested] The suggested location while it's shown, or null.
  * @return {Element} The field.
  */
-function LocationField( { value, locations, onChange, suggested } ) {
+export function LocationField( { value, locations, onChange, suggested } ) {
 	const id = useId();
 
 	return (
@@ -1353,7 +1328,7 @@ function LocationField( { value, locations, onChange, suggested } ) {
  * @param {(value: string) => void} props.onChange Takes what's typed.
  * @return {Element} The field.
  */
-function TextField( { label, help, value, onChange } ) {
+export function TextField( { label, help, value, onChange } ) {
 	const id = useId();
 
 	return (
@@ -1411,15 +1386,15 @@ function PrivacyField( { value, levels, onChange } ) {
 }
 
 /**
- * Allow comments: whether visitors may comment on the catch. Settings › Discussion still closes
- * comments on old posts, whatever this says.
+ * Allow comments: whether visitors may comment on the catch, or the fishing session. Settings ›
+ * Discussion still closes comments on old posts, whatever this says.
  *
  * @param {Object}                   props
  * @param {boolean}                  props.value    Whether they may.
  * @param {(value: boolean) => void} props.onChange Takes the tick.
  * @return {Element} The field.
  */
-function AllowComments( { value, onChange } ) {
+export function AllowComments( { value, onChange } ) {
 	const id = useId();
 
 	return (

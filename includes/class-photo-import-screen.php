@@ -131,15 +131,8 @@ final class Photo_Import_Screen {
 				),
 				array_combine( self::GEAR_KINDS, self::GEAR_KINDS )
 			),
-			'locations'          => array_map(
-				static fn( \WP_Term $location ): array => array(
-					'id'     => $location->term_id,
-					'name'   => Locations::plain_name( $location ),
-					'hidden' => Privacy_Rules::HIDDEN === Locations::level_in_effect( $location->term_id ),
-				),
-				Locations::all()
-			),
-			'newLocationsHidden' => Privacy_Rules::HIDDEN === Settings::privacy()->default_level,
+			'locations'          => self::locations(),
+			'newLocationsHidden' => self::new_locations_hidden(),
 			'units'              => Settings::units(),
 			'speciesList'        => Species_List::url(),
 			'seesPositions'      => current_user_can( Permissions::SEE_EXACT_POSITIONS ),
@@ -160,6 +153,30 @@ final class Photo_Import_Screen {
 			'keptOrReleased'     => Catches::kept_or_released_choices(),
 			'mapLook'            => Map_Look::pin_map( Settings::maps() )->to_script(),
 		);
+	}
+
+	/**
+	 * The locations the location fields offer, each with whether it's Hidden, which titles made from
+	 * them leave out.
+	 *
+	 * @return array<int, array{id: int, name: string, hidden: bool}>
+	 */
+	public static function locations(): array {
+		return array_map(
+			static fn( \WP_Term $location ): array => array(
+				'id'     => $location->term_id,
+				'name'   => Locations::plain_name( $location ),
+				'hidden' => Privacy_Rules::HIDDEN === Locations::level_in_effect( $location->term_id ),
+			),
+			Locations::all()
+		);
+	}
+
+	/**
+	 * Whether a location not made yet would be Hidden, by the site's default level.
+	 */
+	public static function new_locations_hidden(): bool {
+		return Privacy_Rules::HIDDEN === Settings::privacy()->default_level;
 	}
 
 	/**

@@ -82,6 +82,29 @@ final class Record_Comments_Test extends Journal_Test_Case {
 		$this->assertTrue( comments_open( $catch_id ), 'Ticked again, it should take them.' );
 	}
 
+	public function test_the_session_editor_starts_a_new_session_with_comments_as_the_discussion_settings_say(): void {
+		foreach ( array( 'open', 'closed' ) as $default ) {
+			update_option( 'default_comment_status', $default );
+			// As Add New makes the session the editor opens, which saving keeps.
+			$added = get_default_post_to_edit( Sessions::POST_TYPE, true )->ID;
+			$this->assertSame( $default, $this->comment_status_of( $added ), "Add New's session should start {$default}." );
+			$this->assertSame( 200, $this->rest( 'POST', "/wp/v2/sessions/{$added}", array( 'status' => 'draft' ) )->get_status() );
+
+			$this->assertSame( $default, $this->comment_status_of( $added ), "Add New's session should stay {$default} once saved." );
+		}
+	}
+
+	public function test_allow_comments_saves_the_sessions_comment_status_through_rest(): void {
+		update_option( 'default_comment_status', 'open' );
+		$session_id = $this->a_session( gmdate( 'Y-m-d' ) );
+
+		$this->assertSame( 200, $this->rest( 'POST', "/wp/v2/sessions/{$session_id}", array( 'comment_status' => 'closed' ) )->get_status() );
+		$this->assertFalse( comments_open( $session_id ), 'Unticked, the session should take no comments.' );
+
+		$this->assertSame( 200, $this->rest( 'POST', "/wp/v2/sessions/{$session_id}", array( 'comment_status' => 'open' ) )->get_status() );
+		$this->assertTrue( comments_open( $session_id ), 'Ticked again, it should take them.' );
+	}
+
 	public function test_comments_close_on_an_old_catch_that_allows_them_as_the_discussion_settings_say(): void {
 		$catch_id = $this->a_catch( '2026-01-10' );
 		$this->save_catch( $catch_id, array( 'comment_status' => 'open' ) );
@@ -149,14 +172,14 @@ final class Record_Comments_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * A catch's comment status, as the catch editor reads it: open or closed.
+	 * A record's comment status, as its editor reads it: open or closed.
 	 *
-	 * @param int $catch_id The catch.
+	 * @param int $record_id The catch or fishing session.
 	 */
-	private function comment_status_of( int $catch_id ): string {
+	private function comment_status_of( int $record_id ): string {
 		$response = $this->rest(
 			'GET',
-			"/wp/v2/catches/{$catch_id}",
+			Catches::POST_TYPE === get_post_type( $record_id ) ? "/wp/v2/catches/{$record_id}" : "/wp/v2/sessions/{$record_id}",
 			array( 'context' => 'edit' )
 		);
 		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );

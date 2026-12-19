@@ -15,9 +15,9 @@ import { missingToPublish, typedNumber } from '../photo-import/fill-in';
 const OUNCES_PER_POUND = 16;
 
 /**
- * The statuses of a catch visitors see, as Fill in counts them.
+ * The statuses of a catch or session visitors see, as Fill in counts them.
  */
-const PUBLISHED = [ 'publish', 'future' ];
+export const PUBLISHED = [ 'publish', 'future' ];
 
 /**
  * The label beside the title: Published, Draft, or, for the catch Add New made before it's

@@ -133,11 +133,33 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @return array<string, mixed> The settings.
 	 */
 	protected function catch_editor_settings( int $catch_id ): array {
+		return $this->record_editor_settings( $catch_id, 'catch' );
+	}
+
+	/**
+	 * What the session editor is told of a fishing session and the site, as its screen prints it
+	 * for the signed-in user (see Record_Editor_Screen::session_settings()).
+	 *
+	 * @param int $session_id The session.
+	 * @return array<string, mixed> The settings.
+	 */
+	protected function session_editor_settings( int $session_id ): array {
+		return $this->record_editor_settings( $session_id, 'session' );
+	}
+
+	/**
+	 * What one of creel's editors is told of its record and the site, as its screen prints it.
+	 *
+	 * @param int    $post_id The record.
+	 * @param string $record  The editor the screen should hold: catch or session.
+	 * @return array<string, mixed> The settings.
+	 */
+	private function record_editor_settings( int $post_id, string $record ): array {
 		ob_start();
-		Record_Editor_Screen::print_editor( get_post( $catch_id ) );
+		Record_Editor_Screen::print_editor( get_post( $post_id ) );
 		$screen = new WP_HTML_Tag_Processor( (string) ob_get_clean() );
 		$this->assertTrue( $screen->next_tag( array( 'class_name' => 'creel-record-editor' ) ), 'The screen should hold the editor.' );
-		$this->assertSame( 'catch', $screen->get_attribute( 'data-record' ) );
+		$this->assertSame( $record, $screen->get_attribute( 'data-record' ) );
 
 		return json_decode( (string) $screen->get_attribute( 'data-settings' ), true );
 	}
@@ -637,20 +659,6 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
 
 		return $response->get_data();
-	}
-
-	/**
-	 * Fills in a fishing session's edit screen as the signed-in user and presses a button (see
-	 * submit_edit_form()). The story is WordPress's own content field.
-	 *
-	 * @param int                    $session_id The session's ID.
-	 * @param array<string, ?string> $typed      What the user types or picks, by field name, such as
-	 *                                           creel_local_date or content.
-	 * @param string                 $button     The button pressed: publish (Publish) or save (Save Draft).
-	 * @return string The notices on the edit screen WordPress returns to.
-	 */
-	protected function submit_session_form( int $session_id, array $typed, string $button = 'publish' ): string {
-		return $this->submit_edit_form( $session_id, $typed + array( 'content' => get_post_field( 'post_content', $session_id, 'raw' ) ), $button );
 	}
 
 	/**

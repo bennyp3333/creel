@@ -1,7 +1,7 @@
 /**
- * A catch or fishing session is a draft or published: a session's edit screen's Publish box offers
- * no Visibility, the catch editor has no Publish box at all, and their lists' Quick Edit offers no
- * Password or Private, which WordPress offers its posts.
+ * A catch or fishing session is a draft or published: their editors have no Publish box, so no
+ * Visibility, and their lists' Quick Edit offers no Password or Private, which WordPress offers its
+ * posts.
  *
  * License: GPL-2.0-or-later
  */
@@ -10,17 +10,18 @@ import { test, expect } from './fixtures';
 // Signed in as the site's admin, with the sign-in tests/browser/global-setup.js saved.
 test.use( { storageState: process.env.STORAGE_STATE_PATH } );
 
-test( 'a fishing session\'s Publish box offers no Visibility, and the catch editor has no Publish box @pc', async ( {
+test( 'the catch and fishing session editors have no Publish box, so no Visibility @pc', async ( {
 	page,
 	admin,
 } ) => {
-	await admin.visitAdminPage( 'post-new.php', 'post_type=creel_session' );
-	await expect( page.locator( '#misc-publishing-actions' ) ).toBeVisible();
-	await expect( page.locator( '#visibility' ) ).toBeHidden();
-
-	await admin.visitAdminPage( 'post-new.php', 'post_type=creel_catch' );
-	await expect( page.locator( '.creel-catch-editor .creel-editor-bar' ) ).toBeVisible();
-	await expect( page.locator( '#submitdiv, #visibility' ) ).toHaveCount( 0 );
+	for ( const [ postType, editor ] of [
+		[ 'creel_catch', '.creel-catch-editor' ],
+		[ 'creel_session', '.creel-session-editor' ],
+	] ) {
+		await admin.visitAdminPage( 'post-new.php', `post_type=${ postType }` );
+		await expect( page.locator( `${ editor } .creel-editor-bar` ) ).toBeVisible();
+		await expect( page.locator( '#submitdiv, #visibility' ) ).toHaveCount( 0 );
+	}
 } );
 
 for ( const [ name, postType ] of [

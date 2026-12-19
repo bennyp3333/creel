@@ -12,7 +12,7 @@ use Creel\Sessions;
 use Creel\Videos;
 
 /**
- * A session's cover is the photo the angler picks in its Cover box. Left empty, it's the first
+ * A session's cover is the photo the angler picks in the session editor's Cover box. Left empty, it's the first
  * photo in its story, then the first catch's cover (of the catches the public sees), then the
  * poster of the first video in its story, once that video's web version is ready. The cover is
  * what lists, cards and link previews show.
@@ -26,21 +26,12 @@ final class Session_Cover_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 	}
 
-	public function test_the_session_screen_has_a_cover_box_saying_what_an_empty_one_falls_back_to(): void {
-		$session_id = Sessions::create( array( 'local_date' => '2026-12-11' ) );
-
-		$boxes = $this->edit_screen_boxes( $session_id );
-
-		$this->assertMatchesRegularExpression( '#<div id="postimagediv"[^>]*>.*?<h2[^>]*>Cover</h2>#s', $boxes );
-		$this->assertStringContainsString( 'Set cover', $boxes );
-		$this->assertStringContainsString( 'Left empty, the cover is the first photo in the story, then the cover of the first catch visitors see, then the poster of the first video in the story.', $boxes );
-	}
-
 	public function test_the_photo_picked_in_the_cover_box_is_the_cover(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
 		$photo_id   = $this->add_file_to( $this->catch_photo(), 'misty-dawn.jpg', $session_id );
 
-		$this->submit_session_form( $session_id, array( '_thumbnail_id' => (string) $photo_id ) );
+		// As the session editor saves the photo picked under Change cover.
+		$this->assertSame( 200, $this->rest( 'POST', "/wp/v2/sessions/{$session_id}", array( 'featured_media' => $photo_id ) )->get_status() );
 
 		$this->assertSame( $photo_id, Sessions::get( $session_id )->cover );
 		$this->assertSame( $photo_id, Public_View::session( $session_id )->cover );

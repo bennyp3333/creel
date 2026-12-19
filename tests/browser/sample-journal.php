@@ -418,6 +418,51 @@ foreach ( $editor_days as $device => $day ) {
 	);
 }
 
+// The session editor's draft fishing session for each device, on a day of its own: a photo of its
+// own, for the story's Add Media, and a published catch with a photo, whose cover it can take.
+$session_editor_days = array(
+	'PC'         => '2026-07-03',
+	'Galaxy S23' => '2026-07-04',
+);
+$session_editor      = array();
+foreach ( $session_editor_days as $device => $day ) {
+	$editor_session = creel_sample_made(
+		Sessions::create(
+			array(
+				'local_date' => $day,
+				'start_time' => '06:00',
+				'end_time'   => '09:00',
+				'utc_offset' => '-05:00',
+			)
+		),
+		"the session editor's draft on {$device}"
+	);
+	$editor_photo   = creel_sample_file( $editor_session, sanitize_title( "creel-session-editor-{$device}" ) . '.jpg', Sample_Image::jpeg( 400, 300 )->bytes() );
+	$session_catch  = creel_sample_made(
+		Catches::create(
+			array(
+				'species'    => 'Rock Bass',
+				// Its own title, so no search for another sample's Rock Bass finds it by that name.
+				'title'      => 'Sample morning catch',
+				'local_date' => $day,
+				'local_time' => '07:30',
+				'utc_offset' => '-05:00',
+				'session'    => $editor_session,
+			)
+		),
+		"the session editor's catch on {$device}"
+	);
+	$catch_photo    = creel_sample_file( $session_catch, sanitize_title( "creel-session-editor-catch-{$device}" ) . '.jpg', Sample_Image::jpeg( 300, 400 )->bytes() );
+	creel_sample_made( Catches::publish( $session_catch ), "the session editor's catch on {$device} public" );
+	$session_editor[ $device ] = array(
+		'session'    => $editor_session,
+		'day'        => $day,
+		'photo'      => $editor_photo,
+		'catch'      => $session_catch,
+		'catchPhoto' => $catch_photo,
+	);
+}
+
 // The Catches page's catches: 26 published in 2019, a year no other test's are, so its tests filter
 // them apart, a page of 24 and two to Load more. The pike are at a Location name only location,
 // three walleye at a Hidden one, and the rest at none; some are weighed, and three have photos.
@@ -793,7 +838,7 @@ file_put_contents(
 	$args[0],
 	wp_json_encode(
 		array(
-			'catches'      => array(
+			'catches'       => array(
 				'full'  => creel_sample_page( $full_id ) + array(
 					'species'  => $full['species'],
 					'location' => $location_name,
@@ -807,7 +852,7 @@ file_put_contents(
 			),
 			// The fishing session, whose story places the full catch's cover, then a gallery, then
 			// the full catch's video.
-			'session'      => creel_sample_page( $session_id ) + array(
+			'session'       => creel_sample_page( $session_id ) + array(
 				'story' => array(
 					'gallery' => count( $story_gallery ),
 					'photos'  => 1 + count( $story_gallery ),
@@ -815,25 +860,25 @@ file_put_contents(
 				),
 			),
 			// The gear's names, by what each is: rod, reel, line, combo, bait and tackle.
-			'gear'         => array_combine( array_keys( $gear_ids ), $gear_names ),
+			'gear'          => array_combine( array_keys( $gear_ids ), $gear_names ),
 			// The Gear page, which shows that gear.
-			'gearPage'     => array( 'url' => (string) get_permalink( Starting_Content::gear_page() ) ),
+			'gearPage'      => array( 'url' => (string) get_permalink( Starting_Content::gear_page() ) ),
 			// A page of two Gear cards of the combo, the bait and the tackle: in the content column,
 			// then wide.
-			'gearCards'    => array( 'url' => (string) get_permalink( $gear_cards_page_id ) ),
+			'gearCards'     => array( 'url' => (string) get_permalink( $gear_cards_page_id ) ),
 			// A page of Catch lists, and the Columns each is set to, in order: the last two wide.
-			'catchCards'   => array(
+			'catchCards'    => array(
 				'url'     => (string) get_permalink( $card_page_id ),
 				'columns' => $card_columns,
 			),
 			// A page of two Catch lists in the List display, in the content column then wide, and
 			// how many rows each has.
-			'catchRows'    => array(
+			'catchRows'     => array(
 				'url'   => (string) get_permalink( $row_page_id ),
 				'count' => count( $row_catches ),
 			),
 			// A page of Session lists, and the Columns each is set to, in order: the last two wide.
-			'sessionCards' => array(
+			'sessionCards'  => array(
 				'url'     => (string) get_permalink( $session_card_page_id ),
 				'columns' => $card_columns,
 			),
@@ -841,7 +886,7 @@ file_put_contents(
 			// of the heaviest three, in order, and how many are weighed, with the address of the
 			// newest that isn't, which follows them; the oldest's address; the locations shown and
 			// Hidden; and the Map page.
-			'catchesPage'  => array(
+			'catchesPage'   => array(
 				'url'            => (string) get_permalink( Starting_Content::catches_page() ),
 				'year'           => $catches_page_year,
 				'count'          => count( $catches_page_catches ),
@@ -856,13 +901,13 @@ file_put_contents(
 				'mapUrl'         => (string) get_permalink( $map_page_id ),
 			),
 			// The Sessions page, and how many sessions it shows before Load more.
-			'sessionsPage' => array(
+			'sessionsPage'  => array(
 				'url'     => (string) get_permalink( Starting_Content::sessions_page() ),
 				'perPage' => 12,
 			),
 			// The Map page, and a page mapping the six catches in one square, with their newest four,
 			// newest first; their year and species, and the species' page.
-			'map'          => array(
+			'map'           => array(
 				'url'        => (string) get_permalink( $map_page_id ),
 				'oneSquare'  => (string) get_permalink( $one_square_id ),
 				'year'       => 2018,
@@ -872,23 +917,25 @@ file_put_contents(
 				'newest'     => array_slice( array_reverse( array_values( $map_catches ) ), 0, 4 ),
 			),
 			// The page mapping the map look's catches, once for each look, in order.
-			'looks'        => array(
+			'looks'         => array(
 				'url'  => (string) get_permalink( $looks_page_id ),
 				'maps' => array_keys( $looks ),
 			),
 			// Each device's folder of files for photo import, and the Groups test's, taken on its
 			// day: the catches they make, each with its files, its local time and its position; and
 			// the fishing session on the Groups test's day.
-			'import'       => array(
+			'import'        => array(
 				'days'    => $import_days,
 				'catches' => $import_catches,
 				'session' => $groups_session,
 			),
 			// Each device's catch editor draft, ready to publish, and its draft fishing session.
-			'editor'       => $editor,
+			'editor'        => $editor,
+			// Each device's session editor draft, its photo, and its catch and that catch's photo.
+			'sessionEditor' => $session_editor,
 			// The day each device's Finish catches drafts were caught on, the species of the one
 			// with no date, and the device whose ready draft's fishing session has no date.
-			'finish'       => array(
+			'finish'        => array(
 				'days'    => $finish_days,
 				'species' => $finish_species,
 				'undated' => $finish_undated,

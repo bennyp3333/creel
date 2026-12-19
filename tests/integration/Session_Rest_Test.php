@@ -12,6 +12,8 @@ use Creel\Sessions;
 /**
  * creel's editors read and write sessions through /wp/v2/sessions, with creel's fields added. The
  * private note is there only in the edit context, and a session without a date isn't published.
+ * The session editor gives the location by its name, and reads what its fields show: whether the
+ * title and offset were given, and the time zone an offset left empty comes from.
  */
 final class Session_Rest_Test extends Journal_Test_Case {
 
@@ -81,6 +83,75 @@ final class Session_Rest_Test extends Journal_Test_Case {
 		$this->assertSame( 400, $response->get_status() );
 	}
 
+	public function test_the_location_is_given_by_its_name_found_or_added(): void {
+		$this->sign_in_as( 'editor' );
+		$river      = Locations::create( 'Milwaukee River' );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
+
+		$saved = $this->save_session( $session_id, array( 'location_name' => 'Milwaukee River' ) );
+		$this->assertSame( $river, Sessions::get( $session_id )->location->term_id, 'A location\'s name picks it.' );
+		$this->assertSame( 'Milwaukee River', $saved['location_name'] );
+
+		$this->save_session( $session_id, array( 'location_name' => 'Made-up Mill Pond' ) );
+		$this->assertSame( 'Made-up Mill Pond', Sessions::get( $session_id )->location->name, 'A new name adds a location.' );
+		$this->assertSame( 'Made-up Mill Pond · 11 Dec 2026', get_the_title( $session_id ) );
+
+		$this->save_session( $session_id, array( 'location_name' => '' ) );
+		$this->assertNull( Sessions::get( $session_id )->location );
+	}
+
+	public function test_a_title_typed_is_kept_and_an_emptied_one_is_made_again(): void {
+		$this->sign_in_as( 'editor' );
+		$session_id = $this->publish_session(
+			array(
+				'local_date' => '2026-12-11',
+				'location'   => 'Milwaukee River',
+			)
+		);
+		$this->assertFalse( $this->read_session( $session_id )['title_given'] );
+
+		$saved = $this->save_session( $session_id, array( 'title' => 'Steelhead at the dam' ) );
+		$this->assertSame( 'Steelhead at the dam', get_the_title( $session_id ) );
+		$this->assertTrue( $saved['title_given'] );
+
+		$this->save_session( $session_id, array( 'local_date' => '2026-12-12' ) );
+		$this->assertSame( 'Steelhead at the dam', get_the_title( $session_id ), 'A typed title stays as the fields change.' );
+
+		$saved = $this->save_session( $session_id, array( 'title' => '' ) );
+		$this->assertSame( 'Milwaukee River · 12 Dec 2026', get_the_title( $session_id ) );
+		$this->assertFalse( $saved['title_given'] );
+	}
+
+	public function test_the_editor_reads_whether_the_offset_was_given_and_the_time_zone_it_comes_from(): void {
+		$this->sign_in_as( 'editor' );
+		update_option( 'timezone_string', 'America/Chicago' );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
+
+		$read = $this->read_session( $session_id );
+		$this->assertSame( 'America/Chicago', $read['time_zone'] );
+		$this->assertSame( '-06:00', $read['utc_offset'] );
+		$this->assertFalse( $read['utc_offset_given'] );
+
+		$saved = $this->save_session( $session_id, array( 'utc_offset' => '-05:00' ) );
+		$this->assertSame( '-05:00', $saved['utc_offset'] );
+		$this->assertTrue( $saved['utc_offset_given'] );
+
+		$saved = $this->save_session( $session_id, array( 'utc_offset' => '' ) );
+		$this->assertSame( '-06:00', $saved['utc_offset'], 'An offset left empty is the time zone\'s again.' );
+		$this->assertFalse( $saved['utc_offset_given'] );
+	}
+
+	public function test_the_story_is_kept_as_the_classic_editor_writes_it(): void {
+		$this->sign_in_as( 'editor' );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
+		$story      = "Fog on the water until nine.\n\n[gallery ids=\"12,13\"]\n\nThen the bite came on.";
+
+		$saved = $this->save_session( $session_id, array( 'content' => $story ) );
+
+		$this->assertSame( $story, Sessions::get( $session_id )->story );
+		$this->assertSame( $story, $saved['content']['raw'] );
+	}
+
 	public function test_only_creels_editors_read_sessions(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
 
@@ -89,5 +160,32 @@ final class Session_Rest_Test extends Journal_Test_Case {
 
 		$this->sign_in_as( 'author' );
 		$this->assertSame( 403, $this->rest( 'GET', '/wp/v2/sessions' )->get_status() );
+	}
+
+	/**
+	 * A session, as the session editor reads it through the route.
+	 *
+	 * @param int $session_id The session's ID.
+	 * @return array<string, mixed> The route's answer, in the edit context.
+	 */
+	private function read_session( int $session_id ): array {
+		$response = $this->rest( 'GET', "/wp/v2/sessions/{$session_id}", array( 'context' => 'edit' ) );
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data();
+	}
+
+	/**
+	 * Saves a session's changed fields through the route, as the session editor does.
+	 *
+	 * @param int                  $session_id The session's ID.
+	 * @param array<string, mixed> $changes    The fields changed, as the route takes them.
+	 * @return array<string, mixed> The route's answer, in the edit context.
+	 */
+	private function save_session( int $session_id, array $changes ): array {
+		$response = $this->rest( 'POST', "/wp/v2/sessions/{$session_id}", $changes + array( 'context' => 'edit' ) );
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data();
 	}
 }
