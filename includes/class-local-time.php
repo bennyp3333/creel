@@ -134,6 +134,23 @@ final class Local_Time {
 	}
 
 	/**
+	 * When a fish was caught, as the site writes dates and times: its date, such as June 14, 2026,
+	 * and its time if it has one, such as "June 14, 2026 at 6:32 am". The stored date and time are
+	 * already the local clock's, so they're formatted without conversion.
+	 *
+	 * @param string $local_date The date, as YYYY-MM-DD.
+	 * @param string $local_time The time of day, as HH:MM or HH:MM:SS, or '' if it isn't known.
+	 */
+	public static function caught_label( string $local_date, string $local_time ): string {
+		if ( '' === $local_time ) {
+			return self::date_label( $local_date );
+		}
+
+		/* translators: 1: the date a fish was caught, such as June 14, 2026. 2: the time, such as 6:32 am. */
+		return sprintf( __( '%1$s at %2$s', 'creel' ), self::date_label( $local_date ), self::time_label( $local_time ) );
+	}
+
+	/**
 	 * When a stretch of the day ran, as the site writes times: "6:00 am to 11:30 am", with "the next
 	 * day" for an end before the start, "from 6:00 am" with no end and "until 11:30 am" with no
 	 * start. The stored times are already the local clock's, so they're formatted without conversion.

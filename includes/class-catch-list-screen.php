@@ -957,12 +957,8 @@ final class Catch_List_Screen {
 		if ( '' === $fields->local_date ) {
 			return self::empty_cell( __( 'No date', 'creel' ) );
 		}
-		if ( '' === $fields->local_time ) {
-			return esc_html( Local_Time::date_label( $fields->local_date ) );
-		}
 
-		/* translators: 1: the date a fish was caught, such as June 14, 2026. 2: the time, such as 6:32 am. */
-		return esc_html( sprintf( __( '%1$s at %2$s', 'creel' ), Local_Time::date_label( $fields->local_date ), Local_Time::time_label( $fields->local_time ) ) );
+		return esc_html( Local_Time::caught_label( $fields->local_date, $fields->local_time ) );
 	}
 
 	/**

@@ -11,15 +11,18 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Fishing sessions in the site's feeds. They join its main feed with its posts, each placed and
- * dated when it was first published (see First_Published), so a newsletter tool sending what's new
- * since its last email never skips one fished days before. Posts keep their dates. A back-filled
- * session, first published more than 30 days after it was fished, stays out. WordPress's own date
- * for a session stays when it was fished, so the site's lists sort by that. Catches stay out of
- * the feed: each has its session, or a page of its own.
+ * Fishing sessions and lone catches in the site's feeds. They join its main feed with its posts,
+ * each placed and dated when it was first published (see First_Published), so a newsletter tool
+ * sending what's new since its last email never skips one fished days before. Posts keep their
+ * dates. A back-filled session or catch, first published more than 30 days after it was fished,
+ * stays out. WordPress's own date for them stays when they were fished, so the site's lists sort by
+ * that. A catch in a session goes out only inside its session's item, so one whose session is
+ * still a draft waits for it.
  *
  * A session's item carries its story, a short list of the catches the public sees and a link to
- * the session, in every feed it's in, and its story's videos show as their posters.
+ * the session, in every feed it's in, and its story's videos show as their posters. A lone catch's
+ * item, in the main feed, carries its cover, a line of its facts, its notes and a link to it.
+ * Neither holds conditions or shop links.
  */
 final class Feeds {
 
@@ -29,8 +32,8 @@ final class Feeds {
 	private const MAX_LISTED_CATCHES = 5;
 
 	/**
-	 * How many days after it was fished a session may be first published and still go out. One
-	 * published later is back-filled.
+	 * How many days after it was fished a session or catch may be first published and still go out.
+	 * One published later is back-filled.
 	 */
 	private const BACK_FILLED_AFTER_DAYS = 30;
 
@@ -40,38 +43,38 @@ final class Feeds {
 	private const MAIN_FEED_VAR = 'creel_main_feed';
 
 	/**
-	 * Adds fishing sessions to the site's main feed, the one of its posts (/feed/), in each of its
-	 * formats. Feeds of anything else, such as a category's, a search's or the comments', are left
-	 * as they are. Hooked to pre_get_posts.
+	 * Adds fishing sessions and catches to the site's main feed, the one of its posts (/feed/), in
+	 * each of its formats. Feeds of anything else, such as a category's, a search's or the
+	 * comments', are left as they are. Hooked to pre_get_posts.
 	 *
 	 * @param \WP_Query $query The query, about to run.
 	 */
-	public static function add_sessions_to_main_feed( \WP_Query $query ): void {
+	public static function add_records_to_main_feed( \WP_Query $query ): void {
 		if ( ! $query->is_main_query() || ! $query->is_feed() || $query->is_comment_feed() || $query->is_archive() || $query->is_search() || $query->is_singular() || '' !== $query->get( 'post_type' ) ) {
 			return;
 		}
 
-		$query->set( 'post_type', array( 'post', Sessions::POST_TYPE ) );
+		$query->set( 'post_type', array( 'post', Sessions::POST_TYPE, Catches::POST_TYPE ) );
 		$query->set( self::MAIN_FEED_VAR, true );
 	}
 
 	/**
-	 * Places the main feed's sessions by when each was first published, among its posts by their
-	 * dates, the latest first, and leaves out those back-filled or never published. Hooked to
-	 * posts_clauses.
+	 * Places the main feed's sessions and catches by when each was first published, among its posts
+	 * by their dates, the latest first, and leaves out those back-filled or never published, and
+	 * catches in a session. Hooked to posts_clauses.
 	 *
 	 * @param array<string, string> $clauses The query's clauses.
 	 * @param \WP_Query             $query   The query.
 	 * @return array<string, string> The clauses.
 	 */
 	public static function place_items( array $clauses, \WP_Query $query ): array {
-		return $query->get( self::MAIN_FEED_VAR ) ? First_Published::place_in_query( $clauses, self::BACK_FILLED_AFTER_DAYS ) : $clauses;
+		return $query->get( self::MAIN_FEED_VAR ) ? Catches::leave_out_session_catches( First_Published::place_in_query( $clauses, self::BACK_FILLED_AFTER_DAYS ) ) : $clauses;
 	}
 
 	/**
-	 * Dates the main feed's sessions when each was first published, in every format: their items
-	 * read the date of the loop's post. WordPress's own date for a session is when it was fished,
-	 * and stays so: each item gets a copy of its post. Hooked to the_posts.
+	 * Dates the main feed's sessions and catches when each was first published, in every format:
+	 * their items read the date of the loop's post. WordPress's own date for them is when they were
+	 * fished, and stays so: each item gets a copy of its post. Hooked to the_posts.
 	 *
 	 * @param \WP_Post[] $posts The posts the query found.
 	 * @param \WP_Query  $query The query.
@@ -114,7 +117,7 @@ final class Feeds {
 		}
 
 		if ( $session->cover && ! Public_View::story_shows_cover( $session ) ) {
-			$content = '<p><a href="' . esc_url( (string) get_permalink( $session->id ) ) . '">' . wp_get_attachment_image( $session->cover, 'large' ) . '</a></p>' . $content;
+			$content = self::cover_linking_to( $session->id, $session->cover ) . $content;
 		}
 
 		$catches = Public_View::catches_of_session( $session->id, false, 0 );
@@ -134,7 +137,7 @@ final class Feeds {
 			$content .= '</ul>';
 		}
 
-		return $content . '<p><a href="' . esc_url( (string) get_permalink( $session->id ) ) . '">' . esc_html__( 'See the session →', 'creel' ) . '</a></p>';
+		return $content . self::link_to( $session->id, __( 'See the session →', 'creel' ) );
 	}
 
 	/**
@@ -190,6 +193,108 @@ final class Feeds {
 	 */
 	private static function session_in_loop(): ?Public_Session {
 		return Sessions::POST_TYPE === get_post_type() ? Public_View::listed_session( (int) get_the_ID() ) : null;
+	}
+
+	/**
+	 * Leads a lone catch's notes, in its item of the main feed, with its cover linking to the catch
+	 * and a line of its facts, and follows them with a link to the catch. Its other photos stay on
+	 * its page. Hooked to the_content_feed.
+	 *
+	 * @param string $content The item's content: the notes, as WordPress filters a catch's.
+	 * @return string The content.
+	 */
+	public static function lone_catch_item( string $content ): string {
+		$item = self::lone_catch_in_loop();
+		if ( ! $item ) {
+			return $content;
+		}
+
+		$lead  = $item->cover ? self::cover_linking_to( $item->id, $item->cover ) : '';
+		$facts = self::catch_facts( $item );
+		if ( '' !== $facts ) {
+			$lead .= '<p>' . esc_html( $facts ) . '</p>';
+		}
+
+		return $lead . $content . self::link_to( $item->id, __( 'See the catch →', 'creel' ) );
+	}
+
+	/**
+	 * Leads the start of a lone catch's notes, in its item's summary in the main feed, with the line
+	 * of its facts, so the item reads well under Settings › Reading's Excerpt, where it's all a feed
+	 * gives. Hooked to the_excerpt_rss.
+	 *
+	 * @param string $excerpt The item's summary: the start of the notes, as WordPress trims any post's.
+	 * @return string The summary, as text.
+	 */
+	public static function lone_catch_summary( string $excerpt ): string {
+		$item = self::lone_catch_in_loop();
+		if ( ! $item ) {
+			return $excerpt;
+		}
+
+		$facts = self::catch_facts( $item );
+		if ( '' === $facts ) {
+			return $excerpt;
+		}
+
+		/* translators: %s: a catch's facts on one line, such as "Walleye · 24 in · Released · June 14, 2026", ended as a sentence. */
+		return trim( esc_html( sprintf( __( '%s.', 'creel' ), $facts ) ) . ' ' . $excerpt );
+	}
+
+	/**
+	 * A lone catch's facts, on the one line its item gives them: its species, size, whether it was
+	 * kept or released, its bait, where it was made as far as the public sees (no place while it's
+	 * Hidden), and when it was caught. Never its conditions, and its bait with no shop link.
+	 *
+	 * @param Public_Catch $item The catch, as the public sees it in a list.
+	 * @return string The line, as text, or '' if it has none of them.
+	 */
+	private static function catch_facts( Public_Catch $item ): string {
+		$units = Settings::units();
+		$facts = array(
+			$item->species?->name,
+			null !== $item->length_cm ? Units::length( $item->length_cm, $units ) : null,
+			null !== $item->weight_kg ? Units::weight( $item->weight_kg, $units ) : null,
+			Catches::kept_or_released_choices()[ $item->kept_or_released ] ?? null,
+			Public_View::gear_used( $item->id )?->bait?->name,
+			$item->location?->name,
+			'' !== $item->local_date ? Local_Time::caught_label( $item->local_date, $item->local_time ) : null,
+		);
+
+		return implode( ' · ', array_filter( $facts, static fn( ?string $fact ): bool => null !== $fact && '' !== $fact ) );
+	}
+
+	/**
+	 * The lone catch that the main feed's loop is at, as the public may see it in a list. Feeds
+	 * WordPress gives of catches, such as a species', are left as they are.
+	 *
+	 * @return Public_Catch|null The catch, or null if the loop's post isn't a published catch in the
+	 *                           main feed, which finds only lone catches.
+	 */
+	private static function lone_catch_in_loop(): ?Public_Catch {
+		return Catches::POST_TYPE === get_post_type() && get_query_var( self::MAIN_FEED_VAR ) ? Public_View::listed_catch( (int) get_the_ID() ) : null;
+	}
+
+	/**
+	 * A session's or catch's cover, leading its item, as a paragraph linking to its page.
+	 *
+	 * @param int $record_id The session's or catch's ID.
+	 * @param int $cover     The cover's attachment ID.
+	 * @return string The paragraph, as HTML.
+	 */
+	private static function cover_linking_to( int $record_id, int $cover ): string {
+		return '<p><a href="' . esc_url( (string) get_permalink( $record_id ) ) . '">' . wp_get_attachment_image( $cover, 'large' ) . '</a></p>';
+	}
+
+	/**
+	 * A paragraph of one link to a session's or catch's page, which ends its item.
+	 *
+	 * @param int    $record_id The session's or catch's ID.
+	 * @param string $text      The link's text, such as "See the catch →".
+	 * @return string The paragraph, as HTML.
+	 */
+	private static function link_to( int $record_id, string $text ): string {
+		return '<p><a href="' . esc_url( (string) get_permalink( $record_id ) ) . '">' . esc_html( $text ) . '</a></p>';
 	}
 
 	/**

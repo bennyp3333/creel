@@ -426,6 +426,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'position'   => new Position( 16.1591357, -44.7531357 ),
 			)
 		);
+		// A lone catch, in no session, which goes out in the main feed on its own, at a Hidden location:
+		// its item shows no place. The Faded catch is in no session either, but it's back-filled. The
+		// Draft catch is in none, and never goes out.
+		$this->seed_catch(
+			'Lone',
+			array(
+				'position' => new Position( 31.5281357, -28.4371357 ),
+				'location' => $this->locations['Hushwater Pond'],
+			)
+		);
 
 		// Catches that aren't published: nothing of them is public.
 		$this->seed_catch(
@@ -1471,16 +1481,18 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		}
 
 		// The main feed holds each published session, with its story and the catches the public sees
-		// in it, and the post holding every creel block. Feeds and the posts route draw that post's
-		// gear without shop links, sending readers to the post (or the Gear page) for them, and its
-		// maps as links to see them there. Searched for by its blocks, the post is in the search feeds.
-		// RSS 0.92 carries only excerpts, which leave blocks out.
+		// in it, the lone catch, with its notes but no place, and the post holding every creel block.
+		// Feeds and the posts route draw that post's gear without shop links, sending readers to the
+		// post (or the Gear page) for them, and its maps as links to see them there. Searched for by
+		// its blocks, the post is in the search feeds. RSS 0.92 carries only excerpts, which leave
+		// blocks out.
 		$every_block       = array( 'Leakcheck every block', 'Where to buy: see the post', 'Where to buy: see the page', 'See the map', 'Seaspray Combo', 'creel-catch-cards', 'creel-session-cards' );
 		$published_session = array( get_the_title( $this->published_sessions['Published'] ), 'story of the Published session', get_the_title( $this->published['Exact'] ), 'See the session' );
+		$lone_catch        = array( get_the_title( $this->published['Lone'] ), 'notes on the Lone catch', 'See the catch' );
 		foreach ( array( 'the main feed', 'the main feed in Atom', 'the main feed in RDF' ) as $output ) {
-			$outputs[ $output ]['shows'] = array( ...$every_block, ...$published_session );
+			$outputs[ $output ]['shows'] = array( ...$every_block, ...$published_session, ...$lone_catch );
 		}
-		$outputs['the main feed in RSS 0.92']['shows'] = array( 'Leakcheck every block', ...$session_titles );
+		$outputs['the main feed in RSS 0.92']['shows'] = array( 'Leakcheck every block', ...$session_titles, get_the_title( $this->published['Lone'] ) );
 		foreach ( array( 'GET /wp/v2/posts', "GET /wp/v2/posts/{$this->every_block_post}" ) as $output ) {
 			$outputs[ $output ]['shows'] = $every_block;
 		}

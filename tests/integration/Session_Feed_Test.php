@@ -14,41 +14,50 @@ use Creel\Videos;
  * Fishing sessions join the site's main feed with its posts (when, see Feed_Dates_Test). Each leads
  * with its cover, unless its story shows it, then carries its story, a short list of its catches and
  * a link to it, and a video in its story shows as its poster, linking to the session. Under Settings
- * › Reading's Excerpt, each is a short summary. Catches stay out of the main feed.
+ * › Reading's Excerpt, each is a short summary. A session's catches go out only inside its item
+ * (lone catches go out on their own: see Lone_Catch_Feed_Test).
  *
- * The catches here are made up, with no positions, and the video is made up too.
+ * The catches here are made up, with no positions, and the video is made up too. They're fished in
+ * the last few days, so none is back-filled whenever the tests run.
  */
 final class Session_Feed_Test extends Journal_Test_Case {
 
-	public function test_sessions_join_the_main_feed_with_posts_and_catches_stay_out(): void {
+	public function test_sessions_join_the_main_feed_with_posts_and_their_catches_go_out_only_inside_them(): void {
 		self::factory()->post->create( array( 'post_title' => 'Ice-out plans' ) );
-		$catch_id   = $this->publish_catch(
-			array(
-				'species'    => 'Walleye',
-				'local_date' => wp_date( 'Y-m-d' ),
-			)
-		);
 		$session_id = $this->publish_session(
 			array(
 				'local_date' => wp_date( 'Y-m-d' ),
 				'location'   => 'Breakwater Light',
 			)
 		);
+		$catch_id   = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => wp_date( 'Y-m-d' ),
+				'session'    => $session_id,
+			)
+		);
 
-		foreach ( array( '/feed/', '/feed/atom/', '/feed/rss/', '/feed/rdf/' ) as $address ) {
+		// How each format starts an item.
+		foreach ( array(
+			'/feed/'      => '<item>',
+			'/feed/atom/' => '<entry>',
+			'/feed/rss/'  => '<item>',
+			'/feed/rdf/'  => '<item rdf:about=',
+		) as $address => $item ) {
 			$feed = html_entity_decode( $this->request_feed( home_url( $address ) ), ENT_QUOTES | ENT_HTML5 );
 			$this->assertStringContainsString( 'Ice-out plans', $feed, "{$address} keeps the site's posts." );
 			$this->assertStringContainsString( get_the_title( $session_id ), $feed, "{$address} holds the session." );
 			$this->assertStringContainsString( get_permalink( $session_id ), $feed );
-			$this->assertStringNotContainsString( get_permalink( $catch_id ), $feed, "{$address} leaves catches out." );
-			$this->assertStringNotContainsString( 'Walleye', $feed );
+			$this->assertSame( 2, substr_count( $feed, $item ), "{$address} gives the session's catch no item of its own." );
 		}
+		$this->assertStringNotContainsString( '<link>' . get_permalink( $catch_id ) . '</link>', $this->request_feed( home_url( '/feed/' ) ) );
 	}
 
 	public function test_a_sessions_item_carries_its_story_its_catches_and_a_link_to_it(): void {
 		$session_id = $this->publish_session(
 			array(
-				'local_date' => '2026-12-11',
+				'local_date' => $this->days_ago( 1 ),
 				'location'   => 'Breakwater Light',
 				'story'      => 'Fog until nine, then the bite turned on.',
 			)
@@ -61,7 +70,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 		$draft      = Catches::create(
 			array(
 				'species'    => 'Northern Pike',
-				'local_date' => '2026-12-11',
+				'local_date' => $this->days_ago( 1 ),
 			)
 		);
 		$this->assertTrue( Sessions::add_catches( $session_id, array( ...array_values( $caught ), $draft ) ) );
@@ -78,7 +87,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 	}
 
 	public function test_a_long_session_lists_its_first_five_catches_and_says_how_many_more(): void {
-		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
+		$session_id = $this->publish_session( array( 'local_date' => $this->days_ago( 1 ) ) );
 		$catches    = array();
 		foreach ( array( '06:00', '06:30', '07:00', '07:30', '08:00', '08:30', '09:00' ) as $local_time ) {
 			$catches[] = $this->session_catch( 'Walleye', $local_time );
@@ -96,7 +105,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 	public function test_a_session_with_no_catches_says_so(): void {
 		$session_id = $this->publish_session(
 			array(
-				'local_date' => '2026-12-11',
+				'local_date' => $this->days_ago( 1 ),
 				'story'      => 'Blanked. The wind never let up.',
 			)
 		);
@@ -111,7 +120,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 		$session_id = $this->publish_session(
 			array(
-				'local_date' => '2026-12-11',
+				'local_date' => $this->days_ago( 1 ),
 				'story'      => 'Fog until nine.',
 			)
 		);
@@ -136,7 +145,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 		update_option( 'rss_use_excerpt', '1' );
 		$told    = $this->publish_session(
 			array(
-				'local_date' => '2026-12-11',
+				'local_date' => $this->days_ago( 1 ),
 				'location'   => 'Breakwater Light',
 				'story'      => 'Fog until nine, then the bite turned on.',
 			)
@@ -148,24 +157,24 @@ final class Session_Feed_Test extends Journal_Test_Case {
 		);
 		$long    = $this->publish_session(
 			array(
-				'local_date' => '2026-12-10',
+				'local_date' => $this->days_ago( 2 ),
 				'location'   => 'Mill Pond',
 			)
 		);
 		$many    = array();
-		$started = strtotime( '2026-12-10 06:00' );
+		$started = strtotime( $this->days_ago( 2 ) . ' 06:00' );
 		foreach ( range( 0, 6 ) as $half_hour ) {
 			$many[] = $this->publish_catch(
 				array(
 					'species'    => 'Bluegill',
-					'local_date' => '2026-12-10',
+					'local_date' => $this->days_ago( 2 ),
 					'local_time' => gmdate( 'H:i', $started + $half_hour * 30 * MINUTE_IN_SECONDS ),
 				)
 			);
 		}
 		$blank = $this->publish_session(
 			array(
-				'local_date' => '2026-12-09',
+				'local_date' => $this->days_ago( 3 ),
 				'location'   => 'Stony Point',
 			)
 		);
@@ -189,7 +198,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 	public function test_a_video_in_the_story_shows_as_its_poster_linking_to_the_session(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'editor' );
-		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
+		$session_id = $this->publish_session( array( 'local_date' => $this->days_ago( 1 ) ) );
 		$video_id   = $this->upload_to_media_library( Sample_Video::encoded( rate: 60 )->bytes(), 'release.mp4', $session_id )->get_data()['id'];
 		$this->assertTrue( Sessions::update( $session_id, array( 'story' => "Let her go.\n\n" . $this->placed_in_story( $session_id, $video_id ) ) ) );
 		wp_set_current_user( 0 );
@@ -220,7 +229,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * Publishes a catch made on 11 December 2026, for a session to hold.
+	 * Publishes a catch made yesterday, for a session to hold.
 	 *
 	 * @param string               $species    Its species.
 	 * @param string               $local_time When it was caught, as HH:MM.
@@ -231,7 +240,7 @@ final class Session_Feed_Test extends Journal_Test_Case {
 		return $this->publish_catch(
 			$fields + array(
 				'species'    => $species,
-				'local_date' => '2026-12-11',
+				'local_date' => $this->days_ago( 1 ),
 				'local_time' => $local_time,
 			)
 		);

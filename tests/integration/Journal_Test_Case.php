@@ -56,6 +56,13 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	private $theme_json = null;
 
 	/**
+	 * When the test first asked for a date some days ago (days_ago()), or null before.
+	 *
+	 * @var int|null
+	 */
+	private ?int $days_from = null;
+
+	/**
 	 * Starts each test as a request starts on a site.
 	 */
 	public function set_up(): void {
@@ -1342,6 +1349,20 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		}
 
 		return $items;
+	}
+
+	/**
+	 * The date so many days ago, where the site is, such as a record fished recently, which isn't
+	 * back-filled. Counted from when the test first asked, so a test running past midnight gets the
+	 * same date each time.
+	 *
+	 * @param int $days How many days ago.
+	 * @return string The date, as YYYY-MM-DD.
+	 */
+	protected function days_ago( int $days ): string {
+		$this->days_from ??= time();
+
+		return wp_date( 'Y-m-d', strtotime( "-{$days} days", $this->days_from ) );
 	}
 
 	/**

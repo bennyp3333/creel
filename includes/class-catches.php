@@ -893,6 +893,33 @@ final class Catches {
 	}
 
 	/**
+	 * Leaves out of a query of posts the catches in a fishing session, so the only catches it finds
+	 * are lone ones, in no session (see the feed, Feeds). A catch whose session is still a draft is
+	 * in it, and waits to go out with it. The query's other posts are left as they are.
+	 *
+	 * @param array<string, string> $clauses The query's clauses, as posts_clauses gives them.
+	 * @return array<string, string> The clauses.
+	 */
+	public static function leave_out_session_catches( array $clauses ): array {
+		global $wpdb;
+
+		// Its session is one outside the Trash, as stored_session() reads it.
+		$clauses['where'] .= $wpdb->prepare(
+			" AND ( {$wpdb->posts}.post_type <> %s OR NOT EXISTS (
+				SELECT 1 FROM {$wpdb->postmeta} AS creel_in_session
+				INNER JOIN {$wpdb->posts} AS creel_session ON creel_session.ID = CAST( creel_in_session.meta_value AS UNSIGNED )
+				WHERE creel_in_session.post_id = {$wpdb->posts}.ID AND creel_in_session.meta_key = %s
+				AND creel_session.post_type = %s AND creel_session.post_status <> 'trash'
+			) )",
+			self::POST_TYPE,
+			self::META_KEYS['session'],
+			Sessions::POST_TYPE
+		);
+
+		return $clauses;
+	}
+
+	/**
 	 * Takes every catch out of a fishing session, in any status and trashed ones included, so each
 	 * stands on its own, as the session is deleted.
 	 *

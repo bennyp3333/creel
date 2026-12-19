@@ -280,13 +280,16 @@ final class Plugin {
 		add_filter( 'wp_video_shortcode_library', array( Story_Html::class, 'video_player' ) );
 		add_filter( 'wp_video_shortcode', array( Story_Html::class, 'link_video' ), 15, 2 );
 
-		// Feeds: fishing sessions in the main feed when first published, each with its cover, catches
-		// and summary, and videos as their posters.
-		add_action( 'pre_get_posts', array( Feeds::class, 'add_sessions_to_main_feed' ) );
+		// Feeds: fishing sessions and lone catches in the main feed when first published, each with its
+		// cover and summary, a session with its catches and a catch with its facts, and videos as their
+		// posters.
+		add_action( 'pre_get_posts', array( Feeds::class, 'add_records_to_main_feed' ) );
 		add_filter( 'posts_clauses', array( Feeds::class, 'place_items' ), 10, 2 );
 		add_filter( 'the_posts', array( Feeds::class, 'date_items' ), 10, 2 );
 		add_filter( 'the_content_feed', array( Feeds::class, 'session_item' ) );
+		add_filter( 'the_content_feed', array( Feeds::class, 'lone_catch_item' ) );
 		add_filter( 'the_excerpt_rss', array( Feeds::class, 'session_summary' ) );
+		add_filter( 'the_excerpt_rss', array( Feeds::class, 'lone_catch_summary' ) );
 		add_filter( 'wp_video_shortcode', array( Feeds::class, 'video_as_poster' ), 20, 2 );
 
 		// Settings › creel.
