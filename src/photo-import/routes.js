@@ -2,9 +2,9 @@
  * Photo import's routes, through WordPress's REST API, signed in with the page's REST nonce: its
  * own (/creel/v1/import/...), as its groups take them, and those Fill in reads and saves a catch
  * through: WordPress's catches route with creel's fields, what to fill in on it, the poster route,
- * and the gear, session and media routes. Finish catches reads its list from the catches route
- * too, and the catch editor moves a catch to the Trash through it. A failure is the route's
- * answer: its code and message.
+ * and the gear, session and media routes, which New… makes a session through. Finish catches reads
+ * its list from the catches route too, and the catch editor moves a catch to the Trash through it.
+ * A failure is the route's answer: its code and message.
  *
  * License: GPL-2.0-or-later
  */
@@ -52,7 +52,7 @@ const SESSION_UNPUBLISHED = [ 'draft', 'pending' ];
  * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; readCatch,
  *                  saveCatch, prefill, makePoster, deleteFile, gearName, sessionTitle and
  *                  sessionsToPick; publishCatch, trashCatch and unpublishedPage; and
- *                  publishSession.
+ *                  makeSession and publishSession.
  */
 export function createImportRoutes() {
 	const post = ( path, data ) =>
@@ -151,6 +151,27 @@ export function createImportRoutes() {
 				path: `/wp/v2/catches/${ catchId }?_fields=id,status`,
 				method: 'DELETE',
 			} ),
+		/**
+		 * Makes a draft fishing session, as New… does from a catch.
+		 *
+		 * @param {import('./new-session').NewSession} fields What was typed.
+		 * @return {Promise<{id: number, title: string}>} The session.
+		 */
+		makeSession: ( { title, date, from, to } ) =>
+			apiFetch( {
+				path: '/wp/v2/sessions?context=edit&_fields=id,title',
+				method: 'POST',
+				data: {
+					status: 'draft',
+					title,
+					local_date: date,
+					start_time: from,
+					end_time: to,
+				},
+			} ).then( ( session ) => ( {
+				id: session.id,
+				title: session.title.raw,
+			} ) ),
 		publishSession: ( sessionId ) =>
 			apiFetch( {
 				path: `/wp/v2/sessions/${ sessionId }?_fields=id,status`,

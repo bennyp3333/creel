@@ -997,6 +997,53 @@
 	font-size: 16px;
 }
 
+/* The Fishing session list, with New… beside it. */
+.creel-import-session-row {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.creel-import-session-row > select {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.creel-import-session-row > .components-button {
+	flex: none;
+}
+
+.creel-import-session-made {
+	margin: 4px 0 0;
+}
+
+/* New…'s form: a fishing session made from the catch. */
+.creel-import-new-session {
+	margin: 8px 0 0;
+	padding: 12px 12px 0;
+	border: 1px solid #c5d9ed;
+	border-radius: 4px;
+	background: #f0f6fc;
+}
+
+.creel-import-new-session .creel-import-pair {
+	margin: 0 0 16px;
+}
+
+.creel-import-new-session-failure {
+	margin: 0 0 12px;
+	color: #8a2424;
+}
+
+.creel-import-new-session-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	align-items: center;
+	justify-content: flex-end;
+	margin: 0 0 12px;
+}
+
 /* The fields, sized for a finger. */
 .creel-import-field {
 	min-width: 0;

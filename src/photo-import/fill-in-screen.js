@@ -1,12 +1,12 @@
 /**
  * Photo import's Fill in step: one catch per screen, its whole photos over the when line (its date,
- * time and session, with Change: see fill-in-when.js), and its fields beside them on a PC or below
- * them on a phone. Species; length, weight and kept or released on one row; location and gear,
- * with the combo's parts in a line to change for this catch, are on the screen. The rest is behind
- * "More", which stays open or closed as the angler last left it,
- * and a missing position comes out of it. Next saves the catch and opens the next; Publish saves and publishes it by the publish rule, and its fishing
- * session too while that's a draft, unless the angler unticks "Also publish its fishing session",
- * which then stays unticked for that session's catches.
+ * time and session, with Change and New…: see fill-in-when.js), and its fields beside them on a
+ * PC or below them on a phone. Species; length, weight and kept or released on one row; location
+ * and gear, with the combo's parts in a line to change for this catch, are on the screen. The rest
+ * is behind "More", which stays open or closed as the angler last left it, and a missing position
+ * comes out of it. Next saves the catch and opens the next; Publish saves and publishes it by the
+ * publish rule, and its fishing session too while that's a draft, unless the angler unticks "Also
+ * publish its fishing session", which then stays unticked for that session's catches.
  * Each catch is read and saved through WordPress's catches route with creel's fields (see
  * fill-in.js).
  *
@@ -57,6 +57,7 @@ import { GearFields, KeptOrReleased, PositionField } from './fill-in-fields';
 import { Photos, useWebVersions } from './fill-in-photos';
 import { useUploads } from './fill-in-uploads';
 import { WhenLine } from './fill-in-when';
+import { locationHidden } from './new-session';
 import { SpeciesField } from './species-field';
 
 /**
@@ -196,6 +197,10 @@ export function FillInScreen( {
 	// Every fishing session, for the when line's Fishing session field, read once it first opens.
 	const [ sessionChoices, setSessionChoices ] = useState( null );
 	const choicesAsked = useRef( false );
+	// The sessions New… made, newest first, offered whether or not the list read has them yet.
+	const [ madeSessions, setMadeSessions ] = useState( [] );
+	// The session New… last made, and for which catch, which the when line says was just made.
+	const [ justMade, setJustMade ] = useState( null );
 	const [ moreOpen, setMoreOpen ] = useState( wasMoreOpen );
 	// What the catch editor says of what it just did, such as "Draft saved."
 	const [ notice, setNotice ] = useState( '' );
@@ -300,9 +305,22 @@ export function FillInScreen( {
 			);
 	}, [ gearHeld.join() ] ); // eslint-disable-line react-hooks/exhaustive-deps -- Asked for the gear the form holds.
 
+	// The sessions to pick from: those New… made, then the list read, or null until it's read.
+	const sessionsOffered =
+		null === sessionChoices && ! madeSessions.length
+			? null
+			: [
+					...madeSessions,
+					...( sessionChoices ?? [] ).filter(
+						( listed ) =>
+							! madeSessions.some(
+								( made ) => made.id === listed.id
+							)
+					),
+				];
 	// The catch's fishing session, as the form holds it, and its title, if Groups didn't have it.
 	const sessionId = form?.session ?? 0;
-	const sessionPicked = sessionChoices?.find(
+	const sessionPicked = sessionsOffered?.find(
 		( session ) => session.id === sessionId
 	);
 	const sessionTitle =
@@ -518,6 +536,13 @@ export function FillInScreen( {
 		try {
 			await server.publishSession( session );
 			setAnswer( ( now ) => ( { ...now, session_draft: false } ) );
+			// The Fishing session list no longer marks it a draft.
+			const unmarked = ( listed ) =>
+				listed?.map( ( each ) =>
+					each.id === session ? { ...each, draft: false } : each
+				);
+			setMadeSessions( unmarked );
+			setSessionChoices( unmarked );
 		} catch ( error ) {
 			setSessionRefusal(
 				error?.message || __( 'The site didn’t answer.', 'creel' )
@@ -760,6 +785,25 @@ export function FillInScreen( {
 		} );
 	};
 
+	/**
+	 * New…: makes a draft fishing session at once, and picks it for the catch, which joins it once
+	 * saved. A session whose catch is never saved stays an empty draft.
+	 *
+	 * @param {import('./new-session').NewSession} typed What New… was typed.
+	 */
+	const makeSession = async ( typed ) => {
+		const forCatch = catchId;
+		const made = await server.makeSession( typed );
+		setMadeSessions( ( now ) => [
+			{ id: made.id, title: made.title, draft: true },
+			...now,
+		] );
+		if ( shownCatch.current === forCatch ) {
+			set( { session: made.id } );
+			setJustMade( { catch: forCatch, session: made.id } );
+		}
+	};
+
 	const toggleMore = ( isOpen ) => {
 		setMoreOpen( isOpen );
 		try {
@@ -957,10 +1001,17 @@ export function FillInScreen( {
 							form={ form }
 							set={ set }
 							session={ shownSession }
-							choices={ sessionChoices }
+							choices={ sessionsOffered }
 							onOpen={ readSessionChoices }
 							startsOpen={ ! start?.date }
 							hasFiles={ ( answer.files ?? [] ).length > 0 }
+							locationHidden={ locationHidden( form, settings ) }
+							onMakeSession={ makeSession }
+							made={
+								justMade?.catch === catchId &&
+								justMade.session === sessionId &&
+								sessionDraft
+							}
 							onKeyDown={ bar ? undefined : nextOnEnter }
 						/>
 					</div>

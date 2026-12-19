@@ -5,7 +5,8 @@
  * Date, Time and Fishing session; the fields in the order they're filled; and More. On the phone
  * each button is tapped; on the PC each is pressed from the keyboard. Add New starts from photos
  * made up by tests/browser/sample-journal.php on a day of each device's own, and each device has a
- * draft of its own to publish, in a draft fishing session.
+ * draft of its own to publish, in a draft fishing session. New… makes a fishing session from a new
+ * catch, on a day and at a location of each device's own.
  *
  * License: GPL-2.0-or-later
  */
@@ -31,6 +32,24 @@ function pressing( page, hasTouch ) {
 		await target.focus();
 		await page.keyboard.press( 'Enter' );
 	};
+}
+
+/**
+ * Reads a field of a record through its route, in the edit context.
+ *
+ * @param {Object} requestUtils WordPress's test utilities' REST requests.
+ * @return {(type: string, id: number, field: string) => Promise<unknown>} The read: a route's name,
+ *                                                                        such as catches, an ID
+ *                                                                        and a field.
+ */
+function reading( requestUtils ) {
+	return ( type, id, field ) =>
+		requestUtils
+			.rest( {
+				path: `/wp/v2/${ type }/${ id }`,
+				params: { context: 'edit', _fields: field },
+			} )
+			.then( ( answer ) => answer[ field ] );
 }
 
 /**
@@ -314,13 +333,7 @@ test( 'publishes a draft with its fishing session, features it, and moves it to 
 	const press = pressing( page, hasTouch );
 	const { bar, title, status } = editorOn( page );
 	const sample = journal.editor[ testInfo.project.name ];
-	const read = ( type, id, field ) =>
-		requestUtils
-			.rest( {
-				path: `/wp/v2/${ type }/${ id }`,
-				params: { context: 'edit', _fields: field },
-			} )
-			.then( ( answer ) => answer[ field ] );
+	const read = reading( requestUtils );
 	await admin.visitAdminPage( 'post.php', `post=${ sample.catch }&action=edit` );
 	await expect( bar ).toContainText( 'Edit Catch' );
 	await expect( title ).toHaveText( 'Rock Bass' );
@@ -381,5 +394,111 @@ test( 'publishes a draft with its fishing session, features it, and moves it to 
 			new RegExp( `[?&]ids=${ sample.catch }(&|$)` ),
 		);
 		expect( await read( 'catches', sample.catch, 'status' ) ).toBe( 'trash' );
+	} );
+} );
+
+/**
+ * Each device's new catch for New…: its day and a location of its own, made as the catch is saved.
+ */
+const NEW_SESSION_CATCHES = {
+	PC: { day: '2026-07-03', label: 'Jul 3', place: 'Sample Tern Shoal' },
+	'Galaxy S23': { day: '2026-07-04', label: 'Jul 4', place: 'Sample Heron Shoal' },
+};
+
+/**
+ * A day of 2026 as New…'s suggested title gives it: with the year only in another year.
+ *
+ * @param {string} label The day, such as "Jul 3".
+ * @return {string} The day as given.
+ */
+function dayIn2026( label ) {
+	return 2026 === new Date().getFullYear() ? label : `${ label }, 2026`;
+}
+
+/**
+ * The height halfway down a box.
+ *
+ * @param {{y: number, height: number}} box The box.
+ * @return {number} Its middle.
+ */
+function middleOf( box ) {
+	return box.y + ( box.height / 2 );
+}
+
+test( 'New… makes a draft fishing session from Add New\'s catch, and Publish publishes both', async ( {
+	page,
+	admin,
+	requestUtils,
+	hasTouch,
+}, testInfo ) => {
+	const press = pressing( page, hasTouch );
+	const { editor, bar, status } = editorOn( page );
+	const { day, label, place } = NEW_SESSION_CATCHES[ testInfo.project.name ];
+	const title = `${ dayIn2026( label ) } · ${ place }`;
+	const read = reading( requestUtils );
+	const sessionList = editor.getByLabel( 'Fishing session', { exact: true } );
+	const newButton = editor.getByRole( 'button', { name: 'New…' } );
+	const form = editor.getByRole( 'group', { name: 'New fishing session' } );
+	await admin.visitAdminPage( 'post-new.php', 'post_type=creel_catch' );
+
+	await test.step( 'New… sits beside the Fishing session list, under Change', async () => {
+		await editor.getByLabel( 'Date', { exact: true } ).fill( day );
+		await editor.getByLabel( 'Time', { exact: true } ).fill( '06:15' );
+		await pickSpecies( editor, 'Rock Bass', hasTouch );
+		await editor.getByRole( 'combobox', { name: 'Location' } ).fill( place );
+		const list = await sessionList.boundingBox();
+		const button = await newButton.boundingBox();
+		expect( button.x ).toBeGreaterThanOrEqual( list.x + list.width );
+		expect( Math.abs( middleOf( button ) - middleOf( list ) ) ).toBeLessThan( 3 );
+	} );
+
+	await test.step( 'It opens Title, suggested from the catch\'s date and location, Date, From and an empty To', async () => {
+		await press( newButton );
+		await expect( form.getByLabel( 'Title' ) ).toBeFocused();
+		await expect( form.getByLabel( 'Title' ) ).toHaveValue( title );
+		await expect( form.getByLabel( 'Date' ) ).toHaveValue( day );
+		await expect( form.getByLabel( 'From' ) ).toHaveValue( '06:15' );
+		await expect( form.getByLabel( 'To' ) ).toHaveValue( '' );
+		await expect( newButton ).toHaveCount( 0 );
+	} );
+
+	await test.step( 'Cancel shuts it, making nothing', async () => {
+		await press( form.getByRole( 'button', { name: 'Cancel' } ) );
+		await expect( form ).toHaveCount( 0 );
+		await expect( sessionList ).toHaveValue( '0' );
+		await press( newButton );
+		await expect( form.getByLabel( 'Title' ) ).toHaveValue( title );
+	} );
+
+	let session;
+
+	await test.step( '"Make the session" makes it at once, as a draft, and picks it for the catch', async () => {
+		await press( form.getByRole( 'button', { name: 'Make the session' } ) );
+		await expect( form ).toHaveCount( 0 );
+		await expect( editor.getByText( 'Made just now, as a draft.' ) ).toBeVisible();
+		await expect( sessionList.locator( 'option:checked' ) ).toHaveText( `${ title } (draft)` );
+		await expect( editor.locator( '.creel-import-when' ) ).toContainText( `${ title } (draft)` );
+		session = Number( await sessionList.inputValue() );
+		expect( await read( 'sessions', session, 'status' ) ).toBe( 'draft' );
+	} );
+
+	await test.step( 'Publish publishes the catch and, as the tick offers, its new session', async () => {
+		const tick = bar.getByRole( 'checkbox', {
+			name: `Also publish its fishing session, ${ title }`,
+		} );
+		await expect( tick ).toBeChecked();
+		await press( bar.getByRole( 'button', { name: 'Publish' } ) );
+		await expect( status ).toHaveText( 'Published' );
+		await expect( tick ).toHaveCount( 0 );
+		await expect( editor.getByText( 'Made just now, as a draft.' ) ).toHaveCount( 0 );
+		await expect( sessionList.locator( 'option:checked' ) ).toHaveText( title );
+		const catchId = Number( new URL( page.url() ).searchParams.get( 'post' ) );
+		expect( await read( 'catches', catchId, 'session' ) ).toBe( session );
+		expect( await read( 'sessions', session, 'status' ) ).toBe( 'publish' );
+		expect( ( await read( 'sessions', session, 'title' ) ).raw ).toBe( title );
+
+		// Out of the public pages other tests count.
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/catches/${ catchId }` } );
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/sessions/${ session }` } );
 	} );
 } );

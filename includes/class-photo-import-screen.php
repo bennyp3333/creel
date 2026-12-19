@@ -97,29 +97,31 @@ final class Photo_Import_Screen {
 	 *                              (Finish catches, which the last catch's Next opens), unpublished
 	 *                              (the statuses Finish catches lists) and the reasons it gives for
 	 *                              files it refuses; and what Fill in offers: the angler's gear (each
-	 *                              combo with its own parts) and locations, the unit system, the
-	 *                              species list's address, the privacy levels a catch can have,
-	 *                              kept or released, and whether the user sees exact positions.
+	 *                              combo with its own parts) and locations (each with whether it's
+	 *                              Hidden, as is a new one by newLocationsHidden, which a title
+	 *                              suggested from it leaves out), the unit system, the species
+	 *                              list's address, the privacy levels a catch can have, kept or
+	 *                              released, and whether the user sees exact positions.
 	 */
 	public static function settings(): array {
 		$labels = Settings::level_labels();
 
 		return array(
-			'uploadsUrl'     => rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ),
-			'types'          => Uploads::types(),
-			'heic'           => Heic_Converter::available(),
-			'videos'         => Videos::available(),
-			'videoLimit'     => Settings::video_size_limit() * 1000000,
-			'timeZone'       => wp_timezone_string(),
-			'editUrl'        => admin_url( 'post.php' ),
-			'finishUrl'      => Finish_Catches_Screen::url(),
-			'unpublished'    => Catches::UNPUBLISHED,
-			'refusals'       => array(
+			'uploadsUrl'         => rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ),
+			'types'              => Uploads::types(),
+			'heic'               => Heic_Converter::available(),
+			'videos'             => Videos::available(),
+			'videoLimit'         => Settings::video_size_limit() * 1000000,
+			'timeZone'           => wp_timezone_string(),
+			'editUrl'            => admin_url( 'post.php' ),
+			'finishUrl'          => Finish_Catches_Screen::url(),
+			'unpublished'        => Catches::UNPUBLISHED,
+			'refusals'           => array(
 				'noVideos' => Videos::refusal(),
 				'noHeic'   => Media_Pipeline::heic_refusal(),
 				'refused'  => Uploads::types_taken(),
 			),
-			'gear'           => array_map(
+			'gear'               => array_map(
 				static fn( string $kind ): array => array_map(
 					static fn( Gear_Fields $item ): array => array(
 						'id'   => $item->id,
@@ -129,17 +131,19 @@ final class Photo_Import_Screen {
 				),
 				array_combine( self::GEAR_KINDS, self::GEAR_KINDS )
 			),
-			'locations'      => array_map(
+			'locations'          => array_map(
 				static fn( \WP_Term $location ): array => array(
-					'id'   => $location->term_id,
-					'name' => Locations::plain_name( $location ),
+					'id'     => $location->term_id,
+					'name'   => Locations::plain_name( $location ),
+					'hidden' => Privacy_Rules::HIDDEN === Locations::level_in_effect( $location->term_id ),
 				),
 				Locations::all()
 			),
-			'units'          => Settings::units(),
-			'speciesList'    => Species_List::url(),
-			'seesPositions'  => current_user_can( Permissions::SEE_EXACT_POSITIONS ),
-			'privacyLevels'  => array(
+			'newLocationsHidden' => Privacy_Rules::HIDDEN === Settings::privacy()->default_level,
+			'units'              => Settings::units(),
+			'speciesList'        => Species_List::url(),
+			'seesPositions'      => current_user_can( Permissions::SEE_EXACT_POSITIONS ),
+			'privacyLevels'      => array(
 				array(
 					'value' => '',
 					/* translators: %s: a privacy level, such as Approximate. */
@@ -153,8 +157,8 @@ final class Photo_Import_Screen {
 					Catches::OWN_PRIVACY_LEVELS
 				),
 			),
-			'keptOrReleased' => Catches::kept_or_released_choices(),
-			'mapLook'        => Map_Look::pin_map( Settings::maps() )->to_script(),
+			'keptOrReleased'     => Catches::kept_or_released_choices(),
+			'mapLook'            => Map_Look::pin_map( Settings::maps() )->to_script(),
 		);
 	}
 

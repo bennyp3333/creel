@@ -142,7 +142,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
-  photo-import.js        photo import (React; photo-import/, with uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js)
+  photo-import.js        photo import (React; photo-import/, with uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js)
   record-editor.js       the catch editor (record-editor/, on Fill in)
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories

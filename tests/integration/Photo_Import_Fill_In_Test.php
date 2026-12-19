@@ -219,8 +219,9 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 		$this->assertSame(
 			array(
 				array(
-					'id'   => $pier,
-					'name' => 'Rock & Pier',
+					'id'     => $pier,
+					'name'   => 'Rock & Pier',
+					'hidden' => false,
 				),
 			),
 			$settings['locations']
