@@ -141,7 +141,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   catch-photos.js        the Photos & videos box, on creel's uploader (uploader/; photo import reuses it)
   gear-edit.js, gear-picker.js   the gear edit screen (affiliate default); a catch's Gear box (gear-picker/combo-switch.js)
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
-  catch-list.js, session-list.js, gear-card.js   those blocks' sidebars (catch-list/: picks, record-picker, sources;
+  catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout;
                          gear-card/items.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/)

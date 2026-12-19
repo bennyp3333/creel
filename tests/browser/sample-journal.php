@@ -424,6 +424,7 @@ $unweighed = array_diff_key( $catches_page_catches, $weighed );
 
 // The Sessions page's sessions: 13 published in 2017, before every other test's, so with the sample
 // session they fill its first page of 12 and leave more to Load more.
+$sessions_page_sessions = array();
 foreach ( range( 1, 13 ) as $number ) {
 	$sessions_page_session = creel_sample_made(
 		Sessions::create(
@@ -436,6 +437,7 @@ foreach ( range( 1, 13 ) as $number ) {
 		"the Sessions page's session {$number}"
 	);
 	creel_sample_made( Sessions::publish( $sessions_page_session ), "the Sessions page's session {$number} public" );
+	$sessions_page_sessions[] = $sessions_page_session;
 }
 
 // The map's catches: six Approximate lake trout of 2018, a year no other test's are, caught at one
@@ -631,6 +633,80 @@ $card_page_id = creel_sample_made(
 	'the page of catch cards'
 );
 
+// A page of Session lists of 13 sessions, so the last row is short, at the numbers of columns of
+// the catch cards' page. Four made-up sessions of 2016, a year no other test's are, run from the
+// most text a card shows to the least: a long given title, its location under it, and catches of
+// three species; a given title at a Hidden location; a long location as the made title; and a
+// made title at a Hidden location, only the date. Then the fishing session, and eight of the
+// Sessions page's, which have no catches.
+$card_places   = array(
+	'shown'  => creel_sample_made( Locations::create( 'Kettlewood Reservoir North Arm Boat Launch', array( 'privacy_level' => 'exact' ) ), "the session cards' location" ),
+	'hidden' => creel_sample_made( Locations::create( 'Hushwater Pond', array( 'privacy_level' => 'hidden' ) ), "the session cards' Hidden location" ),
+);
+$card_made     = array(
+	array( 'Night bite on the long lake after the cold front came through', 'shown', array( 'Warmouth', 'White Crappie', 'Longear Sunfish' ) ),
+	array( 'Opening morning', 'hidden', array() ),
+	array( '', 'shown', array() ),
+	array( '', 'hidden', array() ),
+);
+$card_sessions = array();
+foreach ( $card_made as $number => list( $card_title, $card_place, $card_species ) ) {
+	$card_date       = sprintf( '2016-08-%02d', 10 - $number );
+	$card_session_id = creel_sample_made(
+		Sessions::create(
+			array_filter(
+				array(
+					'local_date' => $card_date,
+					'utc_offset' => '-05:00',
+					'title'      => $card_title,
+					'location'   => $card_places[ $card_place ],
+				)
+			)
+		),
+		"the session cards' session {$number}"
+	);
+	creel_sample_made( Sessions::publish( $card_session_id ), "the session cards' session {$number} public" );
+	foreach ( $card_species as $minute => $species ) {
+		$card_catch_id = creel_sample_made(
+			Catches::create(
+				array(
+					'species'    => $species,
+					'session'    => $card_session_id,
+					'local_date' => $card_date,
+					'local_time' => sprintf( '06:%02d', 10 * $minute ),
+					'utc_offset' => '-05:00',
+				)
+			),
+			"the session cards' {$species}"
+		);
+		creel_sample_made( Catches::publish( $card_catch_id ), "the session cards' {$species} public" );
+	}
+	$card_sessions[] = $card_session_id;
+}
+array_push( $card_sessions, $session_id, ...array_slice( $sessions_page_sessions, 0, 8 ) );
+$session_card_lists = array();
+foreach ( $card_columns as $number => $columns ) {
+	$session_card_lists[] = '<!-- wp:creel/session-list ' . wp_json_encode(
+		array(
+			'source'     => 'chosen',
+			'sessionIds' => $card_sessions,
+			'columns'    => $columns,
+		) + ( $number >= 5 ? array( 'align' => 'wide' ) : array() )
+	) . ' /-->';
+}
+$session_card_page_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Session Cards',
+			'post_content' => implode( "\n\n", $session_card_lists ),
+		),
+		true
+	),
+	'the page of session cards'
+);
+
 /**
  * A catch as the tests know it.
  *
@@ -679,6 +755,11 @@ file_put_contents(
 			// A page of Catch lists, and the Columns each is set to, in order: the last two wide.
 			'catchCards'   => array(
 				'url'     => (string) get_permalink( $card_page_id ),
+				'columns' => $card_columns,
+			),
+			// A page of Session lists, and the Columns each is set to, in order: the last two wide.
+			'sessionCards' => array(
+				'url'     => (string) get_permalink( $session_card_page_id ),
 				'columns' => $card_columns,
 			),
 			// The Catches page and its catches of one year: how many, and of the pike; the titles

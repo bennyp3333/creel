@@ -43,9 +43,8 @@ final class Catch_List_Html {
 	 *                                    date, as on a session's page.
 	 */
 	public static function cards( array $catches, string $shape, int $columns, bool $single = false, bool $anchored = false, bool $time_caught = false ): string {
-		$classes   = array( 'creel-catch-cards', 'is-shape-' . ( self::CARD_SHAPES[ $shape ] ?? self::CARD_SHAPES['3:4'] ) );
-		$classes[] = $single ? 'is-single' : 'is-columns-' . max( 2, min( 6, $columns ) );
-		$today     = current_time( 'Y-m-d' );
+		$classes = array( 'creel-catch-cards', self::shape_class( $shape ), $single ? 'is-single' : self::columns_class( $columns ) );
+		$today   = current_time( 'Y-m-d' );
 
 		$html = '<ul class="' . esc_attr( implode( ' ', $classes ) ) . '">';
 		foreach ( $catches as $item ) {
@@ -54,6 +53,25 @@ final class Catch_List_Html {
 		}
 
 		return $html . '</ul>';
+	}
+
+	/**
+	 * The class that gives a list of cards, a Catch list's or a Session list's, its card shape.
+	 *
+	 * @param string $shape The shape, a key of CARD_SHAPES; 3:4 if it isn't one.
+	 */
+	public static function shape_class( string $shape ): string {
+		return 'is-shape-' . ( self::CARD_SHAPES[ $shape ] ?? self::CARD_SHAPES['3:4'] );
+	}
+
+	/**
+	 * The class that gives a list of cards, a Catch list's or a Session list's, up to how many
+	 * columns it has (see the blocks' style.css).
+	 *
+	 * @param int $columns How many, from 2 to 6; the nearer of those if it's outside them.
+	 */
+	public static function columns_class( int $columns ): string {
+		return 'is-columns-' . max( 2, min( 6, $columns ) );
 	}
 
 	/**

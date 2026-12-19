@@ -1380,11 +1380,12 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			}
 		}
 
-		// Session lists show published sessions, each with its cover, the start of its story and its
-		// catches' species, but no location while it's Hidden: the page of them, wherever WordPress
-		// draws that page, and the Sessions page, through its pages. The Published session's cover is
-		// the Exact catch's photo.
-		$session_cards                                = array( ...$session_titles, 'Breakwater Light', 'story of the Published session', '1 catch · Walleye', 'No catches', 'creel-session-cards' );
+		// Session lists show published sessions, each linking to its page with its cover, its date and
+		// its catches' species, but no location while it's Hidden: the page of them, wherever
+		// WordPress draws that page, and the Sessions page, through its pages. The Published session's
+		// cover is the Exact catch's photo.
+		$session_addresses                            = array_map( 'get_permalink', array_values( $this->published_sessions ) );
+		$session_cards                                = array( ...$session_addresses, 'Breakwater Light', '1 catch · Walleye', 'No catches', 'creel-session-cards' );
 		$outputs['the page of Session lists']         = array(
 			'page'  => get_permalink( $this->session_lists_page ),
 			'shows' => array( ...$session_cards, 'Load more' ),
@@ -1392,7 +1393,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$outputs['the search for Session lists']      = array( 'page' => home_url( '/?s=session-list' ) );
 		$outputs['the search feed for Session lists'] = array(
 			'feed'  => home_url( '/?s=session-list&feed=rss2' ),
-			'shows' => $session_titles,
+			'shows' => $session_addresses,
 		);
 		$sessions_page                                = get_permalink( $this->sessions_page );
 		$outputs['the Sessions page']                 = array(

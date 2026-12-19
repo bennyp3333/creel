@@ -94,7 +94,7 @@ final class Sessions_Page_Test extends Journal_Test_Case {
 	 * @return int[] The sessions' IDs.
 	 */
 	private function listed( string $html ): array {
-		preg_match_all( '#class="creel-session-card-title"><a href="([^"]+)"#', $html, $links );
+		preg_match_all( '#<a class="creel-session-card-link" href="([^"]+)"#', $html, $links );
 
 		return array_map( static fn( string $link ): int => url_to_postid( html_entity_decode( $link ) ), $links[1] );
 	}

@@ -19,6 +19,7 @@ import {
 	SelectControl,
 	ToggleControl,
 } from '@wordpress/components';
+import { CardShape, Columns } from './catch-list/card-layout';
 import { isOneCatch } from './catch-list/picks';
 import {
 	ChosenCatches,
@@ -180,52 +181,18 @@ function Settings( { attributes, setAttributes } ) {
 					}
 				/>
 				{ 'cards' === display && (
-					<SelectControl
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-						label={ __( 'Card shape', 'creel' ) }
-						help={ __(
-							'Each cover is cropped from the centre to fit.',
-							'creel'
-						) }
+					<CardShape
 						value={ cardShape }
-						options={ [
-							{
-								value: '3:4',
-								label: __( 'Portrait, 3:4', 'creel' ),
-							},
-							{
-								value: '1:1',
-								label: __( 'Square, 1:1', 'creel' ),
-							},
-							{
-								value: '9:16',
-								label: __( 'Tall, 9:16', 'creel' ),
-							},
-							{
-								value: '4:3',
-								label: __( 'Landscape, 4:3', 'creel' ),
-							},
-						] }
 						onChange={ ( picked ) =>
 							setAttributes( { cardShape: picked } )
 						}
 					/>
 				) }
 				{ 'cards' === display && 1 !== count && (
-					<RangeControl
-						__next40pxDefaultSize
-						__nextHasNoMarginBottom
-						label={ __( 'Columns', 'creel' ) }
-						help={ __(
-							'Where there’s no room for them, the cards step down to fewer, two at the least.',
-							'creel'
-						) }
+					<Columns
 						value={ columns }
-						min={ 2 }
-						max={ 6 }
 						onChange={ ( picked ) =>
-							setAttributes( { columns: picked || 4 } )
+							setAttributes( { columns: picked } )
 						}
 					/>
 				) }

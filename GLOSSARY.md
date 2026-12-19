@@ -41,7 +41,7 @@ Catches shown together on a page of the angler's site, as photo cards or as rows
 _Avoid_: Gallery, feed, grid, list of catches (that's wp-admin's list, where the angler manages every catch)
 
 **Session list**:
-Fishing sessions shown together on a page of the angler's site, as cards: the latest few, or ones the angler picks. Each card shows a session's cover and date, its location or the title the angler gave it, and how many catches it has and of which species. Visitors only ever see published sessions in it, and never the location of one at a Hidden location.
+Fishing sessions shown together on a page of the angler's site, as cards: the latest few, or ones the angler picks. Each card shows a session's cover and date, its location (under the title the angler gave it, if any), and how many catches it has and of which species. Visitors only ever see published sessions in it, and never the location of one at a Hidden location.
 _Avoid_: Trip list, feed, list of sessions (that's wp-admin's list)
 
 **Catches page**:

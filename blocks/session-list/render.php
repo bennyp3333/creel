@@ -6,10 +6,12 @@
  * picked, however many. The latest sessions with Load more page through them all, as the
  * Sessions page does (see Sessions_Page): how many is how many a page shows before Load more.
  *
+ * The cards sit in up to the block's number of columns, in its card shape.
+ *
  * Visitors only ever see published sessions, as Public_View gives them. A chosen session that
  * isn't published, or was deleted, is left out, and a list with nothing left prints nothing. In an
- * editor's preview, a chosen session that isn't published shows, saying visitors won't see it,
- * and a list with nothing to show says what goes there.
+ * editor's preview, a chosen session that isn't published shows, with a chip saying so, and a
+ * list with nothing to show says what goes there.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -62,7 +64,7 @@ if ( $creel_next ) {
 }
 ?>
 <div <?php echo get_block_wrapper_attributes( $creel_paged ? array( 'class' => 'has-load-more' ) : array() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-	<?php echo Creel\Session_List_Html::cards( $creel_sessions, $creel_paged ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Session_List_Html escapes it. ?>
+	<?php echo Creel\Session_List_Html::cards( $creel_sessions, (string) ( $attributes['cardShape'] ?? '3:4' ), (int) ( $attributes['columns'] ?? 4 ), $creel_paged ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Session_List_Html escapes it. ?>
 	<?php if ( $creel_next ) : ?>
 		<?php echo Creel\Session_List_Html::load_more( Creel\Sessions_Page::more_address( $creel_pages + 1 ), $creel_next ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Session_List_Html escapes it. ?>
 	<?php endif; ?>

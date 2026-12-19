@@ -475,6 +475,7 @@ final class Public_View {
 			start_time: $fields->start_time,
 			end_time: $fields->end_time,
 			title: $fields->title,
+			title_given: $fields->title_given,
 			story: $story,
 			location: $fields->location && Privacy_Rules::HIDDEN !== Locations::level_in_effect( $fields->location->term_id ) ? $fields->location : null,
 			catches: $catches,

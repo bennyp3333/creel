@@ -42,7 +42,8 @@ final class Journal_Home_Pattern_Test extends Journal_Test_Case {
 
 		$sessions = array_search( 'creel/session-list', $names, true );
 		$this->assertSame( 'latest', $blocks[ $sessions ]['attrs']['source'] ?? 'latest' );
-		$this->assertSame( 3, $blocks[ $sessions ]['attrs']['count'] );
+		$this->assertSame( 4, $blocks[ $sessions ]['attrs']['count'], 'The latest four fill a row.' );
+		$this->assertSame( 4, $blocks[ $sessions ]['attrs']['columns'] ?? 4 );
 		$this->assertStringContainsString( 'Latest fishing sessions', $blocks[ $sessions - 1 ]['innerHTML'], 'A heading says what they are.' );
 
 		$this->assertSame(
@@ -78,7 +79,7 @@ final class Journal_Home_Pattern_Test extends Journal_Test_Case {
 
 		$this->assertMatchesRegularExpression( '#<div class="wp-block-cover[^"]*"[^>]*>.*Made-up Fishing Journal#s', $page );
 		$this->assertStringContainsString( 'class="creel-catch-card-link" href="' . get_permalink( $featured ) . '"', $page );
-		$this->assertStringContainsString( 'class="creel-session-card-title"><a href="' . get_permalink( $session_id ) . '"', $page );
+		$this->assertStringContainsString( 'class="creel-session-card-link" href="' . get_permalink( $session_id ) . '"', $page );
 	}
 
 	/**

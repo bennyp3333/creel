@@ -1,37 +1,115 @@
 /**
- * The Session list: the theme's look. Cards sit in a grid, one to a row on
- * a phone, each with its cover cropped from the centre to a landscape shape
- * above its title, facts and the start of its story. The whole card opens
- * the session, though only its title is the link screen readers hear.
+ * The Session list: the theme's look. Each card's cover fills it, cropped
+ * from the centre to the card's shape, with its text in white over a dark
+ * fade at the top and foot, so it reads on every theme and photo. The cards
+ * sit in up to the block's number of columns, stepping down where the block
+ * is too narrow for them, so none is under about 150px wide, and never fewer
+ * than two, as the Catch list's do.
  *
  * The rules sit inside :where() so a theme, or the Site Editor's colour and
- * link settings, win over them.
+ * link settings, win over them, bar the white of the text over the photo.
  *
  * License: GPL-2.0-or-later
  */
 
+/* The block's width sets how many columns of cards fit. */
+.wp-block-creel-session-list {
+	container-type: inline-size;
+}
+
 :where(.wp-block-creel-session-list) .creel-session-cards {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
-	gap: 1.5em 1.25em;
+	grid-template-columns: repeat(var(--creel-columns, 2), minmax(0, 1fr));
+	gap: 12px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
+/*
+ * Each step needs room for that many cards of 150px and the gaps between
+ * them: 3 from 474px, 4 from 636px, 5 from 798px and 6 from 960px.
+ */
+@container (min-width: 474px) {
+
+	:where(.wp-block-creel-session-list) :is(.is-columns-3, .is-columns-4, .is-columns-5, .is-columns-6) {
+		--creel-columns: 3;
+	}
+}
+
+@container (min-width: 636px) {
+
+	:where(.wp-block-creel-session-list) :is(.is-columns-4, .is-columns-5, .is-columns-6) {
+		--creel-columns: 4;
+	}
+}
+
+@container (min-width: 798px) {
+
+	:where(.wp-block-creel-session-list) :is(.is-columns-5, .is-columns-6) {
+		--creel-columns: 5;
+	}
+}
+
+@container (min-width: 960px) {
+
+	:where(.wp-block-creel-session-list) .is-columns-6 {
+		--creel-columns: 6;
+	}
+}
+
+@media (max-width: 599px) {
+
+	:where(.wp-block-creel-session-list) .creel-session-cards {
+		gap: 10px;
+	}
+}
+
+/*
+ * Medium text: 14px where the theme's text is 18px. Each card's width sets
+ * how many lines its text has room for.
+ */
 :where(.wp-block-creel-session-list) .creel-session-card {
 	position: relative;
-	display: flex;
-	flex-direction: column;
 	min-width: 0;
+	container-type: inline-size;
+	font-size: calc(14em / 18);
+	line-height: 1.35;
+}
+
+/* The whole card is one link. */
+:where(.wp-block-creel-session-list) .creel-session-card-link {
+	position: relative;
+	display: block;
+	overflow: hidden;
+	border-radius: 14px;
+	color: inherit;
+	text-decoration: none;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-link:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
 }
 
 :where(.wp-block-creel-session-list) .creel-session-card-cover {
-	margin-bottom: 0.5em;
+	position: relative;
+	display: block;
 	overflow: hidden;
-	border-radius: 4px;
-	aspect-ratio: 3 / 2;
+	aspect-ratio: 3 / 4;
 	background: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+:where(.wp-block-creel-session-list) .is-shape-1-1 .creel-session-card-cover {
+	aspect-ratio: 1;
+}
+
+:where(.wp-block-creel-session-list) .is-shape-9-16 .creel-session-card-cover {
+	aspect-ratio: 9 / 16;
+}
+
+:where(.wp-block-creel-session-list) .is-shape-4-3 .creel-session-card-cover {
+	aspect-ratio: 4 / 3;
 }
 
 :where(.wp-block-creel-session-list) .creel-session-card-cover img {
@@ -40,60 +118,138 @@
 	height: 100%;
 	object-fit: cover;
 	object-position: center;
+	transition: transform 0.4s;
 }
 
-:where(.wp-block-creel-session-list) .creel-session-card-text {
-	display: flex;
-	flex-direction: column;
-	gap: 0.125em;
-	overflow-wrap: anywhere;
+/* The photo zooms slightly under the pointer. */
+:where(.wp-block-creel-session-list) .creel-session-card-link:hover .creel-session-card-cover img {
+	transform: scale(1.04);
 }
 
-:where(.wp-block-creel-session-list) .creel-session-card-text p {
-	margin: 0;
+@media (prefers-reduced-motion: reduce) {
+
+	:where(.wp-block-creel-session-list) .creel-session-card-cover img {
+		transition: none;
+	}
 }
 
-:where(.wp-block-creel-session-list) .creel-session-card-title {
-	font-weight: 600;
-}
-
-:where(.wp-block-creel-session-list) .creel-session-card-title a {
-	color: inherit;
-	text-decoration: none;
-}
-
-/* The title's link covers the whole card. */
-:where(.wp-block-creel-session-list) .creel-session-card-title a::after {
+/* The dark fade at the top that the date sits on. */
+:where(.wp-block-creel-session-list) .creel-session-card-cover::after {
 	content: "";
 	position: absolute;
 	inset: 0;
+	background: linear-gradient(to bottom, rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0) 22%);
+	pointer-events: none;
 }
 
-:where(.wp-block-creel-session-list) .creel-session-card:hover .creel-session-card-title a,
-:where(.wp-block-creel-session-list) .creel-session-card-title a:focus-visible {
-	text-decoration: underline;
+/*
+ * The text over the photo, white on every theme: the top corners, then the
+ * foot, which wraps upward.
+ */
+.wp-block-creel-session-list .creel-session-card-text {
+	position: absolute;
+	inset: 0;
+	color: #fff;
+	overflow-wrap: anywhere;
 }
 
-:where(.wp-block-creel-session-list) .creel-session-card-facts,
-:where(.wp-block-creel-session-list) .creel-session-card-catches {
-	font-size: 0.875em;
+/* The top corners, over the foot's fade where a short card brings it up. */
+:where(.wp-block-creel-session-list) .creel-session-card-top {
+	position: absolute;
+	z-index: 1;
+	top: 0;
+	right: 0;
+	left: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25em 0.4em;
+	padding: 0.75em 0.8em 0;
+	font-size: 0.85em;
+	font-weight: 500;
 }
 
-:where(.wp-block-creel-session-list) .creel-session-card-story {
+/*
+ * The foot carries its own dark fade, reaching a little above its text
+ * however many lines that is.
+ */
+:where(.wp-block-creel-session-list) .creel-session-card-foot {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	display: flex;
+	flex-direction: column;
+	padding: 4em 0.8em 0.8em;
+	background: linear-gradient(to top, rgba(0, 0, 0, 0.74), rgba(0, 0, 0, 0.5) calc(100% - 4em), rgba(0, 0, 0, 0));
+}
+
+/*
+ * Its first line, the title the angler gave or else the location (or, at a
+ * Hidden location, the catches), stands out.
+ */
+:where(.wp-block-creel-session-list) .creel-session-card-foot > :first-child {
+	margin-bottom: 0.1em;
+	font-size: 1.12em;
+	font-weight: 600;
+	line-height: 1.2;
+}
+
+:where(.wp-block-creel-session-list) .creel-session-card-foot > :not(:first-child) {
+	font-size: 0.88em;
+	opacity: 0.92;
+}
+
+/* The first line and the catches: two lines at most. */
+:where(.wp-block-creel-session-list) :is(.creel-session-card-foot > :first-child, .creel-session-card-catches) {
 	display: -webkit-box;
-	margin-top: 0.25em;
 	overflow: hidden;
-	font-size: 0.875em;
 	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 3;
-	line-clamp: 3;
+	-webkit-line-clamp: 2;
+	line-clamp: 2;
 }
 
-/* In an editor's preview only: a session visitors won't see. */
-:where(.wp-block-creel-session-list) .creel-session-unpublished {
-	font-size: 0.8125em;
-	font-style: italic;
+/* The location under a given title: one line. */
+:where(.wp-block-creel-session-list) .creel-session-card-title + .creel-session-card-location {
+	overflow: hidden;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
+
+/*
+ * A card too short for two lines of each under its date, such as a narrow
+ * landscape one, gives each one line, so the foot never meets the date.
+ */
+@container (max-width: 12.5em) {
+
+	:where(.wp-block-creel-session-list) .is-shape-4-3 :is(.creel-session-card-foot > :first-child, .creel-session-card-catches) {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
+	}
+}
+
+@container (max-width: 9.5em) {
+
+	:where(.wp-block-creel-session-list) .is-shape-1-1 :is(.creel-session-card-foot > :first-child, .creel-session-card-catches) {
+		-webkit-line-clamp: 1;
+		line-clamp: 1;
+	}
+}
+
+/* The block's own Line height setting reaches its cards' text too. */
+.wp-block-creel-session-list[style*="line-height"] :is(.creel-session-card, .creel-session-card-foot > :first-child) {
+	line-height: inherit;
+}
+
+/* In an editor's preview only: the chip on a session visitors won't see. */
+:where(.wp-block-creel-session-list) .creel-session-card-chip {
+	padding: 0.05em 0.55em;
+	border-radius: 1em;
+	background: rgba(0, 0, 0, 0.55);
+	font-size: 0.9em;
+}
+
+/* Load more */
 
 .wp-block-creel-session-list[aria-busy="true"] .creel-session-cards {
 	opacity: 0.6;

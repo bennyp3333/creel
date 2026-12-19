@@ -78,3 +78,100 @@ export function spillingSideways( page, within = 'body' ) {
 		return spills;
 	}, within );
 }
+
+/**
+ * How wide a card in a Catch list or Session list may be at the least, in pixels, but for the two
+ * columns every list keeps.
+ */
+const NARROWEST_CARD = 150;
+
+/**
+ * How many columns a list of cards should show: as many as fit at the narrowest, up to the number
+ * set, and never fewer than two.
+ *
+ * @param {number} width How wide the list is.
+ * @param {number} gap   The gap between its columns.
+ * @param {number} set   The number of columns it's set to.
+ * @return {number} How many columns.
+ */
+export function fittingColumns( width, gap, set ) {
+	return Math.max(
+		2,
+		Math.min( set, Math.floor( ( width + gap ) / ( NARROWEST_CARD + gap ) ) ),
+	);
+}
+
+/**
+ * A list of cards as it's laid out: its width, its gap, and its cards in rows, each card's box
+ * with the boxes of its text over the photo: its top corners, and each line of its foot.
+ *
+ * @param {import('@playwright/test').Locator} list The list.
+ * @param {string}                             card The cards' class, such as creel-catch-card.
+ * @return {Promise<{width: number, gap: number, rows: Object[][]}>} The layout.
+ */
+export async function cardRows( list, card ) {
+	const { width, gap, cards } = await list.evaluate( ( element, name ) => {
+		const box = ( part ) => {
+			const { top, bottom, left, right } = part.getBoundingClientRect();
+			return { top, bottom, left, right };
+		};
+		return {
+			width: element.getBoundingClientRect().width,
+			gap: parseFloat( window.getComputedStyle( element ).columnGap ),
+			cards: [ ...element.children ].map( ( item ) => ( {
+				...box( item ),
+				corner: box( item.querySelector( `.${ name }-top` ) ),
+				lines: [ ...item.querySelectorAll( `.${ name }-foot > *` ) ].map(
+					box,
+				),
+			} ) ),
+		};
+	}, card );
+
+	const rows = [];
+	for ( const item of cards ) {
+		const row = rows.find(
+			( [ first ] ) => Math.abs( first.top - item.top ) < 1,
+		);
+		if ( row ) {
+			row.push( item );
+		} else {
+			rows.push( [ item ] );
+		}
+	}
+
+	return { width, gap, rows };
+}
+
+/**
+ * What's out of line in rows of cards: a card whose foot isn't level with its row's first, whose
+ * text pokes off it, or whose foot runs over its top corners. An empty list means nothing.
+ *
+ * @param {Object[][]} rows The cards, in rows (see cardRows()).
+ * @return {string[]} What's out of line, such as "row 2, card 3: its text pokes off it".
+ */
+export function cardsOutOfLine( rows ) {
+	const found = [];
+	for ( const [ number, row ] of rows.entries() ) {
+		for ( const [ place, card ] of row.entries() ) {
+			const where = `row ${ number + 1 }, card ${ place + 1 }`;
+			if ( Math.abs( card.bottom - row[ 0 ].bottom ) >= 1 ) {
+				found.push( `${ where }: its foot isn't level with the row's` );
+			}
+			const off = [ card.corner, ...card.lines ].some(
+				( text ) =>
+					text.top < card.top - 1 ||
+					text.bottom > card.bottom + 1 ||
+					text.left < card.left - 1 ||
+					text.right > card.right + 1,
+			);
+			if ( off ) {
+				found.push( `${ where }: its text pokes off it` );
+			}
+			if ( card.lines.length && card.lines[ 0 ].top < card.corner.bottom - 1 ) {
+				found.push( `${ where }: its foot runs over its top corners` );
+			}
+		}
+	}
+	return found;
+}

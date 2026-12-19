@@ -1,7 +1,7 @@
 <?php
 /**
  * The Journal home pattern's blocks (see Patterns): a landscape photo the angler picks, behind the
- * site title, then the featured catches as photo cards, the latest three fishing sessions, and
+ * site title, then the featured catches as photo cards, the latest four fishing sessions, and
  * links to the Catches, Sessions and Map pages. WordPress reads it when an editor asks for creel's
  * patterns, so the links are the pages' addresses then (see Journal_Pages); a page that's gone
  * has no link.
@@ -35,7 +35,7 @@ $creel_links = array_filter(
 <h2 class="wp-block-heading"><?php esc_html_e( 'Latest fishing sessions', 'creel' ); ?></h2>
 <!-- /wp:heading -->
 
-<!-- wp:creel/session-list {"source":"latest","count":3,"align":"wide"} /-->
+<!-- wp:creel/session-list {"source":"latest","count":4,"columns":4,"align":"wide"} /-->
 
 <!-- wp:buttons -->
 <div class="wp-block-buttons">

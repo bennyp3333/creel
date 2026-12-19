@@ -12,9 +12,9 @@ use Creel\Sessions;
 
 /**
  * The Session list block shows fishing sessions as cards: the latest few, or sessions the angler
- * chooses, in the order picked. Each card shows the session's cover, title, date, location (unless
- * it's Hidden), how many catches it has and their species, and the start of its story. Visitors
- * only ever see published sessions; an editor's preview shows a chosen draft, saying so.
+ * chooses, in the order picked. Each card shows the session's cover, date, location (unless it's
+ * Hidden), and how many catches it has and their species (see Session_List_Cards_Test). Visitors
+ * only ever see published sessions; an editor's preview shows a chosen draft, with a chip.
  *
  * The photos here are made up, with fake positions out at sea.
  */
@@ -36,14 +36,12 @@ final class Session_List_Block_Test extends Journal_Test_Case {
 		$this->assertSame( array( $newest, $middle, $oldest ), $this->listed( $this->page_holding( '<!-- wp:creel/session-list {"count":0} /-->' ) ), 'A count of 0 is every session.' );
 	}
 
-	public function test_a_card_shows_the_cover_title_date_location_catches_and_the_start_of_the_story(): void {
+	public function test_a_card_shows_the_cover_and_counts_only_the_catches_the_public_sees(): void {
 		$session_id = $this->publish_session(
 			array(
 				'local_date' => '2026-06-14',
 				'location'   => 'Breakwater Light',
-				'story'      => "<p>Fog until <strong>nine</strong>, then the walleye turned on along the breakline.</p>\n\n"
-					. "[caption id=\"\" align=\"alignnone\" width=\"300\"]<img src=\"boat.jpg\" alt=\"\"> The boat at dawn[/caption]\n\n"
-					. str_repeat( 'Cast after cast. ', 20 ) . 'Packed up at noon.',
+				'story'      => '<p>Fog until <strong>nine</strong>, then the walleye turned on along the breakline.</p>',
 			)
 		);
 		$this->catch_in( $session_id, '06:30', array(), 'first-walleye.jpg' );
@@ -61,15 +59,10 @@ final class Session_List_Block_Test extends Journal_Test_Case {
 		$card = $this->card( $this->page_holding( '<!-- wp:creel/session-list /-->' ) );
 
 		$this->assertStringContainsString( 'first-walleye', $card, 'Its cover is its first catch\'s.' );
-		$this->assertStringContainsString( '>' . esc_html( get_the_title( $session_id ) ) . '</a>', $card );
-		$this->assertStringContainsString( '<time datetime="2026-06-14">June 14, 2026</time>', $card );
 		$this->assertStringContainsString( 'Breakwater Light', $card );
 		$this->assertStringContainsString( '3 catches · Walleye, Yellow Perch', $card, 'The Hidden catch isn\'t counted.' );
 		$this->assertStringNotContainsString( 'Northern Pike', $card );
-		$this->assertSame( 1, preg_match( '#<p class="creel-session-card-story">([^<]*)</p>#', $card, $story ), 'The story\'s start is plain text.' );
-		$this->assertStringStartsWith( 'Fog until nine, then the walleye turned on along the breakline. Cast after cast.', $story[1], 'A caption isn\'t part of it.' );
-		$this->assertStringEndsWith( '…', $story[1] );
-		$this->assertStringNotContainsString( 'Packed up at noon', $story[1] );
+		$this->assertStringNotContainsString( 'Fog until', $card, 'The story is left off: it\'s on the session\'s page.' );
 	}
 
 	public function test_a_card_says_how_many_catches_even_none(): void {
@@ -81,7 +74,6 @@ final class Session_List_Block_Test extends Journal_Test_Case {
 
 		$this->assertStringContainsString( '1 catch · Walleye', $this->card( $cards, $one ) );
 		$this->assertStringContainsString( 'No catches', $this->card( $cards, $none ) );
-		$this->assertStringNotContainsString( 'creel-session-card-story', $this->card( $cards, $none ), 'A session with no story shows none.' );
 	}
 
 	public function test_a_session_at_a_hidden_location_shows_no_location(): void {
@@ -111,7 +103,7 @@ final class Session_List_Block_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'Draft session', $list );
 	}
 
-	public function test_in_the_editor_an_unpublished_chosen_session_says_visitors_wont_see_it(): void {
+	public function test_in_the_editor_an_unpublished_chosen_session_carries_a_chip(): void {
 		$chosen = $this->chosen_sessions();
 
 		$preview = $this->preview_block(
@@ -123,7 +115,7 @@ final class Session_List_Block_Test extends Journal_Test_Case {
 		);
 
 		$this->assertSame( array( $chosen['later'], $chosen['draft'], $chosen['earlier'], $chosen['trashed'] ), $this->listed( $preview ) );
-		$this->assertSame( 2, substr_count( html_entity_decode( $preview, ENT_QUOTES ), 'Not published: visitors won\'t see this' ), 'The draft and the trashed session say so, and the published ones don\'t.' );
+		$this->assertSame( 2, substr_count( $preview, '<span class="creel-session-card-chip">Not published</span>' ), 'The draft and the trashed session carry one, and the published ones don\'t.' );
 	}
 
 	public function test_only_creels_editors_preview_unpublished_sessions(): void {
@@ -252,7 +244,7 @@ final class Session_List_Block_Test extends Journal_Test_Case {
 		) as $session_id ) {
 			$sessions[ (string) get_permalink( $session_id ) ] = $session_id;
 		}
-		preg_match_all( '#class="creel-session-card-title"><a href="([^"]+)"#', $html, $links );
+		preg_match_all( '#<a class="creel-session-card-link" href="([^"]+)"#', $html, $links );
 
 		return array_map( static fn( string $link ): int => $sessions[ html_entity_decode( $link ) ] ?? 0, $links[1] );
 	}

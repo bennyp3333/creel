@@ -4,7 +4,7 @@
 	"name": "creel/session-list",
 	"title": "Session list",
 	"category": "widgets",
-	"description": "Fishing sessions as cards, the latest few or ones you choose: each with its cover, date, location, catches and the start of its story.",
+	"description": "Fishing sessions as cards, the latest few or ones you choose: each with its cover, date, location or given title, and how many catches of which species.",
 	"keywords": [ "fishing", "sessions", "trips", "latest", "cards" ],
 	"textdomain": "creel",
 	"attributes": {
@@ -28,6 +28,17 @@
 		"loadMore": {
 			"type": "boolean",
 			"default": false
+		},
+		"cardShape": {
+			"type": "string",
+			"enum": [ "3:4", "1:1", "9:16", "4:3" ],
+			"default": "3:4"
+		},
+		"columns": {
+			"type": "integer",
+			"minimum": 2,
+			"maximum": 6,
+			"default": 4
 		}
 	},
 	"supports": {

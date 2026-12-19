@@ -1,7 +1,7 @@
 /**
  * The Session list block and the Journal home pattern in the block editor, on a PC: the sidebar
- * sets a list to the latest sessions or to sessions found by search, and the pattern's blocks are
- * all valid, as the editor reads them, and draw the journal.
+ * sets a list to the latest sessions or to sessions found by search, and its cards' shape and
+ * columns, and the pattern's blocks are all valid, as the editor reads them, and draw the journal.
  *
  * License: GPL-2.0-or-later
  */
@@ -15,7 +15,7 @@ test.describe( 'The Session list block in the editor', () => {
 		await admin.createNewPost();
 	} );
 
-	test( 'shows the latest sessions, or the ones chosen in its sidebar', async ( {
+	test( 'shows the latest sessions, or the ones chosen in its sidebar, in the cards set', async ( {
 		page,
 		editor,
 		journal,
@@ -47,9 +47,26 @@ test.describe( 'The Session list block in the editor', () => {
 				sidebar.locator( '.creel-session-list-chosen > li' ),
 			).toHaveText( [ session.title ] );
 			await expect( preview ).toHaveCount( 1 );
-			await expect(
-				preview.locator( '.creel-session-card-title' ),
-			).toHaveText( session.title );
+			await expect( preview.getByRole( 'link' ) ).toHaveAttribute(
+				'href',
+				session.url,
+			);
+		} );
+
+		await test.step( 'Set the cards\' shape and columns', async () => {
+			const cards = editor.canvas.locator(
+				'.wp-block-creel-session-list .creel-session-cards',
+			);
+			await expect( cards ).toHaveClass( /\bis-shape-3-4 is-columns-4\b/ );
+
+			await sidebar
+				.getByRole( 'combobox', { name: 'Card shape' } )
+				.selectOption( { label: 'Square, 1:1' } );
+			await sidebar
+				.getByRole( 'spinbutton', { name: 'Columns' } )
+				.fill( '6' );
+
+			await expect( cards ).toHaveClass( /\bis-shape-1-1 is-columns-6\b/ );
 		} );
 	} );
 
@@ -97,7 +114,7 @@ test.describe( 'The Session list block in the editor', () => {
 			editor.canvas.locator(
 				'.wp-block-creel-session-list .creel-session-card',
 			),
-		).toHaveCount( 3 );
+		).toHaveCount( 4 );
 		await expect(
 			editor.canvas.locator( '.wp-block-cover .wp-block-site-title' ),
 		).toBeVisible();

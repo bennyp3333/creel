@@ -13,26 +13,30 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The Session list block's HTML: fishing sessions as cards, each linking to its session's page.
  * Each shows only what Public_View gives, so a session at a Hidden location shows no location,
- * and a card counts only the catches the public sees in it.
+ * and a card counts only the catches the public sees in it. The story is left off: it's on the
+ * session's page.
  */
 final class Session_List_Html {
 
 	/**
-	 * How many words of a session's story a card shows at most.
-	 */
-	private const STORY_WORDS = 30;
-
-	/**
-	 * Sessions as cards: each one's cover, title, date, location, how many catches it has and of
-	 * which species, and the start of its story.
+	 * Sessions as cards: each one's cover filling the card, cropped from the centre to the card's
+	 * shape, with its text over it: the date in a top corner, and at its foot the location, or the
+	 * title the angler gave with the location under it, then how many catches it has and of which
+	 * species.
 	 *
 	 * @param Public_Session[] $sessions The sessions, in order.
+	 * @param string           $shape    The cards' shape, a key of Catch_List_Html::CARD_SHAPES.
+	 * @param int              $columns  How many columns of cards, from 2 to 6. Where there's no room
+	 *                                   for them, they step down to fewer (see the block's style.css).
 	 * @param bool             $anchored Whether each card is a place an address can go to (see anchor()).
 	 */
-	public static function cards( array $sessions, bool $anchored = false ): string {
-		$html = '<ul class="creel-session-cards">';
+	public static function cards( array $sessions, string $shape, int $columns, bool $anchored = false ): string {
+		$classes = array( 'creel-session-cards', Catch_List_Html::shape_class( $shape ), Catch_List_Html::columns_class( $columns ) );
+		$today   = current_time( 'Y-m-d' );
+
+		$html = '<ul class="' . esc_attr( implode( ' ', $classes ) ) . '">';
 		foreach ( $sessions as $session ) {
-			$html .= self::card( $session, $anchored );
+			$html .= self::card( $session, $anchored, $today );
 		}
 
 		return $html . '</ul>';
@@ -60,50 +64,81 @@ final class Session_List_Html {
 	}
 
 	/**
-	 * One session as a card.
+	 * One session as a card. A title made from the location and date isn't shown, as the card
+	 * shows both; at a Hidden location, it's only the date, so the catches come first.
 	 *
 	 * @param Public_Session $session  The session.
 	 * @param bool           $anchored Whether it's a place an address can go to.
+	 * @param string         $today    Today's date where the site is, as YYYY-MM-DD.
 	 */
-	private static function card( Public_Session $session, bool $anchored ): string {
-		$facts = array();
-		if ( '' !== $session->local_date ) {
-			$facts[] = '<time datetime="' . esc_attr( $session->local_date ) . '">' . esc_html( Local_Time::date_label( $session->local_date ) ) . '</time>';
+	private static function card( Public_Session $session, bool $anchored, string $today ): string {
+		$foot = '';
+		if ( $session->title_given ) {
+			$foot .= '<span class="creel-session-card-title">' . esc_html( $session->title ) . '</span>';
 		}
 		if ( $session->location ) {
-			$facts[] = '<span class="creel-session-card-location">' . esc_html( $session->location->name ) . '</span>';
+			$foot .= '<span class="creel-session-card-location">' . esc_html( $session->location->name ) . '</span>';
 		}
-		$story = self::story_start( $session->story );
+		$foot .= '<span class="creel-session-card-catches">' . esc_html( self::catches_label( $session ) ) . '</span>';
 
-		$html = '<li class="creel-session-card"' . ( $anchored ? ' id="' . esc_attr( self::anchor( $session->id ) ) . '"' : '' ) . '>';
-		if ( $session->cover ) {
-			// The cover says nothing of its own beside the session's linked title.
-			$html .= '<div class="creel-session-card-cover">' . wp_get_attachment_image(
-				$session->cover,
-				'medium_large',
-				false,
-				array(
-					'alt'     => '',
-					'loading' => 'lazy',
-				)
-			) . '</div>';
-		}
-		$html .= '<div class="creel-session-card-text">';
-		$html .= '<p class="creel-session-card-title"><a href="' . esc_url( (string) get_permalink( $session->id ) ) . '">' . esc_html( $session->title ) . '</a></p>';
-		if ( $facts ) {
-			$html .= '<p class="creel-session-card-facts">' . implode( '<span class="creel-session-card-dot" aria-hidden="true"> · </span>', $facts ) . '</p>';
-		}
-		$html .= '<p class="creel-session-card-catches">' . esc_html( self::catches_label( $session ) ) . '</p>';
-		if ( '' !== $story ) {
-			$html .= '<p class="creel-session-card-story">' . esc_html( $story ) . '</p>';
-		}
-		// What an editor's preview says of a session that isn't published, which visitors never get.
-		if ( ! $session->published ) {
-			$html .= '<p class="creel-session-unpublished">' . esc_html__( 'Not published: visitors won\'t see this', 'creel' ) . '</p>';
-		}
-		$html .= '</div>';
+		$html  = '<li class="creel-session-card"' . ( $anchored ? ' id="' . esc_attr( self::anchor( $session->id ) ) . '"' : '' ) . '>';
+		$html .= '<a class="creel-session-card-link" href="' . esc_url( (string) get_permalink( $session->id ) ) . '">';
+		$html .= '<span class="creel-session-card-cover">' . self::cover( $session ) . '</span>';
+		$html .= '<span class="creel-session-card-text">';
+		$html .= '<span class="creel-session-card-top">' . self::date( $session, $today ) . self::unpublished_chip( $session ) . '</span>';
+		$html .= '<span class="creel-session-card-foot">' . $foot . '</span>';
+		$html .= '</span>';
+		$html .= '</a>';
 
 		return $html . '</li>';
+	}
+
+	/**
+	 * A session's date, short, as its card's corner shows it.
+	 *
+	 * @param Public_Session $session The session.
+	 * @param string         $today   Today's date where the site is, as YYYY-MM-DD.
+	 * @return string The date, or '' if it has none.
+	 */
+	private static function date( Public_Session $session, string $today ): string {
+		if ( '' === $session->local_date ) {
+			return '';
+		}
+
+		return '<time class="creel-session-card-date" datetime="' . esc_attr( $session->local_date ) . '">' . esc_html( Local_Time::short_date_label( $session->local_date, $today ) ) . '</time>';
+	}
+
+	/**
+	 * A session's cover as an image, which says nothing of its own beside the card's text.
+	 *
+	 * @param Public_Session $session The session.
+	 * @return string The image, or '' with no cover.
+	 */
+	private static function cover( Public_Session $session ): string {
+		if ( ! $session->cover ) {
+			return '';
+		}
+
+		return wp_get_attachment_image(
+			$session->cover,
+			'medium_large',
+			false,
+			array(
+				'alt'     => '',
+				'loading' => 'lazy',
+			)
+		);
+	}
+
+	/**
+	 * The chip an editor's preview puts on the card of a session that isn't published, which
+	 * visitors never get.
+	 *
+	 * @param Public_Session $session The session.
+	 * @return string The chip, or '' for a published session.
+	 */
+	private static function unpublished_chip( Public_Session $session ): string {
+		return ! $session->published ? '<span class="creel-session-card-chip">' . esc_html__( 'Not published', 'creel' ) . '</span>' : '';
 	}
 
 	/**
@@ -132,20 +167,5 @@ final class Session_List_Html {
 			/* translators: 1: how many catches, such as 3 catches. 2: their species, such as Walleye, Yellow Perch. */
 			? sprintf( __( '%1$s · %2$s', 'creel' ), $catches, implode( wp_get_list_item_separator(), array_keys( $species ) ) )
 			: $catches;
-	}
-
-	/**
-	 * The start of a session's story, as plain text: its first words, without its photos, videos
-	 * and their captions.
-	 *
-	 * @param string $story The story, as the angler wrote it.
-	 * @return string The text, ending in … if there's more, or '' with no story.
-	 */
-	private static function story_start( string $story ): string {
-		// Paragraphs, lines and the like end with a space, so their words stay apart.
-		$story = (string) preg_replace( '#<(?:/p|/h[1-6]|/li|/blockquote|/div|br\s*/?)>#i', '$0 ', strip_shortcodes( $story ) );
-		$text  = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( $story ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
-
-		return '' === $text ? '' : wp_trim_words( $text, self::STORY_WORDS, '…' );
 	}
 }
