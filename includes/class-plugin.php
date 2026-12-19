@@ -61,6 +61,9 @@ final class Plugin {
 		// Catches: the data layer.
 		add_action( 'init', array( Catches::class, 'register' ) );
 		add_action( 'init', array( Conditions::class, 'register' ) );
+		add_action( 'init', array( Conditions_Queue::class, 'register' ) );
+		add_action( Conditions_Queue::JOB, array( Conditions_Queue::class, 'run' ) );
+		add_action( 'untrashed_post', array( Conditions_Queue::class, 'resume' ) );
 		add_action( 'init', array( Species::class, 'register' ) );
 		add_action( 'init', array( Locations::class, 'register' ) );
 		add_filter( 'wp_insert_post_data', array( Catches::class, 'derive_post_fields' ), 10, 2 );

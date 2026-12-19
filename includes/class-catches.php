@@ -1206,8 +1206,10 @@ final class Catches {
 			update_post_meta( $catch_id, self::TIME_ZONE_KEY, wp_timezone_string() );
 		}
 
-		// Its sun and moon follow its date, time, offset and position.
+		// Its sun and moon follow its date, time, offset and position, and its weather is looked up
+		// again in the background.
 		Conditions::work_out_sun_and_moon( $catch_id );
+		Conditions_Queue::queue_if_changed( $catch_id );
 
 		// A session with no location takes its first catch's, however the catch joins it.
 		$session_id = self::stored_session( $catch_id );

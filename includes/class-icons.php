@@ -51,6 +51,14 @@ final class Icons {
 	public const COLOUR_INK = '#263238';
 
 	/**
+	 * A crescent moon, with two stars: the night's, and a clear sky's at night.
+	 */
+	private const MOON = array(
+		'shapes'  => '<path class="f" d="M14.5 3.2a8.6 8.6 0 1 0 6.3 13.1A7 7 0 0 1 14.5 3.2z"/><circle class="d" cx="19" cy="5" r=".9"/><circle class="d" cx="21.4" cy="9.6" r=".7"/>',
+		'colours' => array( '#fff3c4' ),
+	);
+
+	/**
 	 * The drawings, by name: their shapes, and Colour's fills for "f" and "f2".
 	 */
 	private const DRAWINGS = array(
@@ -144,9 +152,49 @@ final class Icons {
 			'colours' => array( '#ff8a65' ),
 		),
 		// Night: a crescent moon, with two stars.
-		'night'           => array(
-			'shapes'  => '<path class="f" d="M14.5 3.2a8.6 8.6 0 1 0 6.3 13.1A7 7 0 0 1 14.5 3.2z"/><circle class="d" cx="19" cy="5" r=".9"/><circle class="d" cx="21.4" cy="9.6" r=".7"/>',
-			'colours' => array( '#fff3c4' ),
+		'night'           => self::MOON,
+		// The skies (Weather::SKIES), named for them, and a sunny sky at night, clear: a moon.
+		'sunny'           => array(
+			'shapes'  => '<circle class="f" cx="12" cy="12" r="4.3"/><path d="M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5"/>',
+			'colours' => array( '#ffca28' ),
+		),
+		'clear'           => self::MOON,
+		// A cloud before the sun, the second fill.
+		'partly-cloudy'   => array(
+			'shapes'  => '<circle class="f2" cx="15.5" cy="8" r="3.6"/><path d="M15.5 2.2v1.1M21.3 8h-1.1M19.6 3.9l-.8.8M11.4 3.9l.8.8"/><path class="f" d="M6.5 19.5h9a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6 1.4 2.9 2.9 0 0 0 .2 5.8z"/>',
+			'colours' => array( '#eceff1', '#ffca28' ),
+		),
+		// A cloud before another, the second fill.
+		'overcast'        => array(
+			'shapes'  => '<path class="f2" d="M9 8.5a4.4 4.4 0 0 1 8.3-1 3.2 3.2 0 0 1 2.9 5.2"/><path class="f" d="M5.5 19.5h9.5a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6 1.4 2.9 2.9 0 0 0-.3 5.8z"/>',
+			'colours' => array( '#cfd8dc', '#b0bec5' ),
+		),
+		'fog'             => array(
+			'shapes'  => '<path class="f" d="M6 12.5h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 12.5z"/><path d="M3 15.5h15M6 18.5h15M4 21.5h10"/>',
+			'colours' => array( '#eceff1' ),
+		),
+		'rain'            => array(
+			'shapes'  => '<path class="f" d="M6 14h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 14z"/><path d="M8 17l-1.2 3M12 17l-1.2 3M16 17l-1.2 3"/>',
+			'colours' => array( '#b0bec5' ),
+		),
+		'snow'            => array(
+			'shapes'  => '<path class="f" d="M6 14h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 14z"/><circle class="d" cx="8" cy="18" r="1"/><circle class="d" cx="12" cy="20" r="1"/><circle class="d" cx="16" cy="18" r="1"/><circle class="d" cx="10" cy="22.3" r=".9"/><circle class="d" cx="14" cy="22.3" r=".9"/>',
+			'colours' => array( '#eceff1' ),
+		),
+		// A cloud with a bolt of lightning, the second fill.
+		'thunderstorm'    => array(
+			'shapes'  => '<path class="f" d="M6 14h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 14z"/><path class="f2" d="M12.5 14.5 9.5 18.5h3l-1.8 4 5-5.6h-3l1.6-2.4z"/>',
+			'colours' => array( '#b0bec5', '#ffca28' ),
+		),
+		// Gusts curling at their ends.
+		'wind'            => array(
+			'shapes'  => '<path d="M3 8.5h10a2.5 2.5 0 1 0-2.5-2.5M3 12.5h14.5a3 3 0 1 1-3 3M3 16.5h7"/>',
+			'colours' => array( '#ffffff' ),
+		),
+		// A barometer's dial with its needle.
+		'pressure'        => array(
+			'shapes'  => '<circle class="f" cx="12" cy="13" r="8.5"/><path d="M12 13l3.8-4.2M6.8 9.3l1.1.8M12 6.5v1.3M17.2 9.3l-1.1.8"/><circle class="d" cx="12" cy="13" r="1.3"/>',
+			'colours' => array( '#e3f2fd' ),
 		),
 		// The moon at each of its phases (Sun_Moon::MOON_PHASES), named for it, as the northern
 		// hemisphere sees it: its lit side the fill, its dark side the shade, inside its outline.

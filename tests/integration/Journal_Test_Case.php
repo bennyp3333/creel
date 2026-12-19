@@ -11,6 +11,7 @@ use Creel\Gear;
 use Creel\Record_Editor_Screen;
 use Creel\Sessions;
 use Creel\Starting_Content;
+use Creel\Weather_Source;
 
 /**
  * Builds a journal through creel's data layer, then looks at it the way people and programs do:
@@ -56,6 +57,13 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	private $theme_json = null;
 
 	/**
+	 * Open-Meteo, faked while a test uses it (fake_open_meteo()).
+	 *
+	 * @var Fake_Open_Meteo|null
+	 */
+	private ?Fake_Open_Meteo $open_meteo = null;
+
+	/**
 	 * When the test first asked for a date some days ago (days_ago()), or null before.
 	 *
 	 * @var int|null
@@ -72,6 +80,9 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		// creel's types gave the site's, so a catch's address couldn't be read back from a link
 		// (as the embed route does) until a page is requested. A real request always has them.
 		_cleanup_query_vars();
+
+		// No test reaches Open-Meteo: one that looks the weather up fakes it (fake_open_meteo()).
+		add_filter( 'pre_http_request', array( $this, 'refuse_open_meteo' ), 99, 3 );
 	}
 
 	/**
@@ -88,6 +99,10 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		if ( false !== $this->path ) {
 			putenv( 'PATH=' . $this->path ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Gives back the path a test hid ffmpeg from.
 			$this->path = false;
+		}
+		if ( $this->open_meteo ) {
+			$this->open_meteo->stop();
+			$this->open_meteo = null;
 		}
 		if ( $this->theme_json ) {
 			remove_filter( 'wp_theme_json_data_theme', $this->theme_json );
@@ -1073,6 +1088,47 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 */
 	protected function journal_at_data_version( int $version ): void {
 		update_option( 'creel_data_version', array( 'version' => $version ) + (array) get_option( 'creel_data_version', array() ) );
+	}
+
+	/**
+	 * Fakes Open-Meteo for the rest of the test (see Fake_Open_Meteo), so creel never reaches it.
+	 *
+	 * @return Fake_Open_Meteo The fake, which keeps each request it's sent.
+	 */
+	protected function fake_open_meteo(): Fake_Open_Meteo {
+		$this->open_meteo ??= new Fake_Open_Meteo();
+
+		return $this->open_meteo;
+	}
+
+	/**
+	 * Fails a test whose request would reach Open-Meteo, unfaked. Hooked to pre_http_request, after
+	 * the fake.
+	 *
+	 * @param mixed                $pre  What answers the request so far: false to send it.
+	 * @param array<string, mixed> $args The request's arguments.
+	 * @param string               $url  Its address.
+	 * @return mixed What answers it.
+	 */
+	public function refuse_open_meteo( mixed $pre, array $args, string $url ): mixed {
+		if ( false === $pre && Weather_Source::HOST === wp_parse_url( $url, PHP_URL_HOST ) ) {
+			$this->fail( 'A test reached Open-Meteo: fake it with fake_open_meteo().' );
+		}
+
+		return $pre;
+	}
+
+	/**
+	 * Ticks Settings › creel's "Look up the weather", with Open-Meteo faked (fake_open_meteo()), so
+	 * catches get their weather when the background jobs run (run_background_jobs()).
+	 *
+	 * @return Fake_Open_Meteo The fake, which keeps each request it's sent.
+	 */
+	protected function look_up_weather(): Fake_Open_Meteo {
+		$open_meteo = $this->fake_open_meteo();
+		update_option( 'creel_settings', array( 'look_up_weather' => true ) + (array) get_option( 'creel_settings', array() ) );
+
+		return $open_meteo;
 	}
 
 	/**

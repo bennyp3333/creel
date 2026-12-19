@@ -69,6 +69,9 @@ final class Settings_Screen {
 		add_settings_field( 'creel-second-base-map', __( 'Visitors\' switch', 'creel' ), array( self::class, 'render_second_base_map_field' ), self::PAGE, 'creel-maps', array( 'label_for' => 'creel-second-base-map' ) );
 		add_settings_field( 'creel-map-legend', __( 'Legend', 'creel' ), array( self::class, 'render_map_legend_field' ), self::PAGE, 'creel-maps' );
 
+		add_settings_section( 'creel-conditions', __( 'Conditions', 'creel' ), '__return_null', self::PAGE );
+		add_settings_field( 'creel-look-up-weather', __( 'Weather', 'creel' ), array( self::class, 'render_look_up_weather_field' ), self::PAGE, 'creel-conditions' );
+
 		add_settings_section( 'creel-gear', __( 'Gear', 'creel' ), array( self::class, 'render_gear_intro' ), self::PAGE );
 		add_settings_field( 'creel-paid-link-label', __( 'Paid link label', 'creel' ), array( self::class, 'render_paid_link_label_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-paid-link-label' ) );
 		add_settings_field( 'creel-disclosure', __( 'Disclosure', 'creel' ), array( self::class, 'render_disclosure_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-disclosure' ) );
@@ -491,6 +494,26 @@ final class Settings_Screen {
 		<p class="description" id="creel-video-originals-help"><?php esc_html_e( 'Keeps each clip as uploaded, without its metadata, besides its web version: never shown, and downloaded from the video\'s edit screen. It takes more space. Turning this on or off applies to clips uploaded from then on.', 'creel' ); ?></p>
 		<?php
 		Video_Screens::render_originals();
+	}
+
+	/**
+	 * Prints the Conditions section's Weather field: whether creel looks up each catch's weather
+	 * from Open-Meteo, with its terms beside it.
+	 */
+	public static function render_look_up_weather_field(): void {
+		$help = sprintf(
+			/* translators: %s: the address of Open-Meteo's terms. */
+			__( 'Looks up each catch\'s sky, air temperature, wind and air pressure from Open-Meteo.com, in the background, soon after it\'s saved, and every catch already in your journal when ticked. Open-Meteo is sent only the catch\'s date and its position rounded to about 1 km. Its free service is for non-commercial use only: see <a href="%s">its terms</a>.', 'creel' ),
+			esc_url( Weather_Source::TERMS )
+		);
+		?>
+		<input type="hidden" name="<?php echo esc_attr( Settings::OPTION ); ?>[look_up_weather]" value="0">
+		<label>
+			<input type="checkbox" name="<?php echo esc_attr( Settings::OPTION ); ?>[look_up_weather]" value="1" aria-describedby="creel-look-up-weather-help" <?php checked( Settings::looks_up_weather() ); ?>>
+			<?php esc_html_e( 'Look up the weather', 'creel' ); ?>
+		</label>
+		<p class="description" id="creel-look-up-weather-help"><?php echo wp_kses( $help, array( 'a' => array( 'href' => true ) ) ); ?></p>
+		<?php
 	}
 
 	/**

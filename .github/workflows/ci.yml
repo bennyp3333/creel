@@ -2,7 +2,8 @@
 # the release zip with WordPress's Plugin Check, the install script on throwaway Debian machines,
 # and browser tests on a site it built. Runs on every push and pull request,
 # and every Monday so changes in WordPress, PHP or the databases show up between pushes; that run
-# also checks the base maps' live tiles still draw water in the colours creel expects.
+# also checks the base maps' live tiles still draw water in the colours creel expects, and that
+# Open-Meteo still answers with the weather creel reads.
 # The Release workflow (release.yml) runs it on the tag it made, and releases its creel.zip: every
 # checkout takes that tag, inputs.ref, which is empty on other runs, for the commit that started them.
 # Docker Hub's images come through mirror.gcr.io, Google's copy of them: Docker Hub sometimes
@@ -108,7 +109,28 @@ jobs:
       - run: composer install --no-interaction --no-progress
 
       - name: Check each base map's water colour
-        run: composer test:live -- --testdox
+        run: composer test:live -- --testdox --filter Water_Colour_Test
+
+  # creel reads each catch's weather from Open-Meteo's answers: every Monday, a live call says
+  # whether they still have the shape and units creel reads (tests/live/). Not on pushes, nor on a
+  # release's run.
+  live-weather:
+    name: Open-Meteo's answer (live)
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.ref)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
+          coverage: none
+
+      - run: composer install --no-interaction --no-progress
+
+      - name: Check Open-Meteo's answer
+        run: composer test:live -- --testdox --filter Open_Meteo_Test
 
   integration-debian:
     name: Integration (${{ matrix.name }})

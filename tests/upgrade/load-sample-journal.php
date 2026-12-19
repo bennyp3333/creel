@@ -22,6 +22,7 @@
 
 use Creel\Catches;
 use Creel\Conditions;
+use Creel\Conditions_Queue;
 use Creel\First_Published;
 use Creel\Gear;
 use Creel\Likes;
@@ -41,6 +42,7 @@ if ( empty( $args[0] ) ) {
 
 require_once __DIR__ . '/../support/Sample_Image.php';
 require_once __DIR__ . '/../support/Sample_Video.php';
+require_once __DIR__ . '/../support/Fake_Open_Meteo.php';
 require_once ABSPATH . 'wp-admin/includes/file.php';
 require_once ABSPATH . 'wp-admin/includes/media.php';
 require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -178,8 +180,11 @@ $catches = array(
 );
 
 // Uploaded video originals are kept, so the journal holds a kept original beside each video's web
-// version.
+// version. Each catch's weather is looked up, from Open-Meteo faked with its recorded answer, so
+// the published catch, which has a time and position, has its weather.
 update_option( Settings::OPTION, array( 'keep_video_originals' => true ) + (array) get_option( Settings::OPTION, array() ) );
+$open_meteo = new Fake_Open_Meteo();
+update_option( Settings::OPTION, array( 'look_up_weather' => true ) + (array) get_option( Settings::OPTION, array() ) );
 
 $made   = array();
 $videos = array();
@@ -517,6 +522,17 @@ foreach ( array(
 		'text' => $text,
 	);
 }
+
+// The catches' weather, looked up by the background job, as the check's site runs no WP-Cron.
+do_action( Conditions_Queue::JOB );
+if ( ! $open_meteo->calls ) {
+	WP_CLI::error( 'The published catch\'s weather wasn\'t looked up.' );
+}
+foreach ( $made as $name => $catch ) {
+	$made[ $name ]['conditions']     = Conditions::found( $catch['id'] );
+	$made[ $name ]['weather_record'] = Conditions::weather_record( $catch['id'] );
+}
+$open_meteo->stop();
 
 file_put_contents(
 	$args[0],

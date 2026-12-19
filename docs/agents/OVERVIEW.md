@@ -58,7 +58,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-fields.php, class-catch-gear.php   the editors' read model (never the private note or position) and its gear
-  class-{conditions,sun-moon}.php   a catch's conditions; sun stage, moon phase (pure)
+  class-{conditions{,-queue},sun-moon,weather{,-source}}.php   conditions, lookups; sun, moon, sky (pure)
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
   class-list-screens.php  what the lists share
   class-catch-list-screen.php  All Catches
@@ -161,7 +161,7 @@ tests/
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
   browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press()…), layout.js;
                          map-look.spec.js: screenshots over saved tiles (tiles/)
-  live/                  live tiles' water (composer test:live; Mondays in CI)
+  live/                  tiles, Open-Meteo (composer test:live; Mondays in CI)
 bin/                   install-wp-tests.sh (+ WordPress Importer), build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (debian-machine.sh's throwaway Debian, in Docker),
                        check-quick.sh (.githooks/pre-push), wsl-setup.sh, wsl-check.sh
@@ -196,8 +196,8 @@ Run these from the repo root after `composer install` and `npm install`.
 - **Runtime:**
   - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
   - Leaflet 1.9.4, Leaflet.heat 1.0.1 (with simpleheat 1.0.0), Leaflet.markercluster 2.0.0 and ExifReader 4.58.0, bundled.
-  - Map tiles (OpenStreetMap, OpenTopoMap, USGS), GitHub's releases (readme.txt's "External services").
-- **Planned:** in the specs. An outside service's data is saved with the record; a failed call never blocks one.
+  - Map tiles (OpenStreetMap, OpenTopoMap, USGS), GitHub's releases, Open-Meteo (readme.txt's "External services").
+- **Planned:** in the specs. Outside data is kept with its record; no failed call blocks one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never contact them.
 - **Tooling:** `gh`, `package.json`'s and `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 
@@ -222,7 +222,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **CI's integration jobs have no `build/`** (creel's missing-build notice shows): a notice test looks for its own notice's ID, never for none.
 - **WordPress newer than the PC's 7.0 escapes differently** (heading `id`s, `&#38;`): match patterns allowing attributes, entities decoded.
 - **WordPress's test case** unregisters meta keys after each test, drops creel's query vars (`set_up()` re-adds) and sitemaps (`request_sitemap()`), deletes posts (not options) across classes: page tests call `activate_fresh_journal()`.
-- **Requests in tests** need what real ones set: `request_page()`, `request_feed()`, `catch_list()`; admin screen tests remove `admin_init`'s header actions, set `pagenow`.
+- **Requests in tests** need what real ones set: `request_page()`, `request_feed()`, `catch_list()`; admin screen tests drop `admin_init`'s header actions, set `pagenow`.
 - **`go_to()` lets private query vars through,** unlike a visitor's request, hence `Gear::refuse_front_end_addresses()`.
 - **`wp_send_json()` ends PHP outside admin-ajax:** use `admin_ajax()`.
 - **WordPress's defaults hide gaps:** `register_setting()`'s a missing option (`Settings::seed()` passes `false`); a REST list's objects get none (the route fills them).
@@ -232,7 +232,7 @@ Run these from the repo root after `composer install` and `npm install`.
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
 - **A trashed post's attachments keep its old status,** so `Catches::status_of_file()` trashes a catch's photos with it. A file with no parent is public.
-- **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run the job by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`.
+- **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`.
 - **A poster is its video's attachment** (`post_parent` lookups go a level up); Media Library lists hide it (`Videos::hide_posters()`).
 - **A session's `get_post_thumbnail_id()` is its cover after the fallbacks** (`Public_View`); `Sessions::get()->cover` is the picked one.
 - **The catch made on Add New is an `auto-draft`,** which isn't derived and is deleted after a week. `add_file()` makes it a draft.

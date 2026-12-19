@@ -11,9 +11,9 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Lengths and weights in a unit system. Catches store them in metric, centimetres and kilograms;
- * these turn them into what an angler reads in the site's system. The catch editor turns what's
- * typed into metric itself (src/photo-import/fill-in.js).
+ * Lengths, weights and conditions in a unit system. Catches store them in metric: centimetres and
+ * kilograms, °C, km/h and hPa; these turn them into what an angler reads in the site's system. The
+ * catch editor turns what's typed into metric itself (src/photo-import/fill-in.js).
  */
 final class Units {
 
@@ -32,6 +32,10 @@ final class Units {
 	private const KG_PER_POUND = 0.45359237;
 
 	private const OUNCES_PER_POUND = 16;
+
+	private const KM_PER_MILE = 1.609344;
+
+	private const HPA_PER_INHG = 33.8638866667;
 
 	/**
 	 * A length as visitors read it: decimal inches or centimetres, such as "17.25 in".
@@ -73,6 +77,55 @@ final class Units {
 
 		/* translators: 1: a number of pounds. 2: a number of ounces. */
 		return sprintf( __( '%1$s lb %2$s oz', 'creel' ), number_format_i18n( $pounds ), number_format_i18n( $ounces ) );
+	}
+
+	/**
+	 * A temperature as visitors read it: whole °F or °C, such as "58°F".
+	 *
+	 * @param float  $celsius The temperature in °C.
+	 * @param string $system  The unit system.
+	 */
+	public static function temperature( float $celsius, string $system ): string {
+		if ( self::IMPERIAL === $system ) {
+			/* translators: %s: a temperature in degrees Fahrenheit, such as 58. */
+			return sprintf( __( '%s°F', 'creel' ), number_format_i18n( (int) round( $celsius * 9 / 5 + 32 ) ) );
+		}
+
+		/* translators: %s: a temperature in degrees Celsius, such as 14. */
+		return sprintf( __( '%s°C', 'creel' ), number_format_i18n( (int) round( $celsius ) ) );
+	}
+
+	/**
+	 * A wind's speed as visitors read it: whole mph or km/h, such as "12 mph".
+	 *
+	 * @param float  $kmh    The speed in km/h.
+	 * @param string $system The unit system.
+	 */
+	public static function wind_speed( float $kmh, string $system ): string {
+		if ( self::IMPERIAL === $system ) {
+			/* translators: %s: a speed in miles an hour, such as 12. */
+			return sprintf( __( '%s mph', 'creel' ), number_format_i18n( (int) round( $kmh / self::KM_PER_MILE ) ) );
+		}
+
+		/* translators: %s: a speed in kilometres an hour, such as 20. */
+		return sprintf( __( '%s km/h', 'creel' ), number_format_i18n( (int) round( $kmh ) ) );
+	}
+
+	/**
+	 * An air pressure as visitors read it: inHg to 2 decimals, such as "30.09 inHg", or whole hPa.
+	 *
+	 * @param float  $hpa    The pressure in hPa.
+	 * @param string $system The unit system.
+	 */
+	public static function pressure( float $hpa, string $system ): string {
+		if ( self::IMPERIAL === $system ) {
+			/* translators: %s: an air pressure in inches of mercury, such as 30.09. */
+			return sprintf( __( '%s inHg', 'creel' ), number_format_i18n( $hpa / self::HPA_PER_INHG, 2 ) );
+		}
+
+		// With no thousands separator, as weather reports write it.
+		/* translators: %s: an air pressure in hectopascals, such as 1019. */
+		return sprintf( __( '%s hPa', 'creel' ), (string) (int) round( $hpa ) );
 	}
 
 	/**

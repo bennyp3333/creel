@@ -269,6 +269,36 @@ final class Settings_Test extends Journal_Test_Case {
 		$this->assertFalse( Settings::keeps_video_originals() );
 	}
 
+	public function test_settings_creel_offers_to_look_up_the_weather_off_by_default_beside_open_meteos_terms(): void {
+		$this->activate_fresh_install_in( 'en_US' );
+		$this->sign_in_as( 'administrator' );
+
+		$screen = $this->settings_screen();
+
+		$this->assertFalse( Settings::looks_up_weather() );
+		$this->assertStringContainsString( 'Look up the weather', $screen );
+		$this->assertSame(
+			array(
+				'offered' => array( '0', '1' ),
+				'picked'  => array( '0' ),
+			),
+			$this->choices( $screen, 'creel_settings[look_up_weather]' ),
+			'It\'s a tick, off.'
+		);
+		$this->assertMatchesRegularExpression( '@non-commercial use only.*<a href="https://open-meteo\.com/en/terms"@s', $screen, 'Open-Meteo\'s terms are beside it.' );
+
+		update_option( 'creel_settings', array( 'look_up_weather' => '1' ) );
+
+		$this->assertTrue( Settings::looks_up_weather() );
+		$this->assertSame( array( '0', '1' ), $this->choices( $this->settings_screen(), 'creel_settings[look_up_weather]' )['picked'], 'The tick shows.' );
+
+		update_option( 'creel_settings', array( 'units' => 'metric' ) );
+		$this->assertTrue( Settings::looks_up_weather(), 'Saving without the tick\'s field, as creel does, keeps it.' );
+
+		update_option( 'creel_settings', array( 'look_up_weather' => '0' ) );
+		$this->assertFalse( Settings::looks_up_weather() );
+	}
+
 	public function test_deleting_creel_keeps_its_data_unless_the_data_sections_tick_says_otherwise(): void {
 		$this->activate_fresh_install_in( 'en_US' );
 		$this->sign_in_as( 'administrator' );

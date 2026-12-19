@@ -20,6 +20,7 @@ use Creel\Starting_Content;
 use Creel\Sun_Moon;
 use Creel\Video_File;
 use Creel\Videos;
+use Creel\Weather_Source;
 use Creel\Web_Versions;
 
 /**
@@ -339,6 +340,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		);
 		// The videos' originals are kept too, besides their web versions.
 		update_option( 'creel_settings', array( 'keep_video_originals' => true ) + (array) get_option( 'creel_settings', array() ) );
+		// Each catch's weather is looked up, from Open-Meteo faked, in the background jobs that make
+		// the web versions: it's sent the catch's position rounded, which no output shows.
+		$this->look_up_weather();
 
 		// Locations: one the public sees, and the ones it doesn't. A Hidden location's name and
 		// description are kept off the site, and so is a location whose catches are all unpublished
@@ -1232,6 +1236,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			// A published catch's photos show where the catch does: its page, its embed card's cover
 			// and the list. Nowhere else lists them, such as WordPress's media route.
 			$outputs[ "the {$name} catch's page" ]['shows'][] = sanitize_title( $name ) . '-catch-photo';
+			// Its weather shows there, a Hidden catch's too.
+			$outputs[ "the {$name} catch's page" ]['shows'][] = 'Weather data by Open-Meteo.com';
 			// Its video plays only on its page, and has a page of its own.
 			if ( isset( $this->videos[ $name ] ) ) {
 				$outputs[ "the {$name} catch's page" ]['shows'][] = sanitize_title( $name ) . '-catch-video.mp4';
@@ -1631,6 +1637,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->secrets['a private note']                  = $this->pattern_for( 'behind the old mill' );
 		$this->secrets[ "the {$name} catch's latitude" ]  = $this->pattern_for( $this->degrees_as_written( $fields['position']->latitude ) );
 		$this->secrets[ "the {$name} catch's longitude" ] = $this->pattern_for( $this->degrees_as_written( $fields['position']->longitude ) );
+		// Its position as its weather is looked up: rounded to 2 decimals (about 1 km).
+		list( $latitude, $longitude )                             = Weather_Source::place( $fields['position'] );
+		$this->secrets[ "the {$name} catch's rounded latitude" ]  = $this->rounded_pattern_for( $latitude );
+		$this->secrets[ "the {$name} catch's rounded longitude" ] = $this->rounded_pattern_for( $longitude );
 		if ( 'publish' === $status ) {
 			$this->published[ $name ] = $catch_id;
 		} else {
@@ -1643,7 +1653,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->secrets[ "the {$name} catch's route" ]   = "@/catches/{$catch_id}(?!\\d)@";
 		}
 		if ( 'Exact' === $name ) {
-			$this->may_hold['the Exact catch\'s page'] = array( 'the Exact catch\'s latitude', 'the Exact catch\'s longitude' );
+			$this->may_hold['the Exact catch\'s page'] = array( 'the Exact catch\'s latitude', 'the Exact catch\'s longitude', 'the Exact catch\'s rounded latitude', 'the Exact catch\'s rounded longitude' );
 		}
 	}
 
@@ -1810,6 +1820,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function degrees_as_written( float $degrees ): string {
 		return sprintf( '%.3f', floor( abs( $degrees ) * 1000 ) / 1000 );
+	}
+
+	/**
+	 * A pattern matching a latitude or longitude rounded to 2 decimals, without its sign, as a number
+	 * of its own: never the start of one with more decimals, such as a cell's edge.
+	 *
+	 * @param string $degrees The latitude or longitude, rounded, such as -125.00.
+	 */
+	private function rounded_pattern_for( string $degrees ): string {
+		return '@(?<![\d.])' . preg_quote( ltrim( $degrees, '-' ), '@' ) . '(?!\d)@';
 	}
 
 	/**

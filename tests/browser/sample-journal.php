@@ -15,12 +15,14 @@
  */
 
 use Creel\Catches;
+use Creel\Conditions;
 use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Sessions;
 use Creel\Species;
 use Creel\Starting_Content;
+use Creel\Weather_Source;
 use Creel\Web_Versions;
 
 defined( 'ABSPATH' ) || exit;
@@ -214,6 +216,17 @@ foreach ( $photos as $name => $photo ) {
 }
 $video_id = creel_sample_file( $full_id, 'creel-sample-video.mp4', Sample_Video::clip()->at( '+12.3451789-045.6781123/' )->turned( 90 )->bytes() );
 creel_sample_made( Catches::publish( $full_id ), 'the full catch public' );
+
+// Its weather, kept as a lookup keeps it, from Open-Meteo's recorded answer for the same hour of a
+// day out at sea (tests/support/open-meteo/). The site never looks the weather up, so nothing
+// reaches Open-Meteo.
+$weather_for = Conditions::weather_inputs( $full_id );
+$recorded    = Weather_Source::read( (string) file_get_contents( __DIR__ . '/../support/open-meteo/at-sea-2026-06-21.json' ), 1 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A file of the tests'.
+$weather     = $recorded && $weather_for ? Weather_Source::at_hour( $recorded[0], strtotime( '2026-06-21 UTC' ) + $weather_for['hour'] % DAY_IN_SECONDS ) : null;
+if ( ! $weather ) {
+	WP_CLI::error( 'The full catch\'s weather isn\'t in the recorded answer.' );
+}
+Conditions::keep_weather( $full_id, $weather_for, $weather, time() );
 
 $other_id = creel_sample_made(
 	Catches::create(

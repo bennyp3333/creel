@@ -98,20 +98,52 @@ test.describe( 'A catch page', () => {
 					name: 'Conditions at 6:32 am',
 				} ),
 			).toBeVisible();
+			// Its weather, from Open-Meteo's recorded answer: overcast, 14.3 °C, wind 23.7 km/h
+			// from 345° and 1018.8 hPa, steady.
+			const weather = conditions.locator( '.creel-conditions-weather' );
+			await expect(
+				weather.locator( '.creel-conditions-temperature' ),
+			).toHaveText( '58°F' );
+			await expect( weather.locator( '.creel-conditions-sky' ) ).toHaveText(
+				'Overcast',
+			);
+			await expect(
+				weather.locator( '.creel-conditions-wind-and-pressure > span' ),
+			).toHaveText( [ 'Wind 15 mph N', 'Pressure 30.09 inHg, steady' ] );
+			await expect(
+				conditions.getByRole( 'link', {
+					name: 'Weather data by Open-Meteo.com',
+				} ),
+			).toHaveAttribute( 'href', 'https://open-meteo.com/' );
 			const tiles = conditions.locator( '.creel-conditions-tile' );
 			await expect( tiles ).toHaveText( [
 				'Sun stage Day',
 				'Moon New moon',
 			] );
-			// No tile's text wraps: each label and value is on one line.
-			for ( const text of await tiles.locator( 'dt span, dd' ).all() ) {
+			// No tile's text wraps: each label and value is on one line, and so is each part of
+			// the big tile (the wind's beside its arrow).
+			for ( const text of await conditions
+				.locator(
+					'.creel-conditions-tile dt span, .creel-conditions-tile dd, .creel-conditions-weather-text > p:not(.creel-conditions-wind-and-pressure), .creel-conditions-wind-and-pressure > span',
+				)
+				.all() ) {
 				expect(
 					await text.evaluate( ( element ) => {
-						const range = document.createRange();
-						range.selectNodeContents( element );
-						return range.getClientRects().length;
+						const walker = document.createTreeWalker(
+							element,
+							window.NodeFilter.SHOW_TEXT,
+						);
+						const lines = [];
+						while ( walker.nextNode() ) {
+							if ( walker.currentNode.textContent.trim() ) {
+								const range = document.createRange();
+								range.selectNodeContents( walker.currentNode );
+								lines.push( range.getClientRects().length );
+							}
+						}
+						return lines;
 					} ),
-				).toBe( 1 );
+				).toEqual( [ 1 ] );
 			}
 		} );
 	} );

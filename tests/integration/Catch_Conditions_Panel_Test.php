@@ -6,15 +6,23 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Catches;
 use Creel\Position;
 
 /**
  * At the foot of a catch's page, the Conditions block shows the catch's conditions under "Conditions
- * at 7:42 am": small tiles, each a card with an icon beside a label and value, for the sun stage and
- * the moon. A condition creel didn't find has no tile.
+ * at 7:42 am": a big tile for its weather, with the sky's icon, the air temperature and the sky's
+ * name over a line with the wind and the pressure, then small tiles, each a card with an icon beside
+ * a label and value, for the sun stage and the moon. A condition creel didn't find leaves no gap, and
+ * with neither sky nor air temperature the big tile goes. "Weather data by Open-Meteo.com" sits under
+ * the panel when weather shows.
  *
  * The positions are made up, out at sea: the Pacific off Oregon, where on June 21, 2026 dawn by its
- * summer clock (UTC-7) runs from 04:56 to 06:33, in the moon's first quarter.
+ * summer clock (UTC-7) runs from 04:56 to 06:33, in the moon's first quarter. The weather is
+ * Open-Meteo's recorded answer for there that day (see Fake_Open_Meteo): at noon UTC (5 am there)
+ * partly cloudy, 14.2 °C, wind 19.7 km/h from 345° and 1018.8 hPa, steady; at 11 pm UTC (4 pm
+ * there) sunny, 15.0 °C, wind 31.5 km/h from 353° and 1017.9 hPa, falling; at 10 pm UTC sunny, 15.0
+ * °C, wind 28.4 km/h from 359° and 1018.2 hPa, falling.
  */
 final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 
@@ -58,6 +66,163 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			),
 			$this->lines( $panel )
 		);
+	}
+
+	public function test_a_big_tile_leads_with_the_sky_and_air_temperature_over_the_wind_and_pressure_in_imperial(): void {
+		$this->set_privacy( array( 'units' => 'imperial' ) );
+		$this->look_up_weather();
+		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
+		$this->run_background_jobs();
+
+		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+
+		$this->assertSame(
+			array(
+				'icon'        => 'partly-cloudy',
+				'temperature' => '58°F',
+				'sky'         => 'Partly cloudy',
+				'line'        => array( 'Wind 12 mph N', 'Pressure 30.09 inHg, steady' ),
+				'arrow'       => 'rotate(180deg)',
+			),
+			$this->weather_tile( $panel )
+		);
+		$this->assertSame(
+			array(
+				array(
+					array( 'dawn', 'Sun stage', 'Dawn' ),
+					array( 'first-quarter', 'Moon', 'First quarter' ),
+				),
+			),
+			$this->lines( $panel ),
+			'The sun stage and moon follow, in small tiles.'
+		);
+		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->credits( $panel ) );
+
+		$this->assertTrue( Catches::update( $catch_id, array( 'local_time' => '16:30' ) ) );
+		$this->run_background_jobs();
+
+		$tile = $this->weather_tile( $this->panel( $this->page_as_visitor( $catch_id ) ) );
+		$this->assertSame( array( 'sunny', '59°F', 'Sunny' ), array( $tile['icon'], $tile['temperature'], $tile['sky'] ) );
+		$this->assertSame( array( 'Wind 20 mph N', 'Pressure 30.06 inHg, falling' ), $tile['line'] );
+	}
+
+	public function test_in_metric_the_weather_reads_in_whole_degrees_celsius_kilometres_an_hour_and_hectopascals(): void {
+		$this->set_privacy( array( 'units' => 'metric' ) );
+		$this->look_up_weather();
+		$morning   = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
+		$afternoon = $this->publish_catch( $this->caught_off_oregon( '16:30' ) );
+		$this->run_background_jobs();
+
+		$tile = $this->weather_tile( $this->panel( $this->page_as_visitor( $morning ) ) );
+		$this->assertSame( '14°C', $tile['temperature'] );
+		$this->assertSame( array( 'Wind 20 km/h N', 'Pressure 1019 hPa, steady' ), $tile['line'] );
+
+		$tile = $this->weather_tile( $this->panel( $this->page_as_visitor( $afternoon ) ) );
+		$this->assertSame( '15°C', $tile['temperature'] );
+		$this->assertSame( array( 'Wind 32 km/h N', 'Pressure 1018 hPa, falling' ), $tile['line'] );
+	}
+
+	public function test_a_sunny_sky_at_night_reads_clear_with_a_moon_for_its_icon(): void {
+		$this->look_up_weather();
+		// Out in the Arabian Sea at 2:30 am by a clock 4 hours ahead of UTC: 10:30 pm UTC.
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-22',
+				'local_time' => '02:30',
+				'utc_offset' => '+04:00',
+				'position'   => new Position( 15.0012345, 65.0012345 ),
+			)
+		);
+		$this->run_background_jobs();
+
+		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+
+		$this->assertSame( array( 'clear', 'Clear' ), array( $this->weather_tile( $panel )['icon'], $this->weather_tile( $panel )['sky'] ) );
+		$this->assertSame( array( 'night', 'Sun stage', 'Night' ), $this->lines( $panel )[0][0] );
+	}
+
+	public function test_a_missing_part_of_the_weather_leaves_no_gap_and_with_neither_sky_nor_air_temperature_the_big_tile_goes(): void {
+		$this->set_privacy( array( 'units' => 'imperial' ) );
+		$open_meteo = $this->look_up_weather();
+		$weather_of = function ( string ...$missing ) use ( $open_meteo ): DOMElement {
+			$open_meteo->answers( ...$missing );
+			$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
+			$this->run_background_jobs();
+
+			return $this->panel( $this->page_as_visitor( $catch_id ) );
+		};
+
+		$this->assertSame(
+			array(
+				'icon'        => 'partly-cloudy',
+				'temperature' => '58°F',
+				'sky'         => 'Partly cloudy',
+				'line'        => array( 'Pressure 30.09 inHg, steady' ),
+				'arrow'       => null,
+			),
+			$this->weather_tile( $weather_of( 'wind_speed_10m', 'wind_direction_10m' ) ),
+			'No wind.'
+		);
+		$this->assertSame( array( 'Wind 12 mph', 'Pressure 30.09 inHg, steady' ), $this->weather_tile( $weather_of( 'wind_direction_10m' ) )['line'], 'No direction, no arrow.' );
+		$this->assertNull( $this->weather_tile( $weather_of( 'wind_direction_10m' ) )['arrow'] );
+		$this->assertSame(
+			array(
+				'icon'        => 'partly-cloudy',
+				'temperature' => null,
+				'sky'         => 'Partly cloudy',
+				'line'        => array(),
+				'arrow'       => null,
+			),
+			$this->weather_tile( $weather_of( 'temperature_2m', 'wind_speed_10m', 'wind_direction_10m', 'pressure_msl' ) ),
+			'The sky alone.'
+		);
+		$this->assertSame(
+			array(
+				'icon'        => null,
+				'temperature' => '58°F',
+				'sky'         => null,
+				'line'        => array( 'Wind 12 mph N', 'Pressure 30.09 inHg, steady' ),
+				'arrow'       => 'rotate(180deg)',
+			),
+			$this->weather_tile( $weather_of( 'weather_code' ) ),
+			'No sky.'
+		);
+
+		$panel = $weather_of( 'weather_code', 'temperature_2m' );
+
+		$this->assertNull( $this->weather_tile( $panel ), 'Neither sky nor air temperature.' );
+		$this->assertSame( array(), $this->credits( $panel ), 'No weather shows, so no credit.' );
+		$this->assertCount( 1, $this->lines( $panel ), 'The sun stage and moon still show.' );
+	}
+
+	public function test_a_catch_with_no_weather_has_no_big_tile_and_no_credit(): void {
+		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
+
+		$panel = $this->panel( $this->page_as_visitor( $catch_id ) );
+
+		$this->assertNull( $this->weather_tile( $panel ) );
+		$this->assertSame( array(), $this->credits( $panel ) );
+	}
+
+	public function test_the_big_tile_is_a_card_in_the_style_picked(): void {
+		$this->look_up_weather();
+		$catch_id = $this->publish_catch( $this->caught_off_oregon( '05:10' ) );
+		$this->run_background_jobs();
+
+		foreach ( array(
+			'tint'    => array(),
+			'outline' => array( 'className' => 'is-style-outline' ),
+			'accent'  => array( 'className' => 'is-style-accent' ),
+		) as $style => $settings ) {
+			$this->customise_catch_layout( '<!-- wp:creel/conditions ' . ( $settings ? wp_json_encode( $settings ) . ' ' : '' ) . '/-->' );
+
+			$tile = $this->find( $this->panel( $this->page_as_visitor( $catch_id ) ), './/*[' . $this->has_class( 'creel-conditions-weather' ) . ']' );
+
+			$this->assertCount( 1, $tile );
+			$this->assertContains( 'creel-card', $this->classes( $tile[0] ) );
+			$this->assertContains( "is-style-{$style}", $this->classes( $tile[0] ) );
+		}
 	}
 
 	public function test_a_catch_with_no_time_shows_only_its_moon_under_conditions(): void {
@@ -147,6 +312,16 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 		$this->assertSame( 'Conditions at the time of the catch, if known', $this->text_of( $this->find( $panel, './h2' )[0] ) );
 		$this->assertSame(
 			array(
+				'icon'        => 'partly-cloudy',
+				'temperature' => 'Air temperature',
+				'sky'         => 'The sky',
+				'line'        => array( 'Wind and where it\'s from', 'Pressure and its trend' ),
+				'arrow'       => 'rotate(180deg)',
+			),
+			$this->weather_tile( $panel )
+		);
+		$this->assertSame(
+			array(
 				array(
 					array( 'dawn', 'Sun stage', 'Dawn, day, dusk or night' ),
 					array( 'first-quarter', 'Moon', 'Its phase' ),
@@ -154,6 +329,7 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			),
 			$this->lines( $panel )
 		);
+		$this->assertSame( array( 'Weather data by Open-Meteo.com' => 'https://open-meteo.com/' ), $this->credits( $panel ) );
 	}
 
 	public function test_the_panel_prints_nothing_outside_a_catch(): void {
@@ -199,6 +375,67 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 			$this->assertStringContainsString( get_the_title( $catch_id ), $content, "{$output} lists the catch." );
 			$this->assertStringNotContainsString( 'creel-conditions', $content, "{$output} has no panel." );
 		}
+	}
+
+	/**
+	 * A catch's fields, caught on June 21, 2026 off Oregon by its summer clock (UTC-7).
+	 *
+	 * @param string $time When, such as 05:10.
+	 * @return array<string, mixed>
+	 */
+	private function caught_off_oregon( string $time ): array {
+		return array(
+			'species'    => 'Walleye',
+			'local_date' => '2026-06-21',
+			'local_time' => $time,
+			'utc_offset' => '-07:00',
+			'position'   => new Position( ...self::AT_SEA ),
+		);
+	}
+
+	/**
+	 * The panel's big tile: its icon's name, the air temperature, the sky's name, the texts on its
+	 * line (the wind and the pressure), and how the wind's arrow is turned; null for each it lacks.
+	 *
+	 * @param DOMElement $panel The Conditions block.
+	 * @return array{icon: ?string, temperature: ?string, sky: ?string, line: string[], arrow: ?string}|null
+	 *         The tile, or null if the panel has none.
+	 */
+	private function weather_tile( DOMElement $panel ): ?array {
+		$tile = $this->find( $panel, './*[' . $this->has_class( 'creel-conditions-weather' ) . ']' );
+		if ( ! $tile ) {
+			return null;
+		}
+		$this->assertCount( 1, $tile );
+		$icon  = $this->find( $tile[0], './*[local-name()="svg"]' );
+		$text  = fn( string $class_name ): ?string => ( $this->find( $tile[0], './/*[' . $this->has_class( $class_name ) . ']' )[0] ?? null ) ? $this->text_of( $this->find( $tile[0], './/*[' . $this->has_class( $class_name ) . ']' )[0] ) : null;
+		$arrow = $this->find( $tile[0], './/*[' . $this->has_class( 'creel-conditions-arrow' ) . ']' );
+		if ( $icon ) {
+			$this->assertSame( 'true', $icon[0]->getAttribute( 'aria-hidden' ), 'The sky\'s name says what the icon shows.' );
+		}
+
+		return array(
+			'icon'        => $icon ? (string) preg_replace( '/^.*\bcreel-icon-(\S+).*$/', '$1', $icon[0]->getAttribute( 'class' ) ) : null,
+			'temperature' => $text( 'creel-conditions-temperature' ),
+			'sky'         => $text( 'creel-conditions-sky' ),
+			'line'        => array_map( fn( DOMElement $part ): string => $this->text_of( $part ), $this->find( $tile[0], './/*[' . $this->has_class( 'creel-conditions-wind-and-pressure' ) . ']/span' ) ),
+			'arrow'       => $arrow ? (string) preg_replace( '/^.*transform:\s*(rotate\([^)]*\)).*$/', '$1', $arrow[0]->getAttribute( 'style' ) ) : null,
+		);
+	}
+
+	/**
+	 * The credits under the panel: each one's text and where it links.
+	 *
+	 * @param DOMElement $panel The Conditions block.
+	 * @return array<string, string>
+	 */
+	private function credits( DOMElement $panel ): array {
+		$credits = array();
+		foreach ( $this->find( $panel, './*[' . $this->has_class( 'creel-conditions-credits' ) . ']//a' ) as $link ) {
+			$credits[ $this->text_of( $link ) ] = $link->getAttribute( 'href' );
+		}
+
+		return $credits;
 	}
 
 	/**

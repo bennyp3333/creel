@@ -25,13 +25,14 @@ use Creel\Web_Versions;
  */
 final class Moving_Export_Test extends Journal_Test_Case {
 
-	public function test_the_file_carries_creels_settings_and_data_version_but_not_whether_deleting_creel_deletes_its_data(): void {
+	public function test_the_file_carries_creels_settings_and_data_version_but_not_whether_deleting_creel_deletes_its_data_or_it_looks_up_the_weather(): void {
 		$this->sign_in_as( 'administrator' );
 		$this->set_privacy(
 			array(
-				'units'       => 'metric',
-				'cell_size'   => '5km',
-				'delete_data' => true,
+				'units'           => 'metric',
+				'cell_size'       => '5km',
+				'delete_data'     => true,
+				'look_up_weather' => true,
 			)
 		);
 
@@ -42,6 +43,7 @@ final class Moving_Export_Test extends Journal_Test_Case {
 		$this->assertSame( 'metric', $journal['settings']['units'] );
 		$this->assertSame( '5km', $journal['settings']['cell_size'] );
 		$this->assertArrayNotHasKey( 'delete_data', $journal['settings'] );
+		$this->assertArrayNotHasKey( 'look_up_weather', $journal['settings'], 'Each site sends nothing to Open-Meteo until its angler ticks it there.' );
 		$this->assertArrayNotHasKey( 'data_version', $journal['settings'] );
 	}
 

@@ -56,7 +56,7 @@ final class Settings {
 	/**
 	 * What the option holds that a move to another site leaves behind (see to_move()).
 	 */
-	private const NOT_MOVED = array( 'delete_data' );
+	private const NOT_MOVED = array( 'delete_data', 'look_up_weather' );
 
 	/**
 	 * The option that holds the settings a moved journal came with, while the angler hasn't chosen
@@ -165,6 +165,9 @@ final class Settings {
 		if ( array_key_exists( 'keep_video_originals', $input ) ) {
 			$settings['keep_video_originals'] = in_array( $input['keep_video_originals'], array( true, '1', 1 ), true );
 		}
+		if ( array_key_exists( 'look_up_weather', $input ) ) {
+			$settings['look_up_weather'] = in_array( $input['look_up_weather'], array( true, '1', 1 ), true );
+		}
 		if ( array_key_exists( 'delete_data', $input ) ) {
 			$settings['delete_data'] = in_array( $input['delete_data'], array( true, '1', 1 ), true );
 		}
@@ -245,8 +248,9 @@ final class Settings {
 
 	/**
 	 * Follows a change to the settings: catches' made titles are made again in a new unit system,
-	 * and their cells at a new cell size, and sessions' made titles with a new default level.
-	 * Hooked to update_option_creel_settings.
+	 * and their cells at a new cell size, and sessions' made titles with a new default level. Once
+	 * "Look up the weather" is ticked, every catch's weather is looked up. Hooked to
+	 * update_option_creel_settings.
 	 *
 	 * @param mixed $before The settings before.
 	 * @param mixed $after  The settings now.
@@ -255,6 +259,11 @@ final class Settings {
 		// What creel writes itself, it follows itself.
 		if ( self::$writing ) {
 			return;
+		}
+
+		// Ticking "Look up the weather" looks up every catch's.
+		if ( self::looks_up_weather_in( $after ) && ! self::looks_up_weather_in( $before ) ) {
+			Conditions_Queue::queue_all();
 		}
 
 		self::remake(
@@ -372,7 +381,8 @@ final class Settings {
 
 	/**
 	 * The settings an export carries to another site (see Journal_Export): all the angler set, but
-	 * whether deleting creel deletes its data, which is each site's own choice.
+	 * whether deleting creel deletes its data and whether it looks up the weather, which are each
+	 * site's own choice: a site sends nothing to Open-Meteo until its angler ticks it there.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -509,6 +519,23 @@ final class Settings {
 	 */
 	public static function keeps_video_originals(): bool {
 		return true === ( self::saved()['keep_video_originals'] ?? false );
+	}
+
+	/**
+	 * Whether creel looks up each catch's weather from Open-Meteo (see Conditions_Queue): off until
+	 * the angler ticks it, as nothing is sent anywhere before.
+	 */
+	public static function looks_up_weather(): bool {
+		return self::looks_up_weather_in( self::saved() );
+	}
+
+	/**
+	 * Whether some settings look up the weather.
+	 *
+	 * @param mixed $settings The settings, as the option holds them.
+	 */
+	private static function looks_up_weather_in( mixed $settings ): bool {
+		return is_array( $settings ) && true === ( $settings['look_up_weather'] ?? false );
 	}
 
 	/**

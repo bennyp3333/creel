@@ -33,7 +33,7 @@ final class Lifecycle {
 	/**
 	 * creel's background jobs: the hooks it schedules on WP-Cron.
 	 */
-	private const JOBS = array( Upgrades::JOB, Web_Versions::JOB, Uploads::CLEAN_UP, Catches::REMAKE_CELLS );
+	private const JOBS = array( Upgrades::JOB, Web_Versions::JOB, Uploads::CLEAN_UP, Catches::REMAKE_CELLS, Conditions_Queue::JOB );
 
 	/**
 	 * Runs when creel is activated. Refuses multisite's network activation, because creel is
@@ -157,11 +157,12 @@ final class Lifecycle {
 
 	/**
 	 * Carries on what creel's other background jobs were doing when it was deactivated: videos
-	 * waiting for their web versions, catches' cells at an old cell size and unfinished uploads to
-	 * delete once they're too old to resume.
+	 * waiting for their web versions, catches' cells at an old cell size, unfinished uploads to
+	 * delete once they're too old to resume, and catches waiting for their weather.
 	 */
 	private static function resume_jobs(): void {
 		Web_Versions::resume();
+		Conditions_Queue::resume();
 		Catches::remake_cells();
 		Uploads::clean_up();
 	}

@@ -1,10 +1,13 @@
 /**
  * Conditions, the weather panel: its heading as Gear used's, the time after
- * it smaller and muted, then a line of small tiles, each a card of
- * blocks/look.css with its icon beside its label and value.
+ * it smaller and muted, then a big tile for the weather (the sky's icon
+ * beside the air temperature, the sky's name and a line with the wind and
+ * pressure), a line of small tiles, each a card of blocks/look.css with its
+ * icon beside its label and value, and the credits.
  *
  * The tiles in a line stretch to fill it. Each is at least as wide as its
- * text, which never wraps: a tile that doesn't fit moves to the next line.
+ * text, which never wraps: a tile that doesn't fit moves to the next line,
+ * as does a part of the big tile's line.
  *
  * License: GPL-2.0-or-later
  */
@@ -81,4 +84,84 @@
 .wp-block-creel-conditions .creel-conditions-tile.is-style-accent {
 	background-color: transparent;
 	border: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+}
+
+/* The big tile: a missing icon or line leaves no gap. */
+.wp-block-creel-conditions .creel-conditions-weather {
+	display: flex;
+	align-items: center;
+	gap: 0.95rem;
+	margin: 0 0 0.5rem;
+	padding: 0.8rem 1rem;
+	border-radius: 14px;
+	container-type: normal;
+}
+
+.wp-block-creel-conditions .creel-conditions-weather > .creel-icon {
+	font-size: 3.2rem;
+}
+
+.wp-block-creel-conditions .creel-conditions-weather-text {
+	min-width: 0;
+}
+
+.wp-block-creel-conditions .creel-conditions-weather-text p {
+	margin: 0;
+}
+
+.wp-block-creel-conditions .creel-conditions-temperature {
+	font-size: 2rem;
+	font-weight: 600;
+	line-height: 1.05;
+}
+
+.wp-block-creel-conditions .creel-conditions-sky {
+	font-family: var(--creel-heading-font, inherit);
+	font-size: 1.1rem;
+	line-height: 1.25;
+}
+
+.wp-block-creel-conditions .creel-conditions-weather-text .creel-conditions-wind-and-pressure {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.05rem 1rem;
+	margin-top: 0.15rem;
+	font-size: 0.88rem;
+	opacity: 0.85;
+}
+
+.wp-block-creel-conditions .creel-conditions-wind-and-pressure span {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	white-space: nowrap;
+}
+
+/* The wind's arrow, turned to point where it blows. */
+.wp-block-creel-conditions .creel-conditions-arrow {
+	flex: none;
+	width: 1em;
+	height: 1em;
+	fill: currentcolor;
+}
+
+/*
+ * In the Accent style the big tile is filled with the theme's accent colour,
+ * its text and icon lines in the theme's base colour. A theme without them
+ * gets a deeper tint.
+ */
+.wp-block-creel-conditions .creel-conditions-weather.is-style-accent {
+	background-color: var(--creel-accent, color-mix(in srgb, currentcolor 14%, transparent));
+	color: var(--creel-on-accent, inherit);
+}
+
+.wp-block-creel-conditions .creel-conditions-weather.is-style-accent .creel-icon {
+	--creel-icon-colour: currentcolor;
+}
+
+/* The credits, under the panel. */
+.wp-block-creel-conditions .creel-conditions-credits {
+	margin: 0.5rem 0 0;
+	font-size: 0.8rem;
+	opacity: 0.72;
 }

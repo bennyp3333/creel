@@ -876,7 +876,8 @@ final class Public_View {
 
 	/**
 	 * The conditions the public sees of a catch, as its weather panel shows them: the sun stage and
-	 * moon phase creel found when the catch was saved, for the time it was caught.
+	 * moon phase creel found when the catch was saved, and the weather it looked up, for the time it
+	 * was caught.
 	 *
 	 * @param int $catch_id The catch's ID.
 	 * @return Public_Conditions|null The conditions, or null if the public can't see the catch (see catch()).
@@ -887,13 +888,20 @@ final class Public_View {
 			return null;
 		}
 
-		// A Hidden catch shows its sun stage and moon like any other.
-		$found = Conditions::found( $catch_id );
+		// A Hidden catch shows its sun stage, moon and weather like any other (decided in #100).
+		$found  = Conditions::found( $catch_id );
+		$number = static fn( string $condition ): ?float => isset( $found[ $condition ] ) ? (float) $found[ $condition ] : null;
 
 		return new Public_Conditions(
 			local_time: $catch->local_time,
-			sun_stage: $found[ Conditions::SUN_STAGE ] ?? '',
-			moon_phase: $found[ Conditions::MOON_PHASE ] ?? '',
+			sun_stage: (string) ( $found[ Conditions::SUN_STAGE ] ?? '' ),
+			moon_phase: (string) ( $found[ Conditions::MOON_PHASE ] ?? '' ),
+			sky: (string) ( $found[ Conditions::SKY ] ?? '' ),
+			air_temperature: $number( Conditions::AIR_TEMPERATURE ),
+			wind_speed: $number( Conditions::WIND_SPEED ),
+			wind_direction: $number( Conditions::WIND_DIRECTION ),
+			pressure: $number( Conditions::PRESSURE ),
+			pressure_trend: (string) ( $found[ Conditions::PRESSURE_TREND ] ?? '' ),
 		);
 	}
 

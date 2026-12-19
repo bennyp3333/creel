@@ -143,9 +143,13 @@ foreach ( $journal['catches'] as $name => $made ) {
 	if ( array_key_exists( 'first_published', $made ) ) {
 		$expect( "When the {$name} catch was first published", $made['first_published'], First_Published::of( $catch_id )?->format( DATE_ATOM ), $problems );
 	}
-	// Its sun stage and moon phase, which loaders of releases before them didn't note.
+	// Its sun stage, moon phase and weather, which loaders of releases before them didn't note,
+	// and what its weather was looked up from, and when.
 	if ( array_key_exists( 'conditions', $made ) ) {
 		$expect( "The {$name} catch's conditions", $made['conditions'], Conditions::found( $catch_id ), $problems );
+	}
+	if ( array_key_exists( 'weather_record', $made ) ) {
+		$expect( "The {$name} catch's weather record", $made['weather_record'], Conditions::weather_record( $catch_id ), $problems );
 	}
 	if ( array_key_exists( 'location', $made ) ) {
 		$expect( "The {$name} catch's location", $made['location'], $catch->location ? Locations::plain_name( $catch->location ) : null, $problems );
