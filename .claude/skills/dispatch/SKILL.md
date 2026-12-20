@@ -47,7 +47,7 @@ Repeat until no ticket is left to dispatch.
    - Keep to one implementer at a time: they share one working copy, one dev site and one test database.
 
 3. **Act on its report.** Each report starts with LANDED, NEEDS-OWNER or STUCK.
-   - **LANDED:** check the working copy is clean on `main`, then pick the next ticket.
+   - **LANDED:** check the working copy is clean on `main`. Then check main's latest finished CI run (`gh run list --branch main --status completed --limit 1`): implementers don't wait for main's run when it repeats their branch's. If it failed, re-run its failed jobs (`gh run rerun <id> --failed`) and wait. If they fail again, pause as for STUCK and show the owner the failure. Then pick the next ticket.
    - **NEEDS-OWNER:** **pause**. Send the owner a push notification ("creel: ticket #<n> needs you"). Then ask the report's questions in question dialogs:
      - at most four to a dialog;
      - the recommended answer first;

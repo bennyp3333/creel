@@ -43,11 +43,11 @@ The ticket is built when every acceptance criterion holds and is tested, and the
 3. Put the work on `main` as clean commits, usually one. Each subject says what the change does, with the ticket in brackets, such as `Fit the Map page's map to the window, below the site header (#110)`.
    - Name the ticket only as "(#<n>)".
    - A closing keyword such as "Fixes #<n>" would close the ticket on push, before main's CI.
-4. Push `main` and wait for main's CI to go **green**.
+4. Push `main`. If main now holds exactly the code that went green on the branch (`git diff --quiet <green sha> main` succeeds), don't wait for main's CI: that run checks nothing new, and the dispatcher watches it. If main moved and you rebased, the code differs: wait for main's CI to go **green**.
 5. Close the ticket with a comment:
 
    ```
-   Built in <sha>: <what it does now, in a sentence or two>. Main's CI is green.
+   Built in <sha>: <what it does now, in a sentence or two>. CI is green.
    Dev site: <a step the owner must take by hand to see it, such as reactivating creel or resetting a layout's Site Editor copy>
    Decisions: <choices worth knowing>
    ```
@@ -55,7 +55,7 @@ The ticket is built when every acceptance criterion holds and is tested, and the
    Leave out the Dev site and Decisions lines when there's nothing to say.
 6. Delete the work branch on GitHub and locally, and leave the working copy clean on `main`.
 
-The ticket has landed when it's closed, main's CI is green on its commit, and the working copy is clean on `main`.
+The ticket has landed when it's closed, CI is green on the code main holds (the branch's run, or main's own when main moved), and the working copy is clean on `main`.
 
 ## When you need the owner
 
