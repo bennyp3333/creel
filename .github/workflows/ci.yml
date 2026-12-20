@@ -322,7 +322,7 @@ jobs:
             creel/blocks/gear-list/block.json creel/blocks/gear-list/render.php creel/blocks/gear-list/style.css \
             creel/blocks/gear-used/block.json creel/blocks/gear-used/render.php creel/blocks/gear-used/style.css \
             creel/blocks/gear-card/block.json creel/blocks/gear-card/render.php creel/blocks/gear-card/style.css \
-            creel/blocks/species-details/block.json creel/blocks/species-details/render.php \
+            creel/blocks/species-details/block.json creel/blocks/species-details/render.php creel/blocks/species-details/style.css \
             creel/blocks/conditions/block.json creel/blocks/conditions/render.php creel/blocks/conditions/style.css \
             creel/blocks/stats/block.json creel/blocks/stats/render.php creel/blocks/stats/style.css \
             creel/blocks/catch-list/block.json creel/blocks/catch-list/render.php creel/blocks/catch-list/style.css \

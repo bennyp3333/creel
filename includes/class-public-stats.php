@@ -12,8 +12,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What the public may see of the journal's stats, as Public_View gives them, of its published
- * catches and fishing sessions only: each species' personal best, and the Stats page's totals and
- * species table for all time or one year. Pure: Public_View reads what it counts.
+ * catches and fishing sessions only: each species' personal best, the Stats page's totals and
+ * species table for all time or one year, and a species' page's figures. Pure: Public_View reads
+ * what it counts.
  *
  * A catch counts in the year of its local date, and a session on its start date, blank ones too.
  * A day fished is a local date with a session or a catch, counted once. In one year's view, a new
@@ -129,6 +130,23 @@ final class Public_Stats {
 		);
 
 		return $rows;
+	}
+
+	/**
+	 * The figures on a species' page, of all time: how many were caught, and its personal best.
+	 *
+	 * @param int $species_id The species' term ID.
+	 * @return array{caught: int, personal_best: ?array} The count, and the personal best, as the
+	 *         constructor takes catches, or null for none.
+	 */
+	public function species_figures( int $species_id ): array {
+		$best_id = $this->personal_bests[ $species_id ] ?? 0;
+		$caught  = array_values( array_filter( $this->catches, static fn( array $one ): bool => $species_id === $one['species'] ) );
+
+		return array(
+			'caught'        => count( $caught ),
+			'personal_best' => array_column( $caught, null, 'id' )[ $best_id ] ?? null,
+		);
 	}
 
 	/**

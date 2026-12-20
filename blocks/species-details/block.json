@@ -4,7 +4,7 @@
 	"name": "creel/species-details",
 	"title": "Species details",
 	"category": "widgets",
-	"description": "The photo, scientific name, other names and description of the species whose page it's on.",
+	"description": "The photo, how many were caught and the personal best, scientific name, other names and description of the species whose page it's on.",
 	"keywords": [ "fishing", "species", "fish" ],
 	"textdomain": "creel",
 	"supports": {
@@ -23,5 +23,6 @@
 			"lineHeight": true
 		}
 	},
+	"style": [ "creel-look", "file:./style.css" ],
 	"render": "file:./render.php"
 }

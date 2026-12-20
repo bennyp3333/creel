@@ -77,22 +77,6 @@ $creel_rows   = array_values( array_filter( $creel_rows, static fn( array $row )
 $creel_most   = max( array( 1, ...array_column( $creel_rows, 'caught' ) ) );
 $creel_trophy = Creel\Output_Context::is_feed_or_rest() ? '' : Creel\Icons::svg( 'trophy', __( 'Personal best', 'creel' ) );
 
-/**
- * A row's Best, as HTML: the fish's size as its card shows it, linking to its catch.
- *
- * @param array|null $best The best fish, as Public_Stats::species_table() gives it, or null for none.
- */
-$creel_best = static function ( ?array $best ): string {
-	if ( null === $best ) {
-		return '<span class="creel-stats-none"><span aria-hidden="true">—</span><span class="screen-reader-text">' . esc_html__( 'None weighed or measured', 'creel' ) . '</span></span>';
-	}
-	$size = Creel\Units::size_html( $best['length_cm'], $best['estimated_length_cm'], $best['weight_kg'], $best['estimated_weight_kg'], Creel\Settings::units() );
-
-	return '<a class="creel-stats-best-link" href="' . esc_url( (string) get_permalink( $best['id'] ) ) . '">'
-		. ( '' === $size ? '<span class="creel-stats-not-measured">' . esc_html__( 'Not measured', 'creel' ) . '</span>' : $size )
-		. '</a>';
-};
-
 if ( $creel_drop_down ) {
 	wp_enqueue_script( Creel\Assets::STATS );
 }
@@ -199,7 +183,7 @@ if ( $creel_drop_down ) {
 								</span>
 							</td>
 							<td class="creel-stats-best">
-								<?php echo $creel_best( $creel_row['best'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped as it's made. ?>
+								<?php echo Creel\Stats_Html::best( $creel_row['best'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
 								<?php echo $creel_year && $creel_row['personal_best'] ? $creel_trophy : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
 							</td>
 						</tr>

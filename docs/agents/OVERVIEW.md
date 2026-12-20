@@ -120,11 +120,11 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
   class-like{s,-routes}.php   like counts; the public likes routes
-  class-{catch-list,photos}-html.php   Catch list cards, rows; cover and strip, photo viewer
+  class-{catch-list,photos,stats}-html.php  Catch list cards, rows; cover and strip, photo viewer; best fish
   class-session-list-html.php, class-sessions-page.php   the Session list's cards; the Sessions page's Load more
   class-map-{data,html,picture}.php   a Map's printed cells and newest four; its frame and legend; its editor picture
   class-map-look.php     a map's look: class-map-settings.php's under a block's; class-base-map{,s}.php, class-base-map-filters.php
-  class-catch-filters.php  the Catches and Map pages' filters: address, matching, sorts (pure); -html.php their forms, chips, Load more;
+  class-catch-filters.php  Catches and Map pages' filters: address, matching, sorts (pure); -html.php their forms, chips, Load more;
                          class-catches-page.php its request, year= hook; class-catch-summary/filtered-catches.php
   class-assets.php       registers build/'s scripts and styles (a new built entry gets its handle here)
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
@@ -144,7 +144,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   species-screen.js      Catches › Species: Add species is Fill in's species field
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
-  catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
+  catch-filters.js       Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; photo-import/: uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js, conditions{,-box}.js, personal-best.js)
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js

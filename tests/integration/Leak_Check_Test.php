@@ -1419,8 +1419,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$outputs[ "the {$name} location's page, by its taxonomy" ] = array( 'page' => home_url( '/?taxonomy=' . Locations::TAXONOMY . '&term=' . $slug ) );
 		}
 
-		// The species the public sees has a page showing all it holds, and is listed; the others are
-		// not found at any address, nor are their photos.
+		// The species the public sees has a page showing all it holds, and its personal best's link,
+		// the Exact catch's (never the draft's hand pick), and is listed; the others are not found at
+		// any address, nor are their photos.
 		$outputs['the page listing catches']['shows'][] = '/species/walleye/';
 		$outputs['the sitemaps']['shows'][]             = get_term_link( $this->species['Walleye'] );
 		$species                                        = array(
@@ -1436,7 +1437,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 			$outputs[ "the {$name} species' page" ]                  = array(
 				'page'  => get_term_link( $species_id ),
-				'shows' => $seen ? array( $name, 'Sander vitreus', 'Also called: Marble Eye', 'Feeds along the breakline at dusk.', 'walleye-species-photo' ) : array(),
+				'shows' => $seen ? array( $name, 'Sander vitreus', 'Also called: Marble Eye', 'Feeds along the breakline at dusk.', 'walleye-species-photo', 'creel-best-fish' ) : array(),
 			);
 			$outputs[ "the {$name} species' feed" ]                  = array(
 				$feed   => get_term_feed_link( $species_id, Species::TAXONOMY ),
@@ -1743,6 +1744,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( $figures as $figure => $counts ) {
 			$this->secrets[ "a draft in the Stats page's {$figure}" ] = '@creel-stats-' . $figure . '\\\\?">' . $gap . '<dt>(?:(?!</dt>).)*+</dt>' . $gap . '<dd>(?:<a [^>]*>)?+(?!(?:' . implode( '|', array_unique( $counts ) ) . ')<)@s';
 		}
+		// A species' page counts its published catches of all time: the walleye's, the only species
+		// seen, as Caught. Any other count holds a draft, as the hand-picked walleye.
+		$walleyes = count( wp_list_filter( array_column( $catches, 'species' ), array( 'name' => 'Walleye' ) ) );
+		$this->secrets['a draft in a species page\'s Caught'] = '@creel-species-caught\\\\?">' . $gap . '<dt>(?:(?!</dt>).)*+</dt>' . $gap . '<dd>(?:<a [^>]*>)?+(?!' . $walleyes . '<)@s';
 
 		// The Like sections' counts, asked for every seeded record: only the published catches,
 		// sessions and posts take likes, and the route leaves the others out.

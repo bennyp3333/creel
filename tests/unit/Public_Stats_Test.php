@@ -169,6 +169,35 @@ final class Public_Stats_Test extends TestCase {
 		$this->assertSame( $this->caught( 3, self::WALLEYE, '2026-01-03', length_cm: 50.0, estimated_weight_kg: 1.4 ), $best );
 	}
 
+	public function test_a_species_page_counts_its_catches_of_all_time_with_its_personal_best(): void {
+		$stats = $this->journal();
+
+		$this->assertSame(
+			array(
+				'caught'        => 3,
+				'personal_best' => $this->caught( 5, self::WALLEYE, '2024-12-31', length_cm: 61.0, weight_kg: 2.5 ),
+			),
+			$stats->species_figures( self::WALLEYE )
+		);
+		$this->assertSame( 6, $stats->species_figures( self::PERCH )['personal_best']['id'], 'The angler\'s pick, never measured.' );
+		$this->assertSame(
+			array(
+				'caught'        => 1,
+				'personal_best' => null,
+			),
+			$stats->species_figures( self::PIKE ),
+			'A pike never measured is no personal best.'
+		);
+		$this->assertSame(
+			array(
+				'caught'        => 0,
+				'personal_best' => null,
+			),
+			$stats->species_figures( 99 ),
+			'A species with no published catch.'
+		);
+	}
+
 	/**
 	 * The species table's rows, each as its species, count, best catch's ID (0 for none), whether
 	 * it's new and whether its best is the all-time personal best.

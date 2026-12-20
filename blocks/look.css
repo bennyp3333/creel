@@ -93,9 +93,11 @@
 
 /*
  * A size estimate, such as "~3 lb 4 oz" (Units::estimate_html()): slightly
- * greyed, on any card or photo.
+ * greyed, on any card or photo. A best fish never measured too
+ * (Stats_Html::best()).
  */
-.creel-estimate {
+.creel-estimate,
+.creel-not-measured {
 	opacity: 0.7;
 }
 

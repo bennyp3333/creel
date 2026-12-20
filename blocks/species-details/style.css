@@ -1,0 +1,105 @@
+/**
+ * Species details: under the species' photo, its figures in a small card
+ * (blocks/look.css), side by side, each its icon beside a small label over
+ * the value. When the block is narrow, as on a phone, the icons shrink to sit
+ * beside the labels, so the values don't wrap.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+/*
+ * The figures' box, as wide as the block, which the narrow look is measured
+ * against: the card itself is only as wide as its figures.
+ */
+.wp-block-creel-species-details .creel-species-figures {
+	container-type: inline-size;
+}
+
+.wp-block-creel-species-details .creel-species-figures > dl {
+	container-type: normal;
+	display: grid;
+	grid-template-columns: repeat(2, auto);
+	justify-content: start;
+	width: fit-content;
+	max-width: 100%;
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+/* A figure: its icon, big, beside the label over the value. */
+.wp-block-creel-species-details .creel-species-figures dl > div {
+	position: relative;
+	min-width: 0;
+	padding: 0.7rem 1.3rem 0.75rem 3.3rem;
+}
+
+.wp-block-creel-species-details .creel-species-figures dl > div + div {
+	border-left: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-species-details .creel-species-figures dt .creel-icon {
+	position: absolute;
+	top: 50%;
+	left: 1.1rem;
+	font-size: 1.6rem;
+	transform: translateY(-50%);
+}
+
+.wp-block-creel-species-details .creel-species-figures dt span {
+	font-size: 0.72rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	line-height: 1.4;
+	text-transform: uppercase;
+	opacity: 0.72;
+}
+
+/*
+ * Accent, with no header to fill: each label in the accent colour, unless the
+ * block has a background of its own.
+ */
+.wp-block-creel-species-details:not(.has-background) .creel-species-figures > .is-style-accent dt span {
+	color: var(--creel-accent, inherit);
+	opacity: 1;
+}
+
+.wp-block-creel-species-details .creel-species-figures dd {
+	margin: 0;
+	font-weight: 600;
+	line-height: 1.3;
+	white-space: nowrap;
+}
+
+/*
+ * The links take the text colour, underlined only under the pointer or the
+ * keyboard. A link colour set on the block, or for every Species details
+ * block, still wins.
+ */
+:where(.wp-block-creel-species-details) :is(.creel-species-count, .creel-best-fish) {
+	color: inherit;
+	text-decoration: none;
+}
+
+:where(.wp-block-creel-species-details) :is(.creel-species-count, .creel-best-fish):is(:hover, :focus-visible) {
+	text-decoration: underline;
+}
+
+/* On a phone: each icon shrinks to sit beside its label, over the value. */
+@container (max-width: 30rem) {
+
+	.wp-block-creel-species-details .creel-species-figures dl > div {
+		padding: 0.6rem 0.85rem 0.65rem;
+	}
+
+	.wp-block-creel-species-details .creel-species-figures dt {
+		display: flex;
+		align-items: center;
+		gap: 0.35rem;
+	}
+
+	.wp-block-creel-species-details .creel-species-figures dt .creel-icon {
+		position: static;
+		font-size: 1.05rem;
+		transform: none;
+	}
+}
