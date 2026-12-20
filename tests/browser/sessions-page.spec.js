@@ -3,6 +3,10 @@
  * phone's. The sample journal's sessions fill its first page and leave more to Load more, however
  * many sessions the other tests publish.
  *
+ * Other tests can publish a session while one of these runs, which lands at the top of the page and
+ * moves every card down a place. So these tests find the cards Load more adds by their sessions, not
+ * by their places, and Back's place by how far down the page is, not by which card is there.
+ *
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
@@ -20,6 +24,28 @@ function cardsOf( page ) {
 	);
 }
 
+/**
+ * The first card Load more adds: the one its link goes to.
+ *
+ * @param {import('@playwright/test').Locator} more Load more's link, before it's pressed.
+ * @return {Promise<import('@playwright/test').Locator>} That card.
+ */
+async function firstAddedCardOf( more ) {
+	const page = more.page();
+	const address = await more.getAttribute( 'href' );
+	return page.locator( new URL( address, page.url() ).hash );
+}
+
+/**
+ * How far down the page is scrolled.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {Promise<number>} CSS pixels.
+ */
+function howFarDown( page ) {
+	return page.evaluate( () => window.scrollY );
+}
+
 test.describe( 'The Sessions page', () => {
 	test.beforeEach( async ( { page, journal } ) => {
 		await page.goto( journal.sessionsPage.url );
@@ -30,24 +56,28 @@ test.describe( 'The Sessions page', () => {
 		journal,
 		press,
 	} ) => {
-		const { perPage } = journal.sessionsPage;
-		const cards = cardsOf( page );
-		await expect( cards ).toHaveCount( perPage );
+		const more = page.getByRole( 'link', { name: 'Load more' } );
+		await expect( cardsOf( page ) ).toHaveCount(
+			journal.sessionsPage.perPage,
+		);
+		const added = await firstAddedCardOf( more );
+		const opens = added.getByRole( 'link' );
+		await expect( added ).toHaveCount( 0 );
 
-		await press( page.getByRole( 'link', { name: 'Load more' } ) );
+		await press( more );
 		await expect( page ).toHaveURL( /pages=2$/ );
-		const added = cards.nth( perPage ).getByRole( 'link' );
-		await expect( added ).toBeFocused();
-		const shown = await cards.count();
+		await expect( opens ).toBeFocused();
+		await expect( added ).toBeInViewport();
+		const place = await howFarDown( page );
 
-		await press( added );
+		await press( opens );
 		await page.waitForURL(
 			( address ) => ! address.search.includes( 'pages' ),
 		);
 		await page.goBack();
 		await expect( page ).toHaveURL( /pages=2$/ );
-		await expect( cards ).toHaveCount( shown );
-		await expect( cards.nth( perPage ) ).toBeInViewport();
+		await expect( added ).toHaveCount( 1 );
+		await expect.poll( () => howFarDown( page ) ).toBeCloseTo( place, 0 );
 	} );
 
 	test( 'opens a session from anywhere on its card', async ( {
@@ -78,13 +108,15 @@ test.describe( 'The Sessions page without JavaScript', () => {
 	} ) => {
 		const { url, perPage } = journal.sessionsPage;
 		const cards = cardsOf( page );
+		const more = page.getByRole( 'link', { name: 'Load more' } );
 		await page.goto( url );
 		await expect( cards ).toHaveCount( perPage );
+		const added = await firstAddedCardOf( more );
 
-		await press( page.getByRole( 'link', { name: 'Load more' } ) );
+		await press( more );
 		await expect( page ).toHaveURL( /\?pages=2#creel-session-\d+$/ );
 		expect( await cards.count() ).toBeGreaterThan( perPage );
-		await expect( cards.nth( perPage ) ).toBeInViewport();
+		await expect( added ).toBeInViewport();
 
 		// Back returns to the first page of sessions.
 		await page.goBack();
