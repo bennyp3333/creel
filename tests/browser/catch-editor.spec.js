@@ -397,6 +397,58 @@ test( 'publishes a draft with its fishing session, features it, and moves it to 
 	} );
 } );
 
+test( 'the Conditions box under Location shows the weather, and a correction typed in it is saved and undone', async ( {
+	page,
+	admin,
+	requestUtils,
+	hasTouch,
+	journal,
+}, testInfo ) => {
+	const press = pressing( page, hasTouch );
+	const { editor, bar, status } = editorOn( page );
+	const catchId = journal.conditions[ testInfo.project.name ];
+	const read = reading( requestUtils );
+	const corrections = async () => Object.entries( ( await read( 'catches', catchId, 'conditions' ) ).corrections );
+	await admin.visitAdminPage( 'post.php', `post=${ catchId }&action=edit` );
+	await expect( status ).toHaveText( 'Draft' );
+	const box = editor.getByRole( 'region', { name: 'Conditions' } );
+	const sky = box.locator( '.creel-conditions-list > div' ).filter( { hasText: /^Sky/ } );
+
+	await test.step( 'It sits under Location, the weather as text, with where it came from', async () => {
+		const location = editor.getByRole( 'combobox', { name: 'Location' } );
+		expect( ( await location.boundingBox() ).y ).toBeLessThan( ( await box.boundingBox() ).y );
+		await expect( sky ).toHaveText( 'SkyPartly cloudy' );
+		await expect( box.getByRole( 'listitem' ).first() ).toContainText( /^Weather from Open-Meteo\.com, looked up / );
+		await expect( box.getByRole( 'link', { name: 'Open-Meteo.com' } ) ).toHaveAttribute( 'href', 'https://open-meteo.com/' );
+	} );
+
+	await test.step( 'Correct opens fields, and the sky picked is marked typed', async () => {
+		await press( box.getByRole( 'button', { name: 'Correct' } ) );
+		const field = box.getByRole( 'combobox', { name: 'Sky' } );
+		await expect( field ).toHaveValue( 'partly-cloudy' );
+		await field.selectOption( 'fog' );
+		await expect( box.locator( '.creel-conditions-field.is-typed' ) ).toHaveCount( 1 );
+		await expect( box.locator( '.creel-conditions-field.is-typed' ) ).toContainText( 'typed creel found Partly cloudy ·' );
+		await expect( box.getByText( 'Worked out from the date, time and position.' ) ).toBeVisible();
+	} );
+
+	await test.step( 'Done shows it as text, marked typed, and saving keeps it', async () => {
+		await press( box.getByRole( 'button', { name: 'Done' } ) );
+		await expect( sky ).toHaveText( 'SkyFog typed Use creel’s value (Partly cloudy)' );
+		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
+		await expect.poll( corrections ).toEqual( [ [ 'sky', 'fog' ] ] );
+	} );
+
+	await test.step( 'Use creel’s value puts creel’s back, and saving keeps that', async () => {
+		await page.reload();
+		await expect( sky ).toHaveText( 'SkyFog typed Use creel’s value (Partly cloudy)' );
+		await press( sky.getByRole( 'button', { name: 'Use creel’s value (Partly cloudy)' } ) );
+		await expect( sky ).toHaveText( 'SkyPartly cloudy' );
+		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
+		await expect.poll( corrections ).toEqual( [] );
+	} );
+} );
+
 /**
  * Each device's new catch for New…: its day and a location of its own, made as the catch is saved.
  */

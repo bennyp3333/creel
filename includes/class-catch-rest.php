@@ -158,6 +158,15 @@ final class Catch_Rest {
 
 		register_rest_field(
 			Catches::POST_TYPE,
+			'conditions',
+			array(
+				'get_callback' => static fn( array $item ): array => self::conditions( (int) $item['id'] ),
+				'schema'       => self::conditions_schema(),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
 			'cover',
 			array(
 				'get_callback' => static function ( array $item ): string {
@@ -361,6 +370,124 @@ final class Catch_Rest {
 	}
 
 	/**
+	 * A catch's conditions as the catch editor's Conditions box shows them (decided in #115).
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array<string, mixed> As conditions_schema() describes them.
+	 */
+	private static function conditions( int $catch_id ): array {
+		$location = Catches::get( $catch_id )?->location;
+		$moment   = static fn( ?int $at ): ?string => null === $at ? null : wp_date( DATE_ATOM, $at );
+		$sources  = array();
+		foreach ( Conditions::LOOKED_UP as $source ) {
+			$sources[ $source ] = array_map( $moment, Conditions::looked_up( $catch_id, $source ) );
+		}
+		$sources[ Conditions::WATER ] += array(
+			'gauge'    => $location ? Locations::gauge( $location->term_id ) : null,
+			'location' => $location ? array(
+				'name' => Locations::plain_name( $location ),
+				'link' => (string) get_edit_term_link( $location, Locations::TAXONOMY ),
+			) : null,
+		);
+
+		return array(
+			'values'       => Conditions::found( $catch_id ),
+			'corrections'  => Conditions::corrections( $catch_id ),
+			'missing'      => Conditions::why_missing( $catch_id ),
+			'sources'      => $sources,
+			'water_hidden' => Privacy_Rules::HIDDEN === Catches::effective_level( $catch_id ),
+		);
+	}
+
+	/**
+	 * The schema of the conditions field: read in the edit context, and written only through its
+	 * corrections.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function conditions_schema(): array {
+		$moment = static fn( string $description ): array => array(
+			'description' => $description,
+			'type'        => array( 'string', 'null' ),
+			'format'      => 'date-time',
+		);
+
+		return array(
+			'description' => __( 'The catch\'s conditions, in metric. Only its corrections can be written. Only in the edit context.', 'creel' ),
+			'type'        => 'object',
+			'context'     => array( 'edit' ),
+			'properties'  => array(
+				'values'       => array(
+					'description' => __( 'The value creel found or worked out for each condition, by condition, such as sky or air_temperature (°C); none for one it has no value for.', 'creel' ),
+					'type'        => 'object',
+					'readonly'    => true,
+				),
+				'corrections'  => array(
+					'description' => __( 'The angler\'s correction to each condition, by condition, which shows in place of creel\'s value. Send a condition\'s correction to set it, or null to put creel\'s value back. Conditions not sent keep theirs. The sun stage and moon phase have none.', 'creel' ),
+					'type'        => 'object',
+				),
+				'missing'      => array(
+					'description' => __( 'Why creel has no value for each condition it has none for, by condition: no_date, no_time_or_position, no_location, no_gauge, no_time, off (the service isn\'t ticked in Settings › creel), waiting, no_answer or not_yet (creel will try again), gave_up (creel stopped trying), not_measured (the gauge doesn\'t measure it) or none_found.', 'creel' ),
+					'type'        => 'object',
+					'readonly'    => true,
+				),
+				'sources'      => array(
+					'description' => __( 'Where the weather and the water came from: when each was looked up for what the catch has now, or last tried, and the water\'s location and its gauge.', 'creel' ),
+					'type'        => 'object',
+					'readonly'    => true,
+					'properties'  => array(
+						Conditions::WEATHER => array(
+							'type'       => 'object',
+							'properties' => array(
+								'looked_up'  => $moment( __( 'When creel looked up the weather, or null.', 'creel' ) ),
+								'last_tried' => $moment( __( 'When a lookup that failed was last tried, or null.', 'creel' ) ),
+							),
+						),
+						Conditions::WATER   => array(
+							'type'       => 'object',
+							'properties' => array(
+								'looked_up'  => $moment( __( 'When creel looked up the water, or null.', 'creel' ) ),
+								'last_tried' => $moment( __( 'When a lookup that failed was last tried, or null.', 'creel' ) ),
+								'gauge'      => array(
+									'description' => __( 'The gauge of the catch\'s location, its ID and name, or null for none.', 'creel' ),
+									'type'        => array( 'object', 'null' ),
+								),
+								'location'   => array(
+									'description' => __( 'The catch\'s location, its name and the link to its screen, where its gauge is picked, or null for none.', 'creel' ),
+									'type'        => array( 'object', 'null' ),
+								),
+							),
+						),
+					),
+				),
+				'water_hidden' => array(
+					'description' => __( 'Whether visitors don\'t see the water conditions, as the catch is Hidden.', 'creel' ),
+					'type'        => 'boolean',
+					'readonly'    => true,
+				),
+			),
+			'arg_options' => array(
+				'validate_callback' => static function ( mixed $value ): true|\WP_Error {
+					if ( ! is_array( $value ) || array() !== array_diff( array_keys( $value ), array( 'corrections' ) ) ) {
+						return new \WP_Error(
+							'creel_invalid_catch_field',
+							__( 'Only a catch\'s corrections can be written: its other conditions are creel\'s.', 'creel' ),
+							array(
+								'status' => 400,
+								'field'  => 'conditions',
+							)
+						);
+					}
+
+					return Catches::validate( array( 'corrections' => $value['corrections'] ?? array() ) );
+				},
+				// Corrections are checked as sent.
+				'sanitize_callback' => static fn( mixed $value ): mixed => $value,
+			),
+		);
+	}
+
+	/**
 	 * The schema of a field that carries a catch's position: shown only in the edit context.
 	 *
 	 * @param string $field latitude or longitude.
@@ -448,6 +575,10 @@ final class Catch_Rest {
 				return $valid;
 			}
 			$changes['position'] = $position;
+		}
+
+		if ( $request->has_param( 'conditions' ) ) {
+			$changes['corrections'] = $request['conditions']['corrections'] ?? array();
 		}
 
 		// The route takes a list of species and of locations. A catch has one of each.

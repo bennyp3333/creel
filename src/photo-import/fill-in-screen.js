@@ -54,6 +54,8 @@ import {
 	withFilesAdded,
 } from './fill-in';
 import { useEditAddress, useLeaveWarning } from './editor-page';
+import { badCorrections, fieldLabel, waterHidden } from './conditions';
+import { ConditionsBox } from './conditions-box';
 import { GearFields, KeptOrReleased, PositionField } from './fill-in-fields';
 import { Photos, useWebVersions } from './fill-in-photos';
 import { useUploads } from './fill-in-uploads';
@@ -452,6 +454,20 @@ export function FillInScreen( {
 		const [ notANumber ] = badSizes( form );
 		if ( notANumber ) {
 			setFailure( sizeHelp( notANumber ) );
+			return false;
+		}
+		const [ notACondition ] = badCorrections( form.corrections );
+		if ( notACondition ) {
+			setFailure(
+				sprintf(
+					/* translators: %s: a condition, such as Air temperature. */
+					__(
+						'%s: type a number, or empty the field to keep creel’s value.',
+						'creel'
+					),
+					fieldLabel( notACondition )
+				)
+			);
 			return false;
 		}
 		if ( ! dirty && ! Object.keys( more ).length ) {
@@ -1076,6 +1092,27 @@ export function FillInScreen( {
 									? prefill.location
 									: null
 							}
+						/>
+						<ConditionsBox
+							// Each catch's box opens as text.
+							key={ `conditions-${ catchId }` }
+							conditions={ answer.conditions ?? {} }
+							typed={ form.corrections }
+							onChange={ ( corrections ) =>
+								set( { corrections } )
+							}
+							site={ {
+								units: settings.units,
+								names: settings.conditionNames,
+								locale:
+									document.documentElement.lang || undefined,
+								hidden: waterHidden(
+									form,
+									loaded,
+									answer.conditions,
+									settings
+								),
+							} }
 						/>
 						<GearFields
 							// Each catch's combo line starts shut.

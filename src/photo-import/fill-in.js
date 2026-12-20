@@ -9,6 +9,7 @@
  *
  * License: GPL-2.0-or-later
  */
+import { correctionChanges, typedOf } from './conditions';
 
 /**
  * How many centimetres and kilograms make one of a unit system's lengths and weights (see Units).
@@ -59,28 +60,30 @@ const AS_THEY_ARE = {
  * A catch's fields as Fill in shows them.
  *
  * @typedef {Object} Form
- * @property {number}      species        The species' term ID, or 0 for none.
- * @property {string}      length         The length as typed, in the site's units, or ''.
- * @property {string}      weight         The weight as typed, in the site's units, or ''.
- * @property {string}      keptOrReleased released, kept, or ''.
- * @property {string}      location       The location's name, or ''.
- * @property {number}      combo          The combo's gear ID, or 0.
- * @property {Parts|null}  parts          The combo's parts as the catch is to hold them, or null
- *                                        to leave them to the site, which takes them off with the
- *                                        combo.
- * @property {number}      bait           The bait's gear ID, or 0.
- * @property {number[]}    tackle         The terminal tackle's gear IDs, in order.
- * @property {string}      notes          The public notes.
- * @property {string}      privateNote    The private note.
- * @property {string}      privacy        The catch's own privacy level, or ''.
- * @property {string}      title          The angler's own title, or '' for the made title.
- * @property {string}      date           The local date, as YYYY-MM-DD, or ''.
- * @property {string}      time           The local time, as HH:MM, or ''.
- * @property {number|null} latitude       The position's latitude, or null for none.
- * @property {number|null} longitude      Its longitude.
- * @property {number[]}    media          The photos and videos, by attachment ID, in order.
- * @property {number}      session        The fishing session's ID, or 0 for none.
- * @property {boolean}     allowComments  Whether visitors may comment on it.
+ * @property {number}                 species        The species' term ID, or 0 for none.
+ * @property {string}                 length         The length as typed, in the site's units, or ''.
+ * @property {string}                 weight         The weight as typed, in the site's units, or ''.
+ * @property {string}                 keptOrReleased released, kept, or ''.
+ * @property {string}                 location       The location's name, or ''.
+ * @property {number}                 combo          The combo's gear ID, or 0.
+ * @property {Parts|null}             parts          The combo's parts as the catch is to hold them, or null
+ *                                                   to leave them to the site, which takes them off with the
+ *                                                   combo.
+ * @property {number}                 bait           The bait's gear ID, or 0.
+ * @property {number[]}               tackle         The terminal tackle's gear IDs, in order.
+ * @property {string}                 notes          The public notes.
+ * @property {string}                 privateNote    The private note.
+ * @property {string}                 privacy        The catch's own privacy level, or ''.
+ * @property {string}                 title          The angler's own title, or '' for the made title.
+ * @property {string}                 date           The local date, as YYYY-MM-DD, or ''.
+ * @property {string}                 time           The local time, as HH:MM, or ''.
+ * @property {number|null}            latitude       The position's latitude, or null for none.
+ * @property {number|null}            longitude      Its longitude.
+ * @property {number[]}               media          The photos and videos, by attachment ID, in order.
+ * @property {number}                 session        The fishing session's ID, or 0 for none.
+ * @property {boolean}                allowComments  Whether visitors may comment on it.
+ * @property {Object<string, string>} corrections    The corrections to its conditions, as typed (see
+ *                                                   conditions.js).
  */
 
 /**
@@ -121,6 +124,7 @@ export function formOf( answer, { units } ) {
 		media: [ ...( answer.media ?? [] ) ],
 		session: answer.session ?? 0,
 		allowComments: 'open' === answer.comment_status,
+		corrections: typedOf( answer.conditions, units ),
 	};
 }
 
@@ -176,6 +180,14 @@ export function changesOf( loaded, form, { units } ) {
 	) {
 		changes.latitude = form.latitude;
 		changes.longitude = form.longitude;
+	}
+	const corrections = correctionChanges(
+		loaded.corrections,
+		form.corrections,
+		units
+	);
+	if ( Object.keys( corrections ).length ) {
+		changes.conditions = { corrections };
 	}
 
 	return changes;

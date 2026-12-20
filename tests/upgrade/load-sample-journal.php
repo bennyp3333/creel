@@ -539,6 +539,21 @@ foreach ( array(
 	);
 }
 
+// The published catch's corrections, typed before its lookups, which never replace them: a sky
+// over creel's, and a water temperature where its gauge measures none.
+$corrected = Catches::update(
+	$made['published']['id'],
+	array(
+		'corrections' => array(
+			Conditions::SKY               => 'fog',
+			Conditions::WATER_TEMPERATURE => 11.5,
+		),
+	)
+);
+if ( is_wp_error( $corrected ) ) {
+	WP_CLI::error( 'Couldn\'t correct the published catch\'s conditions: ' . $corrected->get_error_message() );
+}
+
 // The catches' weather and water, looked up by the background job, as the check's site runs no
 // WP-Cron.
 do_action( Conditions_Queue::JOB );
@@ -546,7 +561,8 @@ if ( ! $open_meteo->calls || ! $usgs->calls ) {
 	WP_CLI::error( 'The published catch\'s weather or water wasn\'t looked up.' );
 }
 foreach ( $made as $name => $catch ) {
-	$made[ $name ]['conditions'] = Conditions::found( $catch['id'] );
+	$made[ $name ]['conditions']  = Conditions::found( $catch['id'] );
+	$made[ $name ]['corrections'] = Conditions::corrections( $catch['id'] );
 	foreach ( Conditions::LOOKED_UP as $source ) {
 		$made[ $name ][ "{$source}_record" ] = Conditions::record( $catch['id'], $source );
 	}

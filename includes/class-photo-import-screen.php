@@ -101,7 +101,9 @@ final class Photo_Import_Screen {
 	 *                              Hidden, as is a new one by newLocationsHidden, which a title
 	 *                              suggested from it leaves out), the unit system, the species
 	 *                              list's address, the privacy levels a catch can have, kept or
-	 *                              released, and whether the user sees exact positions.
+	 *                              released, whether the user sees exact positions, and the
+	 *                              names the Conditions box gives conditions' values, with where
+	 *                              Settings › creel is.
 	 */
 	public static function settings(): array {
 		$labels = Settings::level_labels();
@@ -152,6 +154,14 @@ final class Photo_Import_Screen {
 			),
 			'keptOrReleased'     => Catches::kept_or_released_choices(),
 			'mapLook'            => Map_Look::pin_map( Settings::maps() )->to_script(),
+			'conditionNames'     => array(
+				'skies'       => Conditions::skies(),
+				'sunStages'   => Conditions::sun_stages(),
+				'moonPhases'  => Conditions::moon_phases(),
+				'trends'      => Conditions::pressure_trends(),
+				'points'      => Conditions::compass_points(),
+				'settingsUrl' => admin_url( 'options-general.php?page=' . Settings_Screen::PAGE ),
+			),
 		);
 	}
 

@@ -258,6 +258,33 @@ describe( 'changesOf', () => {
 			)
 		).toEqual( { media: [ 12, 11 ], title: '' } );
 	} );
+
+	it( 'sends the corrections changed as the conditions’ corrections, in metric', () => {
+		const corrected = formOf(
+			answer( {
+				conditions: {
+					values: { sky: 'fog' },
+					corrections: { sky: 'rain', air_temperature: 10 },
+				},
+			} ),
+			units
+		);
+		expect( corrected.corrections ).toEqual( {
+			sky: 'rain',
+			air_temperature: '50',
+		} );
+
+		expect(
+			changesOf(
+				corrected,
+				{ ...corrected, corrections: { air_temperature: '41' } },
+				units
+			)
+		).toEqual( {
+			conditions: { corrections: { sky: null, air_temperature: 5 } },
+		} );
+		expect( changesOf( corrected, { ...corrected }, units ) ).toEqual( {} );
+	} );
 } );
 
 describe( 'missingToPublish', () => {

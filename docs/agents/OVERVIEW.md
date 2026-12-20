@@ -1,23 +1,23 @@
 # creel: Overview
 Last verified: 2026-12-19
 
-A map, not documentation: where things are, not how features behave. Under 25 KB; a task edits only its lines (a new file one line, a real surprise one gotcha).
+A map, not documentation: where things are, not how they behave. Under 25 KB; a task edits only its lines (a new file a line, a real surprise a gotcha).
 
 ## What it does
 creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's sessions, catches, gear and catch maps. Not multi-user or social.
 
 ## Where the truth lives
 - **What to build:** spec #36 (first release), built as tickets #37 to #77; round 2: spec #122 (map #86).
-- **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not the words it avoids.
+- **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not those it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour and history:** the code and its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
 - **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** the 2026-12-14 overview (#1 to #50). Frozen: grep it.
 
 ## Project facts
-- **Repo:** GitHub `bennyp3333/creel`, branch `main`; issues in GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
+- **Repo:** GitHub `bennyp3333/creel`, branch `main`; issues: GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4 (the install script's Debian 12, until June 2028).
-- **Dev site:** Local at `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
+- **Dev site:** Local, `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
   - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips `.git` copies); `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP lacks the PATH).
 - **Nextcloud** syncs the working copy, bar `node_modules/`, `vendor/`, `build/` (`%APPDATA%\Nextcloud\sync-exclude.lst`).
 - **PC tools:** PHP 8.4 (winget), Composer 2, Node 24.
@@ -58,7 +58,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- catches
   class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
   class-catch-{fields,gear}.php   the editors' read model (never the private note or position) and its gear
-  class-{conditions{,-queue},sun-moon,weather{,-source},gauge-source}.php   conditions, lookups; sun, moon, sky (pure)
+  class-{conditions{,-queue},sun-moon,weather{,-source},gauge-source}.php   conditions, corrections, lookups; sun, moon, sky (pure)
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
   class-list-screens.php  what the lists share
   class-catch-list-screen.php  All Catches
@@ -143,7 +143,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
-  photo-import.js        photo import (React; photo-import/: uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js)
+  photo-import.js        photo import (React; photo-import/: uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js, conditions{,-box}.js)
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
@@ -181,10 +181,10 @@ research/, prototype/  unmerged branches, linked from tickets
 ```
 
 ## Commands
-Run these from the repo root after `composer install` and `npm install`.
+From the repo root, after `composer install` and `npm install`.
 - **Tests:** `composer test` (PHP unit), `npm test` (**Vitest 5**, not Jest).
 - **Lint:** `composer lint` (PHPCS; `vendor/bin/phpcbf` fixes) and `npm run lint` (`npx wp-scripts lint-js --fix` fixes).
-- **Licences:** `npm run check-licenses`. **Build:** `npm run build` or `npm start` (watch).
+- **Licences:** `npm run check-licenses`. **Build:** `npm run build`, `npm start` (watch).
 - **Integration tests:** `composer test:integration` (`-- --filter 'A|B'` from Git Bash), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
   - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
@@ -198,13 +198,13 @@ Run these from the repo root after `composer install` and `npm install`.
   - Leaflet 1.9.4, Leaflet.heat 1.0.1 (with simpleheat 1.0.0), Leaflet.markercluster 2.0.0 and ExifReader 4.58.0, bundled.
   - Map tiles (OpenStreetMap, OpenTopoMap, USGS), USGS gauges, GitHub's releases, Open-Meteo (readme.txt's "External services").
 - **Planned:** in the specs. Outside data is kept with its record; no failed call blocks one.
-- **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never contact them.
-- **Tooling:** `gh`, `package.json`'s and `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
+- **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never reach them.
+- **Tooling:** `gh`, `package.json`'s, `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 
 ## Workflow
 - **Pipeline:** mattpocock-skills ([`next-steps.md`](../../next-steps.md)). `/dispatch <spec>` (`.claude/skills/dispatch/`) builds them all, `/mattpocock-skills:implement` one.
 - **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one after #122.
-- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N", which close it on push; close it once CI is green.
+- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close it on push); close it once CI is green.
 
 ## Gotchas
 - **Two `gh` accounts:** "not found" usually means the wrong one (`gh auth switch --user bennyp3333`).

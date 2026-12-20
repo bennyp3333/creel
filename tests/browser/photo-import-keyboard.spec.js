@@ -1,9 +1,9 @@
 /**
  * Photo import's Fill in from the keyboard on a PC, signed in as the site's admin: Tab moves
- * between fields and skips the species chips, Enter in the species box picks the top match and
- * moves to Length, Enter picks a location chosen with the arrow keys, and Enter in another field
- * means Next. The files are made up, with fake GPS, by tests/browser/sample-journal.php, on a day
- * of their own.
+ * between fields, skips the species chips and stops in the Conditions box, Enter in the species
+ * box picks the top match and moves to Length, Enter picks a location chosen with the arrow keys,
+ * and Enter in another field means Next. The files are made up, with fake GPS, by
+ * tests/browser/sample-journal.php, on a day of their own.
  *
  * License: GPL-2.0-or-later
  */
@@ -82,6 +82,13 @@ test.describe( 'Photo import: Fill in from the keyboard', () => {
 			await expect( app.getByLabel( 'Location' ) ).toHaveValue( 'Sample Breakwater' );
 			await expect( app.getByRole( 'listbox', { name: 'Suggestions' } ) ).toBeHidden();
 			await expect( current ).toHaveText( /Fill in: catch 2 of 3/ );
+			// Then the Conditions box: its Correct button, and the link in its line saying the
+			// weather isn't looked up, as the test site has the lookups off.
+			const conditions = app.getByRole( 'region', { name: 'Conditions' } );
+			await page.keyboard.press( 'Tab' );
+			await expect( conditions.getByRole( 'button', { name: 'Correct' } ) ).toBeFocused();
+			await page.keyboard.press( 'Tab' );
+			await expect( conditions.getByRole( 'link', { name: 'Settings › creel' } ) ).toBeFocused();
 			await page.keyboard.press( 'Tab' );
 			await expect( app.getByLabel( 'Combo' ) ).toBeFocused();
 			await page.keyboard.press( 'Enter' );

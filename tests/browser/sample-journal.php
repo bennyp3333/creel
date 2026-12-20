@@ -474,6 +474,36 @@ foreach ( $editor_days as $device => $day ) {
 	);
 }
 
+// The Conditions box's draft for each device, on a day of its own, with its weather kept as a
+// lookup keeps it, from Open-Meteo's recorded answer for the same hour of a day out at sea, as the
+// full catch's: partly cloudy at 7 am at -05:00. The site never looks the weather up.
+$conditions_days = array(
+	'PC'         => '2026-07-08',
+	'Galaxy S23' => '2026-07-09',
+);
+$conditions      = array();
+foreach ( $conditions_days as $device => $day ) {
+	$conditions_catch = creel_sample_made(
+		Catches::create(
+			array(
+				'species'    => 'Rock Bass',
+				'local_date' => $day,
+				'local_time' => '07:00',
+				'utc_offset' => '-05:00',
+				'position'   => new Position( ...$caught_at ),
+			)
+		),
+		"the Conditions box's draft on {$device}"
+	);
+	$weather_for      = Conditions::weather_inputs( $conditions_catch );
+	$weather          = $recorded && $weather_for ? Weather_Source::at_hour( $recorded[0], strtotime( '2026-06-21 UTC' ) + $weather_for['hour'] % DAY_IN_SECONDS ) : null;
+	if ( ! $weather ) {
+		WP_CLI::error( "The Conditions box's draft's weather on {$device} isn't in the recorded answer." );
+	}
+	Conditions::keep( $conditions_catch, Conditions::WEATHER, $weather_for, $weather, time() );
+	$conditions[ $device ] = $conditions_catch;
+}
+
 // The session editor's draft fishing session for each device, on a day of its own: a photo of its
 // own, for the story's Add Media, and a published catch with a photo, whose cover it can take.
 $session_editor_days = array(
@@ -994,6 +1024,8 @@ file_put_contents(
 			'editor'        => $editor,
 			// Each device's session editor draft, its photo, and its catch and that catch's photo.
 			'sessionEditor' => $session_editor,
+			// Each device's draft with its weather, for the Conditions box, by its ID.
+			'conditions'    => $conditions,
 			// The day each device's Finish catches drafts were caught on, the species of the one
 			// with no date, and the device whose ready draft's fishing session has no date.
 			'finish'        => array(

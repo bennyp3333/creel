@@ -155,6 +155,10 @@ foreach ( $journal['catches'] as $name => $made ) {
 	if ( array_key_exists( 'conditions', $made ) ) {
 		$expect( "The {$name} catch's conditions", $made['conditions'], Conditions::found( $catch_id ), $problems );
 	}
+	// Its corrections, which loaders of releases before them didn't type.
+	if ( array_key_exists( 'corrections', $made ) ) {
+		$expect( "The {$name} catch's corrections", $made['corrections'], Conditions::corrections( $catch_id ), $problems );
+	}
 	foreach ( Conditions::LOOKED_UP as $source ) {
 		if ( array_key_exists( "{$source}_record", $made ) ) {
 			$expect( "The {$name} catch's {$source} record", $made[ "{$source}_record" ], Conditions::record( $catch_id, $source ), $problems );

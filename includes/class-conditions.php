@@ -23,8 +23,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * Each is stored in the catch's meta, in metric:
  * - a condition's found value, in _creel_found_<condition>, such as _creel_found_sun_stage;
- * - its correction, typed by the angler over the found value or where none was found, will go
- *   in _creel_correction_<condition> beside it, which a lookup never touches;
+ * - its correction, typed by the angler over the found value or where none was found, in
+ *   _creel_correction_<condition> beside it, which a lookup never touches (decided in #100). The
+ *   sun stage and moon phase have none: they follow the catch's date, time and position;
  * - each source's record, in _creel_source_<source> as JSON: the inputs its conditions are found
  *   from, so a change to them finds them again, and when they were found (found_at, a Unix time).
  *   A source that's looked up keeps the inputs it waits to look up, and after a failed lookup its
@@ -133,6 +134,52 @@ final class Conditions {
 	);
 
 	/**
+	 * The conditions the angler can correct: all but the sun stage and moon phase.
+	 */
+	public const CORRECTABLE = array( self::SKY, self::AIR_TEMPERATURE, self::WIND_SPEED, self::WIND_DIRECTION, self::PRESSURE, self::PRESSURE_TREND, self::FLOW, self::LEVEL, self::WATER_TEMPERATURE );
+
+	/**
+	 * The range a correction to each numeric condition must fall in, in metric: wide enough for
+	 * any real value, narrow enough to catch one typed in the other unit system's units.
+	 */
+	private const CORRECTION_RANGES = array(
+		self::AIR_TEMPERATURE   => array( -90, 60 ),
+		self::WIND_SPEED        => array( 0, 500 ),
+		self::WIND_DIRECTION    => array( 0, 360 ),
+		self::PRESSURE          => array( 850, 1100 ),
+		self::FLOW              => array( 0, 1000000 ),
+		self::LEVEL             => array( -100, 1000 ),
+		self::WATER_TEMPERATURE => array( -5, 50 ),
+	);
+
+	/**
+	 * Why a condition creel has no value for is missing (see why_missing()): the catch has no date;
+	 * no time or position, which the weather and sun stage need; no location, or one with no gauge,
+	 * or no time, which the water needs.
+	 */
+	public const NO_DATE             = 'no_date';
+	public const NO_TIME_OR_POSITION = 'no_time_or_position';
+	public const NO_LOCATION         = 'no_location';
+	public const NO_GAUGE            = 'no_gauge';
+	public const NO_TIME             = 'no_time';
+
+	/**
+	 * Why a looked-up condition is missing: its service is off in Settings › creel; the catch waits
+	 * to be looked up; the lookup failed (NO_ANSWER or NOT_YET) and will be tried again; or it
+	 * failed so often that creel stopped trying.
+	 */
+	public const OFF     = 'off';
+	public const WAITING = 'waiting';
+	public const GAVE_UP = 'gave_up';
+
+	/**
+	 * Why a condition is missing once its source was looked up: the gauge doesn't measure water
+	 * temperature, or the service had no value for it.
+	 */
+	public const NOT_MEASURED = 'not_measured';
+	public const NONE_FOUND   = 'none_found';
+
+	/**
 	 * The values a condition can take, for those with a set of them. The others are numbers.
 	 */
 	private const VALUES = array(
@@ -148,6 +195,11 @@ final class Conditions {
 	private const FOUND_KEY = '_creel_found_';
 
 	/**
+	 * The start of the meta key a condition's correction is stored in.
+	 */
+	private const CORRECTION_KEY = '_creel_correction_';
+
+	/**
 	 * The start of the meta key a source's record is stored in.
 	 */
 	private const SOURCE_KEY = '_creel_source_';
@@ -158,7 +210,12 @@ final class Conditions {
 	 */
 	public static function register(): void {
 		foreach ( self::SOURCES as $source => $conditions ) {
-			foreach ( array( self::SOURCE_KEY . $source, ...array_map( static fn ( string $condition ): string => self::FOUND_KEY . $condition, $conditions ) ) as $meta_key ) {
+			$keys = array(
+				self::SOURCE_KEY . $source,
+				...array_map( static fn ( string $condition ): string => self::FOUND_KEY . $condition, $conditions ),
+				...array_map( static fn ( string $condition ): string => self::CORRECTION_KEY . $condition, array_intersect( $conditions, self::CORRECTABLE ) ),
+			);
+			foreach ( $keys as $meta_key ) {
 				register_post_meta(
 					Catches::POST_TYPE,
 					$meta_key,
@@ -268,17 +325,182 @@ final class Conditions {
 	 *                                     none for a condition not found.
 	 */
 	public static function found( int $catch_id ): array {
-		$found = array();
+		return self::stored( $catch_id, self::FOUND_KEY, array_merge( ...array_values( self::SOURCES ) ) );
+	}
+
+	/**
+	 * The angler's corrections to a catch's conditions.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array<string, string|float> Each correction, by condition, as found() gives values;
+	 *                                     none for a condition not corrected.
+	 */
+	public static function corrections( int $catch_id ): array {
+		return self::stored( $catch_id, self::CORRECTION_KEY, self::CORRECTABLE );
+	}
+
+	/**
+	 * A catch's conditions as they're shown: each one's correction, else the value creel found.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array<string, string|float> Each value, by condition, as found() gives them.
+	 */
+	public static function shown( int $catch_id ): array {
+		$found       = self::found( $catch_id );
+		$corrections = self::corrections( $catch_id );
+		$shown       = array();
 		foreach ( self::SOURCES as $conditions ) {
 			foreach ( $conditions as $condition ) {
-				$value = (string) get_post_meta( $catch_id, self::FOUND_KEY . $condition, true );
-				if ( isset( self::VALUES[ $condition ] ) ? in_array( $value, self::VALUES[ $condition ], true ) : is_numeric( $value ) ) {
-					$found[ $condition ] = isset( self::VALUES[ $condition ] ) ? $value : (float) $value;
+				if ( isset( $corrections[ $condition ] ) || isset( $found[ $condition ] ) ) {
+					$shown[ $condition ] = $corrections[ $condition ] ?? $found[ $condition ];
 				}
 			}
 		}
 
-		return $found;
+		return $shown;
+	}
+
+	/**
+	 * What's wrong with some corrections, as correct() takes them.
+	 *
+	 * @param mixed $corrections The corrections.
+	 * @return string Why they can't be made, or '' if they can.
+	 */
+	public static function correction_problem( mixed $corrections ): string {
+		if ( ! is_array( $corrections ) ) {
+			return __( 'A catch\'s corrections must be its conditions, each with its value, or null to put creel\'s value back.', 'creel' );
+		}
+
+		foreach ( $corrections as $condition => $value ) {
+			if ( self::SUN_STAGE === $condition || self::MOON_PHASE === $condition ) {
+				return __( 'A catch\'s sun stage and moon phase follow its date, time and position, so they can\'t be corrected.', 'creel' );
+			}
+			if ( ! in_array( $condition, self::CORRECTABLE, true ) ) {
+				/* translators: %s: the name of a condition that doesn't exist. */
+				return sprintf( __( 'Catches have no condition called %s.', 'creel' ), $condition );
+			}
+			if ( null === $value ) {
+				continue;
+			}
+			if ( isset( self::VALUES[ $condition ] ) ) {
+				if ( ! in_array( $value, self::VALUES[ $condition ], true ) ) {
+					/* translators: 1: a condition, such as sky. 2: the values it can take, such as sunny, fog. */
+					return sprintf( __( 'A catch\'s %1$s must be one of %2$s, or null to put creel\'s value back.', 'creel' ), $condition, implode( ', ', self::VALUES[ $condition ] ) );
+				}
+				continue;
+			}
+			list( $lowest, $highest ) = self::CORRECTION_RANGES[ $condition ];
+			if ( ( ! is_int( $value ) && ! is_float( $value ) ) || $value < $lowest || $value > $highest ) {
+				/* translators: 1: a condition, such as air_temperature. 2: the lowest it can be. 3: the highest. */
+				return sprintf( __( 'A catch\'s %1$s must be a number from %2$s to %3$s, in metric, or null to put creel\'s value back.', 'creel' ), $condition, $lowest, $highest );
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Corrects some of a catch's conditions. A lookup never replaces a correction.
+	 *
+	 * @param int                              $catch_id    The catch's ID.
+	 * @param array<string, string|float|null> $corrections Each correction, by condition, checked by
+	 *                                                      correction_problem(); null puts creel's
+	 *                                                      value back. Conditions not named keep
+	 *                                                      theirs.
+	 */
+	public static function correct( int $catch_id, array $corrections ): void {
+		foreach ( $corrections as $condition => $value ) {
+			if ( null === $value ) {
+				delete_post_meta( $catch_id, self::CORRECTION_KEY . $condition );
+			} else {
+				update_post_meta( $catch_id, self::CORRECTION_KEY . $condition, (string) $value );
+			}
+		}
+	}
+
+	/**
+	 * Why each condition creel has no value of its own for a catch is missing, for the catch
+	 * editor to say. A correction typed in its place doesn't change why.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array<string, string> The reason, by condition, in the sources' order: NO_DATE,
+	 *                               NO_TIME_OR_POSITION, NO_LOCATION, NO_GAUGE, NO_TIME, OFF,
+	 *                               WAITING, NO_ANSWER, NOT_YET, GAVE_UP, NOT_MEASURED or NONE_FOUND.
+	 */
+	public static function why_missing( int $catch_id ): array {
+		$fields = Catches::get( $catch_id );
+		if ( ! $fields ) {
+			return array();
+		}
+
+		$found   = self::found( $catch_id );
+		$timed   = '' !== $fields->local_date && '' !== $fields->local_time;
+		$placed  = $timed && null !== Catches::position( $catch_id );
+		$gauge   = $fields->location ? Locations::gauge( $fields->location->term_id ) : null;
+		$reasons = array(
+			self::SUN_AND_MOON_SOURCE => $placed ? '' : self::NO_TIME_OR_POSITION,
+			self::WEATHER             => $placed ? self::lookup_state( $catch_id, self::WEATHER ) : self::NO_TIME_OR_POSITION,
+			self::WATER               => match ( true ) {
+				! $fields->location => self::NO_LOCATION,
+				! $gauge => self::NO_GAUGE,
+				! $timed => self::NO_TIME,
+				default => self::lookup_state( $catch_id, self::WATER ),
+			},
+		);
+
+		$missing = array();
+		foreach ( self::SOURCES as $source => $conditions ) {
+			foreach ( array_diff( $conditions, array_keys( $found ) ) as $condition ) {
+				$missing[ $condition ] = match ( true ) {
+					'' === $fields->local_date => self::NO_DATE,
+					'' !== $reasons[ $source ] && self::MOON_PHASE !== $condition => $reasons[ $source ],
+					self::WATER_TEMPERATURE === $condition => self::NOT_MEASURED,
+					default => self::NONE_FOUND,
+				};
+			}
+		}
+
+		return $missing;
+	}
+
+	/**
+	 * When a source looked up a catch's conditions for what it has now, or last tried to.
+	 *
+	 * @param int    $catch_id The catch's ID.
+	 * @param string $source   WEATHER or WATER.
+	 * @return array{looked_up: int|null, last_tried: int|null} Each as a Unix time, or null.
+	 */
+	public static function looked_up( int $catch_id, string $source ): array {
+		$record  = self::record( $catch_id, $source );
+		$current = $record && self::inputs( $catch_id, $source ) === $record['inputs'];
+
+		return array(
+			'looked_up'  => $current && is_int( $record['found_at'] ?? null ) ? $record['found_at'] : null,
+			'last_tried' => $current && is_int( $record['failed_at'] ?? null ) ? $record['failed_at'] : null,
+		);
+	}
+
+	/**
+	 * How a source's lookup of a catch's conditions stands, for a catch it has inputs for.
+	 *
+	 * @param int    $catch_id The catch's ID.
+	 * @param string $source   WEATHER or WATER.
+	 * @return string '' once they were looked up; else OFF, WAITING, NO_ANSWER, NOT_YET or GAVE_UP.
+	 */
+	private static function lookup_state( int $catch_id, string $source ): string {
+		$record = self::record( $catch_id, $source );
+		$on     = Conditions_Queue::is_on( $source );
+		if ( ! $record || self::inputs( $catch_id, $source ) !== $record['inputs'] ) {
+			return $on ? self::WAITING : self::OFF;
+		}
+
+		return match ( true ) {
+			is_int( $record['found_at'] ?? null ) => '',
+			! $on => self::OFF,
+			! isset( $record['failure'] ) => self::WAITING,
+			Conditions_Queue::stopped_trying( (int) ( $record['tries'] ?? 0 ) ) => self::GAVE_UP,
+			default => (string) $record['failure'],
+		};
 	}
 
 	/**
@@ -476,6 +698,26 @@ final class Conditions {
 		);
 
 		return $tries;
+	}
+
+	/**
+	 * Some of a catch's stored conditions.
+	 *
+	 * @param int      $catch_id   The catch's ID.
+	 * @param string   $key        The start of their meta keys: FOUND_KEY or CORRECTION_KEY.
+	 * @param string[] $conditions The conditions, in order.
+	 * @return array<string, string|float> Each value stored, by condition.
+	 */
+	private static function stored( int $catch_id, string $key, array $conditions ): array {
+		$stored = array();
+		foreach ( $conditions as $condition ) {
+			$value = (string) get_post_meta( $catch_id, $key . $condition, true );
+			if ( isset( self::VALUES[ $condition ] ) ? in_array( $value, self::VALUES[ $condition ], true ) : is_numeric( $value ) ) {
+				$stored[ $condition ] = isset( self::VALUES[ $condition ] ) ? $value : (float) $value;
+			}
+		}
+
+		return $stored;
 	}
 
 	/**

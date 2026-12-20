@@ -1012,6 +1012,7 @@ final class Catches {
 				'privacy_level' => '' === $value || in_array( $value, self::OWN_PRIVACY_LEVELS, true ) ? '' : __( 'A catch\'s own privacy level can only make it more private: approximate, location_name or hidden, or empty to go by its location or the site\'s default.', 'creel' ),
 				'combo', 'rod', 'reel', 'main_line', 'leader', 'bait' => self::gear_problem( $field, $value ),
 				'tackle'     => self::is_gear_list( $value ) ? '' : __( 'A catch\'s terminal tackle must be a list of terminal tackle items in your gear, each by its ID or a name to find or add.', 'creel' ),
+				'corrections' => Conditions::correction_problem( $value ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default      => sprintf( __( 'Catches have no field called %s.', 'creel' ), $field ),
 			};
@@ -1200,6 +1201,10 @@ final class Catches {
 
 		if ( array_key_exists( 'media', $changes ) ) {
 			self::write_media( $catch_id, $changes['media'] );
+		}
+
+		if ( array_key_exists( 'corrections', $changes ) ) {
+			Conditions::correct( $catch_id, $changes['corrections'] );
 		}
 
 		// A dated catch keeps the site's time zone as it was, so it stays put if that changes later.

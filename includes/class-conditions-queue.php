@@ -243,7 +243,7 @@ final class Conditions_Queue {
 			}
 
 			$tries = Conditions::note_failure( $catch_id, $source, $inputs, $found[ $catch_id ], $now );
-			if ( $tries >= self::MOST_TRIES ) {
+			if ( self::stopped_trying( $tries ) ) {
 				delete_post_meta( $catch_id, self::DUE_KEYS[ $source ] );
 			} else {
 				self::make_due( $catch_id, $source, $now + min( self::FIRST_WAIT * 2 ** ( $tries - 1 ), self::LONGEST_WAIT ) );
@@ -386,8 +386,18 @@ final class Conditions_Queue {
 	 *
 	 * @param string $source Conditions::WEATHER or Conditions::WATER.
 	 */
-	private static function is_on( string $source ): bool {
+	public static function is_on( string $source ): bool {
 		return Conditions::WATER === $source ? Settings::looks_up_gauges() : Settings::looks_up_weather();
+	}
+
+	/**
+	 * Whether the queue has stopped trying to look up a catch's conditions from a source, after
+	 * failing so many times for the same inputs.
+	 *
+	 * @param int $tries How many tries have failed (see Conditions::note_failure()).
+	 */
+	public static function stopped_trying( int $tries ): bool {
+		return $tries >= self::MOST_TRIES;
 	}
 
 	/**

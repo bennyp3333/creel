@@ -746,6 +746,22 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( array( 'Hidden', 'At a Hidden location', 'Exact' ) as $name ) {
 			$this->assertArrayHasKey( Conditions::FLOW, Conditions::found( $this->published[ $name ] ), "The {$name} catch should have its water: the check has to reach it." );
 		}
+		// Corrections: the Hidden catches' water typed over creel's, and where their gauge measures
+		// none, which shows no more than creel's own (a catch's water, above).
+		foreach ( array( 'Hidden', 'At a Hidden location' ) as $name ) {
+			$this->assertTrue(
+				Catches::update(
+					$this->published[ $name ],
+					array(
+						'corrections' => array(
+							Conditions::FLOW              => 12.5,
+							Conditions::WATER_TEMPERATURE => 3.5,
+						),
+					)
+				)
+			);
+			$this->assertArrayHasKey( Conditions::WATER_TEMPERATURE, Conditions::shown( $this->published[ $name ] ) );
+		}
 
 		// The private map, in wp-admin, holds every catch at its exact position: nothing of it, its
 		// script and style included, reaches a public output.
