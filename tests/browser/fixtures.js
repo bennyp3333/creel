@@ -5,8 +5,10 @@
  * - journal: the sample journal that tests/browser/sample-journal.php loaded, as it wrote it.
  * - importSamples: the files it made for photo import on this test's device: their paths, the day
  *   they were taken, and the catches they make (their files, local time and position).
- * - groupsSamples: the same files, taken on a day of their own for the Groups test, with the
+ * - groupsSamples: the same files, taken on a day of their own for the first Groups test, with the
  *   fishing session creel has on that day.
+ * - newDaySamples: the same, taken on a day of their own with no fishing session, for the Groups
+ *   test of the session a day with none suggests.
  * - fillInSamples: the same files, taken on a day of their own for this device's Fill in test.
  * - shortcutsSamples and keyboardSamples: the same, for this device's Fill in shortcuts test and
  *   for the keyboard test, on days of their own and far from any other test's.
@@ -88,6 +90,10 @@ export const test = wordPressTest.extend( {
 		} );
 	},
 
+	newDaySamples: async ( { journal }, use ) => {
+		await use( samplesIn( journal, 'Groups new day' ) );
+	},
+
 	fillInSamples: async ( { journal }, use, testInfo ) => {
 		await use( samplesIn( journal, `Fill in ${ testInfo.project.name }` ) );
 	},
@@ -167,8 +173,8 @@ export async function pickFilter( page, press, filter, value ) {
  * The files the sample journal made for photo import in one of its folders.
  *
  * @param {Object} journal The sample journal.
- * @param {string} folder  The folder: a device's name, Groups, Keyboard, or Fill in or Shortcuts
- *                         and a device's name.
+ * @param {string} folder  The folder: a device's name, Groups, Groups new day, Keyboard, or Fill
+ *                         in or Shortcuts and a device's name.
  * @return {Object} Their paths, the day they were taken and the catches they make.
  */
 function samplesIn( journal, folder ) {

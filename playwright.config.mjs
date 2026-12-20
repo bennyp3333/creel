@@ -8,7 +8,8 @@
  * - CREEL_IMPORT_SAMPLES: the folder of files it made for photo import, a folder for each device.
  *
  * Each test runs on a PC and on a Galaxy S23-size phone with a touch screen, but photo import's
- * Groups test only on the phone: it changes its day's fishing sessions, which a second run would find.
+ * Groups tests only on the phone: they change their days' catches and fishing sessions, which a
+ * second run would find.
  * Its keyboard test runs only on the PC. A test tagged `@phone` runs only on the phone, and one
  * tagged `@pc` only on the PC.
  *

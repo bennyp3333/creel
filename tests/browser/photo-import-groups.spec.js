@@ -3,7 +3,8 @@
  * joins and moves files between catches while they upload, switches the day's fishing session,
  * and moving on to Fill in makes those catches and sessions on the site. The files are made up,
  * with fake GPS, by tests/browser/sample-journal.php, taken on a day of their own that already
- * holds a fishing session. playwright.config.mjs runs it on the phone only.
+ * holds a fishing session. A second test, on a day of its own that holds none, has the day suggest
+ * a new session for two catches and none for one. playwright.config.mjs runs them on the phone only.
  *
  * License: GPL-2.0-or-later
  */
@@ -99,6 +100,52 @@ test.describe( 'Photo import: Groups', () => {
 			expect( afternoon.media ).toHaveLength( 2 );
 			expect( afternoon.session ).not.toBe( 0 );
 			expect( afternoon.session ).not.toBe( groupsSamples.session.id );
+		} );
+	} );
+
+	test( 'suggests a new fishing session for a day of two catches creel has none on, and none for one', async ( {
+		admin,
+		page,
+		press,
+		requestUtils,
+		newDaySamples,
+	} ) => {
+		const app = page.locator( '.creel-photo-import' );
+		const catches = app.getByRole( 'group', { name: /^Catch \d+$/ } );
+		const day = app.getByRole( 'group', { name: 'Fishing session', exact: true } );
+		const chosen = ( session, name ) => session.getByRole( 'radio', { name, exact: true } );
+
+		await test.step( 'Two catches on the day suggest a new session', async () => {
+			await admin.visitAdminPage( 'edit.php', 'post_type=creel_catch&page=creel-import' );
+			// Photos 3 and 4, hours apart, make two catches.
+			await app.getByLabel( 'Add photos and videos' ).setInputFiles(
+				newDaySamples.paths.filter( ( file ) => /creel-import-[34]\.jpg$/.test( file ) ),
+			);
+			await press( app.getByRole( 'button', { name: 'Next: groups ›' } ) );
+			// Enabled once the files are up and the day's sessions are read.
+			await expect( app.getByRole( 'button', { name: 'Next: fill in 2 catches ›' } ) ).toBeEnabled( {
+				timeout: 120_000,
+			} );
+			await expect( catches ).toHaveCount( 2 );
+			await expect( chosen( day, 'New' ) ).toBeChecked();
+		} );
+
+		await test.step( 'Joined into one catch, the day suggests none, and still offers New', async () => {
+			await press( app.getByRole( 'button', { name: 'Join' } ) );
+			await expect( catches ).toHaveCount( 1 );
+			await expect( chosen( day, 'None' ) ).toBeChecked();
+			await expect( chosen( day, 'New' ) ).not.toBeChecked();
+		} );
+
+		await test.step( 'Moving on leaves the catch in no session', async () => {
+			const next = app.getByRole( 'button', { name: 'Next: fill in 1 catch ›' } );
+			await expect( next ).toBeEnabled( { timeout: 120_000 } );
+			await press( next );
+			await expect( app.locator( '.creel-import-when' ) ).toContainText( 'No fishing session' );
+
+			const [ only, ...more ] = await catchesOn( requestUtils, newDaySamples.day );
+			expect( more ).toEqual( [] );
+			expect( only.session ).toBe( 0 );
 		} );
 	} );
 } );

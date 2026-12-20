@@ -34,14 +34,9 @@ const EVENING = {
 };
 
 describe( 'daysOf', () => {
-	it( 'suggests a new session for each day creel has none on, and none for catches with no date', () => {
+	it( 'suggests a new session for a day of two or more catches creel has none on, and none for one', () => {
 		const days = daysOf(
-			[
-				caught( 1 ),
-				caught( 2 ),
-				caught( 3, '2026-06-15' ),
-				caught( 4, '' ),
-			],
+			[ caught( 1 ), caught( 2 ), caught( 3, '2026-06-15' ) ],
 			[]
 		);
 
@@ -49,17 +44,45 @@ describe( 'daysOf', () => {
 			days.map( ( day ) => [
 				day.date,
 				day.catches.map( ( { key } ) => key ),
-				day.parts.map( ( part ) => part.choice ),
+				day.parts.map( ( part ) => [ part.choice, part.options ] ),
 			] )
 		).toEqual( [
-			[ '2026-06-14', [ 1, 2 ], [ 'new' ] ],
-			[ '2026-06-15', [ 3 ], [ 'new' ] ],
-			[ '', [ 4 ], [] ],
+			[ '2026-06-14', [ 1, 2 ], [ [ 'new', [ 'new', 'none' ] ] ] ],
+			[ '2026-06-15', [ 3 ], [ [ 'none', [ 'new', 'none' ] ] ] ],
 		] );
-		expect( days[ 0 ].parts[ 0 ].options ).toEqual( [ 'new', 'none' ] );
 	} );
 
-	it( "suggests the day's session creel has, and offers each when it has two", () => {
+	it( 'suggests no session for a catch with no date', () => {
+		const days = daysOf( [ caught( 1, '' ) ], [] );
+
+		expect(
+			days.map( ( day ) => [
+				day.date,
+				day.catches.map( ( { key } ) => key ),
+				day.parts,
+			] )
+		).toEqual( [ [ '', [ 1 ], [] ] ] );
+	} );
+
+	it( 'keeps suggesting the session it made for a day, once the day is down to one catch', () => {
+		const made = { '2026-06-14:0': 901 };
+		const days = daysOf( [ caught( 1 ) ], [], {}, made );
+
+		expect( days[ 0 ].parts[ 0 ].choice ).toBe( 'new' );
+		expect( planOf( days, made ).sessions ).toEqual( [
+			{ key: '2026-06-14:0', session: 901, catches: [ 501 ] },
+		] );
+	} );
+
+	it( 'takes New for a day of one catch, once the angler switches to it', () => {
+		const [ day ] = daysOf( [ caught( 1 ) ], [], {
+			'2026-06-14': { first: 'new' },
+		} );
+
+		expect( day.parts[ 0 ].choice ).toBe( 'new' );
+	} );
+
+	it( "suggests the day's session creel has, even for one catch, and offers each when it has two", () => {
 		const [ day ] = daysOf( [ caught( 1 ) ], [ MORNING, EVENING ] );
 
 		expect( day.sessions ).toEqual( [ MORNING, EVENING ] );
@@ -114,13 +137,16 @@ describe( 'planOf', () => {
 				caught( 1 ),
 				caught( 2 ),
 				caught( 3, '2026-06-15' ),
-				caught( 4, '2026-06-16' ),
-				caught( 5, '' ),
+				caught( 4, '2026-06-15' ),
+				caught( 5, '2026-06-16' ),
+				caught( 6, '2026-06-17' ),
+				caught( 7, '2026-06-17' ),
+				caught( 8, '' ),
 			],
 			[ MORNING ],
 			{
 				'2026-06-14': { second: { from: 2 } },
-				'2026-06-16': { first: 'none' },
+				'2026-06-17': { first: 'none' },
 			}
 		);
 
@@ -128,14 +154,14 @@ describe( 'planOf', () => {
 			sessions: [
 				{ key: '2026-06-14:0', session: 90, catches: [ 501 ] },
 				{ key: '2026-06-14:1', session: 0, catches: [ 502 ] },
-				{ key: '2026-06-15:0', session: 0, catches: [ 503 ] },
+				{ key: '2026-06-15:0', session: 0, catches: [ 503, 504 ] },
 			],
-			none: [ 504, 505 ],
+			none: [ 505, 506, 507, 508 ],
 		} );
 	} );
 
 	it( 'adds to a session it made before, rather than making it again', () => {
-		const days = daysOf( [ caught( 1 ) ], [] );
+		const days = daysOf( [ caught( 1 ), caught( 2 ) ], [] );
 
 		expect(
 			planOf( days, { '2026-06-14:0': 901 } ).sessions[ 0 ].session

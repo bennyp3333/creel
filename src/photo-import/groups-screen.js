@@ -52,7 +52,12 @@ export function GroupsScreen( {
 	const [ movingOn, setMovingOn ] = useState( false );
 	const [ failure, setFailure ] = useState( '' );
 	const catches = catchesOf( upload );
-	const days = daysOf( catches, sessions.existing, sessions.chosen );
+	const days = daysOf(
+		catches,
+		sessions.existing,
+		sessions.chosen,
+		sessions.made
+	);
 	const dates = days.map( ( day ) => day.date ).filter( Boolean );
 
 	// Back from Fill in, the timeline opens at the catch that was shown.
@@ -106,7 +111,8 @@ export function GroupsScreen( {
 				daysOf(
 					catchesOf( upload ),
 					sessions.existing,
-					sessions.chosen
+					sessions.chosen,
+					sessions.made
 				),
 				sessions.made
 			);

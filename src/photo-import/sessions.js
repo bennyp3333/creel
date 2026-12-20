@@ -1,8 +1,9 @@
 /**
- * Photo import's fishing sessions, as Groups shows them: one session suggested per day of the
- * upload (the day's session creel has, or else a new one), a switch to another of the day's
- * sessions, New or None, and "Second session starts here" between two catches. Moving on to Fill
- * in sends the plan, which makes or adds to the sessions shown.
+ * Photo import's fishing sessions, as Groups shows them: a session suggested per day of the upload
+ * (the day's session creel has, or else a new one if the upload has two or more catches that day,
+ * or else None), a switch to another of the day's sessions, New or None, and "Second session
+ * starts here" between two catches. Moving on to Fill in sends the plan, which makes or adds to
+ * the sessions shown.
  *
  * License: GPL-2.0-or-later
  */
@@ -29,9 +30,11 @@
  *                            start_time.
  * @param {Object}   [chosen] The angler's switches by date: first (the first session's choice)
  *                            and second (from: the key of the catch it starts at, and its choice).
+ * @param {Object}   [made]   The sessions made by an earlier plan, as planOf() takes them: a day
+ *                            whose first was made keeps it, as a session creel has.
  * @return {Day[]} The days.
  */
-export function daysOf( catches, existing, chosen = {} ) {
+export function daysOf( catches, existing, chosen = {}, made = {} ) {
 	const byDate = new Map();
 	for ( const each of catches ) {
 		byDate.set( each.date, [ ...( byDate.get( each.date ) ?? [] ), each ] );
@@ -48,7 +51,12 @@ export function daysOf( catches, existing, chosen = {} ) {
 			.sort( ( a, b ) => a.start_time.localeCompare( b.start_time ) );
 		const ids = sessions.map( ( session ) => session.id );
 		const { first, second } = chosen[ date ] ?? {};
-		const firstChoice = first ?? ids[ 0 ] ?? 'new';
+		// A day creel has no session on gets a new one only for two or more catches to group, or
+		// if an earlier plan made it.
+		const firstChoice =
+			first ??
+			ids[ 0 ] ??
+			( dayCatches.length > 1 || made[ `${ date }:0` ] ? 'new' : 'none' );
 		const from = dayCatches.findIndex(
 			( each ) => each.key === second?.from
 		);

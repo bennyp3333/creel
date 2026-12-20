@@ -344,9 +344,10 @@ creel_sample_made(
 	'the fishing session\'s story'
 );
 
-// Files for photo import to upload, in a folder for each of the tests' devices, one for the Groups
-// test, one for each device's Fill in test and Fill in shortcuts test, one for the keyboard test,
-// and one for each device's catch editor test, which bin/check-browser.sh copies out to Playwright.
+// Files for photo import to upload, in a folder for each of the tests' devices, two for the Groups
+// tests (a day with a fishing session and one without), one for each device's Fill in test and
+// Fill in shortcuts test, one for the keyboard test, and one for each device's catch editor test,
+// which bin/check-browser.sh copies out to Playwright.
 // Each folder's are taken on a day of their own, so no test finds another's already in creel. Photos 1 to 3 are a few minutes apart and make one
 // catch, whose position is photo 2's, as photo 1 has none. Photo 4, hours later, makes another. The
 // clip makes a third, and the still from it joins it although taken half an hour later.
@@ -362,6 +363,7 @@ $import_days = array(
 	'Keyboard'             => '2026-06-27',
 	'Editor PC'            => '2026-06-28',
 	'Editor Galaxy S23'    => '2026-06-29',
+	'Groups new day'       => '2026-06-30',
 );
 // The shortcuts and keyboard tests' files are taken farther north, each 11 km from the others, as
 // Fill in suggests a location from the catches within 2 km.
@@ -420,7 +422,7 @@ foreach ( $import_days as $device => $day ) {
 	}
 }
 
-// The Groups test's day already holds a fishing session, which its session switch offers.
+// The first Groups test's day already holds a fishing session, which its session switch offers.
 $groups_session       = array(
 	'title'      => 'Made-up morning session',
 	'local_date' => $import_days['Groups'],
@@ -1081,9 +1083,9 @@ file_put_contents(
 				'url'  => (string) get_permalink( $looks_page_id ),
 				'maps' => array_keys( $looks ),
 			),
-			// Each device's folder of files for photo import, and the Groups test's, taken on its
+			// Each device's folder of files for photo import, and the Groups tests', taken on its
 			// day: the catches they make, each with its files, its local time and its position; and
-			// the fishing session on the Groups test's day.
+			// the fishing session on the first Groups test's day.
 			'import'        => array(
 				'days'    => $import_days,
 				'catches' => $import_catches,
