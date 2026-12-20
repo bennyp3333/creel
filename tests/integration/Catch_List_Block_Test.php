@@ -52,7 +52,7 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'href="' . esc_url( get_permalink( $featured ) ) . '"', $list );
 		$this->assertStringContainsString( wp_get_attachment_image_url( $photo, 'medium_large' ), $list, 'The card shows the cover.' );
 		$this->assertStringContainsString( '>Walleye<', $list );
-		$this->assertStringContainsString( '22 in · 4 lb', $list );
+		$this->assertStringContainsString( '22 in · 4 lb', wp_strip_all_tags( $list ) );
 		$this->assertStringContainsString( 'Breakwater Light', $list );
 		$this->assertStringNotContainsString( 'href="' . esc_url( get_permalink( $plain ) ) . '"', $list, 'A catch that isn\'t featured isn\'t listed.' );
 	}

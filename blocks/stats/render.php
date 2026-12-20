@@ -18,6 +18,16 @@
  * In one year's view, a line at the card's foot says how many species were new that year, when
  * any was.
  *
+ * Under it, a card holds the species table (decided in #117, #120 and #121; see
+ * Public_Stats::species_table()): each species caught in the year in view, the most caught first,
+ * then A to Z. Its photo, or the fish icon, and its name link to its page, with "New" under the
+ * name in a year's view when it was first caught that year. Its count links to the Catches page
+ * for that species and year, beside a bar as long as its share of the most caught. Its Best is
+ * the fish's size as its card shows it, linking to its catch: "Not measured" for a hand-picked
+ * fish never measured, a dash for none. In all time, where every Best is a personal best, the
+ * trophy heads the column; in a year's view, it follows a Best that's also the all-time personal
+ * best. Neither shows in a feed or a REST answer, where creel's flags don't (see Catch_List_Html).
+ *
  * @package Creel
  * @license GPL-2.0-or-later
  *
@@ -33,8 +43,10 @@ $creel_picked = (int) ( Creel\Catches_Page::filters_of_request()->years[0] ?? 0 
 $creel_year   = $creel_fixed ? $creel_fixed : ( in_array( $creel_picked, $creel_years, true ) ? $creel_picked : 0 );
 $creel_totals = $creel_stats->totals( $creel_year );
 $creel_number = static fn( int $count ): string => esc_html( number_format_i18n( $count ) );
-// The Catches page's address, which the catches total opens, or '' for none.
+// The Catches page's address, or '' for none; and its address for the year in view, and for a
+// species when one is given, which the catches total and each species' count open.
 $creel_catches_page = Creel\Journal_Pages::address( Creel\Journal_Pages::CATCHES );
+$creel_catches_for  = static fn( array $species = array() ): string => ( new Creel\Catch_Filters( species: $species, years: $creel_year ? array( $creel_year ) : array() ) )->address( $creel_catches_page );
 // Where the drop-down sends the year: the page it's on, or else the Stats page, as year= would be
 // a date archive's year anywhere but a page. With neither, there's no drop-down but in an editor's
 // preview, which shows the block as its page will.
@@ -49,12 +61,37 @@ $creel_figures = array(
 		_n( 'catch', 'catches', $creel_totals['catches'], 'creel' ),
 		'' === $creel_catches_page
 			? $creel_number( $creel_totals['catches'] )
-			: '<a href="' . esc_url( ( new Creel\Catch_Filters( years: $creel_year ? array( $creel_year ) : array() ) )->address( $creel_catches_page ) ) . '">' . $creel_number( $creel_totals['catches'] ) . '</a>',
+			: '<a href="' . esc_url( $creel_catches_for() ) . '">' . $creel_number( $creel_totals['catches'] ) . '</a>',
 	),
 	array( 'creel-stats-species', 'species', _n( 'species', 'species', $creel_totals['species'], 'creel' ), $creel_number( $creel_totals['species'] ) ),
 	array( 'creel-stats-sessions', 'dawn', _n( 'fishing session', 'fishing sessions', $creel_totals['sessions'], 'creel' ), $creel_number( $creel_totals['sessions'] ) ),
 	array( 'creel-stats-days', 'calendar', _n( 'day fished', 'days fished', $creel_totals['days_fished'], 'creel' ), $creel_number( $creel_totals['days_fished'] ) ),
 );
+
+// The species table's rows, each with the species as the public sees it, and the most caught,
+// which each count's bar is a share of. The personal best's trophy, which a feed or a REST
+// answer never gets.
+$creel_rows   = $creel_stats->species_table( $creel_year );
+$creel_seen   = Creel\Public_View::species_among( array_column( $creel_rows, 'species' ) );
+$creel_rows   = array_values( array_filter( $creel_rows, static fn( array $row ): bool => isset( $creel_seen[ $row['species'] ] ) ) );
+$creel_most   = max( array( 1, ...array_column( $creel_rows, 'caught' ) ) );
+$creel_trophy = Creel\Output_Context::is_feed_or_rest() ? '' : Creel\Icons::svg( 'trophy', __( 'Personal best', 'creel' ) );
+
+/**
+ * A row's Best, as HTML: the fish's size as its card shows it, linking to its catch.
+ *
+ * @param array|null $best The best fish, as Public_Stats::species_table() gives it, or null for none.
+ */
+$creel_best = static function ( ?array $best ): string {
+	if ( null === $best ) {
+		return '<span class="creel-stats-none"><span aria-hidden="true">—</span><span class="screen-reader-text">' . esc_html__( 'None weighed or measured', 'creel' ) . '</span></span>';
+	}
+	$size = Creel\Units::size_html( $best['length_cm'], $best['estimated_length_cm'], $best['weight_kg'], $best['estimated_weight_kg'], Creel\Settings::units() );
+
+	return '<a class="creel-stats-best-link" href="' . esc_url( (string) get_permalink( $best['id'] ) ) . '">'
+		. ( '' === $size ? '<span class="creel-stats-not-measured">' . esc_html__( 'Not measured', 'creel' ) . '</span>' : $size )
+		. '</a>';
+};
 
 if ( $creel_drop_down ) {
 	wp_enqueue_script( Creel\Assets::STATS );
@@ -109,4 +146,66 @@ if ( $creel_drop_down ) {
 			</p>
 		<?php endif; ?>
 	</div>
+	<?php if ( $creel_rows ) : ?>
+		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-species-table' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
+			<table class="creel-stats-table">
+				<thead>
+					<tr class="creel-card-head">
+						<th scope="col"><?php esc_html_e( 'Species', 'creel' ); ?></th>
+						<th scope="col" class="creel-stats-caught"><?php esc_html_e( 'Caught', 'creel' ); ?></th>
+						<th scope="col" class="creel-stats-best"><?php echo $creel_year ? '' : $creel_trophy; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?><?php esc_html_e( 'Best', 'creel' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php
+					foreach ( $creel_rows as $creel_row ) :
+						$creel_species = $creel_seen[ $creel_row['species'] ];
+						$creel_page    = get_term_link( $creel_species->id, Creel\Species::TAXONOMY );
+						$creel_name    = is_string( $creel_page )
+							? '<a class="creel-stats-name" href="' . esc_url( $creel_page ) . '">' . esc_html( $creel_species->name ) . '</a>'
+							: '<span class="creel-stats-name">' . esc_html( $creel_species->name ) . '</span>';
+						// WordPress's thumbnail size is cropped square; the look crops a site's own the same way.
+						$creel_picture = $creel_species->photo
+							? wp_get_attachment_image(
+								$creel_species->photo,
+								'thumbnail',
+								false,
+								array(
+									'alt'     => '',
+									'loading' => 'lazy',
+								)
+							)
+							: Creel\Icons::svg( 'fish' );
+						$creel_count   = '' === $creel_catches_page
+							? '<span class="creel-stats-count">' . $creel_number( $creel_row['caught'] ) . '</span>'
+							: '<a class="creel-stats-count" href="' . esc_url( $creel_catches_for( array( $creel_species->slug ) ) ) . '">' . $creel_number( $creel_row['caught'] ) . '</a>';
+						?>
+						<tr>
+							<td>
+								<span class="creel-stats-species-line">
+									<span class="creel-stats-picture"><?php echo $creel_picture; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress's image, or creel's own drawing. ?></span>
+									<span class="creel-stats-species-text">
+										<?php echo $creel_name; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+										<?php if ( $creel_row['new'] ) : ?>
+											<span class="creel-stats-new-mark"><?php esc_html_e( 'New', 'creel' ); ?></span>
+										<?php endif; ?>
+									</span>
+								</span>
+							</td>
+							<td class="creel-stats-caught">
+								<span class="creel-stats-count-line">
+									<?php echo $creel_count; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+									<span class="creel-stats-bar" aria-hidden="true"><span style="<?php echo esc_attr( 'width:' . round( 100 * $creel_row['caught'] / $creel_most, 1 ) . '%' ); ?>"></span></span>
+								</span>
+							</td>
+							<td class="creel-stats-best">
+								<?php echo $creel_best( $creel_row['best'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped as it's made. ?>
+								<?php echo $creel_year && $creel_row['personal_best'] ? $creel_trophy : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+	<?php endif; ?>
 </div>

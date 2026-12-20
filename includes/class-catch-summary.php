@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What lists filter and sort a catch by, as the data layer stores it, read for many catches at
- * once (see Catches::summaries()), with its weight estimated from its length. Its location,
+ * once (see Catches::summaries()), with its weight estimated from its length, or its length from
+ * its weight. Its location,
  * privacy level and cell are as stored: public code gets them only through Public_View, which
  * applies the privacy rules. Its sun stage and moon phase are as Conditions found them, which show
  * at every privacy level.
@@ -29,6 +30,9 @@ final class Catch_Summary {
 	 * @param string        $local_date          Its date where the fish was caught, as YYYY-MM-DD, or ''.
 	 * @param float|null    $length_cm           The fish's length in centimetres, or null if it wasn't measured.
 	 * @param float|null    $weight_kg           The fish's weight in kilograms, or null if it wasn't weighed.
+	 * @param float|null    $estimated_length_cm Its length estimated from its weight by its species'
+	 *                                           formula, unrounded, or null for none (see
+	 *                                           Species::estimated_sizes()).
 	 * @param float|null    $estimated_weight_kg Its weight estimated from its length by its species'
 	 *                                           formula, unrounded, or null for none (see
 	 *                                           Species::estimated_sizes()).
@@ -46,6 +50,7 @@ final class Catch_Summary {
 		public readonly string $local_date,
 		public readonly ?float $length_cm,
 		public readonly ?float $weight_kg,
+		public readonly ?float $estimated_length_cm,
 		public readonly ?float $estimated_weight_kg,
 		public readonly ?Cell $cell,
 		public readonly string $sun_stage,

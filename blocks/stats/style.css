@@ -2,7 +2,10 @@
  * The Stats block: the totals card (blocks/look.css), headed by the year
  * drop-down or a fixed year, then four big numbers, each with its icon and
  * label, four across, or two by two when the card is narrow, as on a phone,
- * and the new species' line at its foot.
+ * and the new species' line at its foot. Under it, the species table in a card
+ * of its own: each species' photo and name, its count beside a bar, and its
+ * Best. When the card is narrow, as on a phone, the photo shrinks and the bars
+ * go.
  *
  * License: GPL-2.0-or-later
  */
@@ -159,4 +162,244 @@
 
 .wp-block-creel-stats .creel-stats-new .creel-icon {
 	font-size: 1.25rem;
+}
+
+/*
+ * The species table, in a card of its own under the totals. The card clips
+ * the heading row's fill, which Accent gives it, to its corners.
+ */
+.wp-block-creel-stats .creel-stats-species-table {
+	margin-top: var(--wp--style--block-gap, 1.5rem);
+	overflow: hidden;
+}
+
+.wp-block-creel-stats .creel-stats-table {
+	width: 100%;
+	margin: 0;
+	border: 0;
+	border-collapse: collapse;
+	font-size: inherit;
+}
+
+.wp-block-creel-stats .creel-stats-table :is(th, td) {
+	padding: 0.6rem 1.1rem;
+	border: 0;
+	background: none;
+	text-align: right;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+
+.wp-block-creel-stats .creel-stats-table :is(th, td):first-child {
+	text-align: left;
+	white-space: normal;
+}
+
+/* The headings: small capitals, faded but on an Accent header. */
+.wp-block-creel-stats .creel-stats-table thead tr {
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-stats .creel-stats-table th {
+	padding-block: 0.7rem;
+	color: color-mix(in srgb, currentcolor 75%, transparent);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.wp-block-creel-stats .creel-card.is-style-accent .creel-stats-table thead tr {
+	border-bottom-color: transparent;
+}
+
+.wp-block-creel-stats .creel-card.is-style-accent .creel-stats-table th {
+	color: inherit;
+}
+
+/* In All time, the trophy in front of Best: every one is a personal best. */
+.wp-block-creel-stats .creel-stats-table th .creel-icon-trophy {
+	margin-right: 0.35em;
+	font-size: 1.35em;
+	vertical-align: -0.3em;
+}
+
+.wp-block-creel-stats .creel-stats-table tbody tr + tr {
+	border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+/*
+ * The links take the text colour, underlined only under the pointer or the
+ * keyboard. A link colour set on the block, or for every Stats block, still
+ * wins.
+ */
+:where(.wp-block-creel-stats) :is(.creel-stats-name, .creel-stats-count, .creel-stats-best-link) {
+	color: inherit;
+	text-decoration: none;
+}
+
+:where(.wp-block-creel-stats) :is(.creel-stats-name, .creel-stats-count, .creel-stats-best-link):is(:hover, :focus-visible) {
+	text-decoration: underline;
+}
+
+/*
+ * A species: a small square photo, or the fish icon, then its name. The name
+ * is the link, and it covers the photo too.
+ */
+.wp-block-creel-stats .creel-stats-species-line {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.wp-block-creel-stats .creel-stats-name::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+/* Cropped square from the centre, whatever shape the site's thumbnails are. */
+.wp-block-creel-stats .creel-stats-picture {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2.5rem;
+	height: 2.5rem;
+	overflow: hidden;
+	border-radius: 8px;
+	background-color: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+.wp-block-creel-stats .creel-stats-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.wp-block-creel-stats .creel-stats-picture .creel-icon {
+	font-size: 1.2rem;
+}
+
+.wp-block-creel-stats .creel-stats-species-text {
+	min-width: 0;
+}
+
+.wp-block-creel-stats .creel-stats-name {
+	display: block;
+	font-weight: 600;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+/* In one year's view, a species first caught then: "New" under its name. */
+.wp-block-creel-stats .creel-stats-new-mark {
+	display: block;
+	color: var(--creel-accent, inherit);
+	font-size: 0.68rem;
+	font-weight: 700;
+	letter-spacing: 0.07em;
+	line-height: 1.5;
+	text-transform: uppercase;
+}
+
+/* The count, then its bar, as long as its share of the most caught. */
+.wp-block-creel-stats .creel-stats-table .creel-stats-caught {
+	width: 9rem;
+	text-align: left;
+}
+
+.wp-block-creel-stats .creel-stats-count-line {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+}
+
+.wp-block-creel-stats .creel-stats-count {
+	min-width: 1.6em;
+	font-weight: 600;
+	text-align: right;
+}
+
+.wp-block-creel-stats .creel-stats-bar {
+	flex: 1;
+	height: 0.35rem;
+	overflow: hidden;
+	border-radius: 1rem;
+	background-color: color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-stats .creel-stats-bar > span {
+	display: block;
+	min-width: 0.35rem;
+	height: 100%;
+	border-radius: inherit;
+	background-color: var(--creel-accent, currentcolor);
+}
+
+/* The Best: the fish's size, then in a year's view a personal best's trophy. */
+.wp-block-creel-stats .creel-stats-best .creel-icon-trophy {
+	margin-left: 0.35em;
+	font-size: 1.15em;
+	vertical-align: -0.2em;
+}
+
+.wp-block-creel-stats .creel-stats-not-measured {
+	opacity: 0.7;
+}
+
+/*
+ * On a phone: the photo shrinks, the bars go, the cells close up, and a long
+ * Best takes two lines.
+ */
+@container (max-width: 30rem) {
+
+	.wp-block-creel-stats .creel-stats-table {
+		font-size: 0.95em;
+	}
+
+	.wp-block-creel-stats .creel-stats-table :is(th, td) {
+		padding-inline: 0.6rem;
+	}
+
+	.wp-block-creel-stats .creel-stats-table :is(th, td):first-child {
+		padding-left: 0.9rem;
+	}
+
+	.wp-block-creel-stats .creel-stats-table :is(th, td):last-child {
+		padding-right: 0.9rem;
+	}
+
+	.wp-block-creel-stats .creel-stats-species-line {
+		gap: 0.55rem;
+	}
+
+	.wp-block-creel-stats .creel-stats-picture {
+		width: 2rem;
+		height: 2rem;
+		border-radius: 7px;
+	}
+
+	.wp-block-creel-stats .creel-stats-table .creel-stats-caught {
+		width: auto;
+		text-align: right;
+	}
+
+	.wp-block-creel-stats .creel-stats-count-line {
+		justify-content: flex-end;
+	}
+
+	.wp-block-creel-stats .creel-stats-bar {
+		display: none;
+	}
+
+	/* A long Best wraps between its length and weight, each kept whole. */
+	.wp-block-creel-stats .creel-stats-table .creel-stats-best {
+		white-space: normal;
+	}
+
+	.wp-block-creel-stats .creel-stats-best .creel-size {
+		white-space: nowrap;
+	}
 }

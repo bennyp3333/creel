@@ -1,7 +1,8 @@
 /**
- * The Stats page: its year drop-down, with JavaScript and without, and its totals card, four
- * across on a PC and two by two on a phone. Its tests look at the sample journal's catches of
- * the Catches page's year, which no other test's catches share.
+ * The Stats page: its year drop-down, with JavaScript and without, its totals card, four
+ * across on a PC and two by two on a phone, and its species table, whose bars go on a phone. Its
+ * tests look at the sample journal's catches of the Catches page's year, which no other test's
+ * catches share.
  *
  * License: GPL-2.0-or-later
  */
@@ -63,6 +64,66 @@ test.describe( 'The Stats page', () => {
 
 		expect( await rowsOfTotals( page ) ).toEqual( [ 2, 2 ] );
 	} );
+
+	test( 'on a PC, the species table gives each count a bar @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		await page.goto( journal.statsPage.url );
+		const table = page.locator( '.wp-block-creel-stats .creel-stats-table' );
+
+		await expect( table.locator( 'thead th' ) ).toHaveText( [
+			'Species',
+			'Caught',
+			'Best',
+		] );
+		const rows = await table.locator( 'tbody tr' ).count();
+		expect( rows ).toBeGreaterThan( 1 );
+		for ( const bar of await table.locator( '.creel-stats-bar' ).all() ) {
+			await expect( bar ).toBeVisible();
+		}
+		expect( await cellsPastTheCard( page ) ).toEqual( [] );
+
+		const species = await table
+			.locator( '.creel-stats-name' )
+			.first()
+			.getAttribute( 'href' );
+		const picture = await table
+			.locator( '.creel-stats-picture' )
+			.first()
+			.boundingBox();
+		await page.mouse.click(
+			picture.x + ( picture.width / 2 ),
+			picture.y + ( picture.height / 2 ),
+		);
+		await expect(
+			page,
+			"The species' photo opens its page, as its name does.",
+		).toHaveURL( species );
+	} );
+
+	test( 'on a phone, the species table keeps its headings and every cell, with smaller photos and no bars @phone', async ( {
+		page,
+		journal,
+	} ) => {
+		await page.goto( journal.statsPage.url );
+		const table = page.locator( '.wp-block-creel-stats .creel-stats-table' );
+
+		await expect( table.locator( 'thead th' ) ).toHaveText( [
+			'Species',
+			'Caught',
+			'Best',
+		] );
+		for ( const bar of await table.locator( '.creel-stats-bar' ).all() ) {
+			await expect( bar ).toBeHidden();
+		}
+		const picture = await table
+			.locator( '.creel-stats-picture' )
+			.first()
+			.boundingBox();
+		expect( Math.round( picture.width ), 'The photo shrinks.' ).toBe( 32 );
+		expect( await cellsPastTheCard( page ) ).toEqual( [] );
+	} );
 } );
 
 test.describe( 'The Stats page without JavaScript', () => {
@@ -103,4 +164,28 @@ async function rowsOfTotals( page ) {
 	}
 
 	return [ ...rows.values() ];
+}
+
+/**
+ * The species table's cells that reach past its card's sides, which would be cut off.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {Promise<string[]>} Each one's text; none when every cell shows whole.
+ */
+function cellsPastTheCard( page ) {
+	return page
+		.locator( '.wp-block-creel-stats .creel-stats-species-table' )
+		.evaluate( ( card ) => {
+			const edges = card.getBoundingClientRect();
+
+			return [ ...card.querySelectorAll( 'th, td' ) ]
+				.filter( ( cell ) => {
+					const box = cell.getBoundingClientRect();
+					return (
+						box.left < edges.left - 0.5 ||
+						box.right > edges.right + 0.5
+					);
+				} )
+				.map( ( cell ) => cell.textContent.trim() );
+		} );
 }

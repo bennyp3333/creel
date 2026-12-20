@@ -771,19 +771,40 @@ final class Public_View {
 	 *                             catch has it yet.
 	 */
 	public static function species( int $species_id ): ?Public_Species {
-		$fields = Species::get( $species_id );
-		if ( ! $fields || ! in_array( $species_id, self::shown_species_ids( array( $species_id ) ), true ) ) {
-			return null;
-		}
+		return self::species_among( array( $species_id ) )[ $species_id ] ?? null;
+	}
 
-		return new Public_Species(
-			id: $species_id,
-			name: $fields->name,
-			scientific_name: $fields->scientific_name,
-			other_names: $fields->other_names,
-			description: $fields->description,
-			photo: $fields->photo && wp_attachment_is_image( $fields->photo ) ? $fields->photo : 0,
-			slug: (string) get_term_field( 'slug', $species_id, Species::TAXONOMY ),
+	/**
+	 * What the public may see of many species at once (see species()), read in a few queries
+	 * however many there are, as the Stats page's table lists them.
+	 *
+	 * @param int[] $species_ids The species' term IDs.
+	 * @return array<int, Public_Species> Those the public may see, in the order given, by term ID.
+	 */
+	public static function species_among( array $species_ids ): array {
+		$shown = self::shown_species_ids( $species_ids );
+		_prime_term_caches( $shown );
+
+		$fields_by_id = array();
+		foreach ( $species_ids as $species_id ) {
+			$fields = in_array( $species_id, $shown, true ) ? Species::get( $species_id ) : null;
+			if ( $fields ) {
+				$fields_by_id[ $species_id ] = $fields;
+			}
+		}
+		_prime_post_caches( array_filter( array_column( $fields_by_id, 'photo' ) ), false, true );
+
+		return array_map(
+			static fn( Species_Fields $fields ): Public_Species => new Public_Species(
+				id: $fields->id,
+				name: $fields->name,
+				scientific_name: $fields->scientific_name,
+				other_names: $fields->other_names,
+				description: $fields->description,
+				photo: $fields->photo && wp_attachment_is_image( $fields->photo ) ? $fields->photo : 0,
+				slug: (string) get_term_field( 'slug', $fields->id, Species::TAXONOMY ),
+			),
+			$fields_by_id
 		);
 	}
 
@@ -840,8 +861,8 @@ final class Public_View {
 	 * only, Hidden catches included, which show their species and date but no location:
 	 * - each species' personal best: the published catch the angler picked by hand, or else the
 	 *   first of its published catches in the Biggest sort (see Catch_Filters::personal_bests());
-	 * - each catch's species and local date, and each session's start date, which the Stats page
-	 *   counts (see Public_Stats).
+	 * - each catch's species, local date and sizes, taken and estimated, each species' name, and
+	 *   each session's start date, which the Stats page counts (see Public_Stats).
 	 *
 	 * They're worked out for the whole journal at once, in the few queries that read every
 	 * published catch and session, and again only once a post or term has changed since, as every
@@ -850,8 +871,8 @@ final class Public_View {
 	public static function stats(): Public_Stats {
 		$as_of = wp_cache_get_last_changed( 'posts' ) . ' ' . wp_cache_get_last_changed( 'terms' );
 		if ( null === self::$stats || $as_of !== self::$stats_as_of ) {
-			$summaries         = Catches::summaries( self::published_catch_ids( array() ) );
-			$session_ids       = get_posts(
+			$summaries   = Catches::summaries( self::published_catch_ids( array() ) );
+			$session_ids = get_posts(
 				array(
 					'post_type'      => Sessions::POST_TYPE,
 					'post_status'    => 'publish',
@@ -860,16 +881,28 @@ final class Public_View {
 					'no_found_rows'  => true,
 				)
 			);
+			$names       = array();
+			foreach ( $summaries as $summary ) {
+				if ( $summary->species ) {
+					$names[ $summary->species->term_id ] = Species::plain_name( $summary->species );
+				}
+			}
 			self::$stats       = new Public_Stats(
 				personal_bests: Catch_Filters::personal_bests( array_map( static fn( Catch_Summary $summary ): array => $summary->ranked_by(), $summaries ) ),
 				catches: array_map(
 					static fn( Catch_Summary $summary ): array => array(
-						'species'    => $summary->species ? $summary->species->term_id : 0,
-						'local_date' => $summary->local_date,
+						'id'                  => $summary->id,
+						'species'             => $summary->species ? $summary->species->term_id : 0,
+						'local_date'          => $summary->local_date,
+						'length_cm'           => $summary->length_cm,
+						'weight_kg'           => $summary->weight_kg,
+						'estimated_length_cm' => $summary->estimated_length_cm,
+						'estimated_weight_kg' => $summary->estimated_weight_kg,
 					),
 					$summaries
 				),
 				session_dates: array_values( Sessions::local_dates( array_map( 'intval', $session_ids ) ) ),
+				species_names: $names,
 			);
 			self::$stats_as_of = $as_of;
 		}

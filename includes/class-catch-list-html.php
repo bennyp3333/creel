@@ -175,20 +175,14 @@ final class Catch_List_Html {
 	 * @param string       $when     When it was caught, for the card's top corner, as HTML.
 	 */
 	private static function card( Public_Catch $item, bool $single, bool $anchored, string $when ): string {
-		$units = Settings::units();
-		$sizes = array_filter(
-			array(
-				Units::length_html( $item->length_cm, $item->estimated_length_cm, $units ),
-				Units::weight_html( $item->weight_kg, $item->estimated_weight_kg, $units ),
-			)
-		);
+		$size = Units::size_html( $item->length_cm, $item->estimated_length_cm, $item->weight_kg, $item->estimated_weight_kg, Settings::units() );
 
 		$foot = '';
 		if ( $item->species ) {
 			$foot .= '<span class="creel-catch-card-species">' . esc_html( $item->species->name ) . '</span>';
 		}
-		if ( $sizes ) {
-			$foot .= '<span class="creel-catch-card-size">' . implode( ' · ', $sizes ) . '</span>';
+		if ( '' !== $size ) {
+			$foot .= '<span class="creel-catch-card-size">' . $size . '</span>';
 		}
 		if ( $item->location ) {
 			$foot .= '<span class="creel-catch-card-location">' . esc_html( $item->location->name ) . '</span>';

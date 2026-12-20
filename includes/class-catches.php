@@ -819,7 +819,8 @@ final class Catches {
 	/**
 	 * What lists filter and sort catches by, for many catches at once: it reads them all in a few
 	 * queries, where get() would take several for each. A fish with a length but no weight has
-	 * its weight estimated (see Species::estimated_sizes()).
+	 * its weight estimated, and one with a weight but no length its length (see
+	 * Species::estimated_sizes()).
 	 *
 	 * @param int[] $catch_ids The catches' IDs.
 	 * @return Catch_Summary[] Their summaries, in the same order, leaving out what isn't a catch.
@@ -843,6 +844,11 @@ final class Catches {
 			$length      = self::stored_size( $catch_id, 'length_cm' );
 			$weight      = self::stored_size( $catch_id, 'weight_kg' );
 			$hand_picked = '1' === get_post_meta( $catch_id, self::HAND_PICK_KEY, true );
+			// Only a fish with one of its sizes has the other estimated.
+			$estimates = ( null === $length ) !== ( null === $weight ) ? Species::estimated_sizes( $its_species, $length, $weight ) : array(
+				'length_cm' => null,
+				'weight_kg' => null,
+			);
 
 			$summaries[] = new Catch_Summary(
 				id: $catch_id,
@@ -852,7 +858,8 @@ final class Catches {
 				local_date: (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true ),
 				length_cm: $length,
 				weight_kg: $weight,
-				estimated_weight_kg: null === $weight && null !== $length ? Species::estimated_sizes( $its_species, $length, null )['weight_kg'] : null,
+				estimated_length_cm: $estimates['length_cm'],
+				estimated_weight_kg: $estimates['weight_kg'],
 				cell: Cell::from_id( (string) get_post_meta( $catch_id, self::CELL_KEY, true ) ),
 				sun_stage: $found[ Conditions::SUN_STAGE ] ?? '',
 				moon_phase: $found[ Conditions::MOON_PHASE ] ?? '',

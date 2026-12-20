@@ -12,30 +12,34 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What the public may see of the journal's stats, as Public_View gives them, of its published
- * catches and fishing sessions only: each species' personal best, and the Stats page's totals for
- * all time or one year. Pure: Public_View reads what it counts.
+ * catches and fishing sessions only: each species' personal best, and the Stats page's totals and
+ * species table for all time or one year. Pure: Public_View reads what it counts.
  *
  * A catch counts in the year of its local date, and a session on its start date, blank ones too.
  * A day fished is a local date with a session or a catch, counted once. In one year's view, a new
- * species is one whose earliest catch falls in that year.
+ * species is one whose earliest catch falls in that year, and a species' best is the first of
+ * that year's catches in the Biggest sort, never the angler's pick (see Catch_Filters).
  */
 final class Public_Stats {
 
 	/**
 	 * Holds the stats.
 	 *
-	 * @param array<int, int>                                     $personal_bests Each species' personal best: the catch's ID, by the
-	 *                                                                            species' term ID. A species with no published catch
-	 *                                                                            that has a size has none.
-	 * @param array<int, array{species: int, local_date: string}> $catches        Each published catch's species' term ID (0 for
-	 *                                                                            none) and local date, as YYYY-MM-DD.
-	 * @param string[]                                            $session_dates  Each published fishing session's start date, as
-	 *                                                                            YYYY-MM-DD.
+	 * @param array<int, int>    $personal_bests Each species' personal best: the catch's ID, by the species' term ID. A
+	 *                                           species with no published catch that has a size, and no hand pick, has none.
+	 * @param array[]            $catches        Each published catch, newest first, as an array{id: int, species: int,
+	 *                                           local_date: string, length_cm: ?float, weight_kg: ?float,
+	 *                                           estimated_length_cm: ?float, estimated_weight_kg: ?float}: its ID, its
+	 *                                           species' term ID (0 for none), its local date as YYYY-MM-DD, and its sizes
+	 *                                           taken and estimated, each null for none.
+	 * @param string[]           $session_dates  Each published fishing session's start date, as YYYY-MM-DD.
+	 * @param array<int, string> $species_names  Each species' name, as plain text, by its term ID.
 	 */
 	public function __construct(
 		public readonly array $personal_bests,
 		private readonly array $catches,
 		private readonly array $session_dates,
+		private readonly array $species_names,
 	) {}
 
 	/**
@@ -68,10 +72,9 @@ final class Public_Stats {
 	 *         The counts; new_species is 0 for all time.
 	 */
 	public function totals( int $year ): array {
-		$in_year  = static fn( string $date ): bool => 0 === $year || self::year_of( $date ) === $year;
-		$catches  = array_values( array_filter( $this->catches, static fn( array $caught ): bool => $in_year( $caught['local_date'] ) ) );
+		$catches  = $this->catches_in( $year );
 		$species  = array_unique( array_filter( array_column( $catches, 'species' ) ) );
-		$sessions = array_values( array_filter( $this->session_dates, $in_year ) );
+		$sessions = array_values( array_filter( $this->session_dates, static fn( string $date ): bool => self::is_in( $date, $year ) ) );
 
 		return array(
 			'catches'     => count( $catches ),
@@ -80,6 +83,72 @@ final class Public_Stats {
 			'days_fished' => count( array_unique( array_filter( array( ...array_column( $catches, 'local_date' ), ...$sessions ) ) ) ),
 			'new_species' => 0 === $year ? 0 : count( array_intersect( $species, array_keys( $this->first_years(), $year, true ) ) ),
 		);
+	}
+
+	/**
+	 * The Stats page's species table for all time or one year: each species caught then, the most
+	 * caught first, then A to Z.
+	 *
+	 * Each row is an array{species: int, caught: int, best: ?array, new: bool, personal_best:
+	 * bool}: the species' term ID; how many were caught; its best fish, as the constructor takes
+	 * catches, or null for none; whether it was first caught in the year shown (never in all
+	 * time); and whether its best is its all-time personal best. All time's best is the personal
+	 * best, the angler's pick or creel's; a year's is the first of the year's catches in the
+	 * Biggest sort, so a fish with no size is never one.
+	 *
+	 * @param int $year The year, or 0 for all time.
+	 * @return array[] The rows, in order.
+	 */
+	public function species_table( int $year ): array {
+		$catches = array_values( array_filter( $this->catches_in( $year ), static fn( array $caught ): bool => (bool) $caught['species'] ) );
+		$by_id   = array_column( $this->catches, null, 'id' );
+		$bests   = 0 === $year ? $this->personal_bests : Catch_Filters::creels_picks( $catches );
+		$first   = $this->first_years();
+
+		$rows = array();
+		foreach ( array_count_values( array_column( $catches, 'species' ) ) as $species => $caught ) {
+			$best   = $by_id[ $bests[ $species ] ?? 0 ] ?? null;
+			$rows[] = array(
+				'species'       => $species,
+				'caught'        => $caught,
+				'best'          => $best,
+				'new'           => 0 !== $year && ( $first[ $species ] ?? 0 ) === $year,
+				'personal_best' => null !== $best && ( $this->personal_bests[ $species ] ?? 0 ) === $best['id'],
+			);
+		}
+		usort(
+			$rows,
+			function ( array $one, array $other ): int {
+				if ( $one['caught'] !== $other['caught'] ) {
+					return $other['caught'] <=> $one['caught'];
+				}
+				$by_name = strnatcasecmp( $this->species_names[ $one['species'] ] ?? '', $this->species_names[ $other['species'] ] ?? '' );
+
+				return 0 !== $by_name ? $by_name : $one['species'] <=> $other['species'];
+			}
+		);
+
+		return $rows;
+	}
+
+	/**
+	 * The catches of all time or one year.
+	 *
+	 * @param int $year The year, or 0 for all time.
+	 * @return array[] The catches, as the constructor takes them, in its order.
+	 */
+	private function catches_in( int $year ): array {
+		return array_values( array_filter( $this->catches, static fn( array $caught ): bool => self::is_in( $caught['local_date'], $year ) ) );
+	}
+
+	/**
+	 * Whether a date falls in all time or one year.
+	 *
+	 * @param string $date The date, as YYYY-MM-DD, or ''.
+	 * @param int    $year The year, or 0 for all time.
+	 */
+	private static function is_in( string $date, int $year ): bool {
+		return 0 === $year || self::year_of( $date ) === $year;
 	}
 
 	/**

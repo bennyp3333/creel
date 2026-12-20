@@ -1705,19 +1705,22 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// The Stats page counts the published catches and sessions, a Hidden catch like any other,
 		// with no location. Its totals, for all time and this year, are theirs alone: any other
 		// figure counts a catch or session that isn't published, in a page or a feed (or in JSON).
+		// So are its species table's counts, and each Best links to a published catch: a draft's
+		// address, as the hand-picked walleye's, is a secret.
 		$this_year                                = (int) wp_date( 'Y' );
 		$outputs['the Stats page']                = array(
 			'page'  => get_permalink( $this->stats_page ),
-			'shows' => array( 'creel-stats-totals', '<select name="year">' ),
+			'shows' => array( 'creel-stats-totals', '<select name="year">', 'creel-stats-table' ),
 		);
 		$outputs['the Stats page, for this year'] = array(
 			'page'  => get_permalink( $this->stats_page ) . '?year=' . $this_year,
-			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected" ),
+			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-table' ),
 		);
 
-		$catches = array_map( array( Catches::class, 'get' ), $this->published );
-		$fished  = array_map( array( Sessions::class, 'get' ), $this->published_sessions );
-		$figures = array();
+		$catches        = array_map( array( Catches::class, 'get' ), $this->published );
+		$fished         = array_map( array( Sessions::class, 'get' ), $this->published_sessions );
+		$figures        = array();
+		$species_counts = array();
 		foreach ( array( 0, $this_year ) as $year ) {
 			$in_year = static fn( Catch_Fields|Session_Fields $fields ): bool => 0 === $year || (int) substr( $fields->local_date, 0, 4 ) === $year;
 			$caught  = array_filter( $catches, $in_year );
@@ -1727,6 +1730,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$figures['species'][]  = count( array_unique( array_map( static fn( Catch_Fields $fields ): int => $fields->species->term_id, $caught ) ) );
 			$figures['sessions'][] = count( $held );
 			$figures['days'][]     = count( array_unique( array( ...array_column( $caught, 'local_date' ), ...array_column( $held, 'local_date' ) ) ) );
+			foreach ( array_count_values( array_map( static fn( Catch_Fields $fields ): string => $fields->species->name, $caught ) ) as $name => $count ) {
+				$species_counts[ $name ][] = $count;
+			}
+		}
+		// A species' row in the table: its name, then its count.
+		foreach ( $species_counts as $name => $counts ) {
+			$this->secrets[ "a draft in the Stats page's count of {$name}" ] = '@creel-stats-name\\\\?"[^>]*>' . preg_quote( (string) $name, '@' ) . '<(?:(?!creel-stats-count\\\\?").)*+creel-stats-count\\\\?"[^>]*>(?!(?:' . implode( '|', array_unique( $counts ) ) . ')<)@s';
 		}
 		$this->assertSame( array( count( $this->published ), count( $this->published_sessions ) ), array( $figures['catches'][0], $figures['sessions'][0] ), 'The check has to reach every published catch and session.' );
 		$gap = '(?:\s|\\\\[nt])*';

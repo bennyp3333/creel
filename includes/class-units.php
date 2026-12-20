@@ -114,6 +114,24 @@ final class Units {
 	}
 
 	/**
+	 * A fish's size as its catch card shows it: its length, then its weight, each the one taken or
+	 * else its estimate, greyed, such as "20 in · ~3 lb 4 oz". Each is in a span of its own
+	 * (creel-size), so a narrow box can keep it whole on a line.
+	 *
+	 * @param float|null $cm           The length taken in centimetres, or null if it wasn't measured.
+	 * @param float|null $estimated_cm Its estimated length, or null for none.
+	 * @param float|null $kg           The weight taken in kilograms, or null if it wasn't weighed.
+	 * @param float|null $estimated_kg Its estimated weight, or null for none.
+	 * @param string     $system       The unit system.
+	 * @return string The size's HTML, or '' for none.
+	 */
+	public static function size_html( ?float $cm, ?float $estimated_cm, ?float $kg, ?float $estimated_kg, string $system ): string {
+		$figures = array_filter( array( self::length_html( $cm, $estimated_cm, $system ), self::weight_html( $kg, $estimated_kg, $system ) ) );
+
+		return implode( ' · ', array_map( static fn( string $figure ): string => '<span class="creel-size">' . $figure . '</span>', $figures ) );
+	}
+
+	/**
 	 * An estimated length as visitors read it: to the nearest 0.5 in or 1 cm, with "~" in front,
 	 * such as "~20.5 in".
 	 *
