@@ -240,7 +240,8 @@ final class Catches {
 	/**
 	 * The fields a new catch starts with, wherever it's made: one made in a fishing session starts
 	 * on the session's date unless it's given its own, and, given no gear, with the gear of the
-	 * session's previous catch (see carried_over_gear()). A stand-alone catch starts with no gear.
+	 * session's previous catch (see Gear_Carry_Over::starting_gear()). A stand-alone catch starts
+	 * with no gear.
 	 *
 	 * @param array<string, mixed> $fields The fields given, as create() takes them, already valid.
 	 * @return array<string, mixed> The fields to make it with.
@@ -251,8 +252,8 @@ final class Catches {
 		if ( $session && '' === (string) ( $fields['local_date'] ?? '' ) ) {
 			$fields['local_date'] = $session->local_date;
 		}
-		if ( $session && ! array_intersect_key( $fields, self::GEAR_FIELDS ) ) {
-			$fields += self::carried_over_gear( $session_id )->fields();
+		if ( $session ) {
+			$fields += Gear_Carry_Over::starting_gear( $session_id, $fields );
 		}
 
 		return $fields;
@@ -395,57 +396,6 @@ final class Catches {
 		}
 
 		return $tallies;
-	}
-
-	/**
-	 * The gear a new catch in a fishing session starts with: its previous catch's, with the parts as
-	 * they were on it, so a part swapped there carries on (see caught_before()).
-	 *
-	 * @param int $session_id The session's ID.
-	 * @param int $catch_id   The catch, or 0 for one not made yet.
-	 * @return Catch_Gear The gear, empty if no catch in the session comes before it.
-	 */
-	public static function carried_over_gear( int $session_id, int $catch_id = 0 ): Catch_Gear {
-		$before = self::caught_before( $session_id, $catch_id );
-
-		return $before ? self::stored_gear( end( $before ) ) : new Catch_Gear();
-	}
-
-	/**
-	 * The catches of a fishing session caught before a catch, in the order they were caught: all of
-	 * them for a catch not in the session yet, such as one being added, which comes last.
-	 *
-	 * @param int $session_id The session's ID.
-	 * @param int $catch_id   The catch, or 0 for one not made yet.
-	 * @return int[] Their IDs.
-	 */
-	private static function caught_before( int $session_id, int $catch_id ): array {
-		$caught = self::in_session( $session_id );
-		$place  = array_search( $catch_id, $caught, true );
-
-		return false === $place ? $caught : array_slice( $caught, 0, $place );
-	}
-
-	/**
-	 * The gear each combo used earlier in a fishing session comes back with when a catch there
-	 * switches to it: that of the combo's latest catch before it in the session, its parts, bait
-	 * and tackle as they were on it, so two or three rigged combos each keep their own gear.
-	 *
-	 * @param int $session_id The session's ID.
-	 * @param int $catch_id   The catch switching combos, or 0 for one not made yet.
-	 * @return array<int, Catch_Gear> The gear by combo, for each combo a catch before it used.
-	 */
-	public static function recalled_gear_by_combo( int $session_id, int $catch_id = 0 ): array {
-		$by_combo = array();
-		// In the order they were caught, so each combo's latest catch is the one kept.
-		foreach ( self::caught_before( $session_id, $catch_id ) as $other_id ) {
-			$gear = self::stored_gear( $other_id );
-			if ( $gear->combo ) {
-				$by_combo[ $gear->combo ] = $gear;
-			}
-		}
-
-		return $by_combo;
 	}
 
 	/**
@@ -612,17 +562,18 @@ final class Catches {
 			media: Record_Files::of( $catch_id ),
 			location: self::stored_location( $catch_id ),
 			session: self::stored_session( $catch_id ),
-			gear: self::stored_gear( $catch_id ),
+			gear: self::gear( $catch_id ),
 		);
 	}
 
 	/**
-	 * A catch's gear as stored. An item counts while it's gear of its field's kind outside the
+	 * A catch's gear as stored, as get() gives it, read without the rest of its fields. An item
+	 * counts while it's gear of its field's kind outside the
 	 * Trash, as a combo's parts do (see Gear::get()), so one changed to another kind leaves the catch.
 	 *
 	 * @param int $catch_id The catch's ID.
 	 */
-	private static function stored_gear( int $catch_id ): Catch_Gear {
+	public static function gear( int $catch_id ): Catch_Gear {
 		$one    = static function ( string $field ) use ( $catch_id ): int {
 			$gear_id = (int) get_post_meta( $catch_id, self::GEAR_KEYS[ $field ], true );
 
@@ -1415,7 +1366,7 @@ final class Catches {
 	 * @param array<string, mixed> $changes  The fields that change, already validated.
 	 */
 	private static function write_gear( int $catch_id, array $changes ): void {
-		$stored = self::stored_gear( $catch_id );
+		$stored = self::gear( $catch_id );
 		$given  = array();
 		foreach ( array_intersect_key( $changes, self::GEAR_FIELDS ) as $field => $value ) {
 			$kind            = self::GEAR_FIELDS[ $field ];

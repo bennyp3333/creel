@@ -340,9 +340,9 @@ final class Import_Routes {
 
 	/**
 	 * What Fill in fills in on a catch as it opens, without a tap: the gear carried over from its
-	 * fishing session's previous catch, if it holds none (see Catches::carried_over_gear()); the
+	 * fishing session's previous catch, if it holds none (see Gear_Carry_Over::carried_over()); the
 	 * gear each combo used earlier in the session comes back with when the angler picks it (see
-	 * Catches::recalled_gear_by_combo()); and, if it has no location, the suggested location (see
+	 * Gear_Carry_Over::recalled_by_combo()); and, if it has no location, the suggested location (see
 	 * Locations::suggestion()), found from its position for those who may see exact positions, as on
 	 * the catch's edit screen. Fill in saves the catch before it opens the next, so a location named
 	 * on one catch is suggested for the nearby catches after it.
@@ -360,8 +360,8 @@ final class Import_Routes {
 		}
 
 		$session_id = $fields->session;
-		$carried    = $session_id && $fields->gear->is_empty() ? Catches::carried_over_gear( $session_id, $catch_id ) : null;
-		$recalled   = $session_id ? Catches::recalled_gear_by_combo( $session_id, $catch_id ) : array();
+		$carried    = $session_id && $fields->gear->is_empty() ? Gear_Carry_Over::carried_over( $session_id, $catch_id ) : null;
+		$recalled   = $session_id ? Gear_Carry_Over::recalled_by_combo( $session_id, $catch_id ) : array();
 		$position   = current_user_can( Permissions::SEE_EXACT_POSITIONS ) ? Catches::position( $catch_id ) : null;
 		$suggested  = null === $fields->location ? Locations::suggestion( $position, $session_id ) : null;
 

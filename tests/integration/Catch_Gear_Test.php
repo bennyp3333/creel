@@ -8,6 +8,7 @@
 
 use Creel\Catches;
 use Creel\Gear;
+use Creel\Gear_Carry_Over;
 
 /**
  * A catch records the gear it was caught with: a combo with its own copy of the parts, one bait
@@ -240,15 +241,15 @@ final class Catch_Gear_Test extends Journal_Test_Case {
 			)
 		);
 
-		$recalled = Catches::recalled_gear_by_combo( $session_id, $on_2 );
+		$recalled = Gear_Carry_Over::recalled_by_combo( $session_id, $on_2 );
 		$this->assertEquals( Catches::get( $latest_on_4 )->gear, $recalled[ $combo_4['combo'] ], 'Switching back to Combo 4 brings back its gear as on its latest catch.' );
 		$this->assertArrayNotHasKey( $this->gear( 'Combo 7', 'combo' ), $recalled, 'A combo not used in the session brings nothing back.' );
 		$this->assertArrayNotHasKey( $combo_2, $recalled, 'The catch switching doesn\'t count.' );
-		$this->assertSame( array(), Catches::recalled_gear_by_combo( $this->publish_session( array( 'local_date' => '2026-06-15' ) ) ), 'Only the same session counts.' );
-		$this->assertArrayNotHasKey( $combo_2, Catches::recalled_gear_by_combo( $session_id, $first ), 'Only catches caught before it count.' );
-		$this->assertEquals( Catches::get( $first )->gear, Catches::recalled_gear_by_combo( $session_id, $latest_on_4 )[ $combo_4['combo'] ] );
-		$this->assertEquals( Catches::get( $first )->gear, Catches::carried_over_gear( $session_id, $latest_on_4 ), 'A catch\'s previous catch is the one caught before it.' );
-		$this->assertTrue( Catches::carried_over_gear( $session_id, $first )->is_empty() );
+		$this->assertSame( array(), Gear_Carry_Over::recalled_by_combo( $this->publish_session( array( 'local_date' => '2026-06-15' ) ) ), 'Only the same session counts.' );
+		$this->assertArrayNotHasKey( $combo_2, Gear_Carry_Over::recalled_by_combo( $session_id, $first ), 'Only catches caught before it count.' );
+		$this->assertEquals( Catches::get( $first )->gear, Gear_Carry_Over::recalled_by_combo( $session_id, $latest_on_4 )[ $combo_4['combo'] ] );
+		$this->assertEquals( Catches::get( $first )->gear, Gear_Carry_Over::carried_over( $session_id, $latest_on_4 ), 'A catch\'s previous catch is the one caught before it.' );
+		$this->assertTrue( Gear_Carry_Over::carried_over( $session_id, $first )->is_empty() );
 	}
 
 	public function test_gear_any_catch_uses_cant_be_deleted(): void {

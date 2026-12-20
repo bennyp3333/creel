@@ -56,7 +56,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-settings{,-screen}.php   the settings (creel_settings) for every reader; Settings › creel, its sanitize, the import notice
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
-  class-catches.php      the catch data layer; carry-over
+  class-{catches,gear-carry-over}.php  the catch data layer; carry-over, combo recall
   class-catch-{fields,gear}.php   the editors' read model (never the private note or position) and its gear
   class-{conditions{,-queue},sun-moon,weather{,-source},gauge-source}.php   conditions, corrections, lookups; sun, moon, sky (pure)
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
@@ -133,7 +133,7 @@ blocks/                a folder each (block.json, render.php, some a style.css),
 templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
                        creel-map-page.html (pages)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
-data/species-list.json the species list: built by bin/species-list/, never edited by hand
+data/species-list.json the species list, built by bin/species-list/, never by hand
 data/standard-weights.json  size estimates' formulas, by hand from FSA, checked yearly (README)
 src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
@@ -195,11 +195,11 @@ From the repo root, after `composer install` and `npm install`.
 
 ## Dependencies
 - **Runtime:**
-  - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
+  - WordPress core, with its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
   - Leaflet, Leaflet.heat (+ simpleheat), Leaflet.markercluster and ExifReader, bundled.
   - Map tiles (OpenStreetMap, OpenTopoMap, USGS), USGS gauges, GitHub's releases, Open-Meteo (readme.txt's "External services").
 - **Planned:** in the specs. Outside data is kept with its record; no failed call blocks one.
-- **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never reach them.
+- **Build time only:** ITIS's SQLite download and Wikidata's queries, for the species list; sites never reach them.
 - **Tooling:** `gh`, `package.json`'s, `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 
 ## Workflow
@@ -227,7 +227,7 @@ From the repo root, after `composer install` and `npm install`.
 - **`go_to()` lets private query vars through,** unlike a visitor's request, hence `Gear::refuse_front_end_addresses()`.
 - **`wp_send_json()` ends PHP outside admin-ajax:** use `admin_ajax()`.
 - **WordPress's defaults hide gaps:** `register_setting()`'s a missing option (`Settings::seed()` passes `false`); a REST list's objects get none (the route fills them).
-- **Activation runs on activate, not on update:** an older site gets new pages on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
+- **Activation runs on activate, not update:** an older site gets new pages on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
 - **A rewrite build keeps permastructs' rules in `extra_rules_top` for the request,** so `deactivate()` deletes `rewrite_rules`.
 - **A block's Site Editor preview has no post:** blocks show what goes where (`Output_Context::is_editor_preview()`).
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
@@ -237,7 +237,7 @@ From the repo root, after `composer install` and `npm install`.
 - **A poster is its video's attachment,** a level down (`Record_Files::record_of()`); Media Library lists hide it (`Videos::hide_posters()`).
 - **A session's `get_post_thumbnail_id()` is its cover after fallbacks** (`Public_View`); `Sessions::get()->cover` is as picked.
 - **Add New's catch is an `auto-draft`** (not derived, deleted in a week); `Record_Files::add()` drafts it.
-- **`Catches::update()` doesn't change a trashed catch,** but returns true anyway. Merging uses `move_to_location()`.
+- **`Catches::update()` doesn't change a trashed catch,** but returns true. Merging uses `move_to_location()`.
 - **WordPress applies `tax_input` before `save_post`.** `Species::refuse_names_in_use()` on `pre_insert_term` guards names WP-CLI's `tax_input` gives.
 - **WordPress's export declares functions as it runs:** `Moving_*` tests run one a process (`WP_TESTS_SKIP_INSTALL`).
 - **In wp-admin, `creel_settings` writes pass the form's sanitize:** creel's own use `Settings::write()`.
