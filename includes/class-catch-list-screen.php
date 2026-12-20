@@ -197,9 +197,7 @@ final class Catch_List_Screen {
 			List_Screens::lay_out_rows( self::COLUMNS['cover'], self::COLUMNS['caught'] );
 			// Size estimates greyed, as WordPress greys its descriptions.
 			wp_add_inline_style( 'list-tables', '.wp-list-table .creel-estimate { color: #646970; } .wp-list-table .row-title + .creel-icon-trophy { margin-left: 0.35em; font-size: 1.15em; }' );
-			wp_enqueue_style( Look::STYLE );
-			Look::add_custom_properties();
-			wp_enqueue_global_styles_css_custom_properties();
+			Look::enqueue_in_admin();
 		}
 	}
 

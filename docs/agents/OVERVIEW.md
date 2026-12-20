@@ -18,7 +18,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4 (the install script's Debian 12, until June 2028).
 - **Dev site:** Local, `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
-  - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips `.git` copies); `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP lacks the PATH).
+  - Its `wp-content\plugins\creel` is a junction to this working copy (the updater skips `.git` copies); `wp-config.php` sets `CREEL_FFMPEG` (Local's PHP lacks PATH).
 - **Nextcloud** syncs the working copy, bar `node_modules/`, `vendor/`, `build/` (`%APPDATA%\Nextcloud\sync-exclude.lst`).
 - **PC tools:** PHP 8.4 (winget), Composer 2, Node 24.
 
@@ -145,7 +145,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       the Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
-  photo-import.js        photo import (React; photo-import/: uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js, conditions{,-box}.js)
+  photo-import.js        photo import (React; photo-import/: uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js, conditions{,-box}.js, personal-best.js)
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
@@ -219,7 +219,7 @@ From the repo root, after `composer install` and `npm install`.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg; CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.
 - **Upload pieces are XHR PUTs** (PHP drops apiFetch's POST over `post_max_size`; fetch has no progress); proxies must allow 16 MB.
 - **CI certifies with Pebble via `/etc/letsencrypt/cli.ini`,** not a script switch.
-- **CI's integration jobs have no `build/`** (creel's missing-build notice shows): a notice test looks for its own notice's ID, never for none.
+- **CI's integration jobs have no `build/`** (the build notice shows): a notice test looks for its notice's ID, never for none.
 - **WordPress newer than the PC's 7.0 escapes differently** (heading `id`s, `&#38;`): match patterns allowing attributes, entities decoded.
 - **WordPress's test case** unregisters meta keys after each test, drops creel's query vars (`set_up()` re-adds) and sitemaps (`request_sitemap()`), deletes posts (not options) across classes: page tests call `activate_fresh_journal()`.
 - **Requests in tests** need what real ones set: `request_page()`, `request_feed()`, `catch_list()`; admin screen tests drop `admin_init`'s header actions, set `pagenow`.

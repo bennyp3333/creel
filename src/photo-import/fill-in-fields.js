@@ -1,12 +1,13 @@
 /**
- * Fill in's fields beyond the species: kept or released, the gear with its combo line, and the
- * position's pin map. Each shows a part of the form (see fill-in.js) and changes it with set().
- * The date and time are the when line's (see fill-in-when.js).
+ * Fill in's fields beyond the species: kept or released, the Personal best tick, the gear with its
+ * combo line, and the position's pin map. Each shows a part of the form (see fill-in.js) and
+ * changes it with set(). The date and time are the when line's (see fill-in-when.js).
  *
  * License: GPL-2.0-or-later
  */
 import { Button } from '@wordpress/components';
 import {
+	createInterpolateElement,
 	Fragment,
 	useEffect,
 	useId,
@@ -62,6 +63,103 @@ export function KeptOrReleased( { value, choices, onChange } ) {
 					</button>
 				) ) }
 			</div>
+		</div>
+	);
+}
+
+/**
+ * The Personal best tick under Size, with the trophy before its words in every state (see
+ * personal-best.js): ticked on the angler's pick, greyed and ticked on creel's, and unticked with a
+ * hint when the angler's pick stands but this fish beats every other of its species. Ticking it
+ * makes this fish the angler's pick, the greyed tick included; unticking their pick hands it back
+ * to creel.
+ *
+ * @param {Object}                                                                                          props
+ * @param {{state: import('./personal-best').TickState, pick: import('./personal-best').StandingPick|null}} props.shown       How it shows (see tickShown()).
+ * @param {string}                                                                                          props.speciesName The species' name, or ''.
+ * @param {string}                                                                                          props.trophy      The trophy, as SVG.
+ * @param {boolean}                                                                                         props.disabled    Whether it can't be ticked, as for a catch with no species.
+ * @param {(picked: boolean) => void}                                                                       props.onChange    Takes whether the angler picks this fish.
+ * @return {Element} The tick.
+ */
+export function PersonalBestTick( {
+	shown,
+	speciesName,
+	trophy,
+	disabled,
+	onChange,
+} ) {
+	const id = useId();
+	const { state, pick } = shown;
+	let help = '';
+	if ( 'hand' === state ) {
+		help = __(
+			'Your pick. It stays your personal best until you untick it.',
+			'creel'
+		);
+	} else if ( 'creels' === state ) {
+		help = speciesName
+			? sprintf(
+					/* translators: %s: a species, such as Brown Trout. */
+					__(
+						'Your biggest %s, so creel marks it. Tick to keep it as your personal best even when a bigger one comes in.',
+						'creel'
+					),
+					speciesName
+				)
+			: __(
+					'Your biggest of its species, so creel marks it. Tick to keep it as your personal best even when a bigger one comes in.',
+					'creel'
+				);
+	}
+
+	return (
+		<div className={ `creel-import-personal-best is-${ state }` }>
+			<div className="creel-import-field creel-import-tick">
+				<input
+					id={ id }
+					type="checkbox"
+					checked={ 'hand' === state || 'creels' === state }
+					disabled={ disabled }
+					aria-describedby={
+						help || pick ? `${ id }-help` : undefined
+					}
+					onChange={ () => onChange( 'hand' !== state ) }
+				/>
+				<label htmlFor={ id }>
+					<span
+						className="creel-import-trophy"
+						aria-hidden="true"
+						// The site's own icon, drawn by Icons::svg().
+						dangerouslySetInnerHTML={ { __html: trophy } }
+					/>
+					{ __( 'Personal best', 'creel' ) }
+				</label>
+			</div>
+			{ help && (
+				<p id={ `${ id }-help` } className="creel-import-hint">
+					{ help }
+				</p>
+			) }
+			{ 'hint' === state && (
+				<p id={ `${ id }-help` } className="creel-import-pick-hint">
+					{ createInterpolateElement(
+						sprintf(
+							/* translators: 1: the angler's pick, such as Brown Trout · 22 in, linked. 2: its date, such as April 4, 2026. */
+							__(
+								'This fish beats your pick, %1$s of %2$s. Tick to make this one your personal best.',
+								'creel'
+							),
+							'<pick />',
+							'<date />'
+						),
+						{
+							pick: <a href={ pick.link }>{ pick.title }</a>,
+							date: <span>{ pick.date }</span>,
+						}
+					) }
+				</p>
+			) }
 		</div>
 	);
 }

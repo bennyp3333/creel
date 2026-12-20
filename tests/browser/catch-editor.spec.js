@@ -6,7 +6,8 @@
  * each button is tapped; on the PC each is pressed from the keyboard. Add New starts from photos
  * made up by tests/browser/sample-journal.php on a day of each device's own, and each device has a
  * draft of its own to publish, in a draft fishing session. New… makes a fishing session from a new
- * catch, on a day and at a location of each device's own.
+ * catch, on a day and at a location of each device's own. The Personal best tick is tried on a
+ * species of each device's own: a published catch and a heavier draft.
  *
  * License: GPL-2.0-or-later
  */
@@ -31,6 +32,25 @@ function pressing( page, hasTouch ) {
 		}
 		await target.focus();
 		await page.keyboard.press( 'Enter' );
+	};
+}
+
+/**
+ * Ticks or unticks a box as the device would: a tap on the phone, Space from the keyboard on the
+ * PC.
+ *
+ * @param {import('@playwright/test').Page} page     The page.
+ * @param {boolean}                         hasTouch Whether the device has a touch screen.
+ * @return {(box: import('@playwright/test').Locator) => Promise<void>} The tick.
+ */
+function ticking( page, hasTouch ) {
+	return async ( box ) => {
+		if ( hasTouch ) {
+			await box.tap();
+			return;
+		}
+		await box.focus();
+		await page.keyboard.press( 'Space' );
 	};
 }
 
@@ -446,6 +466,74 @@ test( 'the Conditions box under Location shows the weather, and a correction typ
 		await expect( sky ).toHaveText( 'SkyPartly cloudy' );
 		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
 		await expect.poll( corrections ).toEqual( [] );
+	} );
+} );
+
+test( 'the Personal best tick under Size: creel’s pick greyed and ticked, the angler’s ticked, and a hint when a fish beats it', async ( {
+	page,
+	admin,
+	requestUtils,
+	hasTouch,
+	journal,
+}, testInfo ) => {
+	const { editor, bar } = editorOn( page );
+	const press = pressing( page, hasTouch );
+	const { species, published, draft } = journal.personalBest[ testInfo.project.name ];
+	const read = reading( requestUtils );
+	const picked = async ( catchId ) => ( await read( 'catches', catchId, 'personal_best' ) ).hand_picked;
+	const field = editor.locator( '.creel-import-personal-best' );
+	const tick = editor.getByRole( 'checkbox', { name: 'Personal best' } );
+	const hint = field.locator( '.creel-import-pick-hint' );
+	const toggle = () => ticking( page, hasTouch )( tick );
+
+	await test.step( 'Under Size, creel’s pick is greyed and ticked, with the trophy before its words', async () => {
+		await admin.visitAdminPage( 'post.php', `post=${ published }&action=edit` );
+		await expect( tick ).toBeChecked();
+		await expect( field ).toHaveClass( /\bis-creels\b/ );
+		await expect( tick ).toHaveAccessibleDescription( `Your biggest ${ species }, so creel marks it. Tick to keep it as your personal best even when a bigger one comes in.` );
+		const trophy = field.locator( 'label .creel-icon-trophy' );
+		await expect( trophy ).toBeVisible();
+		const words = field.locator( 'label' );
+		expect( ( await trophy.boundingBox() ).x ).toBeLessThan( ( await words.boundingBox() ).x + 4 );
+		const weight = await editor.getByLabel( /^Weight/ ).boundingBox();
+		expect( ( await tick.boundingBox() ).y ).toBeGreaterThan( weight.y + weight.height );
+	} );
+
+	await test.step( 'Ticking it makes the fish the angler’s pick', async () => {
+		await toggle();
+		await expect( tick ).toBeChecked();
+		await expect( field ).toHaveClass( /\bis-hand\b/ );
+		await expect( tick ).toHaveAccessibleDescription( 'Your pick. It stays your personal best until you untick it.' );
+		await press( bar.getByRole( 'button', { name: 'Update' } ) );
+		await expect.poll( () => picked( published ) ).toBe( true );
+	} );
+
+	await test.step( 'A fish beating every other hints that the pick stands, and ticking it moves the pick', async () => {
+		await admin.visitAdminPage( 'post.php', `post=${ draft }&action=edit` );
+		await expect( tick ).not.toBeChecked();
+		await expect( hint ).toHaveText( /^This fish beats your pick, .+ of .+\. Tick to make this one your personal best\.$/ );
+		await expect( hint.getByRole( 'link' ) ).toHaveAttribute( 'href', new RegExp( `post=${ published }&action=edit` ) );
+		await toggle();
+		await expect( hint ).toHaveCount( 0 );
+		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
+		await expect.poll( () => picked( draft ) ).toBe( true );
+		await expect.poll( () => picked( published ) ).toBe( false );
+	} );
+
+	await test.step( 'Unticking it hands it back to creel’s pick', async () => {
+		await toggle();
+		await expect( field ).toHaveClass( /\bis-creels\b/ );
+		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
+		await expect.poll( () => picked( draft ) ).toBe( false );
+		await expect( tick ).toBeChecked();
+	} );
+
+	await test.step( 'Picking another species unticks it, as saving would clear the pick', async () => {
+		await toggle();
+		await expect( field ).toHaveClass( /\bis-hand\b/ );
+		await pickSpecies( editor, 'Walleye', hasTouch );
+		await expect( tick ).not.toBeChecked();
+		await expect( field ).toHaveClass( /\bis-none\b/ );
 	} );
 } );
 

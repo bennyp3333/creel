@@ -543,6 +543,20 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->secrets[ "a bigger walleye's title, {$status}" ]   = $this->pattern_for( $title );
 			$this->secrets[ "a bigger walleye's address, {$status}" ] = "@[?&]p={$catch_id}(?!\\d)@";
 		}
+		// A walleye the angler picked by hand as its personal best, in a draft: the pick counts once
+		// it's published, so until then the Exact catch keeps the flag.
+		$catch_id = Catches::create(
+			array(
+				'species'     => 'Walleye',
+				'local_date'  => wp_date( 'Y-m-d' ),
+				'title'       => 'Picked in a draft',
+				'hand_picked' => true,
+			)
+		);
+		$this->assertIsInt( $catch_id );
+		$this->assertTrue( Catches::get( $catch_id )->hand_picked, 'The draft should be the angler\'s pick: the check has to reach it.' );
+		$this->secrets['a hand-picked walleye\'s title, draft']   = $this->pattern_for( 'Picked in a draft' );
+		$this->secrets['a hand-picked walleye\'s address, draft'] = "@[?&]p={$catch_id}(?!\\d)@";
 
 		// Fishing sessions: one with catches at the location the public sees (the Hidden catch among
 		// them, which it leaves out), one at a Hidden location, and ones that aren't published, at
@@ -1502,7 +1516,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'shows' => array( get_the_title( $this->published['Exact'] ) ),
 		);
 		// The Exact catch is flagged as the walleye's personal best, as no bigger one that isn't
-		// published counts.
+		// published counts, nor a hand pick on a draft.
 		$outputs['the Catches page, biggest first']                = array(
 			'page'  => $catches_page . '?sort=biggest',
 			'shows' => array( 'aria-label="Personal best"' ),

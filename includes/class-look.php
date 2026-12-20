@@ -164,6 +164,16 @@ final class Look {
 	}
 
 	/**
+	 * Loads the shared stylesheet on a wp-admin screen, with the look's custom properties and the
+	 * theme's colours they name, so creel's icons there take the site's icon style and colour.
+	 */
+	public static function enqueue_in_admin(): void {
+		wp_enqueue_style( self::STYLE );
+		self::add_custom_properties();
+		wp_enqueue_global_styles_css_custom_properties();
+	}
+
+	/**
 	 * Puts the look's custom properties on the page with the shared stylesheet, wherever a block
 	 * loads it: on the site and in the editors. Hooked to enqueue_block_assets.
 	 */

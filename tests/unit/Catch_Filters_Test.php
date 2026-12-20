@@ -281,6 +281,54 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( array( 'yellow-perch' => 3 ), Catch_Filters::personal_bests( $catches ), 'Nor does a catch with no species have one.' );
 	}
 
+	public function test_a_species_hand_pick_is_its_personal_best_whatever_its_size_and_the_biggest_sort_ignores_it(): void {
+		$catches = array(
+			$this->caught( 1, weight_kg: 4.0 ),
+			$this->caught( 2, picked: true ),
+			$this->caught( 3, species: 'yellow-perch', weight_kg: 0.4 ),
+			$this->caught( 4, species: 'yellow-perch', weight_kg: 0.3, picked: true ),
+			$this->caught( 5, species: 'sauger', length_cm: 40.0 ),
+		);
+
+		$this->assertSame(
+			array(
+				'walleye'      => 2,
+				'yellow-perch' => 4,
+				'sauger'       => 5,
+			),
+			Catch_Filters::personal_bests( $catches ),
+			'A fish never measured can be one by hand; a species with no hand pick keeps creel\'s.'
+		);
+		$this->assertSame(
+			array(
+				'walleye'      => 1,
+				'yellow-perch' => 3,
+				'sauger'       => 5,
+			),
+			Catch_Filters::creels_picks( $catches ),
+			'creel\'s own pick ignores the angler\'s.'
+		);
+		$this->assertSame(
+			array(
+				'yellow-perch' => 4,
+				'walleye'      => 2,
+			),
+			Catch_Filters::hand_picks( $catches ),
+			'In the Biggest sort\'s order: a fish never measured comes last.'
+		);
+		$this->assertSame( array( 1, 3, 4, 5, 2 ), $this->ids( Catch_Filters::biggest_first( $catches ) ) );
+	}
+
+	public function test_of_two_hand_picks_of_a_species_the_first_in_the_biggest_sort_stands(): void {
+		$catches = array(
+			$this->caught( 1, weight_kg: 2.0, picked: true ),
+			$this->caught( 2, weight_kg: 3.0, picked: true ),
+			$this->caught( 3, weight_kg: 5.0 ),
+		);
+
+		$this->assertSame( array( 'walleye' => 2 ), Catch_Filters::personal_bests( $catches ) );
+	}
+
 	public function test_an_old_heaviest_or_longest_address_falls_back_to_newest_first(): void {
 		$catches = array(
 			$this->caught( 1, length_cm: 30.0 ),
@@ -315,10 +363,11 @@ final class Catch_Filters_Test extends TestCase {
 	 * @param Cell|null  $cell                The cell it shows, or null for none.
 	 * @param string     $sun_stage           Its sun stage, or '' for none.
 	 * @param string     $moon_phase          Its moon phase, or '' for none.
-	 * @return array{id: int, species: string, location: string, year: int, sun_stage: string, moon_phase: string, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float, cell: ?Cell}
+	 * @param bool       $picked              Whether the angler picked it as its species' personal best.
+	 * @return array{id: int, species: string, location: string, year: int, sun_stage: string, moon_phase: string, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float, cell: ?Cell, picked: bool}
 	 */
-	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null, ?float $estimated_weight_kg = null, ?Cell $cell = null, string $sun_stage = 'day', string $moon_phase = 'full-moon' ): array {
-		return compact( 'id', 'species', 'location', 'year', 'sun_stage', 'moon_phase', 'length_cm', 'weight_kg', 'estimated_weight_kg', 'cell' );
+	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null, ?float $estimated_weight_kg = null, ?Cell $cell = null, string $sun_stage = 'day', string $moon_phase = 'full-moon', bool $picked = false ): array {
+		return compact( 'id', 'species', 'location', 'year', 'sun_stage', 'moon_phase', 'length_cm', 'weight_kg', 'estimated_weight_kg', 'cell', 'picked' );
 	}
 
 	/**

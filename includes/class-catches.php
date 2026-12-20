@@ -100,6 +100,12 @@ final class Catches {
 	private const TITLE_GIVEN_KEY = '_creel_title_given';
 
 	/**
+	 * Where a catch notes that the angler picked it by hand as its species' personal best: '1', or
+	 * none. A species has one at most, whatever their statuses, and it counts once it's published.
+	 */
+	private const HAND_PICK_KEY = '_creel_personal_best';
+
+	/**
 	 * Where a catch keeps the order of its photos: their attachment IDs, separated by commas. The
 	 * photos themselves are attachments whose parent is the catch.
 	 */
@@ -190,7 +196,7 @@ final class Catches {
 		// REST meta: only this class reads and writes it, and Catch_Rest's fields carry it, the
 		// private note and the position only for editing. WordPress refuses direct writes to these
 		// protected keys (XML-RPC's custom fields, for one), so every change goes through this class.
-		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY, self::MEDIA_KEY, ...array_values( self::GEAR_KEYS ) ) as $meta_key ) {
+		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY, self::HAND_PICK_KEY, self::MEDIA_KEY, ...array_values( self::GEAR_KEYS ) ) as $meta_key ) {
 			register_post_meta(
 				self::POST_TYPE,
 				$meta_key,
@@ -607,6 +613,7 @@ final class Catches {
 			title_given: '1' === get_post_meta( $catch_id, self::TITLE_GIVEN_KEY, true ),
 			notes: (string) get_post_field( 'post_content', $catch_id, 'raw' ),
 			featured: '1' === get_post_meta( $catch_id, self::META_KEYS['featured'], true ),
+			hand_picked: '1' === get_post_meta( $catch_id, self::HAND_PICK_KEY, true ),
 			privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
 			media: self::stored_media( $catch_id ),
 			location: self::stored_location( $catch_id ),
@@ -662,6 +669,17 @@ final class Catches {
 		$locations = wp_get_object_terms( $catch_id, Locations::TAXONOMY );
 
 		return is_array( $locations ) && $locations ? reset( $locations ) : null;
+	}
+
+	/**
+	 * The term ID of a catch's species as stored, or 0 for none.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 */
+	private static function stored_species_id( int $catch_id ): int {
+		$species = get_the_terms( $catch_id, self::SPECIES );
+
+		return is_array( $species ) && $species ? reset( $species )->term_id : 0;
 	}
 
 	/**
@@ -824,6 +842,7 @@ final class Catches {
 			$its_species = $first( false === $species ? get_the_terms( $catch_id, self::SPECIES ) : $species );
 			$length      = self::stored_size( $catch_id, 'length_cm' );
 			$weight      = self::stored_size( $catch_id, 'weight_kg' );
+			$hand_picked = '1' === get_post_meta( $catch_id, self::HAND_PICK_KEY, true );
 
 			$summaries[] = new Catch_Summary(
 				id: $catch_id,
@@ -837,10 +856,63 @@ final class Catches {
 				cell: Cell::from_id( (string) get_post_meta( $catch_id, self::CELL_KEY, true ) ),
 				sun_stage: $found[ Conditions::SUN_STAGE ] ?? '',
 				moon_phase: $found[ Conditions::MOON_PHASE ] ?? '',
+				hand_picked: $hand_picked,
 			);
 		}
 
 		return $summaries;
+	}
+
+	/**
+	 * The picks for a catch's species' personal best, as its editor shows them beside the catch:
+	 * the angler's, which stands once its catch is published, and creel's, the first in the
+	 * Biggest sort of the species' published catches and this one, whatever its status, so a fish
+	 * being filled in is weighed against the rest. creel's pick ignores the angler's.
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array{hand_pick: int, hand_pick_measured: bool, creels_pick: int} The angler's pick's
+	 *         catch ID, whether its fish was measured or weighed, and creel's pick's catch ID; 0 for
+	 *         none, as for a catch with no species.
+	 */
+	public static function personal_best_picks( int $catch_id ): array {
+		$species_id = self::stored_species_id( $catch_id );
+		$catch_ids  = $species_id ? get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array_unique( array( 'publish', (string) get_post_status( $catch_id ) ) ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'orderby'        => array(
+					'date' => 'DESC',
+					'ID'   => 'DESC',
+				),
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One species' catches.
+					array(
+						'taxonomy' => self::SPECIES,
+						'terms'    => array( $species_id ),
+					),
+				),
+			)
+		) : array();
+
+		$published = array();
+		$ranked    = array();
+		foreach ( self::summaries( array_map( 'intval', $catch_ids ) ) as $summary ) {
+			if ( 'publish' === get_post_status( $summary->id ) ) {
+				$published[ $summary->id ] = $summary;
+			}
+			if ( isset( $published[ $summary->id ] ) || $summary->id === $catch_id ) {
+				$ranked[] = $summary->ranked_by();
+			}
+		}
+		$hand_pick = Catch_Filters::hand_picks( array_map( static fn( Catch_Summary $summary ): array => $summary->ranked_by(), $published ) )[ $species_id ] ?? 0;
+
+		return array(
+			'hand_pick'          => $hand_pick,
+			'hand_pick_measured' => $hand_pick && ( null !== $published[ $hand_pick ]->length_cm || null !== $published[ $hand_pick ]->weight_kg ),
+			'creels_pick'        => Catch_Filters::creels_picks( $ranked )[ $species_id ] ?? 0,
+		);
 	}
 
 	/**
@@ -1021,6 +1093,7 @@ final class Catches {
 				'notes'      => is_string( $value ) ? '' : __( 'A catch\'s notes must be text.', 'creel' ),
 				'private_note' => is_string( $value ) ? '' : __( 'A catch\'s private note must be text.', 'creel' ),
 				'featured'   => is_bool( $value ) ? '' : __( 'Whether a catch is featured must be true or false.', 'creel' ),
+				'hand_picked' => is_bool( $value ) ? '' : __( 'Whether a catch is the angler\'s pick for its species\' personal best must be true or false.', 'creel' ),
 				'position'   => self::is_position( $value ) ? '' : __( 'A catch\'s position must have a latitude from -90 to 90 and a longitude from -180 to 180, or be empty.', 'creel' ),
 				'media'      => self::is_media_order( $value ) ? '' : __( 'A catch\'s media must be a list of its photos\' attachment IDs, in order.', 'creel' ),
 				'session'    => null === $value || 0 === $value || ( is_int( $value ) && self::is_session( $value ) ) ? '' : __( 'A catch\'s fishing session must be one of the sessions, by its ID, or 0 for none.', 'creel' ),
@@ -1196,6 +1269,10 @@ final class Catches {
 		if ( array_key_exists( 'species', $changes ) ) {
 			self::write_species( $catch_id, $changes['species'] );
 		}
+		// After the species, which a new one clears it for (see drop_hand_pick()).
+		if ( array_key_exists( 'hand_picked', $changes ) ) {
+			self::write_hand_pick( $catch_id, $changes['hand_picked'] );
+		}
 
 		if ( array_key_exists( 'location', $changes ) ) {
 			$location = is_string( $changes['location'] ) ? trim( $changes['location'] ) : $changes['location'];
@@ -1262,6 +1339,69 @@ final class Catches {
 		// The angler's recent species are those they last gave to a catch.
 		if ( $species && get_current_user_id() ) {
 			Species::note_used( get_current_user_id(), $species );
+		}
+	}
+
+	/**
+	 * Ticks or unticks a catch as the angler's pick for its species' personal best. Ticking it
+	 * unticks the species' other pick, whatever its status, so a species has one at most. A catch
+	 * with no species can't be one.
+	 *
+	 * @param int  $catch_id    The catch's ID.
+	 * @param bool $hand_picked Whether it's ticked.
+	 */
+	private static function write_hand_pick( int $catch_id, bool $hand_picked ): void {
+		$species_id = self::stored_species_id( $catch_id );
+		if ( ! $hand_picked || ! $species_id ) {
+			delete_post_meta( $catch_id, self::HAND_PICK_KEY );
+			return;
+		}
+
+		$others = get_posts(
+			array(
+				'post_type'      => self::POST_TYPE,
+				'post_status'    => array( ...self::OUTSIDE_THE_TRASH, 'trash' ),
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'post__not_in'   => array( $catch_id ), // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- A species' picks are one or two.
+				'meta_key'       => self::HAND_PICK_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only picked catches have it.
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One species' picks.
+					array(
+						'taxonomy' => self::SPECIES,
+						'terms'    => array( $species_id ),
+					),
+				),
+			)
+		);
+		foreach ( $others as $other_id ) {
+			delete_post_meta( (int) $other_id, self::HAND_PICK_KEY );
+		}
+		update_post_meta( $catch_id, self::HAND_PICK_KEY, '1' );
+	}
+
+	/**
+	 * Unticks a catch as the angler's pick when its species changes, however it's changed: saved,
+	 * merged into another, or given by WordPress itself. The old species goes back to creel's pick,
+	 * and the new one keeps its own. Hooked to set_object_terms, after keep_one_term().
+	 *
+	 * @param int    $object_id  The ID of the post whose terms were set.
+	 * @param array  $terms      The terms given (unused).
+	 * @param int[]  $tt_ids     The term taxonomy IDs set (unused).
+	 * @param string $taxonomy   The taxonomy.
+	 * @param bool   $append     Whether they were added to its terms (unused).
+	 * @param int[]  $old_tt_ids The term taxonomy IDs it had before.
+	 */
+	public static function drop_hand_pick( int $object_id, array $terms, array $tt_ids, string $taxonomy, bool $append, array $old_tt_ids ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- The hook passes them in this order.
+		// keep_one_term() trims a catch given more than one species, setting its terms again from
+		// those: the first setting says whether the species changed.
+		if ( self::SPECIES !== $taxonomy || count( $old_tt_ids ) > 1 ) {
+			return;
+		}
+
+		$now = wp_get_object_terms( $object_id, $taxonomy, array( 'fields' => 'tt_ids' ) );
+		if ( is_array( $now ) && array_map( 'intval', $now ) !== array_map( 'intval', $old_tt_ids ) ) {
+			delete_post_meta( $object_id, self::HAND_PICK_KEY );
 		}
 	}
 

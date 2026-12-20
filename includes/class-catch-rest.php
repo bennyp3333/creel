@@ -167,6 +167,15 @@ final class Catch_Rest {
 
 		register_rest_field(
 			Catches::POST_TYPE,
+			'personal_best',
+			array(
+				'get_callback' => static fn( array $item ): array => self::personal_best( (int) $item['id'] ),
+				'schema'       => self::personal_best_schema(),
+			)
+		);
+
+		register_rest_field(
+			Catches::POST_TYPE,
 			'cover',
 			array(
 				'get_callback' => static function ( array $item ): string {
@@ -488,6 +497,85 @@ final class Catch_Rest {
 	}
 
 	/**
+	 * Where a catch stands for its species' personal best, as the catch editor's tick shows it
+	 * (decided in #120).
+	 *
+	 * @param int $catch_id The catch's ID.
+	 * @return array<string, mixed> As personal_best_schema() describes it.
+	 */
+	private static function personal_best( int $catch_id ): array {
+		$picks    = Catches::personal_best_picks( $catch_id );
+		$pick     = $picks['hand_pick'];
+		$standing = $pick && $pick !== $catch_id;
+
+		return array(
+			'hand_picked'   => (bool) Catches::get( $catch_id )?->hand_picked,
+			'creels_pick'   => $catch_id === $picks['creels_pick'],
+			'standing_pick' => $standing ? array(
+				'id'    => $pick,
+				'title' => html_entity_decode( get_the_title( $pick ), ENT_QUOTES, 'UTF-8' ),
+				'date'  => Local_Time::date_label( (string) Catches::get( $pick )?->local_date ),
+				'link'  => (string) get_edit_post_link( $pick, 'raw' ),
+			) : null,
+			// creel can't tell whether a fish beats one never measured, so it doesn't say.
+			'beats_pick'    => $standing && $picks['hand_pick_measured'] && $catch_id === $picks['creels_pick'],
+		);
+	}
+
+	/**
+	 * The schema of the personal_best field: read in the edit context, and written only through
+	 * its hand_picked.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function personal_best_schema(): array {
+		return array(
+			'description' => __( 'Where the catch stands for its species\' personal best. Only hand_picked can be written. Only in the edit context.', 'creel' ),
+			'type'        => 'object',
+			'context'     => array( 'edit' ),
+			'properties'  => array(
+				'hand_picked'   => array(
+					'description' => __( 'Whether the angler picked this fish by hand as its species\' personal best. It stands, once the catch is published, until it\'s unticked, another of the species is ticked, or the catch\'s species changes. Ticking it unticks the species\' other pick.', 'creel' ),
+					'type'        => 'boolean',
+				),
+				'creels_pick'   => array(
+					'description' => __( 'Whether this fish is creel\'s pick: the first in the Biggest sort of its species\' published catches and this one, whatever its status. Creel\'s pick is the personal best while no hand pick stands.', 'creel' ),
+					'type'        => 'boolean',
+					'readonly'    => true,
+				),
+				'standing_pick' => array(
+					'description' => __( 'The species\' published hand pick, when it\'s another catch: its id, title, date and the link to edit it. Null for none.', 'creel' ),
+					'type'        => array( 'object', 'null' ),
+					'readonly'    => true,
+				),
+				'beats_pick'    => array(
+					'description' => __( 'Whether this fish beats every other of its species, the standing hand pick included, which must have been measured or weighed: creel can\'t tell whether a fish beats one never measured.', 'creel' ),
+					'type'        => 'boolean',
+					'readonly'    => true,
+				),
+			),
+			'arg_options' => array(
+				'validate_callback' => static function ( mixed $value ): true|\WP_Error {
+					if ( ! is_array( $value ) || array( 'hand_picked' ) !== array_keys( $value ) ) {
+						return new \WP_Error(
+							'creel_invalid_catch_field',
+							__( 'Only whether the angler picked the catch can be written to its personal_best: creel works out the rest.', 'creel' ),
+							array(
+								'status' => 400,
+								'field'  => 'personal_best',
+							)
+						);
+					}
+
+					return Catches::validate( array( 'hand_picked' => $value['hand_picked'] ) );
+				},
+				// Checked as sent.
+				'sanitize_callback' => static fn( mixed $value ): mixed => $value,
+			),
+		);
+	}
+
+	/**
 	 * The schema of a field that carries a catch's position: shown only in the edit context.
 	 *
 	 * @param string $field latitude or longitude.
@@ -579,6 +667,10 @@ final class Catch_Rest {
 
 		if ( $request->has_param( 'conditions' ) ) {
 			$changes['corrections'] = $request['conditions']['corrections'] ?? array();
+		}
+
+		if ( $request->has_param( 'personal_best' ) ) {
+			$changes['hand_picked'] = $request['personal_best']['hand_picked'];
 		}
 
 		// The route takes a list of species and of locations. A catch has one of each.

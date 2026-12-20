@@ -35,6 +35,8 @@ final class Catch_Summary {
 	 * @param Cell|null     $cell                The cell its position falls in, or null if it has none.
 	 * @param string        $sun_stage           Its sun stage, one of Sun_Moon::SUN_STAGES, or '' if it has none.
 	 * @param string        $moon_phase          Its moon phase, one of Sun_Moon::MOON_PHASES, or '' if it has none.
+	 * @param bool          $hand_picked         Whether the angler picked it by hand as its species'
+	 *                                           personal best, which counts once it's published.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -48,5 +50,23 @@ final class Catch_Summary {
 		public readonly ?Cell $cell,
 		public readonly string $sun_stage,
 		public readonly string $moon_phase,
+		public readonly bool $hand_picked,
 	) {}
+
+	/**
+	 * What Catch_Filters ranks the catch by, in the Biggest sort and for its species' personal best.
+	 *
+	 * @return array{id: int, species: int, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float, picked: bool}
+	 *         Its ID, its species' term ID (0 for none), its sizes, and whether it's hand-picked.
+	 */
+	public function ranked_by(): array {
+		return array(
+			'id'                  => $this->id,
+			'species'             => $this->species ? $this->species->term_id : 0,
+			'length_cm'           => $this->length_cm,
+			'weight_kg'           => $this->weight_kg,
+			'estimated_weight_kg' => $this->estimated_weight_kg,
+			'picked'              => $this->hand_picked,
+		);
+	}
 }

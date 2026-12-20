@@ -42,6 +42,8 @@ final class Catch_Fields {
 	 *                                        from its species and size.
 	 * @param string        $notes            The catch's public notes, as plain text.
 	 * @param bool          $featured         Whether the angler features the catch, such as on their home page.
+	 * @param bool          $hand_picked      Whether the angler picked the catch by hand as its species'
+	 *                                        personal best, which counts once it's published.
 	 * @param string        $privacy_level    The catch's own privacy level, one of Catches::OWN_PRIVACY_LEVELS,
 	 *                                        or '' if it goes by its location's or the site's default.
 	 * @param int[]         $media            The catch's photos and videos, as attachment IDs, in the
@@ -65,6 +67,7 @@ final class Catch_Fields {
 		public readonly bool $title_given,
 		public readonly string $notes,
 		public readonly bool $featured,
+		public readonly bool $hand_picked,
 		public readonly string $privacy_level,
 		public readonly array $media,
 		public readonly ?\WP_Term $location,

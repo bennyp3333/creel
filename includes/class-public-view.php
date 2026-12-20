@@ -843,10 +843,11 @@ final class Public_View {
 	}
 
 	/**
-	 * Each species' personal best: the first of its published catches in the Biggest sort (see
-	 * Catch_Filters::personal_bests()), Hidden ones included, which show their species. It's worked
-	 * out for every species at once, in the few queries that read every published catch, and again
-	 * only once a post or term has changed since, as every card and row asks.
+	 * Each species' personal best: the published catch the angler picked by hand, or else the first
+	 * of its published catches in the Biggest sort (see Catch_Filters::personal_bests()), Hidden ones
+	 * included, which show their species. It's worked out for every species at once, in the few
+	 * queries that read every published catch, and again only once a post or term has changed
+	 * since, as every card and row asks.
 	 *
 	 * @return array<int, int> The catch's ID, by the species' term ID.
 	 */
@@ -854,12 +855,7 @@ final class Public_View {
 		$as_of = wp_cache_get_last_changed( 'posts' ) . ' ' . wp_cache_get_last_changed( 'terms' );
 		if ( null === self::$personal_bests || $as_of !== self::$personal_bests_as_of ) {
 			self::$personal_bests       = Catch_Filters::personal_bests(
-				array_map(
-					static fn( Catch_Summary $summary ): array => self::sizes( $summary ) + array(
-						'species' => $summary->species ? $summary->species->term_id : 0,
-					),
-					Catches::summaries( self::published_catch_ids( array() ) )
-				)
+				array_map( static fn( Catch_Summary $summary ): array => $summary->ranked_by(), Catches::summaries( self::published_catch_ids( array() ) ) )
 			);
 			self::$personal_bests_as_of = $as_of;
 		}
@@ -1155,26 +1151,11 @@ final class Public_View {
 		return match ( $order ) {
 			'oldest'  => array_reverse( $catch_ids ),
 			'biggest' => array_column(
-				Catch_Filters::biggest_first( array_map( self::sizes( ... ), Catches::summaries( $catch_ids ) ) ),
+				Catch_Filters::biggest_first( array_map( static fn( Catch_Summary $summary ): array => $summary->ranked_by(), Catches::summaries( $catch_ids ) ) ),
 				'id'
 			),
 			default   => $catch_ids,
 		};
-	}
-
-	/**
-	 * What Catch_Filters ranks a catch by in the Biggest sort.
-	 *
-	 * @param Catch_Summary $summary The catch.
-	 * @return array{id: int, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float} Its ID and sizes.
-	 */
-	private static function sizes( Catch_Summary $summary ): array {
-		return array(
-			'id'                  => $summary->id,
-			'length_cm'           => $summary->length_cm,
-			'weight_kg'           => $summary->weight_kg,
-			'estimated_weight_kg' => $summary->estimated_weight_kg,
-		);
 	}
 
 	/**

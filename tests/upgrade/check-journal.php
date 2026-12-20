@@ -144,6 +144,8 @@ foreach ( $journal['catches'] as $name => $made ) {
 	$expect( "The {$name} catch's notes", $given['notes'] ?? '', $catch->notes, $problems );
 	$expect( "The {$name} catch's private note", $given['private_note'] ?? '', Catches::private_note( $catch_id ), $problems );
 	$expect( "Whether the {$name} catch is featured", $given['featured'] ?? false, $catch->featured, $problems );
+	// Its hand pick for its species' personal best, which loaders of releases before it didn't tick.
+	$expect( "Whether the {$name} catch is the angler's pick for its species' personal best", $given['hand_picked'] ?? false, $catch->hand_picked, $problems );
 	$expect( "The {$name} catch's own privacy level", $given['privacy_level'] ?? '', $catch->privacy_level, $problems );
 	if ( isset( $given['title'] ) ) {
 		$expect( "The {$name} catch's title", $given['title'], $catch->title, $problems );

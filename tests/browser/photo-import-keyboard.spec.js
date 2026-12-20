@@ -73,6 +73,9 @@ test.describe( 'Photo import: Fill in from the keyboard', () => {
 			await expect( released ).toHaveAttribute( 'aria-pressed', 'true' );
 			await page.keyboard.press( 'Tab' );
 			await page.keyboard.press( 'Tab' );
+			// The Personal best tick sits under Size.
+			await expect( app.getByRole( 'checkbox', { name: 'Personal best' } ) ).toBeFocused();
+			await page.keyboard.press( 'Tab' );
 			await expect( app.getByLabel( 'Location' ) ).toBeFocused();
 			// The arrow keys choose a location in the list, and Enter picks it rather than meaning Next.
 			await page.keyboard.press( 'ControlOrMeta+A' );

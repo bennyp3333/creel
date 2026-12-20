@@ -194,25 +194,60 @@ final class Catch_Filters {
 	}
 
 	/**
-	 * Each species' personal best: the first of its catches in the Biggest sort (see
-	 * biggest_first()), so a fish measured but not weighed can be one by its estimated weight. A
-	 * fish with no size is never one, nor is a catch with no species.
+	 * Each species' personal best: the angler's pick (see hand_picks()), or else creel's (see
+	 * creels_picks()).
 	 *
 	 * @param array[] $catches The catches, newest first, each an array{id: int, species: int|string,
-	 *                         length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float}:
-	 *                         its ID, its species ('' or 0 for none), and its size.
+	 *                         length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float,
+	 *                         picked?: bool}: its ID, its species ('' or 0 for none), its size, and
+	 *                         whether the angler picked it by hand (false if not given).
 	 * @return array<int|string, int> The best catch's ID, by species.
 	 */
 	public static function personal_bests( array $catches ): array {
-		$bests = array();
+		return array_replace( self::creels_picks( $catches ), self::hand_picks( $catches ) );
+	}
+
+	/**
+	 * creel's pick of each species' personal best: the first of its catches in the Biggest sort
+	 * (see biggest_first()), so a fish measured but not weighed can be one by its estimated weight.
+	 * The angler's picks count for nothing here. A fish with no size is never one, nor is a catch
+	 * with no species.
+	 *
+	 * @param array[] $catches The catches, as personal_bests() takes them.
+	 * @return array<int|string, int> The catch's ID, by species.
+	 */
+	public static function creels_picks( array $catches ): array {
+		return self::first_of_each_species(
+			array_filter( $catches, static fn( array $caught ): bool => null !== ( $caught['weight_kg'] ?? $caught['estimated_weight_kg'] ?? $caught['length_cm'] ?? null ) )
+		);
+	}
+
+	/**
+	 * The angler's pick of each species' personal best: the catch they picked by hand, whatever its
+	 * size. Of two, which saving never leaves, the first in the Biggest sort stands.
+	 *
+	 * @param array[] $catches The catches, as personal_bests() takes them.
+	 * @return array<int|string, int> The catch's ID, by species.
+	 */
+	public static function hand_picks( array $catches ): array {
+		return self::first_of_each_species( array_filter( $catches, static fn( array $caught ): bool => ! empty( $caught['picked'] ) ) );
+	}
+
+	/**
+	 * The first of each species' catches in the Biggest sort, leaving out catches with no species.
+	 *
+	 * @param array[] $catches The catches, newest first, as biggest_first() takes them, each with its species.
+	 * @return array<int|string, int> The catch's ID, by species.
+	 */
+	private static function first_of_each_species( array $catches ): array {
+		$firsts = array();
 		foreach ( self::biggest_first( $catches ) as $caught ) {
-			$sized = null !== ( $caught['weight_kg'] ?? $caught['estimated_weight_kg'] ?? $caught['length_cm'] ?? null );
-			if ( $sized && $caught['species'] && ! isset( $bests[ $caught['species'] ] ) ) {
-				$bests[ $caught['species'] ] = $caught['id'];
+			if ( $caught['species'] ) {
+				$firsts[ $caught['species'] ] ??= $caught['id'];
 			}
 		}
 
-		return $bests;
+		return $firsts;
 	}
 
 	/**

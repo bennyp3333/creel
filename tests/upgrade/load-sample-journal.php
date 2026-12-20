@@ -184,10 +184,13 @@ $catches = array(
 		'location' => 'hidden',
 		'publish'  => true,
 	),
+	// The draft is the angler's pick for the Yellow Perch's personal best, which counts once it's
+	// published.
 	'draft'       => array(
 		'fields'  => array(
-			'species' => 'Yellow Perch',
-			'notes'   => 'Sample notes of a draft, which has no date yet.',
+			'species'     => 'Yellow Perch',
+			'notes'       => 'Sample notes of a draft, which has no date yet.',
+			'hand_picked' => true,
 		),
 		'publish' => false,
 	),

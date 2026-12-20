@@ -76,7 +76,10 @@ final class Record_Editor_Screen {
 
 		wp_enqueue_script( Assets::RECORD_EDITOR );
 		wp_enqueue_style( Assets::RECORD_EDITOR );
-		if ( Sessions::POST_TYPE === $post->post_type ) {
+		if ( Catches::POST_TYPE === $post->post_type ) {
+			// The Personal best tick's trophy, in the site's icon style and colour.
+			Look::enqueue_in_admin();
+		} elseif ( Sessions::POST_TYPE === $post->post_type ) {
 			// The story's classic editor, and its Add Media window, whose uploads join the session.
 			wp_enqueue_editor();
 			wp_enqueue_media( array( 'post' => $post ) );

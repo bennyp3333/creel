@@ -84,6 +84,8 @@ const AS_THEY_ARE = {
  * @property {boolean}                allowComments  Whether visitors may comment on it.
  * @property {Object<string, string>} corrections    The corrections to its conditions, as typed (see
  *                                                   conditions.js).
+ * @property {boolean}                personalBest   Whether the angler picked it by hand as its
+ *                                                   species' personal best (see personal-best.js).
  */
 
 /**
@@ -125,6 +127,7 @@ export function formOf( answer, { units } ) {
 		session: answer.session ?? 0,
 		allowComments: 'open' === answer.comment_status,
 		corrections: typedOf( answer.conditions, units ),
+		personalBest: answer.personal_best?.hand_picked ?? false,
 	};
 }
 
@@ -188,6 +191,13 @@ export function changesOf( loaded, form, { units } ) {
 	);
 	if ( Object.keys( corrections ).length ) {
 		changes.conditions = { corrections };
+	}
+	// Saving another species clears the pick, so a tick with it is sent: it picks this fish anew.
+	if (
+		form.personalBest !== loaded.personalBest ||
+		( form.personalBest && form.species !== loaded.species )
+	) {
+		changes.personal_best = { hand_picked: form.personalBest };
 	}
 
 	return changes;

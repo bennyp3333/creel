@@ -285,6 +285,55 @@ describe( 'changesOf', () => {
 		} );
 		expect( changesOf( corrected, { ...corrected }, units ) ).toEqual( {} );
 	} );
+
+	it( 'sends the Personal best tick as whether the angler picked the fish', () => {
+		const picked = formOf(
+			answer( {
+				personal_best: {
+					hand_picked: true,
+					creels_pick: false,
+					standing_pick: null,
+				},
+			} ),
+			units
+		);
+		expect( picked.personalBest ).toBe( true );
+		expect( loaded.personalBest ).toBe( false );
+
+		expect(
+			changesOf( picked, { ...picked, personalBest: false }, units )
+		).toEqual( { personal_best: { hand_picked: false } } );
+		expect(
+			changesOf( loaded, { ...loaded, personalBest: true }, units )
+		).toEqual( { personal_best: { hand_picked: true } } );
+	} );
+
+	it( 'sends the tick with another species, as the new species’ pick: saving the species alone clears it', () => {
+		const picked = formOf(
+			answer( {
+				species: [ 31 ],
+				personal_best: { hand_picked: true },
+			} ),
+			units
+		);
+
+		expect(
+			changesOf( picked, { ...picked, species: 40 }, units )
+		).toEqual( {
+			species: [ 40 ],
+			personal_best: { hand_picked: true },
+		} );
+		expect(
+			changesOf(
+				picked,
+				{ ...picked, species: 40, personalBest: false },
+				units
+			)
+		).toEqual( {
+			species: [ 40 ],
+			personal_best: { hand_picked: false },
+		} );
+	} );
 } );
 
 describe( 'missingToPublish', () => {

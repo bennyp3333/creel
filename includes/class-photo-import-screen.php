@@ -55,11 +55,13 @@ final class Photo_Import_Screen {
 	}
 
 	/**
-	 * Loads the app's script and style, for its screens.
+	 * Loads the app's script and style, for its screens, with creel's icons in the site's icon
+	 * style and colour, such as the Personal best tick's trophy.
 	 */
 	public static function enqueue_app(): void {
 		wp_enqueue_script( Assets::PHOTO_IMPORT );
 		wp_enqueue_style( Assets::PHOTO_IMPORT );
+		Look::enqueue_in_admin();
 	}
 
 	/**
@@ -101,9 +103,9 @@ final class Photo_Import_Screen {
 	 *                              Hidden, as is a new one by newLocationsHidden, which a title
 	 *                              suggested from it leaves out), the unit system, the species
 	 *                              list's address, the privacy levels a catch can have, kept or
-	 *                              released, whether the user sees exact positions, and the
-	 *                              names the Conditions box gives conditions' values, with where
-	 *                              Settings › creel is.
+	 *                              released, the personal best's trophy (as SVG), whether the
+	 *                              user sees exact positions, and the names the Conditions box
+	 *                              gives conditions' values, with where Settings › creel is.
 	 */
 	public static function settings(): array {
 		$labels = Settings::level_labels();
@@ -153,6 +155,7 @@ final class Photo_Import_Screen {
 				),
 			),
 			'keptOrReleased'     => Catches::kept_or_released_choices(),
+			'trophy'             => Icons::svg( 'trophy' ),
 			'mapLook'            => Map_Look::pin_map( Settings::maps() )->to_script(),
 			'conditionNames'     => array(
 				'skies'       => Conditions::skies(),

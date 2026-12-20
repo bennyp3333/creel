@@ -1114,6 +1114,42 @@
 	margin: 0 0 2px;
 }
 
+/*
+ * The Personal best tick under Size, the trophy before its words, in the
+ * site's icon style (blocks/look.css). Creel's own pick is greyed and ticked.
+ */
+.creel-import-personal-best {
+	margin: -8px 0 16px;
+}
+
+.creel-import-personal-best > .creel-import-tick {
+	margin: 0;
+}
+
+.creel-import-field.creel-import-tick > label > .creel-import-trophy {
+	margin-right: 4px;
+	font-size: 17px;
+	line-height: 1;
+}
+
+.creel-import-personal-best.is-creels input[type="checkbox"] {
+	opacity: 0.55;
+	filter: grayscale(1);
+}
+
+.creel-import-personal-best > .creel-import-hint,
+.creel-import-pick-hint {
+	margin: 4px 0 0 24px;
+}
+
+.creel-import-pick-hint {
+	padding: 6px 10px;
+	border-left: 4px solid #72aee6;
+	background: #f0f6fc;
+	color: #1d2327;
+	font-size: 12px;
+}
+
 /* A tick with its label beside it, such as Allow comments. */
 .creel-import-tick {
 	display: flex;

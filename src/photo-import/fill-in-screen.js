@@ -1,12 +1,13 @@
 /**
  * Photo import's Fill in step: one catch per screen, its whole photos over the when line (its date,
  * time and session, with Change and New…: see fill-in-when.js), and its fields beside them on a
- * PC or below them on a phone. Species; length, weight and kept or released on one row; location
- * and gear, with the combo's parts in a line to change for this catch, are on the screen. The rest
- * is behind "More", which stays open or closed as the angler last left it, and a missing position
- * comes out of it. Next saves the catch and opens the next; Publish saves and publishes it by the
- * publish rule, and its fishing session too while that's a draft, unless the angler unticks "Also
- * publish its fishing session", which then stays unticked for that session's catches.
+ * PC or below them on a phone. Species; length, weight and kept or released on one row, with the
+ * Personal best tick under them; location and gear, with the combo's parts in a line to change for
+ * this catch, are on the screen. The rest is behind "More", which stays open or closed as the
+ * angler last left it, and a missing position comes out of it. Next saves the catch and opens the
+ * next; Publish saves and publishes it by the publish rule, and its fishing session too while
+ * that's a draft, unless the angler unticks "Also publish its fishing session", which then stays
+ * unticked for that session's catches.
  * Each catch is read and saved through WordPress's catches route with creel's fields (see
  * fill-in.js).
  *
@@ -56,11 +57,17 @@ import {
 import { useEditAddress, useLeaveWarning } from './editor-page';
 import { badCorrections, fieldLabel, waterHidden } from './conditions';
 import { ConditionsBox } from './conditions-box';
-import { GearFields, KeptOrReleased, PositionField } from './fill-in-fields';
+import {
+	GearFields,
+	KeptOrReleased,
+	PersonalBestTick,
+	PositionField,
+} from './fill-in-fields';
 import { Photos, useWebVersions } from './fill-in-photos';
 import { useUploads } from './fill-in-uploads';
 import { WhenLine } from './fill-in-when';
 import { locationHidden } from './new-session';
+import { tickShown, withSpecies } from './personal-best';
 import { estimatesShown } from './size-estimate';
 import { SpeciesField } from './species-field';
 
@@ -433,9 +440,18 @@ export function FillInScreen( {
 	} );
 	useLeaveWarning( edited || uploads.underway, leaving );
 
-	// A change that comes in while the catch opens again has no form to change.
+	// A change that comes in while the catch opens again has no form to change. Another species
+	// unticks Personal best (see withSpecies()).
 	const set = ( change ) =>
-		setForm( ( now ) => now && { ...now, ...change } );
+		setForm(
+			( now ) =>
+				now && {
+					...( 'species' in change
+						? withSpecies( now, change.species )
+						: now ),
+					...change,
+				}
+		);
 
 	/**
 	 * Saves the changes, with more fields if given, such as a status.
@@ -821,6 +837,9 @@ export function FillInScreen( {
 		? outOfMore( opened, settings )
 		: { position: false };
 	const imperial = 'imperial' === settings.units;
+	const speciesName =
+		( mine ?? [] ).find( ( species ) => species.id === form?.species )
+			?.name ?? '';
 	// The species' formula's estimate of the size not typed, greyed in its empty field.
 	const estimates = form
 		? estimatesShown(
@@ -882,10 +901,7 @@ export function FillInScreen( {
 				bar( {
 					answer,
 					form,
-					speciesName:
-						( mine ?? [] ).find(
-							( species ) => species.id === form?.species
-						)?.name ?? '',
+					speciesName,
 					busy: held,
 					sessionTick,
 					actions: {
@@ -1095,6 +1111,20 @@ export function FillInScreen( {
 								</p>
 							) }
 						</div>
+						<PersonalBestTick
+							key={ `personal-best-${ catchId }` }
+							shown={ tickShown(
+								form,
+								loaded,
+								answer.personal_best
+							) }
+							speciesName={ speciesName }
+							trophy={ settings.trophy ?? '' }
+							disabled={ ! form.species }
+							onChange={ ( personalBest ) =>
+								set( { personalBest } )
+							}
+						/>
 						<LocationField
 							value={ form.location }
 							locations={ settings.locations }

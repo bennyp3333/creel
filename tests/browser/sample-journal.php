@@ -505,6 +505,41 @@ foreach ( $conditions_days as $device => $day ) {
 	$conditions[ $device ] = $conditions_catch;
 }
 
+// The Personal best tick's catches for each device, of a species of its own, with no time or
+// position, so no filter or map counts them: a published one, creel's pick while it's the only one
+// published, and a heavier draft, which beats it.
+$personal_best = array();
+foreach ( array(
+	'PC'         => 'Chain Pickerel',
+	'Galaxy S23' => 'Redfin Pickerel',
+) as $device => $species ) {
+	$best_published = creel_sample_made(
+		Catches::create(
+			array(
+				'species'    => $species,
+				'local_date' => '2026-07-10',
+				'weight_kg'  => 1.0,
+			)
+		),
+		"the Personal best tick's published catch on {$device}"
+	);
+	creel_sample_made( Catches::publish( $best_published ), "the Personal best tick's published catch on {$device}" );
+	$personal_best[ $device ] = array(
+		'species'   => $species,
+		'published' => $best_published,
+		'draft'     => creel_sample_made(
+			Catches::create(
+				array(
+					'species'    => $species,
+					'local_date' => '2026-07-11',
+					'weight_kg'  => 1.5,
+				)
+			),
+			"the Personal best tick's draft on {$device}"
+		),
+	);
+}
+
 // The session editor's draft fishing session for each device, on a day of its own: a photo of its
 // own, for the story's Add Media, and a published catch with a photo, whose cover it can take.
 $session_editor_days = array(
@@ -1033,6 +1068,8 @@ file_put_contents(
 			'sessionEditor' => $session_editor,
 			// Each device's draft with its weather, for the Conditions box, by its ID.
 			'conditions'    => $conditions,
+			// Each device's species for the Personal best tick, its published catch and its draft.
+			'personalBest'  => $personal_best,
 			// The day each device's Finish catches drafts were caught on, the species of the one
 			// with no date, and the device whose ready draft's fishing session has no date.
 			'finish'        => array(

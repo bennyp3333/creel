@@ -72,6 +72,7 @@ final class Plugin {
 		add_filter( 'rest_pre_insert_' . Catches::POST_TYPE, array( Catch_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_filter( 'rest_' . Catches::POST_TYPE . '_query', array( Catch_Rest::class, 'order_ties_by_id' ) );
 		add_action( 'set_object_terms', array( Catches::class, 'keep_one_term' ), 10, 4 );
+		add_action( 'set_object_terms', array( Catches::class, 'drop_hand_pick' ), 20, 6 );
 		add_filter( 'close_comments_for_post_types', array( Catches::class, 'close_old_comments' ) );
 
 		// Fishing sessions: the data layer.
