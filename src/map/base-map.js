@@ -28,7 +28,7 @@ const SWIPE = 10;
 /**
  * Makes a map in an element, in its look: its base maps, and its zoom buttons and full-screen
  * button if it has them. Fingers move it only two at a time, and unless its look says the mouse
- * wheel zooms it, the wheel scrolls the page and zooms it only with Ctrl held.
+ * wheel zooms it, or it's full screen, the wheel scrolls the page and zooms it only with Ctrl held.
  *
  * @param {HTMLElement}           element          The element the map fills.
  * @param {import('./look').Look} look             The map's look.
@@ -51,7 +51,8 @@ export function createMap(
 	if ( look.fullScreen ) {
 		new FullScreenButton( { position: zoomAt } ).addTo( map );
 	}
-	letPageScroll( element, look.wheelZoom );
+	const frame = frameOf( element );
+	letPageScroll( element, () => look.wheelZoom || isFullScreen( frame ) );
 
 	// Leaflet measures its element once. Boxes that open, close or change width need it to measure
 	// again, until the map is removed: a removed map can't measure, and throws.
@@ -72,10 +73,10 @@ export function createMap(
  * Plain scrolls and one-finger touches are caught on their way down to the map's layers, so
  * Leaflet never sees them.
  *
- * @param {HTMLElement} element   The map's element.
- * @param {boolean}     wheelZoom Whether the mouse wheel zooms the map.
+ * @param {HTMLElement}   element       The map's element.
+ * @param {() => boolean} wheelZoomsNow Whether the mouse wheel zooms the map now.
  */
-function letPageScroll( element, wheelZoom ) {
+function letPageScroll( element, wheelZoomsNow ) {
 	const hint = L.DomUtil.create( 'div', 'creel-map-hint', element );
 	hint.setAttribute( 'aria-hidden', 'true' );
 	let hide;
@@ -97,7 +98,7 @@ function letPageScroll( element, wheelZoom ) {
 	element.addEventListener(
 		'wheel',
 		( event ) => {
-			if ( wheelZoom || event.ctrlKey || event.metaKey ) {
+			if ( wheelZoomsNow() || event.ctrlKey || event.metaKey ) {
 				clear();
 				return;
 			}
@@ -162,14 +163,36 @@ function zoomHint() {
 }
 
 /**
+ * What a map's full-screen button shows full screen: its frame, with its legend and filters, or,
+ * with none, the map alone.
+ *
+ * @param {HTMLElement} element The map's element.
+ * @return {HTMLElement} Its frame, or the map's element.
+ */
+function frameOf( element ) {
+	return element.closest( '.creel-map-frame' ) ?? element;
+}
+
+/**
+ * Whether a map's frame is full screen: by the browser, or filling the window instead.
+ *
+ * @param {HTMLElement} frame The map's frame (frameOf()).
+ * @return {boolean} Whether it's full screen.
+ */
+function isFullScreen( frame ) {
+	return (
+		document.fullscreenElement === frame ||
+		frame.classList.contains( 'is-expanded' )
+	);
+}
+
+/**
  * A button that shows a map full screen, with its legend and filters, and back. Where a browser
  * can't show part of a page full screen, as an iPhone's can't, the map fills the window instead.
  */
 const FullScreenButton = L.Control.extend( {
 	onAdd( map ) {
-		const frame =
-			map.getContainer().closest( '.creel-map-frame' ) ??
-			map.getContainer();
+		const frame = frameOf( map.getContainer() );
 		const bar = L.DomUtil.create(
 			'div',
 			'leaflet-bar creel-map-full-screen'
@@ -180,11 +203,8 @@ const FullScreenButton = L.Control.extend( {
 		button.innerHTML =
 			'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
 
-		const isFull = () =>
-			document.fullscreenElement === frame ||
-			frame.classList.contains( 'is-expanded' );
 		const label = () => {
-			const full = isFull();
+			const full = isFullScreen( frame );
 			button.title = full
 				? __( 'Exit full screen', 'creel' )
 				: __( 'Full screen', 'creel' );

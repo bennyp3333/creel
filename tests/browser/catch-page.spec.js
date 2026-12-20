@@ -187,6 +187,57 @@ test.describe( 'A catch page', () => {
 		} );
 	} );
 
+	// The map isn't the Map page's, so the mouse wheel scrolls the page past it, unless it's full
+	// screen: there's no page to scroll.
+	test( 'zooms with a plain scroll of the mouse wheel only in full screen @pc', async ( {
+		page,
+		press,
+	} ) => {
+		const map = page.locator( '.wp-block-creel-map .creel-map' );
+		const hint = map.locator( '.creel-map-hint' );
+		// A scroll zooms in by a level or two, as Leaflet rounds it.
+		const zoomedIn = map.locator( 'img.leaflet-tile:not([src*="/13/"])' );
+		// Scrolls up over the map's middle.
+		const wheelOver = async () => {
+			await map.hover();
+			await page.mouse.wheel( 0, -100 );
+		};
+		await expect( map.locator( '.creel-map-pin' ) ).toBeVisible();
+
+		await test.step( 'A plain scroll shows the hint and leaves the map at level 13', async () => {
+			await wheelOver();
+			await expect( hint ).toHaveText( 'Hold Ctrl and scroll to zoom the map' );
+			await expect( hint ).toHaveCSS( 'opacity', '1' );
+			// Once the hint has gone, the map has had time to zoom, if it was going to.
+			await expect( hint ).toHaveCSS( 'opacity', '0' );
+			await expect( zoomedIn ).toHaveCount( 0 );
+		} );
+
+		await test.step( 'In full screen, a plain scroll zooms in, with no hint', async () => {
+			await press( map.getByRole( 'button', { name: 'Full screen', exact: true } ) );
+			await expect(
+				map.getByRole( 'button', { name: 'Exit full screen' } ),
+			).toBeVisible();
+			await wheelOver();
+			await expect( zoomedIn.first() ).toBeAttached();
+			// Read once, not waited for: a hint shown by the scroll would stay up well past the zoom.
+			expect(
+				await hint.evaluate( ( shown ) =>
+					shown.classList.contains( 'is-shown' ),
+				),
+			).toBe( false );
+		} );
+
+		await test.step( 'Out of full screen, a plain scroll shows the hint again', async () => {
+			await press( map.getByRole( 'button', { name: 'Exit full screen' } ) );
+			await expect(
+				map.getByRole( 'button', { name: 'Full screen', exact: true } ),
+			).toBeVisible();
+			await wheelOver();
+			await expect( hint ).toHaveCSS( 'opacity', '1' );
+		} );
+	} );
+
 	test( 'spills nothing sideways', async ( { page } ) => {
 		await loadWholePage( page );
 		expect( await spillingSideways( page ) ).toEqual( [] );
