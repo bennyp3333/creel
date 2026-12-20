@@ -220,6 +220,28 @@ foreach ( $photos as $name => $photo ) {
 $video_id = creel_sample_file( $full_id, 'creel-sample-video.mp4', Sample_Video::clip()->at( '+12.3451789-045.6781123/' )->turned( 90 )->bytes() );
 creel_sample_made( Catches::publish( $full_id ), 'the full catch public' );
 
+// Its species has a made-up photo, wider than any page's content, which the species' page shows
+// above its figures.
+$species_photo = wp_tempnam( 'creel-sample-smallmouth-bass.jpg' );
+file_put_contents( $species_photo, Sample_Image::jpeg( 1600, 1000 )->bytes() );
+creel_sample_made(
+	Species::update(
+		(int) Species::named( 'Smallmouth Bass' ),
+		array(
+			'photo' => creel_sample_made(
+				media_handle_sideload(
+					array(
+						'name'     => 'creel-sample-smallmouth-bass.jpg',
+						'tmp_name' => $species_photo,
+					)
+				),
+				'the Smallmouth Bass\' photo'
+			),
+		)
+	),
+	'the Smallmouth Bass\' photo on it'
+);
+
 // Its weather, kept as a lookup keeps it, from Open-Meteo's recorded answer for the same hour of a
 // day out at sea (tests/support/open-meteo/). The site never looks the weather up, so nothing
 // reaches Open-Meteo.

@@ -1,11 +1,25 @@
 /**
- * Species details: under the species' photo, its figures in a small card
- * (blocks/look.css), side by side, each its icon beside a small label over
- * the value. When the block is narrow, as on a phone, the icons shrink to sit
- * beside the labels, so the values don't wrap.
+ * Species details: under the species' photo (never wider than the block), its
+ * figures in a small card (blocks/look.css), side by side, each its icon
+ * beside a small label over the value. When the block is narrow, as on a
+ * phone, the icons shrink to sit beside the labels, so the values don't wrap.
  *
  * License: GPL-2.0-or-later
  */
+
+/*
+ * The photo shrinks to the block's width, keeping its shape, however wide its
+ * file: it never runs past the block, or the screen on a phone.
+ */
+.wp-block-creel-species-details .creel-species-photo {
+	margin-inline: 0;
+}
+
+.wp-block-creel-species-details .creel-species-photo img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
 
 /*
  * The figures' box, as wide as the block, which the narrow look is measured
