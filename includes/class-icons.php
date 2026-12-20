@@ -250,6 +250,16 @@ final class Icons {
 			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 1 0-17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 1 0-17z"/><circle cx="12" cy="12" r="8.5"/>',
 			'colours' => array( '#fff3c4' ),
 		),
+		// Species: two fish facing left, one above the other, the lower one the second fill.
+		'species'           => array(
+			'shapes'  => '<path class="f" d="M2 8c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L15.5 5.5v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8C5.9 11.8 3.6 10.5 2 8z"/><path class="f2" d="M8.5 16.5c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L22 14v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8-2.5 0-4.8-1.3-6.4-3.8z"/><circle class="d" cx="4.9" cy="7.5" r=".85"/><circle class="d" cx="11.4" cy="16" r=".85"/>',
+			'colours' => array( '#4fb3bf', '#ffa726' ),
+		),
+		// New, as a new species: a big sparkle and a small one, the second fill.
+		'new'               => array(
+			'shapes'  => '<path class="f" d="M11 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z"/><path class="f2" d="M18.5 14.5c.3 2 1.2 3 3 3.2-1.8.3-2.7 1.2-3 3.2-.3-2-1.2-3-3-3.2 1.8-.3 2.7-1.2 3-3.2z"/>',
+			'colours' => array( '#ffca28', '#ffe082' ),
+		),
 		// The personal best's trophy: a cup with two handles, on a base, the second fill.
 		'trophy'            => array(
 			'shapes'  => '<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>',

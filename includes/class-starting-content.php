@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What a fresh journal starts with, made once, on creel's first activation: the generic bait and
- * tackle types, and the Catches, Sessions, Map and Gear pages as ordinary Pages, with Page Order 1
- * to 4, so a Page List shows them in that order after the angler's own (see Journal_Pages). Each
+ * tackle types, and the Catches, Sessions, Map, Gear and Stats pages as ordinary Pages, with Page
+ * Order 1 to 5, so a Page List shows them in that order after the angler's own (see Journal_Pages). Each
  * is never made again, so a page or type the angler deletes stays deleted, and one they edit stays
  * as they left it. A site that made some before gets only the others.
  */
@@ -82,6 +82,14 @@ final class Starting_Content {
 	 */
 	public static function gear_page(): int {
 		return self::made_pages()[ Journal_Pages::GEAR ];
+	}
+
+	/**
+	 * The Stats page creel made, or 0 if it hasn't made one. The angler may since have renamed,
+	 * moved or deleted it.
+	 */
+	public static function stats_page(): int {
+		return self::made_pages()[ Journal_Pages::STATS ];
 	}
 
 	/**

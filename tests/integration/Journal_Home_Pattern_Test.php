@@ -12,7 +12,7 @@ use Creel\Starting_Content;
 /**
  * The Journal home pattern builds the angler's home page in one step: a landscape photo behind the
  * site title, their featured catches, their latest fishing sessions, and links to the Catches,
- * Sessions and Map pages.
+ * Sessions, Map and Stats pages.
  */
 final class Journal_Home_Pattern_Test extends Journal_Test_Case {
 
@@ -51,17 +51,18 @@ final class Journal_Home_Pattern_Test extends Journal_Test_Case {
 				'Catches'  => get_permalink( Starting_Content::catches_page() ),
 				'Sessions' => get_permalink( Starting_Content::sessions_page() ),
 				'Map'      => get_permalink( Starting_Content::map_page() ),
+				'Stats'    => get_permalink( Starting_Content::stats_page() ),
 			),
 			$this->links( $pattern['content'] )
 		);
 	}
 
-	public function test_without_a_map_page_it_links_to_the_catches_and_sessions_pages(): void {
+	public function test_without_a_map_page_it_links_to_the_catches_sessions_and_stats_pages(): void {
 		wp_trash_post( Starting_Content::map_page() );
 
 		$links = $this->links( $this->pattern()['content'] );
 
-		$this->assertSame( array( 'Catches', 'Sessions' ), array_keys( $links ) );
+		$this->assertSame( array( 'Catches', 'Sessions', 'Stats' ), array_keys( $links ) );
 	}
 
 	public function test_a_page_built_from_it_shows_visitors_the_site_title_featured_catches_and_latest_sessions(): void {

@@ -510,7 +510,8 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertSame( Starting_Content::sessions_page(), get_page_by_path( 'sessions' )->ID ?? 0, 'The moved Sessions page is creel\'s Sessions page here, at /sessions/.' );
 		$this->assertSame( '2026-01-05 08:00:00', get_post_field( 'post_date', Starting_Content::catches_page() ) );
 		$this->assertSame( 2, (int) get_post_field( 'menu_order', Starting_Content::sessions_page() ), 'It keeps its Page Order.' );
-		$this->assertCount( 4, get_posts( array( 'post_type' => 'page' ) ), 'The pages creel made here are gone.' );
+		$this->assertSame( Starting_Content::stats_page(), get_page_by_path( 'stats' )->ID ?? 0, 'The moved Stats page is creel\'s Stats page here, at /stats/.' );
+		$this->assertCount( 5, get_posts( array( 'post_type' => 'page' ) ), 'The pages creel made here are gone.' );
 	}
 
 	public function test_a_page_creel_made_here_that_the_angler_changed_stays_creels_and_the_moved_one_keeps_another_address(): void {

@@ -48,7 +48,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-plugin.php       Plugin::boot(); release(), creel.php's Version
   class-declared-changes.php  the three-step save's hand-off
   class-lifecycle.php, class-starting-content.php   (de)activate, uninstall; once Starting_Content::make()
-  class-journal-pages.php  Catches, Sessions, Map, Gear pages: as made, patterns, found by block
+  class-journal-pages.php  the Catches to Stats pages: as made, patterns, found by block
   class-journal-deletion.php  deleting creel's data (Settings › creel › Data ticked)
   class-journal-{export,import}.php, class-{imported-ids,block-choices}.php   moving a journal: export additions, import fixes
   class-permissions.php  creel's four capabilities for Administrators and Editors; is_editor_of() a type, is_editor()
@@ -149,7 +149,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
-  like.js, gear-folds.js, photo-viewer.js   Like (like/); Gear page folds; photo strip, viewer, stories
+  like.js, gear-folds.js, stats.js, photo-viewer.js   Like (like/); Gear page folds; Stats' year; photo strip, viewer, stories
   data-settings.js, location-screen.js   Settings › creel › Data's confirmation; a location's Gauge field
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
@@ -215,7 +215,7 @@ From the repo root, after `composer install` and `npm install`.
 - **Git Bash rewrites leading-slash arguments** for Windows programs (or set `MSYS_NO_PATHCONV=1`).
 - **Local's PHP writes 17-digit JSON floats:** tests match a shorter prefix.
 - **`@wordpress/scripts` builds an imported `style.css` as `style-<entry>.css`:** name it otherwise.
-- **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on the Catches page and singular pages; Load more uses `pages=`.
+- **`year` and `page` are WordPress query vars:** `Catches_Page` drops `year=` on singular pages; Load more uses `pages=`.
 - **Imagick isn't on the PC,** so HEIC cases skip there, as video cases do without ffmpeg; CI's Debian runs set `CREEL_TESTS_NEED_{HEIC,FFMPEG}` to fail instead.
 - **Upload pieces are XHR PUTs** (PHP drops apiFetch's POST over `post_max_size`; fetch has no progress); proxies must allow 16 MB.
 - **CI certifies with Pebble via `/etc/letsencrypt/cli.ini`,** not a script switch.

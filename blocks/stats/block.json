@@ -1,0 +1,47 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "creel/stats",
+	"title": "Stats",
+	"category": "widgets",
+	"description": "Your published catches counted, for all time or one year: a card of how many catches, species, fishing sessions and days fished, headed by a year drop-down for visitors, or by the one year you set, as in a season recap.",
+	"keywords": [ "fishing", "stats", "statistics", "totals", "year", "species" ],
+	"textdomain": "creel",
+	"attributes": {
+		"year": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"autoRegister": true,
+		"html": false,
+		"color": {
+			"background": true,
+			"text": true,
+			"link": true,
+			"__experimentalSkipSerialization": [ "background", "text" ]
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true,
+			"__experimentalSkipSerialization": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true,
+			"__experimentalSkipSerialization": [ "padding" ]
+		},
+		"typography": {
+			"fontSize": true,
+			"lineHeight": true,
+			"__experimentalFontFamily": true,
+			"__experimentalFontWeight": true,
+			"__experimentalLetterSpacing": true
+		}
+	},
+	"style": [ "creel-look", "file:./style.css" ],
+	"render": "file:./render.php"
+}

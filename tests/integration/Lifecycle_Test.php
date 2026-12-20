@@ -126,6 +126,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 			'Sessions' => Starting_Content::sessions_page(),
 			'Map'      => Starting_Content::map_page(),
 			'Gear'     => Starting_Content::gear_page(),
+			'Stats'    => Starting_Content::stats_page(),
 		) as $page => $page_id ) {
 			$this->assertSame( '', $this->post_content( $this->page_as_visitor( $page_id ) ), "The {$page} page is empty." );
 		}
@@ -337,6 +338,7 @@ final class Lifecycle_Test extends Journal_Test_Case {
 			'Sessions' => Starting_Content::sessions_page(),
 			'Map'      => Starting_Content::map_page(),
 			'Gear'     => Starting_Content::gear_page(),
+			'Stats'    => Starting_Content::stats_page(),
 		);
 		$this->switch_creel_off();
 

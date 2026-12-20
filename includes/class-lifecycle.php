@@ -39,7 +39,7 @@ final class Lifecycle {
 	 * Runs when creel is activated. Refuses multisite's network activation, because creel is
 	 * one journal per site. Otherwise gives Administrators and Editors creel's permissions, gives a
 	 * fresh install its starting settings and the newest data version, registers creel's addresses,
-	 * makes the gear types and whichever of the Catches, Sessions, Map and Gear pages it hasn't made
+	 * makes the gear types and whichever of the Catches, Sessions, Map, Gear and Stats pages it hasn't made
 	 * before, and starts any upgrade the journal's data is missing.
 	 *
 	 * @param bool $network_wide Whether creel is being activated for a whole multisite network.

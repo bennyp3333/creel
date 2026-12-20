@@ -28,18 +28,18 @@ defined( 'ABSPATH' ) || exit;
 final class Public_View {
 
 	/**
-	 * Each species' personal best as last worked out (see personal_bests()), or null before then.
+	 * The journal's stats as last worked out (see stats()), or null before then.
 	 *
-	 * @var array<int, int>|null
+	 * @var Public_Stats|null
 	 */
-	private static ?array $personal_bests = null;
+	private static ?Public_Stats $stats = null;
 
 	/**
-	 * When the personal bests were last worked out: the posts' and terms' last changes then.
+	 * When the stats were last worked out: the posts' and terms' last changes then.
 	 *
 	 * @var string
 	 */
-	private static string $personal_bests_as_of = '';
+	private static string $stats_as_of = '';
 
 	/**
 	 * What the public may see of a catch.
@@ -836,31 +836,45 @@ final class Public_View {
 	}
 
 	/**
-	 * The journal's stats as the public sees them, of its published catches only.
+	 * The journal's stats as the public sees them, of its published catches and fishing sessions
+	 * only, Hidden catches included, which show their species and date but no location:
+	 * - each species' personal best: the published catch the angler picked by hand, or else the
+	 *   first of its published catches in the Biggest sort (see Catch_Filters::personal_bests());
+	 * - each catch's species and local date, and each session's start date, which the Stats page
+	 *   counts (see Public_Stats).
+	 *
+	 * They're worked out for the whole journal at once, in the few queries that read every
+	 * published catch and session, and again only once a post or term has changed since, as every
+	 * card and row asks.
 	 */
 	public static function stats(): Public_Stats {
-		return new Public_Stats( personal_bests: self::personal_bests() );
-	}
-
-	/**
-	 * Each species' personal best: the published catch the angler picked by hand, or else the first
-	 * of its published catches in the Biggest sort (see Catch_Filters::personal_bests()), Hidden ones
-	 * included, which show their species. It's worked out for every species at once, in the few
-	 * queries that read every published catch, and again only once a post or term has changed
-	 * since, as every card and row asks.
-	 *
-	 * @return array<int, int> The catch's ID, by the species' term ID.
-	 */
-	private static function personal_bests(): array {
 		$as_of = wp_cache_get_last_changed( 'posts' ) . ' ' . wp_cache_get_last_changed( 'terms' );
-		if ( null === self::$personal_bests || $as_of !== self::$personal_bests_as_of ) {
-			self::$personal_bests       = Catch_Filters::personal_bests(
-				array_map( static fn( Catch_Summary $summary ): array => $summary->ranked_by(), Catches::summaries( self::published_catch_ids( array() ) ) )
+		if ( null === self::$stats || $as_of !== self::$stats_as_of ) {
+			$summaries         = Catches::summaries( self::published_catch_ids( array() ) );
+			$session_ids       = get_posts(
+				array(
+					'post_type'      => Sessions::POST_TYPE,
+					'post_status'    => 'publish',
+					'posts_per_page' => -1,
+					'fields'         => 'ids',
+					'no_found_rows'  => true,
+				)
 			);
-			self::$personal_bests_as_of = $as_of;
+			self::$stats       = new Public_Stats(
+				personal_bests: Catch_Filters::personal_bests( array_map( static fn( Catch_Summary $summary ): array => $summary->ranked_by(), $summaries ) ),
+				catches: array_map(
+					static fn( Catch_Summary $summary ): array => array(
+						'species'    => $summary->species ? $summary->species->term_id : 0,
+						'local_date' => $summary->local_date,
+					),
+					$summaries
+				),
+				session_dates: array_values( Sessions::local_dates( array_map( 'intval', $session_ids ) ) ),
+			);
+			self::$stats_as_of = $as_of;
 		}
 
-		return self::$personal_bests;
+		return self::$stats;
 	}
 
 	/**

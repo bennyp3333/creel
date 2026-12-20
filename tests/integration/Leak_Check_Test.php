@@ -6,6 +6,7 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Catch_Fields;
 use Creel\Catches;
 use Creel\Conditions;
 use Creel\Ffmpeg;
@@ -14,6 +15,7 @@ use Creel\Journal_Export;
 use Creel\Locations;
 use Creel\Position;
 use Creel\Private_Map_Screen;
+use Creel\Session_Fields;
 use Creel\Sessions;
 use Creel\Species;
 use Creel\Starting_Content;
@@ -228,6 +230,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $gear_page;
 
 	/**
+	 * The Stats page, as activation made it.
+	 *
+	 * @var int
+	 */
+	private int $stats_page;
+
+	/**
 	 * A page holding Gear cards, as a post about gear would.
 	 *
 	 * @var int
@@ -319,7 +328,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function seed_journal(): void {
 		$this->owner = $this->sign_in_as( 'administrator' );
-		// The Catches, Sessions, Map and Gear pages, made as a fresh journal's activation makes them.
+		// The Catches, Sessions, Map, Gear and Stats pages, made as a fresh journal's activation makes them.
 		$this->activate_fresh_journal();
 		$this->catches_page = Starting_Content::catches_page();
 		$this->assertGreaterThan( 0, $this->catches_page, 'Activation should make the Catches page.' );
@@ -329,6 +338,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->assertGreaterThan( 0, $this->gear_page, 'Activation should make the Gear page.' );
 		$this->map_page = Starting_Content::map_page();
 		$this->assertGreaterThan( 0, $this->map_page, 'Activation should make the Map page.' );
+		$this->stats_page = Starting_Content::stats_page();
+		$this->assertGreaterThan( 0, $this->stats_page, 'Activation should make the Stats page.' );
 		// Sites made before WordPress 6.4 still give each file a page of its own.
 		update_option( 'wp_attachment_pages_enabled', 1 );
 		$this->set_privacy(
@@ -871,6 +882,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				)
 			) . ' /-->';
 		}
+		// Stats for this year, as in a season recap.
+		$blocks[] = '<!-- wp:creel/stats ' . wp_json_encode( array( 'year' => wp_date( 'Y' ) ) ) . ' /-->';
 		// A Gear card of every item, the combo with its parts, and every other creel block as it's
 		// inserted, a block added to creel later included.
 		$blocks[] = '<!-- wp:creel/gear-card ' . wp_json_encode(
@@ -1689,12 +1702,44 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			}
 		}
 
+		// The Stats page counts the published catches and sessions, a Hidden catch like any other,
+		// with no location. Its totals, for all time and this year, are theirs alone: any other
+		// figure counts a catch or session that isn't published, in a page or a feed (or in JSON).
+		$this_year                                = (int) wp_date( 'Y' );
+		$outputs['the Stats page']                = array(
+			'page'  => get_permalink( $this->stats_page ),
+			'shows' => array( 'creel-stats-totals', '<select name="year">' ),
+		);
+		$outputs['the Stats page, for this year'] = array(
+			'page'  => get_permalink( $this->stats_page ) . '?year=' . $this_year,
+			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected" ),
+		);
+
+		$catches = array_map( array( Catches::class, 'get' ), $this->published );
+		$fished  = array_map( array( Sessions::class, 'get' ), $this->published_sessions );
+		$figures = array();
+		foreach ( array( 0, $this_year ) as $year ) {
+			$in_year = static fn( Catch_Fields|Session_Fields $fields ): bool => 0 === $year || (int) substr( $fields->local_date, 0, 4 ) === $year;
+			$caught  = array_filter( $catches, $in_year );
+			$held    = array_filter( $fished, $in_year );
+
+			$figures['catches'][]  = count( $caught );
+			$figures['species'][]  = count( array_unique( array_map( static fn( Catch_Fields $fields ): int => $fields->species->term_id, $caught ) ) );
+			$figures['sessions'][] = count( $held );
+			$figures['days'][]     = count( array_unique( array( ...array_column( $caught, 'local_date' ), ...array_column( $held, 'local_date' ) ) ) );
+		}
+		$this->assertSame( array( count( $this->published ), count( $this->published_sessions ) ), array( $figures['catches'][0], $figures['sessions'][0] ), 'The check has to reach every published catch and session.' );
+		$gap = '(?:\s|\\\\[nt])*';
+		foreach ( $figures as $figure => $counts ) {
+			$this->secrets[ "a draft in the Stats page's {$figure}" ] = '@creel-stats-' . $figure . '\\\\?">' . $gap . '<dt>(?:(?!</dt>).)*+</dt>' . $gap . '<dd>(?:<a [^>]*>)?+(?!(?:' . implode( '|', array_unique( $counts ) ) . ')<)@s';
+		}
+
 		// The Like sections' counts, asked for every seeded record: only the published catches,
 		// sessions and posts take likes, and the route leaves the others out.
 		$published_records                    = array( ...array_values( $this->published ), ...array_values( $this->published_sessions ), $this->every_block_post );
 		$outputs['the likes of every record'] = array(
 			'rest'   => '/creel/v1/likes',
-			'params' => array( 'ids' => implode( ',', array( ...$published_records, ...array_values( $this->unpublished ), ...array_values( $this->unpublished_sessions ), ...array_values( $this->gear ), $this->catches_page, $this->sessions_page, $this->gear_page, $this->map_page ) ) ),
+			'params' => array( 'ids' => implode( ',', array( ...$published_records, ...array_values( $this->unpublished ), ...array_values( $this->unpublished_sessions ), ...array_values( $this->gear ), $this->catches_page, $this->sessions_page, $this->gear_page, $this->map_page, $this->stats_page ) ) ),
 			'shows'  => array_map( static fn( int $record_id ): string => "\"{$record_id}\":0", $published_records ),
 		);
 
@@ -2003,7 +2048,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->catches_page, $this->sessions_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->every_block_post, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->catches_page, $this->sessions_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->stats_page, $this->every_block_post, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

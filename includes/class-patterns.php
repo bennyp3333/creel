@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * creel's block patterns, which the angler inserts and then edits as their own, and which are also
  * offered as a new page starts: Journal home (patterns/), the blocks of a home page for the
- * journal, and a pattern for each of the Catches, Sessions, Map and Gear pages, holding what creel
- * makes it with (see Journal_Pages), so the angler can get one back.
+ * journal, and a pattern for each of the Catches, Sessions, Map, Gear and Stats pages, holding
+ * what creel makes it with (see Journal_Pages), so the angler can get one back.
  */
 final class Patterns {
 
@@ -33,7 +33,7 @@ final class Patterns {
 			'creel/journal-home',
 			array(
 				'title'         => __( 'Journal home', 'creel' ),
-				'description'   => __( 'A home page for your fishing journal: a landscape photo behind the site title, your featured catches, your latest fishing sessions, and links to the Catches, Sessions and Map pages.', 'creel' ),
+				'description'   => __( 'A home page for your fishing journal: a landscape photo behind the site title, your featured catches, your latest fishing sessions, and links to the Catches, Sessions, Map and Stats pages.', 'creel' ),
 				'categories'    => array( self::CATEGORY ),
 				'keywords'      => array( 'fishing', 'home', 'front page', 'catches', 'sessions' ),
 				// Offered as a new page starts, as well as in the inserter.

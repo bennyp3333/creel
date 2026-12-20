@@ -140,17 +140,7 @@ final class Catch_Filters_Html {
 		$picked  = count( $filters->species ) + count( $filters->locations ) + count( $filters->years ) + count( $filters->sun_stages ) + count( $filters->moon_phases ) + ( $filters->square ? 1 : 0 );
 		$sheet   = wp_unique_id( 'creel-catch-filters-' );
 
-		// A form sends its fields in place of its address's query, so a plain address's own query,
-		// such as ?page_id=12, goes in hidden fields.
-		$action = strtok( $base, '?' );
-		wp_parse_str( (string) wp_parse_url( $base, PHP_URL_QUERY ), $base_fields );
-
-		$html = '<form class="creel-catch-filters" method="get" action="' . esc_url( (string) $action ) . '" aria-label="' . esc_attr__( 'Filters', 'creel' ) . '">';
-		foreach ( $base_fields as $name => $value ) {
-			if ( is_string( $value ) ) {
-				$html .= '<input type="hidden" name="' . esc_attr( (string) $name ) . '" value="' . esc_attr( $value ) . '">';
-			}
-		}
+		$html  = self::form_tag_to( $base, 'creel-catch-filters', __( 'Filters', 'creel' ) );
 		$html .= '<a class="creel-catch-filters-open" href="#' . esc_attr( $sheet ) . '" aria-controls="' . esc_attr( $sheet ) . '">' . esc_html__( 'Filters', 'creel' ) . self::picked_badge( $picked ) . '</a>';
 		$html .= '<div class="creel-catch-filters-sheet" id="' . esc_attr( $sheet ) . '">';
 		$html .= '<div class="creel-catch-filters-head">';
@@ -158,6 +148,30 @@ final class Catch_Filters_Html {
 		$html .= '<a class="creel-catch-filters-close" href="#">' . esc_html( $close ) . '</a>';
 
 		return $html . '</div>';
+	}
+
+	/**
+	 * The opening tag of a GET form sent to an address, as the filters' and the Stats page's year
+	 * drop-down are, so a visitor's picks are kept in the address. A form sends its fields in place
+	 * of its address's query, so a plain address's own query, such as ?page_id=12, goes in hidden
+	 * fields.
+	 *
+	 * @param string $base       The address, or '' for the one being drawn.
+	 * @param string $class_name The form's class.
+	 * @param string $label      Its name for screen readers, or '' for none.
+	 */
+	public static function form_tag_to( string $base, string $class_name, string $label = '' ): string {
+		$action = strtok( $base, '?' );
+		wp_parse_str( (string) wp_parse_url( $base, PHP_URL_QUERY ), $base_fields );
+
+		$html = '<form class="' . esc_attr( $class_name ) . '" method="get" action="' . esc_url( (string) $action ) . '"' . ( '' === $label ? '' : ' aria-label="' . esc_attr( $label ) . '"' ) . '>';
+		foreach ( $base_fields as $name => $value ) {
+			if ( is_string( $value ) ) {
+				$html .= '<input type="hidden" name="' . esc_attr( (string) $name ) . '" value="' . esc_attr( $value ) . '">';
+			}
+		}
+
+		return $html;
 	}
 
 	/**

@@ -1033,6 +1033,8 @@ file_put_contents(
 				'hidden'       => 'Sample Secret Cove',
 				'mapUrl'       => (string) get_permalink( $map_page_id ),
 			),
+			// The Stats page, which counts those catches in the Catches page's year.
+			'statsPage'     => array( 'url' => (string) get_permalink( Starting_Content::stats_page() ) ),
 			// The Sessions page, and how many sessions it shows before Load more.
 			'sessionsPage'  => array(
 				'url'     => (string) get_permalink( Starting_Content::sessions_page() ),

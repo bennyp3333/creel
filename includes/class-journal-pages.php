@@ -11,7 +11,7 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The journal's pages: the Catches, Sessions, Map and Gear pages. creel makes each once as an
+ * The journal's pages: the Catches, Sessions, Map, Gear and Stats pages. creel makes each once as an
  * ordinary Page (see Starting_Content), which the angler may rename, move, edit or delete. Whatever
  * they do, a page is found by what it holds: the first published Page holding its block in its
  * form is that page, so links to it follow it, and are left out when there's none.
@@ -37,6 +37,11 @@ final class Journal_Pages {
 	 * The Gear page: a Gear list.
 	 */
 	public const GEAR = 'gear_page';
+
+	/**
+	 * The Stats page: a Stats block with the visitor's choice of year.
+	 */
+	public const STATS = 'stats_page';
 
 	/**
 	 * How many Pages holding a page's block are looked through at a time.
@@ -101,6 +106,15 @@ final class Journal_Pages {
 				'label'         => __( 'Gear Page', 'creel' ),
 				'pattern_title' => __( 'Gear page', 'creel' ),
 				'pattern_about' => __( 'All the gear you fish with and where to buy it. A published page holding this list is the Gear page.', 'creel' ),
+			),
+			self::STATS    => array(
+				'title'         => __( 'Stats', 'creel' ),
+				'slug'          => 'stats',
+				'blocks'        => '<!-- wp:creel/stats /-->',
+				'layout'        => '',
+				'label'         => __( 'Stats Page', 'creel' ),
+				'pattern_title' => __( 'Stats page', 'creel' ),
+				'pattern_about' => __( 'Your published catches counted, for all time or the year a visitor picks: catches, species, fishing sessions and days fished. A published page holding these stats, with the visitor\'s choice of year, is the Stats page.', 'creel' ),
 			),
 		);
 	}
@@ -239,14 +253,16 @@ final class Journal_Pages {
 			self::SESSIONS => 'creel/session-list',
 			self::MAP      => 'creel/map',
 			self::GEAR     => 'creel/gear-list',
+			self::STATS    => 'creel/stats',
 			default        => '',
 		};
 	}
 
 	/**
 	 * Whether a page's block is in the page's form: a Catch list of every catch with its filters
-	 * shown, a Session list of the latest sessions with Load more, a Map of every catch, or any Gear
-	 * list. Missing settings are the blocks' defaults.
+	 * shown, a Session list of the latest sessions with Load more, a Map of every catch, any Gear
+	 * list, or a Stats block with the visitor's choice of year. Missing settings are the blocks'
+	 * defaults.
 	 *
 	 * @param string               $page  What the page is.
 	 * @param array<string, mixed> $attrs The block's settings.
@@ -256,6 +272,7 @@ final class Journal_Pages {
 			self::CATCHES  => 'all' === ( $attrs['source'] ?? 'featured' ) && ! empty( $attrs['showFilters'] ),
 			self::SESSIONS => 'chosen' !== ( $attrs['source'] ?? 'latest' ) && ! empty( $attrs['loadMore'] ) && (int) ( $attrs['count'] ?? 3 ) > 0,
 			self::MAP      => 'all' === ( $attrs['source'] ?? 'all' ),
+			self::STATS    => 0 === Blocks::stats_year( $attrs ),
 			default        => true,
 		};
 	}

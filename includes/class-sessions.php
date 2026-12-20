@@ -603,6 +603,22 @@ final class Sessions {
 	}
 
 	/**
+	 * Sessions' dates, their start dates, read at once.
+	 *
+	 * @param int[] $session_ids The sessions' IDs.
+	 * @return array<int, string> Each one's date, as YYYY-MM-DD, or '' for none, by its ID.
+	 */
+	public static function local_dates( array $session_ids ): array {
+		update_meta_cache( 'post', $session_ids );
+		$dates = array();
+		foreach ( $session_ids as $session_id ) {
+			$dates[ $session_id ] = (string) get_post_meta( $session_id, self::META_KEYS['local_date'], true );
+		}
+
+		return $dates;
+	}
+
+	/**
 	 * Every session but those in the Trash, newest first, each read at once with its meta.
 	 *
 	 * @return int[] Their IDs.

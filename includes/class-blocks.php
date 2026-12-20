@@ -23,7 +23,7 @@ final class Blocks {
 	/**
 	 * The folders of creel's blocks, in blocks/.
 	 */
-	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'gear-card', 'species-details', 'conditions', 'catch-list', 'session-list', 'posts', 'like' );
+	private const BLOCKS = array( 'catch-facts', 'photos-and-videos', 'notes', 'map', 'session-details', 'fishing-session', 'gear-list', 'gear-used', 'gear-card', 'species-details', 'conditions', 'stats', 'catch-list', 'session-list', 'posts', 'like' );
 
 	/**
 	 * Registers creel's blocks. Hooked to init.
@@ -45,6 +45,7 @@ final class Blocks {
 	public static function label_settings( array $metadata ): array {
 		$labels = array(
 			'creel/gear-list' => array( 'showCatchCounts' => __( 'Show catch counts', 'creel' ) ),
+			'creel/stats'     => array( 'year' => __( 'Year, or empty for the visitor\'s choice', 'creel' ) ),
 		);
 		foreach ( $labels[ $metadata['name'] ?? '' ] ?? array() as $setting => $label ) {
 			if ( isset( $metadata['attributes'][ $setting ] ) ) {
@@ -53,6 +54,18 @@ final class Blocks {
 		}
 
 		return $metadata;
+	}
+
+	/**
+	 * The year a Stats block's Year setting fixes it to, as in a season recap, or 0 for the
+	 * visitor's choice: its year drop-down. Anything but a year is the visitor's choice.
+	 *
+	 * @param array<string, mixed> $attributes The block's settings.
+	 */
+	public static function stats_year( array $attributes ): int {
+		$year = trim( is_scalar( $attributes['year'] ?? null ) ? (string) $attributes['year'] : '' );
+
+		return preg_match( '/^\d{4}$/', $year ) ? (int) $year : 0;
 	}
 
 	/**

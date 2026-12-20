@@ -20,8 +20,9 @@ final class Catches_Page {
 
 	/**
 	 * Keeps the address's year filter out of WordPress's own query wherever a Catch list with its
-	 * filters may be: a page, such as the Catches page, a post or a catch, and a static front page.
-	 * There WordPress would take year= for a date archive's year, and find nothing. Hooked to request.
+	 * filters, or the Stats block's year drop-down, may be: a page, such as the Catches or Stats
+	 * page, a post or a catch, and a static front page. There WordPress would take year= for a date
+	 * archive's year, and find nothing. Hooked to request.
 	 *
 	 * @param array<string, mixed> $query_vars What WordPress is about to query.
 	 * @return array<string, mixed> The query, without the year filter.

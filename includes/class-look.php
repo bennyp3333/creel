@@ -49,7 +49,7 @@ final class Look {
 	 * card_attributes()), with a card's header in .creel-card-head. The Catch list's List display
 	 * is one, its rows the card; its Photo cards aren't.
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/conditions', 'creel/catch-list' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/conditions', 'creel/stats', 'creel/catch-list' );
 
 	/**
 	 * The palette colours that are a theme's accent, the first a theme has.

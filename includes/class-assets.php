@@ -98,6 +98,11 @@ final class Assets {
 	public const GEAR_FOLDS = 'creel-gear-folds';
 
 	/**
+	 * The Stats block's script, on the site: its year drop-down shows the year picked at once.
+	 */
+	public const STATS = 'creel-stats';
+
+	/**
 	 * The Photos & videos block's script, on the site: its strip swaps a photo or video into the
 	 * big frame, and the big photo opens the photo viewer, as every photo in a session's story does
 	 * (Story_Html). Its style is the viewer's look.
@@ -134,6 +139,7 @@ final class Assets {
 		self::STORY_MEDIA     => 'story-media',
 		self::LIKE            => 'like',
 		self::GEAR_FOLDS      => 'gear-folds',
+		self::STATS           => 'stats',
 		self::PHOTO_VIEWER    => 'photo-viewer',
 		self::DATA_SETTINGS   => 'data-settings',
 		self::LOCATION_SCREEN => 'location-screen',

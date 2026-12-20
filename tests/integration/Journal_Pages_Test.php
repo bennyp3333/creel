@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the journal's pages: the Catches, Sessions, Map and Gear pages.
+ * Tests for the journal's pages: the Catches, Sessions, Map, Gear and Stats pages.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -11,13 +11,13 @@ use Creel\Sessions;
 use Creel\Starting_Content;
 
 /**
- * creel makes the Catches, Sessions, Map and Gear pages once, as ordinary Pages after the angler's
+ * creel makes the Catches, Sessions, Map, Gear and Stats pages once, as ordinary Pages after the angler's
  * own in any menu that lists Pages. After that, any published Page holding the same block in the
  * same form is that page, and links to it follow it, or are left out when there's none.
  */
 final class Journal_Pages_Test extends Journal_Test_Case {
 
-	public function test_activation_makes_the_four_pages_which_a_page_list_shows_after_the_anglers_own(): void {
+	public function test_activation_makes_the_five_pages_which_a_page_list_shows_after_the_anglers_own(): void {
 		$about = self::factory()->post->create(
 			array(
 				'post_type'  => 'page',
@@ -34,6 +34,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 				'Sessions' => home_url( '/sessions/' ),
 				'Map'      => home_url( '/map/' ),
 				'Gear'     => home_url( '/gear/' ),
+				'Stats'    => home_url( '/stats/' ),
 			),
 			$this->page_list()
 		);
@@ -43,6 +44,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 				'Sessions' => 2,
 				'Map'      => 3,
 				'Gear'     => 4,
+				'Stats'    => 5,
 			),
 			array_map( static fn( int $page_id ): int => (int) get_post_field( 'menu_order', $page_id ), $this->made_pages() ),
 			'Their Page Order puts them in that order.'
@@ -58,6 +60,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 		$catches    = $this->page_as_visitor( Starting_Content::catches_page() );
 		$this->assertTrue( str_contains( $catches, 'class="creel-catch-filters"' ) && str_contains( $catches, 'href="' . get_permalink( $catch_id ) . '"' ), 'The Catches page shows every catch, with its filters.' );
 		$this->assertTrue( str_contains( $this->page_as_visitor( Starting_Content::sessions_page() ), 'href="' . get_permalink( $session_id ) . '"' ), 'The Sessions page shows every session.' );
+		$this->assertStringContainsString( '<select name="year">', $this->page_as_visitor( Starting_Content::stats_page() ), 'The Stats page counts them, with its year drop-down.' );
 	}
 
 	public function test_a_site_that_made_some_pages_before_gets_only_the_others_and_none_is_made_twice_or_again(): void {
@@ -67,6 +70,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 		wp_delete_post( $made['Catches'], true );
 		wp_delete_post( $made['Sessions'], true );
 		wp_delete_post( $made['Gear'], true );
+		wp_delete_post( $made['Stats'], true );
 		update_option(
 			Starting_Content::OPTION,
 			array(
@@ -85,6 +89,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 				'Sessions' => 1,
 				'Map'      => 1,
 				'Gear'     => 0,
+				'Stats'    => 1,
 			),
 			array_map( fn( string $title ): int => count( $this->pages_titled( $title ) ), array_combine( array_keys( $made ), array_keys( $made ) ) )
 		);
@@ -102,6 +107,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 				$made['Sessions'] => array( 'Sessions Page' ),
 				$made['Map']      => array( 'Map Page' ),
 				$made['Gear']     => array( 'Gear Page' ),
+				$made['Stats']    => array( 'Stats Page' ),
 			),
 			$this->labels( $made )
 		);
@@ -123,6 +129,15 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 		$this->assertSame( array( 'Catches Page' ), $labels[ $catches ] );
 		$this->assertSame( array( 'Sessions Page' ), $labels[ $sessions ] );
 		$this->assertSame( array( array(), array(), array( 'Draft' ) ), array_values( array_intersect_key( $labels, array_flip( $not_them ) ) ), 'Only the first Page found is that page.' );
+
+		// A Stats block fixed to one year, as in a season recap, isn't the Stats page; one with the
+		// visitor's choice is, in any group.
+		wp_trash_post( $made['Stats'] );
+		$recap = $this->page( '2026 recap', '<!-- wp:creel/stats {"year":"2026"} /-->' );
+		$stats = $this->page( 'Our numbers', '<!-- wp:group --><div class="wp-block-group"><!-- wp:creel/stats {"year":""} /--></div><!-- /wp:group -->' );
+
+		$labels = $this->labels( array( $recap, $stats ) );
+		$this->assertSame( array( array(), array( 'Stats Page' ) ), array( $labels[ $recap ], $labels[ $stats ] ) );
 	}
 
 	public function test_a_page_is_found_behind_many_older_pages_holding_its_block_in_another_form(): void {
@@ -160,7 +175,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 		);
 
 		$this->assertSame( home_url( '/our-catches/?species=walleye' ), $this->map_data( $this->page_as_visitor( $walleye_map ) )['list'], 'A popup\'s "See all N in the list" opens the Catches page.' );
-		$this->assertSame( array( home_url( '/our-catches/' ), home_url( '/our-trips/' ), home_url( '/map/' ) ), array_values( $this->journal_home_links() ) );
+		$this->assertSame( array( home_url( '/our-catches/' ), home_url( '/our-trips/' ), home_url( '/map/' ), home_url( '/stats/' ) ), array_values( $this->journal_home_links() ) );
 
 		wp_trash_post( Starting_Content::catches_page() );
 		wp_trash_post( Starting_Content::sessions_page() );
@@ -168,7 +183,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 		$this->assertSame( '', $this->map_data( $this->page_as_visitor( $walleye_map ) )['list'], 'With no Catches page, a popup has no "See all N in the list".' );
 		$map_page = $this->page_as_visitor( Starting_Content::map_page() );
 		$this->assertTrue( str_contains( $map_page, 'Filter the map' ) && ! str_contains( $map_page, 'creel-map-list-link' ), 'Nor has the Map page\'s filters "List them".' );
-		$this->assertSame( array( 'Map' ), array_keys( $this->journal_home_links() ), 'Journal home links to the pages there are.' );
+		$this->assertSame( array( 'Map', 'Stats' ), array_keys( $this->journal_home_links() ), 'Journal home links to the pages there are.' );
 	}
 
 	public function test_records_keep_their_addresses_whatever_the_pages_addresses(): void {
@@ -209,7 +224,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 		$patterns = array_column( $this->rest( 'GET', '/wp/v2/block-patterns/patterns' )->get_data(), null, 'name' );
 
 		$offered = array();
-		foreach ( array( 'creel/catches-page', 'creel/sessions-page', 'creel/map-page', 'creel/gear-page' ) as $name ) {
+		foreach ( array( 'creel/catches-page', 'creel/sessions-page', 'creel/map-page', 'creel/gear-page', 'creel/stats-page' ) as $name ) {
 			$this->assertArrayHasKey( $name, $patterns );
 			$this->assertContains( 'core/post-content', $patterns[ $name ]['block_types'], "{$name} is offered as a new page starts." );
 			$this->assertContains( 'page', $patterns[ $name ]['post_types'] ?? array( 'page' ), "{$name} is offered for pages." );
@@ -221,6 +236,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 				'Sessions page' => '<!-- wp:creel/session-list {"count":12,"loadMore":true,"align":"wide"} /-->',
 				'Map page'      => '<!-- wp:creel/map {"fillScreen":true,"align":"full"} /-->',
 				'Gear page'     => '<!-- wp:creel/gear-list {"align":"wide"} /-->',
+				'Stats page'    => '<!-- wp:creel/stats /-->',
 			),
 			$offered
 		);
@@ -356,6 +372,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 			'Sessions' => Starting_Content::sessions_page(),
 			'Map'      => Starting_Content::map_page(),
 			'Gear'     => Starting_Content::gear_page(),
+			'Stats'    => Starting_Content::stats_page(),
 		);
 	}
 }

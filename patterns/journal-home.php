@@ -2,9 +2,9 @@
 /**
  * The Journal home pattern's blocks (see Patterns): a landscape photo the angler picks, behind the
  * site title, then the featured catches as photo cards, the latest four fishing sessions, and
- * links to the Catches, Sessions and Map pages. WordPress reads it when an editor asks for creel's
- * patterns, so the links are the pages' addresses then (see Journal_Pages); a page that's gone
- * has no link.
+ * links to the Catches, Sessions, Map and Stats pages. WordPress reads it when an editor asks for
+ * creel's patterns, so the links are the pages' addresses then (see Journal_Pages); a page that's
+ * gone has no link.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -17,6 +17,7 @@ $creel_links = array_filter(
 		__( 'Catches', 'creel' )  => Creel\Journal_Pages::address( Creel\Journal_Pages::CATCHES ),
 		__( 'Sessions', 'creel' ) => Creel\Journal_Pages::address( Creel\Journal_Pages::SESSIONS ),
 		__( 'Map', 'creel' )      => Creel\Journal_Pages::address( Creel\Journal_Pages::MAP ),
+		__( 'Stats', 'creel' )    => Creel\Journal_Pages::address( Creel\Journal_Pages::STATS ),
 	)
 );
 ?>

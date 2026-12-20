@@ -1,0 +1,162 @@
+/**
+ * The Stats block: the totals card (blocks/look.css), headed by the year
+ * drop-down or a fixed year, then four big numbers, each with its icon and
+ * label, four across, or two by two when the card is narrow, as on a phone,
+ * and the new species' line at its foot.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.wp-block-creel-stats {
+	font-variant-numeric: tabular-nums;
+}
+
+/* The header: the drop-down, or the year, in the heading font. */
+.wp-block-creel-stats .creel-stats-year {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	margin: 0;
+	padding: 0.85rem 1.1rem;
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+	font-size: 1.3rem;
+	line-height: 1.2;
+}
+
+.wp-block-creel-stats .creel-card.is-style-accent .creel-stats-year {
+	border-bottom-color: transparent;
+}
+
+.wp-block-creel-stats .creel-stats-year .creel-icon {
+	font-size: 1.4rem;
+}
+
+.wp-block-creel-stats .creel-stats-year-form,
+.wp-block-creel-stats .creel-stats-year-form label {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.6rem;
+	margin: 0;
+}
+
+/* The drop-down: a pill holding the year, its arrow drawn on its label. */
+.wp-block-creel-stats .creel-stats-year-form label {
+	position: relative;
+}
+
+.wp-block-creel-stats .creel-stats-year-form label::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	right: 0.9rem;
+	width: 0.35em;
+	height: 0.35em;
+	border-right: 2px solid;
+	border-bottom: 2px solid;
+	opacity: 0.6;
+	transform: translateY(-70%) rotate(45deg);
+	pointer-events: none;
+}
+
+.wp-block-creel-stats .creel-stats-year select {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0.15rem 2.1rem 0.15rem 0.7rem;
+	border: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+	border-radius: 999px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	appearance: none;
+}
+
+.wp-block-creel-stats .creel-card.is-style-accent .creel-stats-year select {
+	border-color: color-mix(in srgb, currentcolor 45%, transparent);
+}
+
+/* Its list in the page's own colours, whatever the header's. */
+.wp-block-creel-stats .creel-stats-year option {
+	background: canvas;
+	color: canvastext;
+}
+
+.wp-block-creel-stats .creel-stats-show {
+	font: inherit;
+	font-size: 0.8em;
+}
+
+/* The four totals: each a big number over its icon and label. */
+.wp-block-creel-stats .creel-stats-figures {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 0;
+}
+
+.wp-block-creel-stats .creel-stats-figures > div {
+	display: flex;
+	flex-direction: column-reverse;
+	justify-content: flex-end;
+	gap: 0.35rem;
+	min-width: 0;
+	padding: 0.9rem 1.1rem 1rem;
+}
+
+.wp-block-creel-stats .creel-stats-figures > div + div {
+	border-left: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-stats .creel-stats-figures dt {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	font-size: 0.85rem;
+	line-height: 1.25;
+}
+
+.wp-block-creel-stats .creel-stats-figures dt span {
+	opacity: 0.75;
+}
+
+.wp-block-creel-stats .creel-stats-figures dt .creel-icon {
+	font-size: 1.15rem;
+}
+
+.wp-block-creel-stats .creel-stats-figures dd {
+	margin: 0;
+	font-family: var(--creel-heading-font, inherit);
+	font-size: 2rem;
+	font-weight: var(--creel-heading-weight, 500);
+	line-height: 1;
+}
+
+@container (max-width: 30rem) {
+
+	.wp-block-creel-stats .creel-stats-figures {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.wp-block-creel-stats .creel-stats-figures > div:nth-child(3) {
+		border-left: 0;
+	}
+
+	.wp-block-creel-stats .creel-stats-figures > div:nth-child(n + 3) {
+		border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+	}
+}
+
+/* In one year's view: how many species were new that year. */
+.wp-block-creel-stats .creel-stats-new {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0.7rem 1.1rem;
+	border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+	font-weight: 600;
+}
+
+.wp-block-creel-stats .creel-stats-new .creel-icon {
+	font-size: 1.25rem;
+}
