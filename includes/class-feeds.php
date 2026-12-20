@@ -120,7 +120,7 @@ final class Feeds {
 			$content = self::cover_linking_to( $session->id, $session->cover ) . $content;
 		}
 
-		$catches = Public_View::catches_of_session( $session->id, false, 0 );
+		$catches = Public_View::catches_of_session( $session->id, 'oldest', 0 );
 		$count   = count( $catches );
 		if ( ! $catches ) {
 			$content .= '<p>' . esc_html__( 'No catches', 'creel' ) . '</p>';
@@ -154,7 +154,7 @@ final class Feeds {
 			return $excerpt;
 		}
 
-		$catches = Public_View::catches_of_session( $session->id, false, 0 );
+		$catches = Public_View::catches_of_session( $session->id, 'oldest', 0 );
 		$count   = count( $catches );
 		if ( ! $catches ) {
 			$catches_line = __( 'No catches.', 'creel' );

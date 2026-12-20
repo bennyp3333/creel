@@ -161,6 +161,10 @@ function Settings( { attributes, setAttributes } ) {
 								value: 'oldest',
 								label: __( 'Oldest first', 'creel' ),
 							},
+							{
+								value: 'biggest',
+								label: __( 'Biggest', 'creel' ),
+							},
 						] }
 						onChange={ ( picked ) =>
 							setAttributes( { order: picked } )

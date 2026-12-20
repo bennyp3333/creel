@@ -120,33 +120,36 @@ test.describe( 'The Catches page', () => {
 		await expect( page.getByText( hidden ) ).toHaveCount( 0 );
 	} );
 
-	test( 'sorts the heaviest first, then the unweighed newest first', async ( {
+	test( 'sorts the biggest first, by weight weighed or estimated, then the rest newest first', async ( {
 		page,
 		journal,
 		isMobile,
 		press,
 	} ) => {
-		const { heaviest, weighed, firstUnweighed } = journal.catchesPage;
+		const { biggest, sized, firstUnsized } = journal.catchesPage;
 		await openFilters( page, isMobile, press );
-		await page.getByLabel( 'Sort' ).selectOption( { label: 'Heaviest' } );
-		await expect( page ).toHaveURL( /sort=heaviest/ );
+		await page.getByLabel( 'Sort' ).selectOption( { label: 'Biggest' } );
+		await expect( page ).toHaveURL( /sort=biggest/ );
 		await closeFilters( page, isMobile, press );
 
 		const cards = cardsOf( page );
-		for ( const [ index, title ] of heaviest.entries() ) {
+		for ( const [ index, title ] of biggest.entries() ) {
 			await expect(
 				cards.nth( index ).getByRole( 'link', { name: title } ),
 			).toBeVisible();
 		}
 		await expect(
-			cards.nth( weighed - 1 ).locator( '.creel-catch-card-size' ),
+			cards.first().locator( '.creel-catch-card-size' ),
+		).toContainText( '~' );
+		await expect(
+			cards.nth( sized - 1 ).locator( '.creel-catch-card-size' ),
 		).toBeVisible();
 		await expect(
-			cards.nth( weighed ).locator( '.creel-catch-card-size' ),
+			cards.nth( sized ).locator( '.creel-catch-card-size' ),
 		).toHaveCount( 0 );
-		await expect( cards.nth( weighed ).getByRole( 'link' ) ).toHaveAttribute(
+		await expect( cards.nth( sized ).getByRole( 'link' ) ).toHaveAttribute(
 			'href',
-			firstUnweighed,
+			firstUnsized,
 		);
 	} );
 
@@ -403,18 +406,18 @@ test.describe( 'The Catches page without JavaScript', () => {
 		isMobile,
 		press,
 	} ) => {
-		const { url, year, heaviest } = journal.catchesPage;
+		const { url, year, biggest } = journal.catchesPage;
 		await page.goto( url );
 
 		await openFilters( page, isMobile, press );
 		await pick( page, press, 'Year', String( year ) );
-		await page.getByLabel( 'Sort' ).selectOption( { label: 'Heaviest' } );
+		await page.getByLabel( 'Sort' ).selectOption( { label: 'Biggest' } );
 		await press( page.getByRole( 'button', { name: 'Show catches' } ) );
 		await expect( page ).toHaveURL(
-			new RegExp( `\\?year=${ year }&sort=heaviest$` ),
+			new RegExp( `\\?year=${ year }&sort=biggest$` ),
 		);
 		await expect(
-			cardsOf( page ).first().getByRole( 'link', { name: heaviest[ 0 ] } ),
+			cardsOf( page ).first().getByRole( 'link', { name: biggest[ 0 ] } ),
 		).toBeVisible();
 	} );
 } );

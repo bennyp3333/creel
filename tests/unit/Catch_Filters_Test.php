@@ -19,12 +19,12 @@ use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 final class Catch_Filters_Test extends TestCase {
 
 	public function test_filters_are_read_from_the_address_as_a_form_sends_them(): void {
-		$filters = Catch_Filters::from_query( 'species=walleye&species=yellow-perch&location=breakwater-light&year=2025&year=2024&sort=heaviest&pages=3' );
+		$filters = Catch_Filters::from_query( 'species=walleye&species=yellow-perch&location=breakwater-light&year=2025&year=2024&sort=biggest&pages=3' );
 
 		$this->assertSame( array( 'walleye', 'yellow-perch' ), $filters->species );
 		$this->assertSame( array( 'breakwater-light' ), $filters->locations );
 		$this->assertSame( array( 2025, 2024 ), $filters->years );
-		$this->assertSame( 'heaviest', $filters->sort );
+		$this->assertSame( 'biggest', $filters->sort );
 		$this->assertSame( 3, $filters->pages );
 	}
 
@@ -54,12 +54,12 @@ final class Catch_Filters_Test extends TestCase {
 	}
 
 	public function test_a_sun_stage_or_moon_phase_chip_takes_it_away_and_clear_all_takes_them_all(): void {
-		$filters = Catch_Filters::from_query( 'sun=dawn&sun=dusk&moon=full-moon&moon=new-moon&sort=heaviest&pages=2' );
+		$filters = Catch_Filters::from_query( 'sun=dawn&sun=dusk&moon=full-moon&moon=new-moon&sort=biggest&pages=2' );
 
-		$this->assertSame( '/catches/?sun=dusk&moon=full-moon&moon=new-moon&sort=heaviest', $filters->without( 'sun', 'dawn' )->address( '/catches/' ) );
-		$this->assertSame( '/catches/?sun=dawn&sun=dusk&moon=new-moon&sort=heaviest', $filters->without( 'moon', 'full-moon' )->address( '/catches/' ) );
-		$this->assertSame( '/catches/?sun=dawn&sun=dusk&moon=full-moon&moon=new-moon&sort=heaviest', $filters->without( 'year', '2025' )->address( '/catches/' ), 'Another chip keeps them.' );
-		$this->assertSame( '/catches/?sort=heaviest', $filters->cleared()->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sun=dusk&moon=full-moon&moon=new-moon&sort=biggest', $filters->without( 'sun', 'dawn' )->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sun=dawn&sun=dusk&moon=new-moon&sort=biggest', $filters->without( 'moon', 'full-moon' )->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sun=dawn&sun=dusk&moon=full-moon&moon=new-moon&sort=biggest', $filters->without( 'year', '2025' )->address( '/catches/' ), 'Another chip keeps them.' );
+		$this->assertSame( '/catches/?sort=biggest', $filters->cleared()->address( '/catches/' ) );
 	}
 
 	public function test_sun_stages_and_moon_phases_no_catch_has_are_left_out(): void {
@@ -83,7 +83,7 @@ final class Catch_Filters_Test extends TestCase {
 	}
 
 	public function test_values_no_filter_takes_are_left_out(): void {
-		$filters = Catch_Filters::from_query( 'species=Walleye&species=walleye&species=walleye&species=%3Cb%3E&species[]=perch&location=&year=25&year=2025.5&year=2025&sort=biggest&pages=0&utm_source=feed' );
+		$filters = Catch_Filters::from_query( 'species=Walleye&species=walleye&species=walleye&species=%3Cb%3E&species[]=perch&location=&year=25&year=2025.5&year=2025&sort=largest&pages=0&utm_source=feed' );
 
 		$this->assertSame( array( 'walleye' ), $filters->species, 'A slug is lower case, and each is taken once.' );
 		$this->assertSame( array(), $filters->locations );
@@ -93,9 +93,9 @@ final class Catch_Filters_Test extends TestCase {
 	}
 
 	public function test_the_address_holds_the_filters_as_a_form_sends_them_leaving_out_defaults(): void {
-		$filters = Catch_Filters::from_query( 'year=2025&species=walleye&species=yellow-perch&location=breakwater-light&sort=heaviest&pages=2' );
+		$filters = Catch_Filters::from_query( 'year=2025&species=walleye&species=yellow-perch&location=breakwater-light&sort=biggest&pages=2' );
 
-		$this->assertSame( 'https://fish.example/catches/?species=walleye&species=yellow-perch&location=breakwater-light&year=2025&sort=heaviest&pages=2', $filters->address( 'https://fish.example/catches/' ) );
+		$this->assertSame( 'https://fish.example/catches/?species=walleye&species=yellow-perch&location=breakwater-light&year=2025&sort=biggest&pages=2', $filters->address( 'https://fish.example/catches/' ) );
 		$this->assertSame( 'https://fish.example/catches/', Catch_Filters::from_query( 'sort=newest&pages=1' )->address( 'https://fish.example/catches/' ) );
 		$this->assertSame( 'https://fish.example/?post_type=creel_catch&year=2025', Catch_Filters::from_query( 'year=2025' )->address( 'https://fish.example/?post_type=creel_catch' ), 'Plain addresses keep their own query.' );
 		$this->assertSame( 'https://fish.example/catches/?species=ruffe-caf%25c3%25a9', Catch_Filters::from_query( 'species=ruffe-caf%25c3%25a9' )->address( 'https://fish.example/catches/' ) );
@@ -110,9 +110,9 @@ final class Catch_Filters_Test extends TestCase {
 	}
 
 	public function test_clear_all_takes_every_filter_away_and_keeps_the_sort(): void {
-		$filters = Catch_Filters::from_query( 'species=walleye&location=breakwater-light&year=2025&sort=longest&pages=3' );
+		$filters = Catch_Filters::from_query( 'species=walleye&location=breakwater-light&year=2025&sort=biggest&pages=3' );
 
-		$this->assertSame( '/catches/?sort=longest', $filters->cleared()->address( '/catches/' ) );
+		$this->assertSame( '/catches/?sort=biggest', $filters->cleared()->address( '/catches/' ) );
 	}
 
 	public function test_load_more_shows_one_more_page(): void {
@@ -121,7 +121,7 @@ final class Catch_Filters_Test extends TestCase {
 	}
 
 	public function test_the_map_takes_the_species_locations_and_years_picked(): void {
-		$filters = Catch_Filters::from_query( 'species=walleye&location=breakwater-light&year=2025&square=1km-8321-11873&sort=heaviest&pages=2' );
+		$filters = Catch_Filters::from_query( 'species=walleye&location=breakwater-light&year=2025&square=1km-8321-11873&sort=biggest&pages=2' );
 
 		$this->assertSame( '/map/?species=walleye&location=breakwater-light&year=2025', $filters->for_map()->address( '/map/' ) );
 	}
@@ -202,28 +202,59 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( array( 3, 2, 1 ), $this->ids( Catch_Filters::from_query( 'sort=oldest' )->apply( $catches ) ) );
 	}
 
-	public function test_heaviest_lists_weighed_catches_first_biggest_first_then_the_rest_newest_first(): void {
+	public function test_biggest_lists_fish_by_weight_weighed_or_estimated_then_by_length_then_the_rest_newest_first(): void {
 		$catches = array(
-			$this->caught( 1, weight_kg: null, length_cm: 80.0 ),
-			$this->caught( 2, weight_kg: 1.2 ),
-			$this->caught( 3, weight_kg: null ),
+			$this->caught( 1, length_cm: 80.0, weight_kg: 1.2 ),
+			$this->caught( 2, length_cm: 55.0, estimated_weight_kg: 2.5 ),
+			$this->caught( 3 ),
 			$this->caught( 4, weight_kg: 3.4 ),
-			$this->caught( 5, weight_kg: 1.2 ),
-			$this->caught( 6, weight_kg: 0.0 ),
+			$this->caught( 5, length_cm: 60.0 ),
+			$this->caught( 6, weight_kg: 1.2 ),
+			$this->caught( 7, length_cm: 75.0 ),
+			$this->caught( 8 ),
+			$this->caught( 9, length_cm: 12.0, estimated_weight_kg: 0.02 ),
 		);
 
-		$this->assertSame( array( 4, 2, 5, 6, 1, 3 ), $this->ids( Catch_Filters::from_query( 'sort=heaviest' )->apply( $catches ) ), 'Of two as heavy, the newer comes first.' );
+		$this->assertSame( array( 4, 2, 6, 1, 9, 7, 5, 3, 8 ), $this->ids( Catch_Filters::from_query( 'sort=biggest' )->apply( $catches ) ), 'A fish with both figures goes by its weight, however long.' );
 	}
 
-	public function test_longest_lists_measured_catches_first_longest_first_then_the_rest_newest_first(): void {
+	public function test_of_two_as_big_the_earlier_catch_comes_first(): void {
 		$catches = array(
-			$this->caught( 1, length_cm: null, weight_kg: 9.0 ),
-			$this->caught( 2, length_cm: 30.5 ),
-			$this->caught( 3, length_cm: 62.0 ),
-			$this->caught( 4, length_cm: null ),
+			$this->caught( 1, weight_kg: 2.0 ),
+			$this->caught( 2, length_cm: 50.0, estimated_weight_kg: 2.0 ),
+			$this->caught( 3, length_cm: 40.0 ),
+			$this->caught( 4, length_cm: 40.0 ),
+			$this->caught( 5 ),
+			$this->caught( 6 ),
 		);
 
-		$this->assertSame( array( 3, 2, 1, 4 ), $this->ids( Catch_Filters::from_query( 'sort=longest' )->apply( $catches ) ) );
+		$this->assertSame( array( 2, 1, 4, 3, 5, 6 ), $this->ids( Catch_Filters::from_query( 'sort=biggest' )->apply( $catches ) ), 'Fish with no size stay newest first.' );
+	}
+
+	public function test_biggest_ranks_the_catches_the_filters_list(): void {
+		$catches = array(
+			$this->caught( 1, weight_kg: 1.0 ),
+			$this->caught( 2, species: 'yellow-perch', weight_kg: 5.0 ),
+			$this->caught( 3, weight_kg: 2.0 ),
+		);
+
+		$this->assertSame( array( 3, 1 ), $this->ids( Catch_Filters::from_query( 'species=walleye&sort=biggest' )->apply( $catches ) ) );
+	}
+
+	public function test_an_old_heaviest_or_longest_address_falls_back_to_newest_first(): void {
+		$catches = array(
+			$this->caught( 1, length_cm: 30.0 ),
+			$this->caught( 2, weight_kg: 4.0, length_cm: 70.0 ),
+		);
+
+		foreach ( array( 'heaviest', 'longest' ) as $old ) {
+			$filters = Catch_Filters::from_query( 'species=walleye&sort=' . $old );
+
+			$this->assertSame( 'newest', $filters->sort );
+			$this->assertSame( array( 1, 2 ), $this->ids( $filters->apply( $catches ) ) );
+			$this->assertSame( '/catches/?species=walleye', $filters->address( '/catches/' ) );
+		}
+		$this->assertSame( array( 'newest', 'oldest', 'biggest' ), Catch_Filters::SORTS );
 	}
 
 	public function test_a_slug_written_out_by_a_form_is_read_as_the_slug(): void {
@@ -234,19 +265,20 @@ final class Catch_Filters_Test extends TestCase {
 	/**
 	 * A catch as the public sees it in a list.
 	 *
-	 * @param int        $id         Its ID.
-	 * @param string     $species    Its species' slug.
-	 * @param string     $location   The slug of the location it shows, or '' for none.
-	 * @param int        $year       The year it was caught.
-	 * @param float|null $length_cm  Its length, or null if it wasn't measured.
-	 * @param float|null $weight_kg  Its weight, or null if it wasn't weighed.
-	 * @param Cell|null  $cell       The cell it shows, or null for none.
-	 * @param string     $sun_stage  Its sun stage, or '' for none.
-	 * @param string     $moon_phase Its moon phase, or '' for none.
-	 * @return array{id: int, species: string, location: string, year: int, sun_stage: string, moon_phase: string, length_cm: ?float, weight_kg: ?float, cell: ?Cell}
+	 * @param int        $id                  Its ID.
+	 * @param string     $species             Its species' slug.
+	 * @param string     $location            The slug of the location it shows, or '' for none.
+	 * @param int        $year                The year it was caught.
+	 * @param float|null $length_cm           Its length, or null if it wasn't measured.
+	 * @param float|null $weight_kg           Its weight, or null if it wasn't weighed.
+	 * @param float|null $estimated_weight_kg Its weight estimated from its length, or null for none.
+	 * @param Cell|null  $cell                The cell it shows, or null for none.
+	 * @param string     $sun_stage           Its sun stage, or '' for none.
+	 * @param string     $moon_phase          Its moon phase, or '' for none.
+	 * @return array{id: int, species: string, location: string, year: int, sun_stage: string, moon_phase: string, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float, cell: ?Cell}
 	 */
-	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null, ?Cell $cell = null, string $sun_stage = 'day', string $moon_phase = 'full-moon' ): array {
-		return compact( 'id', 'species', 'location', 'year', 'sun_stage', 'moon_phase', 'length_cm', 'weight_kg', 'cell' );
+	private function caught( int $id, string $species = 'walleye', string $location = '', int $year = 2026, ?float $length_cm = null, ?float $weight_kg = null, ?float $estimated_weight_kg = null, ?Cell $cell = null, string $sun_stage = 'day', string $moon_phase = 'full-moon' ): array {
+		return compact( 'id', 'species', 'location', 'year', 'sun_stage', 'moon_phase', 'length_cm', 'weight_kg', 'estimated_weight_kg', 'cell' );
 	}
 
 	/**

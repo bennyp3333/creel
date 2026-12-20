@@ -87,6 +87,95 @@ final class Catch_List_Block_Test extends Journal_Test_Case {
 		$this->assertNotContains( $first, $this->listed( $list ) );
 	}
 
+	public function test_a_catch_list_set_to_biggest_shows_the_biggest_fish_of_its_source(): void {
+		// A 20 in (50.8 cm) largemouth bass weighs 2.127 kg by its formula.
+		$session_id = $this->publish_session( array( 'local_date' => '2026-06-03' ) );
+		$there      = array( 'location' => 'Breakwater Light' );
+		$walleye    = $this->catch_in(
+			$session_id,
+			'06:40',
+			$there + array(
+				'weight_kg' => 1.5,
+				'featured'  => true,
+			)
+		);
+		$bass       = $this->catch_in(
+			$session_id,
+			'07:15',
+			$there + array(
+				'species'   => 'Largemouth Bass',
+				'length_cm' => 50.8,
+			)
+		);
+		$unmeasured = $this->catch_in( $session_id, '07:40', $there + array( 'featured' => true ) );
+		$perch      = $this->catch_in(
+			$session_id,
+			'08:00',
+			$there + array(
+				'species'   => 'Yellow Perch',
+				'weight_kg' => 0.3,
+				'featured'  => true,
+			)
+		);
+		$hidden     = $this->publish_catch(
+			array(
+				'species'       => 'Walleye',
+				'local_date'    => '2026-05-20',
+				'location'      => 'Breakwater Light',
+				'privacy_level' => Privacy_Rules::HIDDEN,
+				'weight_kg'     => 4.0,
+			)
+		);
+		Catches::create(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-09',
+				'weight_kg'  => 9.0,
+			)
+		);
+		$biggest = fn( array $attributes ): array => $this->listed( $this->section( 'catch-list', $this->page_holding( '<!-- wp:creel/catch-list ' . wp_json_encode( $attributes + array( 'order' => 'biggest' ) ) . ' /-->' ) ) );
+
+		$this->assertSame(
+			array( $hidden, $bass, $walleye ),
+			$biggest(
+				array(
+					'source' => 'all',
+					'count'  => 3,
+				)
+			),
+			'My three biggest fish: published ones, the bass by its estimated weight.'
+		);
+		$this->assertSame(
+			array( $hidden, $walleye, $unmeasured ),
+			$biggest(
+				array(
+					'source'    => 'species',
+					'speciesId' => Species::named( 'Walleye' ),
+				)
+			)
+		);
+		$this->assertSame(
+			array( $bass, $walleye, $perch, $unmeasured ),
+			$biggest(
+				array(
+					'source'     => 'location',
+					'locationId' => get_term_by( 'name', 'Breakwater Light', Locations::TAXONOMY )->term_id,
+				)
+			),
+			'A Hidden catch never says where it was made.'
+		);
+		$this->assertSame(
+			array( $bass, $walleye, $perch, $unmeasured ),
+			$biggest(
+				array(
+					'source'    => 'session',
+					'sessionId' => $session_id,
+				)
+			)
+		);
+		$this->assertSame( array( $walleye, $perch, $unmeasured ), $biggest( array( 'source' => 'featured' ) ) );
+	}
+
 	public function test_a_species_page_lists_every_catch_of_it_newest_first(): void {
 		$older  = $this->publish_catch(
 			array(

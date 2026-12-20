@@ -34,7 +34,7 @@ final class Map_Data {
 	 * @return array<string, mixed>|null As of() gives it.
 	 */
 	public static function every_catch(): ?array {
-		return self::of( Public_View::all_catches( true, 0 ), '' );
+		return self::of( Public_View::all_catches( 'newest', 0 ), '' );
 	}
 
 	/**

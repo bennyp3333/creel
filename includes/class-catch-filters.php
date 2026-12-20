@@ -24,15 +24,24 @@ defined( 'ABSPATH' ) || exit;
 final class Catch_Filters {
 
 	/**
-	 * The sorts, the first the default: newest first, oldest first, heaviest and longest.
+	 * The sorts, the first the default: newest first, oldest first and biggest (see
+	 * biggest_first()). They're a Catch list's orders too.
 	 */
-	public const SORTS = array( 'newest', 'oldest', 'heaviest', 'longest' );
+	public const SORTS = array( 'newest', 'oldest', 'biggest' );
 
 	/**
 	 * The most values a filter takes from an address: more than a journal has, fewer than a
 	 * made-up address could ask for.
 	 */
 	private const MOST_VALUES = 200;
+
+	/**
+	 * The Biggest sort's three parts, in order (see biggest_first()): fish weighed or with an
+	 * estimated weight, fish only measured, and fish with no size.
+	 */
+	private const BY_WEIGHT = 0;
+	private const BY_LENGTH = 1;
+	private const NO_SIZE   = 2;
 
 	/**
 	 * The filters.
@@ -108,14 +117,13 @@ final class Catch_Filters {
 	/**
 	 * The catches these filters list, in their sort. A catch matches a filter when it has any value
 	 * picked in it, and is listed when it matches every filter picked: one without a sun stage or
-	 * moon phase never matches that filter. The size sorts list catches with that size first,
-	 * biggest first, then the rest, newest first.
+	 * moon phase never matches that filter.
 	 *
 	 * Each catch is an array{id: int, species: string, location: string, year: int, sun_stage: string,
-	 * moon_phase: string, length_cm: ?float, weight_kg: ?float, cell: ?Cell}: its ID, its species'
-	 * slug, the slug of the location it shows ('' for none), the year it was caught, its sun stage
-	 * and moon phase ('' for none), its size, and the cell it shows (null for none), which a square
-	 * holds or not.
+	 * moon_phase: string, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float, cell:
+	 * ?Cell}: its ID, its species' slug, the slug of the location it shows ('' for none), the year
+	 * it was caught, its sun stage and moon phase ('' for none), its size (see biggest_first()),
+	 * and the cell it shows (null for none), which a square holds or not.
 	 *
 	 * @param array[] $catches The catches as the public sees them, newest first.
 	 * @return array[] The catches listed, in order.
@@ -133,24 +141,56 @@ final class Catch_Filters {
 			)
 		);
 
-		$size = match ( $this->sort ) {
-			'heaviest' => 'weight_kg',
-			'longest'  => 'length_cm',
-			default    => '',
+		return match ( $this->sort ) {
+			'oldest'  => array_reverse( $listed ),
+			'biggest' => self::biggest_first( $listed ),
+			default   => $listed,
 		};
-		if ( '' !== $size ) {
-			// A stable sort, so catches of one size, and those without, stay newest first.
-			usort(
-				$listed,
-				static function ( array $one, array $other ) use ( $size ): int {
-					$measured_first = ( null === $one[ $size ] ) <=> ( null === $other[ $size ] );
+	}
 
-					return 0 !== $measured_first ? $measured_first : $other[ $size ] <=> $one[ $size ];
-				}
+	/**
+	 * Catches in the Biggest sort: every fish by its weight, weighed or estimated (one with both a
+	 * weight and a length goes by its weight), heaviest first; then those with only a length and no
+	 * estimate, such as a species with no formula or a fish outside its formula's range, longest
+	 * first; then those with no size, newest first. Of two as big, the earlier catch comes first.
+	 *
+	 * @param array[] $catches The catches, newest first, each an array{length_cm: ?float, weight_kg:
+	 *                         ?float, estimated_weight_kg: ?float}, with anything else it holds: its
+	 *                         length, its weight, and its weight estimated from its length (see
+	 *                         Size_Formula::estimates()), each null for none.
+	 * @return array[] The catches, biggest first.
+	 */
+	public static function biggest_first( array $catches ): array {
+		$ranked = array();
+		// Given newest first, a catch's place counts up as it gets older.
+		foreach ( array_values( $catches ) as $age => $caught ) {
+			$weight   = $caught['weight_kg'] ?? $caught['estimated_weight_kg'] ?? null;
+			$length   = $caught['length_cm'] ?? null;
+			$ranked[] = array(
+				'part'   => null !== $weight ? self::BY_WEIGHT : ( null !== $length ? self::BY_LENGTH : self::NO_SIZE ),
+				'size'   => (float) ( $weight ?? $length ?? 0 ),
+				'age'    => $age,
+				'caught' => $caught,
 			);
 		}
 
-		return 'oldest' === $this->sort ? array_reverse( $listed ) : $listed;
+		usort(
+			$ranked,
+			static function ( array $one, array $other ): int {
+				if ( $one['part'] !== $other['part'] ) {
+					return $one['part'] <=> $other['part'];
+				}
+				if ( $one['size'] !== $other['size'] ) {
+					return $other['size'] <=> $one['size'];
+				}
+
+				// Fish as big go earliest first, so the first caught stays its species' personal
+				// best; those with no size, newest first.
+				return self::NO_SIZE === $one['part'] ? $one['age'] <=> $other['age'] : $other['age'] <=> $one['age'];
+			}
+		);
+
+		return array_column( $ranked, 'caught' );
 	}
 
 	/**

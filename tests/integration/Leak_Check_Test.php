@@ -619,7 +619,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		);
 
 		// And Catch lists: the featured catches (the Hidden ones and the unpublished ones among them),
-		// each session's, species' and location's, and every catch chosen, as cards and as rows.
+		// each session's, species' and location's, and every catch chosen, as cards and as rows, and
+		// each location's and every catch biggest first.
 		$catch_lists = array(
 			array( 'source' => 'featured' ),
 			array(
@@ -661,7 +662,19 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'locationId' => $location_id,
 				'display'    => 'list',
 			);
+			$catch_lists[] = array(
+				'source'     => 'location',
+				'locationId' => $location_id,
+				'order'      => 'biggest',
+			);
 		}
+		// Every catch, biggest first, by sizes weighed, measured and estimated.
+		$catch_lists[] = array(
+			'source'  => 'all',
+			'order'   => 'biggest',
+			'display' => 'list',
+		);
+
 		$this->catch_lists_page = self::factory()->post->create(
 			array(
 				'post_type'    => 'page',
@@ -1461,10 +1474,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'shows' => array( ...$titles, 'Breakwater Light', 'creel-catch-filters' ),
 		);
 		$outputs['the Catches page, filtered, sorted and paged']   = array(
-			'page'  => $catches_page . '?species=walleye&location=breakwater-light&year=' . wp_date( 'Y' ) . '&sort=heaviest&pages=2',
+			'page'  => $catches_page . '?species=walleye&location=breakwater-light&year=' . wp_date( 'Y' ) . '&sort=biggest&pages=2',
 			'shows' => array( get_the_title( $this->published['Exact'] ) ),
 		);
-		$outputs['the Catches page, sorted by length']             = array( 'page' => $catches_page . '?sort=longest' );
+		$outputs['the Catches page, biggest first']                = array( 'page' => $catches_page . '?sort=biggest' );
 		$outputs['the Catches page, filtered by unseen locations'] = array( 'page' => $catches_page . '?location=hushwater-pond&location=gullwing-shoal&location=driftwood-cove&location=tidewrack-flats' );
 		$outputs['the Catches page, filtered by unseen species']   = array( 'page' => $catches_page . '?species=moonscale-sculpin&species=muskellunge&species=glimmerfin-darter' );
 		// Its Sun and Moon filters list a Hidden catch like any other, at no location.
@@ -1495,7 +1508,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( array( 'Location name only', 'Hidden' ) as $name ) {
 			$outputs[ "the Catches page, in the {$name} catch's square" ] = array( 'page' => $catches_page . '?square=' . Catches::cell( $this->published[ $name ] )->id() );
 		}
-		foreach ( array( 'the catches, by address', "GET /wp/v2/pages/{$this->catches_page}", 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, sorted by length', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species', 'the Catches page, by sun stage and moon phase', 'the Catches page, in one map square', 'the Catches page, in the Location name only catch\'s square', 'the Catches page, in the Hidden catch\'s square' ) as $output ) {
+		foreach ( array( 'the catches, by address', "GET /wp/v2/pages/{$this->catches_page}", 'the Catches page', 'the Catches page, filtered, sorted and paged', 'the Catches page, biggest first', 'the Catches page, filtered by unseen locations', 'the Catches page, filtered by unseen species', 'the Catches page, by sun stage and moon phase', 'the Catches page, in one map square', 'the Catches page, in the Location name only catch\'s square', 'the Catches page, in the Hidden catch\'s square' ) as $output ) {
 			foreach ( array_keys( $this->published ) as $name ) {
 				$this->may_hold[ $output ][] = "the {$name} catch's photo";
 			}

@@ -15,8 +15,8 @@ use Creel\Starting_Content;
 
 /**
  * The Catches page, /catches/, lists every published catch as photo cards, which visitors filter
- * by species, location, year, sun stage and moon phase, sort by date or size, and page through
- * with Load more, all kept in its address.
+ * by species, location, year, sun stage and moon phase, sort newest first, oldest first or
+ * biggest, and page through with Load more, all kept in its address.
  *
  * The positions are made up, out at sea: the Pacific off Oregon, where on June 21, 2026 by its
  * summer clock (UTC-7) dawn runs from 04:56 to 06:33, in the moon's first quarter; the moon is full
@@ -103,7 +103,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		);
 		$this->assertStringNotContainsString( 'Hushwater', $page );
 		$this->assertSame(
-			array( 'Newest first', 'Oldest first', 'Heaviest', 'Longest' ),
+			array( 'Newest first', 'Oldest first', 'Biggest' ),
 			$this->sorts( $page )
 		);
 	}
@@ -213,7 +213,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 
 		$this->assertStringContainsString(
 			'<a class="creel-catch-map-link" href="' . esc_url( $map_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">See these on the map →</a>',
-			$this->catches_page( 'year=2026&sun=dusk&moon=full-moon&sort=heaviest' )
+			$this->catches_page( 'year=2026&sun=dusk&moon=full-moon&sort=biggest' )
 		);
 
 		$map = $this->page_at( $map_page . '?year=2026&sun=dusk&moon=full-moon' );
@@ -233,7 +233,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 	public function test_the_filters_picked_are_ticked(): void {
 		$this->seed_journal();
 
-		$page = $this->catches_page( 'species=walleye&year=2025&year=2024&sort=longest' );
+		$page = $this->catches_page( 'species=walleye&year=2025&year=2024&sort=biggest' );
 
 		$this->assertSame(
 			array(
@@ -242,7 +242,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 			),
 			$this->ticked( $page )
 		);
-		$this->assertMatchesRegularExpression( '#<option value="longest" selected=\'selected\'>#', $page );
+		$this->assertMatchesRegularExpression( '#<option value="biggest" selected=\'selected\'>#', $page );
 	}
 
 	public function test_each_filter_picked_shows_as_a_chip_that_takes_it_away_with_clear_all(): void {
@@ -261,7 +261,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 			$this->chips( $page )
 		);
 		$this->assertStringContainsString( 'aria-label="Remove filter: Walleye"', $page );
-		$this->assertSame( array(), $this->chips( $this->catches_page( 'sort=heaviest' ) ), 'With nothing picked, there are no chips.' );
+		$this->assertSame( array(), $this->chips( $this->catches_page( 'sort=biggest' ) ), 'With nothing picked, there are no chips.' );
 	}
 
 	public function test_the_page_says_how_many_catches_match(): void {
@@ -276,14 +276,58 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'Clear all', $none );
 	}
 
-	public function test_the_size_sorts_list_measured_catches_first_biggest_first_then_the_rest_newest_first(): void {
+	public function test_biggest_and_oldest_first_sort_the_catches_the_filters_list(): void {
 		$this->seed_journal();
 		$c = $this->catches;
 
-		$this->assertSame( array( $c['hidden walleye'], $c['walleye 2026'], $c['perch'], $c['smallmouth'], $c['walleye 2025'], $c['rock bass'] ), $this->listed( $this->catches_page( 'sort=heaviest' ) ) );
-		$this->assertSame( array( $c['walleye 2026'], $c['smallmouth'], $c['rock bass'], $c['hidden walleye'], $c['perch'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'sort=longest' ) ) );
+		$this->assertSame( array( $c['hidden walleye'], $c['walleye 2026'], $c['smallmouth'], $c['perch'], $c['rock bass'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'sort=biggest' ) ), 'The smallmouth and rock bass go by their estimated weights.' );
 		$this->assertSame( array( $c['rock bass'], $c['walleye 2025'], $c['perch'], $c['hidden walleye'], $c['smallmouth'], $c['walleye 2026'] ), $this->listed( $this->catches_page( 'sort=oldest' ) ) );
-		$this->assertSame( array( $c['hidden walleye'], $c['walleye 2026'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'species=walleye&sort=heaviest' ) ) );
+		$this->assertSame( array( $c['hidden walleye'], $c['walleye 2026'], $c['walleye 2025'] ), $this->listed( $this->catches_page( 'species=walleye&sort=biggest' ) ) );
+	}
+
+	public function test_biggest_lists_fish_by_weight_weighed_or_estimated_then_by_length_then_the_rest_newest_first(): void {
+		// A 20 in (50.8 cm) largemouth bass weighs 2.127 kg by its formula, which starts at 15 cm.
+		// Coho salmon have no formula.
+		$caught = array(
+			'weighed'          => array( 'Walleye', '2026-06-10', array( 'weight_kg' => 2.0 ) ),
+			'measured bass'    => array( 'Largemouth Bass', '2026-06-09', array( 'length_cm' => 50.8 ) ),
+			'coho'             => array( 'Coho Salmon', '2026-06-08', array( 'length_cm' => 60.0 ) ),
+			'small bass'       => array( 'Largemouth Bass', '2026-06-07', array( 'length_cm' => 12.7 ) ),
+			'no size'          => array( 'Walleye', '2026-06-06', array() ),
+			'both'             => array(
+				'Yellow Perch',
+				'2026-06-05',
+				array(
+					'length_cm' => 35.0,
+					'weight_kg' => 0.3,
+				),
+			),
+			'older no size'    => array( 'Rock Bass', '2026-06-04', array() ),
+			'as heavy, before' => array( 'Walleye', '2026-06-01', array( 'weight_kg' => 2.0 ) ),
+		);
+
+		$c = array();
+		foreach ( $caught as $name => list( $species, $local_date, $size ) ) {
+			$c[ $name ] = $this->publish_catch( compact( 'species', 'local_date' ) + $size );
+		}
+
+		$this->assertSame(
+			array( $c['measured bass'], $c['as heavy, before'], $c['weighed'], $c['both'], $c['coho'], $c['small bass'], $c['no size'], $c['older no size'] ),
+			$this->listed( $this->catches_page( 'sort=biggest' ) ),
+			'Of two as heavy, the earlier catch comes first; a fish with both figures goes by its weight.'
+		);
+	}
+
+	public function test_an_old_heaviest_or_longest_address_lists_the_catches_newest_first(): void {
+		$this->seed_journal();
+		$newest_first = $this->listed( $this->catches_page() );
+
+		foreach ( array( 'heaviest', 'longest' ) as $old ) {
+			$page = $this->catches_page( 'sort=' . $old );
+
+			$this->assertSame( $newest_first, $this->listed( $page ) );
+			$this->assertMatchesRegularExpression( '#<option value="newest" selected=\'selected\'>#', $page );
+		}
 	}
 
 	public function test_load_more_is_a_link_to_the_same_catches_with_one_more_page(): void {

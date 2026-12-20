@@ -40,7 +40,7 @@
 		},
 		"order": {
 			"type": "string",
-			"enum": [ "newest", "oldest" ],
+			"enum": [ "newest", "oldest", "biggest" ],
 			"default": "newest"
 		},
 		"display": {

@@ -44,7 +44,7 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	$creel_from = Creel\Catch_Source::of( $attributes, $block, 'all' );
 
 	if ( Creel\Output_Context::is_editor_preview() ) {
-		$creel_data = Creel\Map_Data::of( $creel_from->catches( true, 0 ), '' );
+		$creel_data = Creel\Map_Data::of( $creel_from->catches( 'newest', 0 ), '' );
 		$creel_note = '';
 		// In a layout, such as the Site Editor's species layout, there's no session, species or
 		// location yet: the picture shows every catch, and says what each page's map shows.
@@ -78,7 +78,7 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	$creel_catches         = Creel\Journal_Pages::address( Creel\Journal_Pages::CATCHES );
 	$creel_listing_filters = '' !== $creel_catches ? $creel_from->listing_filters( $creel_found ? $creel_found->filters : new Creel\Catch_Filters() ) : null;
 	$creel_list            = $creel_listing_filters?->address( $creel_catches ) ?? '';
-	$creel_data            = Creel\Map_Data::of( $creel_found ? $creel_found->catches : $creel_from->catches( true, 0 ), $creel_list );
+	$creel_data            = Creel\Map_Data::of( $creel_found ? $creel_found->catches : $creel_from->catches( 'newest', 0 ), $creel_list );
 	if ( $creel_has_filters && ! $creel_data ) {
 		$creel_data = Creel\Map_Data::none( $creel_list );
 	}

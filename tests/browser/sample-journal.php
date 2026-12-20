@@ -551,7 +551,9 @@ foreach ( $session_editor_days as $device => $day ) {
 
 // The Catches page's catches: 26 published in 2019, a year no other test's are, so its tests filter
 // them apart, a page of 24 and two to Load more. The pike are at a Location name only location,
-// three walleye at a Hidden one, and the rest at none; some are weighed, and three have photos.
+// three walleye at a Hidden one, and the rest at none; some are weighed, one walleye is only
+// measured, and three have photos. That walleye, 85 cm, weighs 7.3 kg by its formula, more than
+// any weighed fish, so it leads the Biggest sort.
 $catches_page_year    = 2019;
 $pike_point           = creel_sample_made( Locations::create( 'Sample Pike Point', array( 'privacy_level' => 'location_name' ) ), 'the pike\'s location' );
 $secret_cove          = creel_sample_made( Locations::create( 'Sample Secret Cove', array( 'privacy_level' => 'hidden' ) ), 'the Hidden location' );
@@ -570,6 +572,8 @@ foreach ( range( 0, 25 ) as $number ) {
 	} elseif ( 'Walleye' === $species && $number < 9 ) {
 		$fields['location']  = $secret_cove;
 		$fields['weight_kg'] = 1 + $number / 10;
+	} elseif ( 13 === $number ) {
+		$fields['length_cm'] = 85;
 	}
 	$catch_id = creel_sample_made( Catches::create( $fields ), "the Catches page's catch {$number}" );
 	if ( $number < 3 ) {
@@ -580,7 +584,8 @@ foreach ( range( 0, 25 ) as $number ) {
 }
 $weighed = array_filter( $catches_page_catches, static fn( array $fields ): bool => isset( $fields['weight_kg'] ) );
 uasort( $weighed, static fn( array $one, array $other ): int => $other['weight_kg'] <=> $one['weight_kg'] );
-$unweighed = array_diff_key( $catches_page_catches, $weighed );
+$measured = array_filter( $catches_page_catches, static fn( array $fields ): bool => isset( $fields['length_cm'] ) );
+$unsized  = array_diff_key( $catches_page_catches, $weighed, $measured );
 
 // The Sessions page's sessions: 13 published in 2017, before every other test's, so with the sample
 // session they fill its first page of 12 and leave more to Load more.
@@ -974,22 +979,22 @@ file_put_contents(
 				'columns' => $card_columns,
 			),
 			// The Catches page and its catches of one year: how many, and of the pike; the titles
-			// of the heaviest three, in order, and how many are weighed, with the address of the
-			// newest that isn't, which follows them; the oldest's address; the locations shown and
+			// of the biggest three, in order, and how many have a size, with the address of the
+			// newest that hasn't, which follows them; the oldest's address; the locations shown and
 			// Hidden; and the Map page.
 			'catchesPage'   => array(
-				'url'            => (string) get_permalink( Starting_Content::catches_page() ),
-				'year'           => $catches_page_year,
-				'count'          => count( $catches_page_catches ),
-				'perPage'        => 24,
-				'pike'           => count( array_filter( $catches_page_catches, static fn( array $fields ): bool => 'Northern Pike' === $fields['species'] ) ),
-				'heaviest'       => array_slice( array_column( $weighed, 'title' ), 0, 3 ),
-				'weighed'        => count( $weighed ),
-				'firstUnweighed' => (string) get_permalink( (int) array_key_last( $unweighed ) ),
-				'oldest'         => (string) get_permalink( (int) array_key_first( $catches_page_catches ) ),
-				'location'       => 'Sample Pike Point',
-				'hidden'         => 'Sample Secret Cove',
-				'mapUrl'         => (string) get_permalink( $map_page_id ),
+				'url'          => (string) get_permalink( Starting_Content::catches_page() ),
+				'year'         => $catches_page_year,
+				'count'        => count( $catches_page_catches ),
+				'perPage'      => 24,
+				'pike'         => count( array_filter( $catches_page_catches, static fn( array $fields ): bool => 'Northern Pike' === $fields['species'] ) ),
+				'biggest'      => array( ...array_column( $measured, 'title' ), ...array_slice( array_column( $weighed, 'title' ), 0, 2 ) ),
+				'sized'        => count( $weighed ) + count( $measured ),
+				'firstUnsized' => (string) get_permalink( (int) array_key_last( $unsized ) ),
+				'oldest'       => (string) get_permalink( (int) array_key_first( $catches_page_catches ) ),
+				'location'     => 'Sample Pike Point',
+				'hidden'       => 'Sample Secret Cove',
+				'mapUrl'       => (string) get_permalink( $map_page_id ),
 			),
 			// The Sessions page, and how many sessions it shows before Load more.
 			'sessionsPage'  => array(

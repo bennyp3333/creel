@@ -790,7 +790,8 @@ final class Catches {
 
 	/**
 	 * What lists filter and sort catches by, for many catches at once: it reads them all in a few
-	 * queries, where get() would take several for each.
+	 * queries, where get() would take several for each. A fish with a length but no weight has
+	 * its weight estimated (see Species::estimated_sizes()).
 	 *
 	 * @param int[] $catch_ids The catches' IDs.
 	 * @return Catch_Summary[] Their summaries, in the same order, leaving out what isn't a catch.
@@ -807,18 +808,22 @@ final class Catches {
 
 			// The cache holds terms as stored, past the get_the_terms filter that public outputs see
 			// locations through (see stored_location()).
-			$species  = get_object_term_cache( $catch_id, self::SPECIES );
-			$location = get_object_term_cache( $catch_id, Locations::TAXONOMY );
-			$found    = Conditions::found( $catch_id );
+			$species     = get_object_term_cache( $catch_id, self::SPECIES );
+			$location    = get_object_term_cache( $catch_id, Locations::TAXONOMY );
+			$found       = Conditions::found( $catch_id );
+			$its_species = $first( false === $species ? get_the_terms( $catch_id, self::SPECIES ) : $species );
+			$length      = self::stored_size( $catch_id, 'length_cm' );
+			$weight      = self::stored_size( $catch_id, 'weight_kg' );
 
 			$summaries[] = new Catch_Summary(
 				id: $catch_id,
-				species: $first( false === $species ? get_the_terms( $catch_id, self::SPECIES ) : $species ),
+				species: $its_species,
 				location: false === $location ? self::stored_location( $catch_id ) : $first( $location ),
 				privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
 				local_date: (string) get_post_meta( $catch_id, self::META_KEYS['local_date'], true ),
-				length_cm: self::stored_size( $catch_id, 'length_cm' ),
-				weight_kg: self::stored_size( $catch_id, 'weight_kg' ),
+				length_cm: $length,
+				weight_kg: $weight,
+				estimated_weight_kg: null === $weight && null !== $length ? Species::estimated_sizes( $its_species, $length, null )['weight_kg'] : null,
 				cell: Cell::from_id( (string) get_post_meta( $catch_id, self::CELL_KEY, true ) ),
 				sun_stage: $found[ Conditions::SUN_STAGE ] ?? '',
 				moon_phase: $found[ Conditions::MOON_PHASE ] ?? '',

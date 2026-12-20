@@ -307,10 +307,9 @@ final class Catch_Filters_Html {
 	 */
 	private static function sort_labels(): array {
 		return array(
-			'newest'   => __( 'Newest first', 'creel' ),
-			'oldest'   => __( 'Oldest first', 'creel' ),
-			'heaviest' => __( 'Heaviest', 'creel' ),
-			'longest'  => __( 'Longest', 'creel' ),
+			'newest'  => __( 'Newest first', 'creel' ),
+			'oldest'  => __( 'Oldest first', 'creel' ),
+			'biggest' => __( 'Biggest', 'creel' ),
 		);
 	}
 }

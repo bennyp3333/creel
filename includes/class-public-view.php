@@ -92,23 +92,23 @@ final class Public_View {
 	/**
 	 * The featured catches the public sees: published ones.
 	 *
-	 * @param bool $newest_first Whether the newest come first, or the oldest.
-	 * @param int  $count        How many at most, or 0 for all.
+	 * @param string $order Newest, oldest or biggest first (see Catch_Filters::SORTS).
+	 * @param int    $count How many at most, or 0 for all.
 	 * @return Public_Catch[] The catches, in order.
 	 */
-	public static function featured_catches( bool $newest_first, int $count ): array {
-		return self::listed( self::published_catch_ids( array( 'meta_query' => Catches::featured_only() ), $newest_first ), $count ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The few featured catches.
+	public static function featured_catches( string $order, int $count ): array {
+		return self::listed( self::in_order( self::published_catch_ids( array( 'meta_query' => Catches::featured_only() ) ), $order ), $count ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The few featured catches.
 	}
 
 	/**
 	 * Every catch the public sees: the published ones.
 	 *
-	 * @param bool $newest_first Whether the newest come first, or the oldest.
-	 * @param int  $count        How many at most, or 0 for all.
+	 * @param string $order Newest, oldest or biggest first (see Catch_Filters::SORTS).
+	 * @param int    $count How many at most, or 0 for all.
 	 * @return Public_Catch[] The catches, in order.
 	 */
-	public static function all_catches( bool $newest_first, int $count ): array {
-		return self::listed( self::published_catch_ids( array(), $newest_first ), $count );
+	public static function all_catches( string $order, int $count ): array {
+		return self::listed( self::in_order( self::published_catch_ids( array() ), $order ), $count );
 	}
 
 	/**
@@ -129,7 +129,7 @@ final class Public_View {
 		$years       = array();
 		$sun_stages  = array_fill_keys( Sun_Moon::SUN_STAGES, 0 );
 		$moon_phases = array_fill_keys( Sun_Moon::MOON_PHASES, 0 );
-		foreach ( Catches::summaries( self::published_catch_ids( array(), true ) ) as $summary ) {
+		foreach ( Catches::summaries( self::published_catch_ids( array() ) ) as $summary ) {
 			$level    = Catches::effective_level_of( $summary );
 			$location = self::shown_location( $level, $summary->location );
 			$year     = (int) substr( $summary->local_date, 0, 4 );
@@ -153,15 +153,16 @@ final class Public_View {
 			}
 
 			$catches[] = array(
-				'id'         => $summary->id,
-				'species'    => $summary->species ? $summary->species->slug : '',
-				'location'   => $location ? $location->slug : '',
-				'year'       => $year,
-				'sun_stage'  => $summary->sun_stage,
-				'moon_phase' => $summary->moon_phase,
-				'length_cm'  => $summary->length_cm,
-				'weight_kg'  => $summary->weight_kg,
-				'cell'       => self::shown_cell( $level, $summary->cell ),
+				'id'                  => $summary->id,
+				'species'             => $summary->species ? $summary->species->slug : '',
+				'location'            => $location ? $location->slug : '',
+				'year'                => $year,
+				'sun_stage'           => $summary->sun_stage,
+				'moon_phase'          => $summary->moon_phase,
+				'length_cm'           => $summary->length_cm,
+				'weight_kg'           => $summary->weight_kg,
+				'estimated_weight_kg' => $summary->estimated_weight_kg,
+				'cell'                => self::shown_cell( $level, $summary->cell ),
 			);
 		}
 		$by_name = static fn( array $one, array $other ): int => strnatcasecmp( $one['name'], $other['name'] );
@@ -191,45 +192,47 @@ final class Public_View {
 	/**
 	 * The catches the public sees in a fishing session: those it lists (see session()).
 	 *
-	 * @param int  $session_id   The session's ID.
-	 * @param bool $newest_first Whether the newest come first, or the oldest.
-	 * @param int  $count        How many at most, or 0 for all.
+	 * @param int    $session_id The session's ID.
+	 * @param string $order      Newest, oldest or biggest first (see Catch_Filters::SORTS).
+	 * @param int    $count      How many at most, or 0 for all.
 	 * @return Public_Catch[] The catches, in order, or none if the public can't see the session.
 	 */
-	public static function catches_of_session( int $session_id, bool $newest_first, int $count ): array {
+	public static function catches_of_session( int $session_id, string $order, int $count ): array {
 		$session = self::session( $session_id );
 		if ( ! $session ) {
 			return array();
 		}
 
-		return self::listed( $newest_first ? array_reverse( $session->catches ) : $session->catches, $count );
+		return self::listed( self::in_order( array_reverse( $session->catches ), $order ), $count );
 	}
 
 	/**
 	 * The catches the public sees of a species: its published ones, Hidden ones included, which
 	 * show their species but never where they were made.
 	 *
-	 * @param int  $species_id   The species' term ID.
-	 * @param bool $newest_first Whether the newest come first, or the oldest.
-	 * @param int  $count        How many at most, or 0 for all.
+	 * @param int    $species_id The species' term ID.
+	 * @param string $order      Newest, oldest or biggest first (see Catch_Filters::SORTS).
+	 * @param int    $count      How many at most, or 0 for all.
 	 * @return Public_Catch[] The catches, in order, or none if the public can't see the species.
 	 */
-	public static function catches_of_species( int $species_id, bool $newest_first, int $count ): array {
+	public static function catches_of_species( int $species_id, string $order, int $count ): array {
 		if ( ! self::species( $species_id ) ) {
 			return array();
 		}
 
 		return self::listed(
-			self::published_catch_ids(
-				array(
-					'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One species' catches.
-						array(
-							'taxonomy' => Species::TAXONOMY,
-							'terms'    => $species_id,
+			self::in_order(
+				self::published_catch_ids(
+					array(
+						'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One species' catches.
+							array(
+								'taxonomy' => Species::TAXONOMY,
+								'terms'    => $species_id,
+							),
 						),
-					),
+					)
 				),
-				$newest_first
+				$order
 			),
 			$count
 		);
@@ -239,27 +242,29 @@ final class Public_View {
 	 * The catches the public sees at a location: its published ones that show they were made there,
 	 * so never a Hidden one.
 	 *
-	 * @param int  $location_id  The location's term ID.
-	 * @param bool $newest_first Whether the newest come first, or the oldest.
-	 * @param int  $count        How many at most, or 0 for all.
+	 * @param int    $location_id The location's term ID.
+	 * @param string $order       Newest, oldest or biggest first (see Catch_Filters::SORTS).
+	 * @param int    $count       How many at most, or 0 for all.
 	 * @return Public_Catch[] The catches, in order, or none if the public can't see the location.
 	 */
-	public static function catches_at_location( int $location_id, bool $newest_first, int $count ): array {
+	public static function catches_at_location( int $location_id, string $order, int $count ): array {
 		if ( ! self::location( $location_id ) ) {
 			return array();
 		}
 
 		return self::listed(
-			self::published_catch_ids(
-				array(
-					'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One location's catches.
-						array(
-							'taxonomy' => Locations::TAXONOMY,
-							'terms'    => $location_id,
+			self::in_order(
+				self::published_catch_ids(
+					array(
+						'tax_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query -- One location's catches.
+							array(
+								'taxonomy' => Locations::TAXONOMY,
+								'terms'    => $location_id,
+							),
 						),
-					),
+					)
 				),
-				$newest_first
+				$order
 			),
 			$count,
 			static fn( Public_Catch $shown ): bool => $shown->location && $shown->location->term_id === $location_id
@@ -1068,15 +1073,12 @@ final class Public_View {
 	}
 
 	/**
-	 * The published catches a query finds, in the order they were caught.
+	 * The published catches a query finds, newest first.
 	 *
-	 * @param array<string, mixed> $query        What to find, as WP_Query takes it.
-	 * @param bool                 $newest_first Whether the newest come first, or the oldest.
+	 * @param array<string, mixed> $query What to find, as WP_Query takes it.
 	 * @return int[] Their IDs.
 	 */
-	private static function published_catch_ids( array $query, bool $newest_first ): array {
-		$order = $newest_first ? 'DESC' : 'ASC';
-
+	private static function published_catch_ids( array $query ): array {
 		return array_map(
 			'intval',
 			get_posts(
@@ -1087,12 +1089,41 @@ final class Public_View {
 					'fields'         => 'ids',
 					'no_found_rows'  => true,
 					'orderby'        => array(
-						'date' => $order,
-						'ID'   => $order,
+						'date' => 'DESC',
+						'ID'   => 'DESC',
 					),
 				) + $query
 			)
 		);
+	}
+
+	/**
+	 * Catches in a list's order.
+	 *
+	 * @param int[]  $catch_ids The catches' IDs, newest first.
+	 * @param string $order     Newest, oldest or biggest first (see Catch_Filters::SORTS): biggest
+	 *                          by their sizes as stored and estimated (see Catch_Filters::biggest_first()).
+	 * @return int[] Their IDs, in that order.
+	 */
+	private static function in_order( array $catch_ids, string $order ): array {
+		return match ( $order ) {
+			'oldest'  => array_reverse( $catch_ids ),
+			'biggest' => array_column(
+				Catch_Filters::biggest_first(
+					array_map(
+						static fn( Catch_Summary $summary ): array => array(
+							'id'                  => $summary->id,
+							'length_cm'           => $summary->length_cm,
+							'weight_kg'           => $summary->weight_kg,
+							'estimated_weight_kg' => $summary->estimated_weight_kg,
+						),
+						Catches::summaries( $catch_ids )
+					)
+				),
+				'id'
+			),
+			default   => $catch_ids,
+		};
 	}
 
 	/**

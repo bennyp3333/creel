@@ -13,10 +13,10 @@ describe( 'The address of the filters', () => {
 				[ 'species', 'walleye' ],
 				[ 'species', 'yellow-perch' ],
 				[ 'year', '2025' ],
-				[ 'sort', 'heaviest' ],
+				[ 'sort', 'biggest' ],
 			] )
 		).toBe(
-			'https://fish.example/catches/?species=walleye&species=yellow-perch&year=2025&sort=heaviest'
+			'https://fish.example/catches/?species=walleye&species=yellow-perch&year=2025&sort=biggest'
 		);
 	} );
 

@@ -86,17 +86,18 @@ final class Catch_Source {
 	 * The catches the block shows, as Public_View gives them. In an editor's preview, chosen
 	 * catches that aren't published are among them (see Public_View::unpublished_catch()).
 	 *
-	 * @param bool $newest_first Whether the newest come first, or the oldest. Chosen ones keep the order picked.
-	 * @param int  $count        How many at most, or 0 for all.
+	 * @param string $order Newest, oldest or biggest first (see Catch_Filters::SORTS). Chosen ones
+	 *                      keep the order picked.
+	 * @param int    $count How many at most, or 0 for all.
 	 * @return Public_Catch[] The catches, in order.
 	 */
-	public function catches( bool $newest_first, int $count ): array {
+	public function catches( string $order, int $count ): array {
 		return match ( $this->source ) {
-			'featured' => Public_View::featured_catches( $newest_first, $count ),
-			'session'  => Public_View::catches_of_session( $this->record_id, $newest_first, $count ),
-			'species'  => Public_View::catches_of_species( $this->record_id, $newest_first, $count ),
-			'location' => Public_View::catches_at_location( $this->record_id, $newest_first, $count ),
-			'all'      => Public_View::all_catches( $newest_first, $count ),
+			'featured' => Public_View::featured_catches( $order, $count ),
+			'session'  => Public_View::catches_of_session( $this->record_id, $order, $count ),
+			'species'  => Public_View::catches_of_species( $this->record_id, $order, $count ),
+			'location' => Public_View::catches_at_location( $this->record_id, $order, $count ),
+			'all'      => Public_View::all_catches( $order, $count ),
 			'chosen'   => array_slice(
 				array_values(
 					array_filter(
