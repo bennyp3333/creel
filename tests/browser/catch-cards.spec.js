@@ -3,22 +3,24 @@
  * step down to fewer columns only where the list is too narrow for the number set, so none is
  * under about 150px wide and never fewer than two, each row's cards line up, and nothing spills.
  * A personal best's card carries the trophy on a ribbon hanging from its top edge, in the corner
- * across from the date, in each icon style's colours.
+ * across from the date, in each icon style's colours and each ribbon colour.
  *
- * An icon style is the custom properties Settings › creel's prints on the page (Look): they're put
- * on the page in the browser, so the site's setting stays as it is for other tests.
+ * An icon style and a ribbon colour are the custom properties Settings › creel's prints on the page
+ * (Look): they're put on the page in the browser, so the site's settings stay as they are for other
+ * tests.
  *
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
 import {
 	COLOUR_INK,
-	COLOUR_RIBBON,
+	RIBBON_COLOURS,
 	cardRows,
 	cardsOutOfLine,
 	fittingColumns,
 	loadWholePage,
 	ribbonIn,
+	ribbonShape,
 	spillingSideways,
 } from './layout';
 
@@ -69,7 +71,7 @@ test.describe( 'Catch cards', () => {
 		expect( await spillingSideways( page ) ).toEqual( [] );
 	} );
 
-	test( 'hang a personal best\'s ribbon from the top edge, across from the date, in each icon style', async ( {
+	test( 'hang a personal best\'s ribbon from the top edge, across from the date, in each icon style and ribbon colour', async ( {
 		page,
 		journal,
 	} ) => {
@@ -79,29 +81,33 @@ test.describe( 'Catch cards', () => {
 		await expect( cards.first().getByRole( 'img', { name: 'Personal best' } ) ).toHaveCount( 1 );
 
 		for ( const [ iconStyle, properties ] of Object.entries( ICON_STYLES ) ) {
-			await test.step( iconStyle, async () => {
-				await page.evaluate( ( set ) => {
-					for ( const [ name, value ] of Object.entries( set ) ) {
-						document.documentElement.style.setProperty( name, value );
-					}
-				}, properties );
+			for ( const [ ribbonColour, ribbonProperties ] of Object.entries( RIBBON_COLOURS ) ) {
+				await test.step( `${ iconStyle }, ribbon ${ ribbonColour }`, async () => {
+					await page.evaluate( ( set ) => {
+						document.documentElement.removeAttribute( 'style' );
+						for ( const [ name, value ] of Object.entries( set ) ) {
+							document.documentElement.style.setProperty( name, value );
+						}
+					}, { ...properties, ...ribbonProperties } );
 
-				for ( const [ index, set ] of journal.catchCards.columns.entries() ) {
-					const at = `The list set to ${ set } columns`;
-					const { box, ribbon, clearOf: date, shape, lines, look } = await ribbonIn( cards.nth( index ), '.creel-catch-card-date' );
-					expect( Math.abs( ribbon.top - box.top ), `${ at }: it hangs from the card's top edge.` ).toBeLessThanOrEqual( 1 );
-					expect( ribbon.right, `${ at }: it stays on the card.` ).toBeLessThanOrEqual( box.right );
-					expect( box.right - ribbon.right, `${ at }: it's in the right-hand corner.` ).toBeLessThan( ( ribbon.right - ribbon.left ) );
-					expect( date.right, `${ at }: the date keeps clear of it.` ).toBeLessThanOrEqual( ribbon.left );
-					expect( shape ).toBe( iconStyle === 'colour' ? COLOUR_RIBBON : look.icon );
-					expect( lines ).toBe( iconStyle === 'colour' ? COLOUR_INK : look.page );
-				}
-			} );
+					for ( const [ index, set ] of journal.catchCards.columns.entries() ) {
+						const at = `The list set to ${ set } columns`;
+						const { box, ribbon, clearOf: date, shape, lines, look } = await ribbonIn( cards.nth( index ), '.creel-catch-card-date' );
+						expect( Math.abs( ribbon.top - box.top ), `${ at }: it hangs from the card's top edge.` ).toBeLessThanOrEqual( 1 );
+						expect( ribbon.right, `${ at }: it stays on the card.` ).toBeLessThanOrEqual( box.right );
+						expect( box.right - ribbon.right, `${ at }: it's in the right-hand corner.` ).toBeLessThan( ( ribbon.right - ribbon.left ) );
+						expect( date.right, `${ at }: the date keeps clear of it.` ).toBeLessThanOrEqual( ribbon.left );
+						expect( shape, `${ at }: the ribbon colour.` ).toBe( ribbonShape( iconStyle, ribbonColour, look ) );
+						expect( lines, `${ at }: its trophy, whatever the ribbon colour.` ).toBe( iconStyle === 'colour' ? COLOUR_INK : look.page );
+					}
+				} );
+			}
 		}
 
 		// Its icons take the text colour, white over the photo.
 		await test.step( 'a theme with no accent', async () => {
 			await page.evaluate( ( set ) => {
+				document.documentElement.removeAttribute( 'style' );
 				for ( const [ name, value ] of Object.entries( set ) ) {
 					document.documentElement.style.setProperty( name, value );
 				}

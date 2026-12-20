@@ -55,6 +55,27 @@ final class Look {
 	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list' );
 
 	/**
+	 * The ribbon colour Same as icons, the default: Colour's blue with Colour icons, the icon
+	 * colour otherwise (see Icons::ribbon()).
+	 */
+	public const RIBBON_SAME_AS_ICONS = 'icons';
+
+	/**
+	 * The ribbon colour Theme accent: the theme's accent colour, whatever the icon style.
+	 */
+	public const RIBBON_THEME_ACCENT = 'accent';
+
+	/**
+	 * The ribbon colour Custom: a colour the angler picks, whatever the icon style.
+	 */
+	public const RIBBON_CUSTOM = 'custom';
+
+	/**
+	 * The ribbon colours, in Settings › creel's order.
+	 */
+	public const RIBBON_COLOURS = array( self::RIBBON_SAME_AS_ICONS, self::RIBBON_THEME_ACCENT, self::RIBBON_CUSTOM );
+
+	/**
 	 * The palette colours that are a theme's accent, the first a theme has.
 	 */
 	private const ACCENTS = array( 'accent-1', 'accent', 'primary' );
@@ -187,15 +208,22 @@ final class Look {
 
 	/**
 	 * The look's CSS custom properties, on the page's root:
-	 * - the icon style and colour (see icon_properties());
+	 * - the icon style and colour, with the ribbon colour (see icon_properties());
+	 * - for a Custom ribbon colour, --creel-ribbon-in-accent, its colour on an Accent header, which
+	 *   hangs other ribbons in the page's colour so they don't vanish into it (see blocks/look.css);
 	 * - --creel-accent and --creel-on-accent, the theme's accent and base colours, which the Accent
 	 *   card style fills its header and colours its text with, each when the theme has it;
 	 * - --creel-heading-font and --creel-heading-weight, the theme's headings', which a card's
 	 *   header takes, when the theme sets them.
 	 */
 	public static function custom_properties(): string {
-		$palette    = self::palette();
-		$properties = array( self::icon_properties( Settings::icon_style(), self::icon_colour_in( $palette ) ) );
+		$palette       = self::palette();
+		$ribbon_colour = Settings::ribbon_colour();
+		$ribbon        = self::ribbon_colour_in( $ribbon_colour, $palette );
+		$properties    = array( self::icon_properties( Settings::icon_style(), self::icon_colour_in( $palette ), $ribbon ) );
+		if ( self::RIBBON_CUSTOM === $ribbon_colour ) {
+			$properties[] = "--creel-ribbon-in-accent:{$ribbon}";
+		}
 
 		foreach ( array(
 			'--creel-accent'    => self::ACCENTS,
@@ -226,16 +254,18 @@ final class Look {
 	 * - --creel-icon-colour: Line's and Two-tone's lines, dots and tint;
 	 * - --creel-icon-ink: Colour's lines and dots, or initial for the icon colour's;
 	 * - --creel-icon-fill: the fill regions' paint, none for Line, or initial for each icon's own;
-	 * - --creel-ribbon: the colour of the ribbon an icon hangs on (see Icons::ribbon()), Colour's
-	 *   blue, or initial for the icon colour.
+	 * - --creel-ribbon: the colour of the ribbon an icon hangs on (see Icons::ribbon()): the
+	 *   ribbon colour picked, or by default Colour's blue, or initial for the icon colour.
 	 *
 	 * @param string $style  An icon style: Icons::LINE, Icons::TWO_TONE or Icons::COLOUR.
 	 * @param string $colour The icon colour, as CSS.
+	 * @param string $ribbon The ribbon colour, as CSS (see ribbon_colour()), or '' for the icon
+	 *                       style's own, as Same as icons.
 	 * @return string The declarations, without braces.
 	 */
-	public static function icon_properties( string $style, string $colour ): string {
+	public static function icon_properties( string $style, string $colour, string $ribbon = '' ): string {
 		$ink    = Icons::COLOUR === $style ? Icons::COLOUR_INK : 'initial';
-		$ribbon = Icons::COLOUR === $style ? Icons::COLOUR_RIBBON : 'initial';
+		$ribbon = '' !== $ribbon ? $ribbon : ( Icons::COLOUR === $style ? Icons::COLOUR_RIBBON : 'initial' );
 		$fill   = array(
 			Icons::LINE   => 'none',
 			Icons::COLOUR => 'initial',
@@ -251,6 +281,31 @@ final class Look {
 	 */
 	public static function icon_colour(): string {
 		return self::icon_colour_in( self::palette() );
+	}
+
+	/**
+	 * A ribbon colour as CSS, for icon_properties(): the theme's accent for Theme accent (the text
+	 * colour on a theme with none, as icons take), the colour picked for Custom, or '' for Same as
+	 * icons, which is the icon style's own.
+	 *
+	 * @param string $ribbon_colour A ribbon colour: RIBBON_SAME_AS_ICONS, RIBBON_THEME_ACCENT or RIBBON_CUSTOM.
+	 */
+	public static function ribbon_colour( string $ribbon_colour ): string {
+		return self::ribbon_colour_in( $ribbon_colour, self::palette() );
+	}
+
+	/**
+	 * A ribbon colour as CSS, in a palette (see ribbon_colour()).
+	 *
+	 * @param string                                             $ribbon_colour A ribbon colour.
+	 * @param array<string, array{name: string, colour: string}> $palette       The theme's palette (see palette()).
+	 */
+	private static function ribbon_colour_in( string $ribbon_colour, array $palette ): string {
+		if ( self::RIBBON_THEME_ACCENT === $ribbon_colour ) {
+			return self::accent_in( $palette );
+		}
+
+		return self::RIBBON_CUSTOM === $ribbon_colour ? Settings::custom_ribbon_colour() : '';
 	}
 
 	/**
@@ -292,7 +347,17 @@ final class Look {
 	 */
 	private static function icon_colour_in( array $palette ): string {
 		$picked = Settings::icon_colour();
-		$slug   = array_key_exists( $picked, $palette ) ? $picked : self::first_in_palette( self::ACCENTS, $palette );
+
+		return array_key_exists( $picked, $palette ) ? self::preset( $picked ) : self::accent_in( $palette );
+	}
+
+	/**
+	 * The theme's accent colour in a palette, as CSS: the text colour on a theme with none.
+	 *
+	 * @param array<string, array{name: string, colour: string}> $palette The theme's palette (see palette()).
+	 */
+	private static function accent_in( array $palette ): string {
+		$slug = self::first_in_palette( self::ACCENTS, $palette );
 
 		return null === $slug ? 'currentColor' : self::preset( $slug );
 	}

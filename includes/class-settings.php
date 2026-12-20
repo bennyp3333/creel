@@ -158,6 +158,14 @@ final class Settings {
 		if ( is_string( $icon_colour ) && ( '' === $icon_colour || array_key_exists( $icon_colour, Look::palette() ) ) ) {
 			$settings['icon_colour'] = $icon_colour;
 		}
+		if ( in_array( $input['ribbon_colour'] ?? null, Look::RIBBON_COLOURS, true ) ) {
+			$settings['ribbon_colour'] = $input['ribbon_colour'];
+		}
+		// Kept whichever ribbon colour is picked, so Custom comes back with it.
+		$custom_ribbon = self::picker_colour( $input['custom_ribbon_colour'] ?? null );
+		if ( null !== $custom_ribbon ) {
+			$settings['custom_ribbon_colour'] = $custom_ribbon;
+		}
 		if ( in_array( $input['video_quality'] ?? null, Video_Quality::QUALITIES, true ) ) {
 			$settings['video_quality'] = $input['video_quality'];
 		}
@@ -458,6 +466,52 @@ final class Settings {
 	}
 
 	/**
+	 * The colour of the ribbon a personal best's trophy hangs from: Look::RIBBON_SAME_AS_ICONS (the
+	 * default), Look::RIBBON_THEME_ACCENT or Look::RIBBON_CUSTOM, whose colour is custom_ribbon_colour().
+	 */
+	public static function ribbon_colour(): string {
+		return self::ribbon_colour_in( self::saved() );
+	}
+
+	/**
+	 * The ribbon colour some settings give.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function ribbon_colour_in( array $settings ): string {
+		$colour = $settings['ribbon_colour'] ?? null;
+
+		return in_array( $colour, Look::RIBBON_COLOURS, true ) ? $colour : Look::RIBBON_SAME_AS_ICONS;
+	}
+
+	/**
+	 * The colour picked for a Custom ribbon, as #rrggbb: Colour's blue until one's picked. It's
+	 * kept while another ribbon colour is picked.
+	 */
+	public static function custom_ribbon_colour(): string {
+		return self::custom_ribbon_colour_in( self::saved() );
+	}
+
+	/**
+	 * The Custom ribbon colour some settings give.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 */
+	private static function custom_ribbon_colour_in( array $settings ): string {
+		return self::picker_colour( $settings['custom_ribbon_colour'] ?? null ) ?? Icons::COLOUR_RIBBON;
+	}
+
+	/**
+	 * A colour as a colour picker gives it and shows it: #rrggbb, in lower case.
+	 *
+	 * @param mixed $colour The colour, such as #C0392B.
+	 * @return string|null The colour, or null for anything else.
+	 */
+	private static function picker_colour( mixed $colour ): ?string {
+		return is_string( $colour ) && 1 === preg_match( '/^#[0-9a-f]{6}$/i', $colour ) ? strtolower( $colour ) : null;
+	}
+
+	/**
 	 * The label after every affiliate link, such as "(paid link)": never empty.
 	 */
 	public static function paid_link_label(): string {
@@ -692,6 +746,7 @@ final class Settings {
 			'units'                  => self::units_in( $settings ),
 			'icon_style'             => self::icon_style_in( $settings ),
 			'icon_colour'            => self::icon_colour_in( $settings ),
+			'ribbon_colour'          => Look::RIBBON_CUSTOM === self::ribbon_colour_in( $settings ) ? self::custom_ribbon_colour_in( $settings ) : self::ribbon_colour_in( $settings ),
 			'default_level'          => $privacy->default_level,
 			'cell_size'              => $privacy->cell_size,
 			'exact_period_days'      => $privacy->exact_period_days,
@@ -720,6 +775,7 @@ final class Settings {
 			'units'                  => __( 'Units', 'creel' ),
 			'icon_style'             => __( 'Icon style', 'creel' ),
 			'icon_colour'            => __( 'Icon colour', 'creel' ),
+			'ribbon_colour'          => __( 'Ribbon colour', 'creel' ),
 			'default_level'          => __( 'Default privacy level', 'creel' ),
 			'cell_size'              => __( 'Cell size', 'creel' ),
 			'exact_period_days'      => __( 'Exact period', 'creel' ),

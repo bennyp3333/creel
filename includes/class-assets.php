@@ -116,6 +116,11 @@ final class Assets {
 	public const DATA_SETTINGS = 'creel-data-settings';
 
 	/**
+	 * Settings › creel's Ribbon colour: picking a colour in Custom's colour picker picks Custom.
+	 */
+	public const LOOK_SETTINGS = 'creel-look-settings';
+
+	/**
 	 * A location's edit screen: its Gauge field lists the USGS gauges near its catches.
 	 */
 	public const LOCATION_SCREEN = 'creel-location-screen';
@@ -142,6 +147,7 @@ final class Assets {
 		self::STATS           => 'stats',
 		self::PHOTO_VIEWER    => 'photo-viewer',
 		self::DATA_SETTINGS   => 'data-settings',
+		self::LOOK_SETTINGS   => 'look-settings',
 		self::LOCATION_SCREEN => 'location-screen',
 	);
 

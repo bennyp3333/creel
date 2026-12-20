@@ -4,18 +4,29 @@
  * and each of its dark ones, nothing spills sideways, and Gear used's rows line up, its combo's
  * parts folded and open. The full catch is its species' personal best: its Catch facts' ribbon
  * hangs from the card's top edge at the right, clear of the species, in the icon style's colours,
- * or the page's on an Accent header.
+ * or the page's on an Accent header; in the theme's accent, but the page's on an Accent header; or
+ * in a Custom ribbon colour, on every card.
  *
- * The icon style is saved in Settings › creel, so the test runs on the phone alone. A card style
- * is the class WordPress prints for a style picked on the block, and a dark style is its palette,
- * which is all a colour style changes: both are put on the page in the browser, so the site's
- * layouts and styles, which other tests look at, stay as they are. Gear used's heading moves into
- * its card in the Accent style, as its render does.
+ * The icon style is saved in Settings › creel, as is a ribbon colour picked there, so the tests
+ * run on the phone alone, one after the other. Otherwise a ribbon colour, like a card style, is put
+ * on the page in the browser. A card style is the class WordPress prints for a style picked on the
+ * block, and a dark style is its palette, which is all a colour style changes: both are put on the
+ * page in the browser, so the site's layouts and styles, which other tests look at, stay as they
+ * are. Gear used's heading moves into its card in the Accent style, as its render does.
  *
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { COLOUR_INK, COLOUR_RIBBON, loadWholePage, ribbonIn, spillingSideways } from './layout';
+import {
+	COLOUR_INK,
+	CUSTOM_RIBBON,
+	CUSTOM_RIBBON_PICKED,
+	RIBBON_COLOURS,
+	loadWholePage,
+	ribbonIn,
+	ribbonShape,
+	spillingSideways,
+} from './layout';
 
 // Signed in as the site's admin, with the sign-in tests/browser/global-setup.js saved.
 test.use( { storageState: process.env.STORAGE_STATE_PATH } );
@@ -114,22 +125,25 @@ function putInCardStyle( style ) {
 }
 
 /**
- * The colours a ribbon should be drawn in: its shape the icon colour, or Colour's blue, and its
- * icon's lines the page's colour, or Colour's ink; on an Accent header, its shape the page's colour
- * and its icon's lines the accent colour, or Colour's ink.
+ * The colours a ribbon should be drawn in: its shape the ribbon colour (see ribbonShape()) and its
+ * icon's lines the page's colour, or Colour's ink; on an Accent header, its shape the page's
+ * colour, but for a Custom ribbon colour, and its icon's lines the accent colour, or Colour's ink.
  *
- * @param {string} iconStyle The icon style.
- * @param {string} cardStyle The card style.
- * @param {Object} look      The colours the page's look offers (see ribbonIn()).
+ * @param {string} iconStyle    The icon style.
+ * @param {string} cardStyle    The card style.
+ * @param {Object} look         The colours the page's look offers (see ribbonIn()).
+ * @param {string} ribbonColour The ribbon colour (see RIBBON_COLOURS).
  * @return {{shape: string, lines: string}} The colours, as rgb().
  */
-function ribbonColours( iconStyle, cardStyle, look ) {
+function ribbonColours( iconStyle, cardStyle, look, ribbonColour = 'same as icons' ) {
+	const ink = iconStyle === 'colour' ? COLOUR_INK : null;
 	if ( cardStyle === 'accent' ) {
-		return { shape: look.page, lines: iconStyle === 'colour' ? COLOUR_INK : look.accent };
+		return {
+			shape: ribbonColour === 'custom' ? CUSTOM_RIBBON : look.page,
+			lines: ink ?? look.accent,
+		};
 	}
-	return iconStyle === 'colour'
-		? { shape: COLOUR_RIBBON, lines: COLOUR_INK }
-		: { shape: look.icon, lines: look.page };
+	return { shape: ribbonShape( iconStyle, ribbonColour, look ), lines: ink ?? look.page };
 }
 
 /**
@@ -219,6 +233,28 @@ test.describe( 'The catch page\'s cards', () => {
 							expect( box.right - ribbon.right, 'It hangs at the right.' ).toBeLessThan( ribbon.right - ribbon.left );
 							expect( species.right, 'The species and its words keep clear of it.' ).toBeLessThanOrEqual( ribbon.left );
 							expect( { shape, lines } ).toEqual( ribbonColours( iconStyle, cardStyle, look ) );
+
+							// The other ribbon colours, over the saved Same as icons.
+							for ( const ribbonColour of [ 'theme accent', 'custom' ] ) {
+								const properties = RIBBON_COLOURS[ ribbonColour ];
+								await page.evaluate( ( set ) => {
+									for ( const [ name, value ] of Object.entries( set ) ) {
+										document.documentElement.style.setProperty( name, value );
+									}
+								}, properties );
+								const { shape: inShape, lines: inLines, look: inLook } = await ribbonIn(
+									page.locator( '.wp-block-creel-catch-facts' ),
+									'.creel-card-head dd',
+								);
+								expect( { shape: inShape, lines: inLines }, `ribbon ${ ribbonColour }` ).toEqual(
+									ribbonColours( iconStyle, cardStyle, inLook, ribbonColour ),
+								);
+								await page.evaluate( ( names ) => {
+									for ( const name of names ) {
+										document.documentElement.style.removeProperty( name );
+									}
+								}, Object.keys( properties ) );
+							}
 						} );
 					}
 				}
@@ -238,6 +274,50 @@ test.describe( 'The catch page\'s cards', () => {
 			}
 		} finally {
 			await saveIconStyle( page, admin, press, 'two-tone' );
+		}
+	} );
+
+	// With the Two-tone icons the test before leaves saved.
+	test( 'hang Catch facts\' ribbon in a colour picked in Settings › creel, on an Accent header too @phone', async ( {
+		page,
+		admin,
+		press,
+		journal,
+	} ) => {
+		const ribbonColour = page.getByRole( 'group', { name: 'Ribbon colour' } );
+		const custom = ribbonColour.getByRole( 'radio', { name: 'Custom' } );
+
+		try {
+			await admin.visitAdminPage( 'options-general.php', 'page=creel' );
+			await expect( ribbonColour.getByRole( 'radio', { name: 'Same as icons' } ) ).toBeChecked();
+
+			// Picking a colour picks Custom, whose ribbon takes it before it's saved.
+			const picker = page.getByLabel( 'Custom ribbon colour' );
+			await picker.fill( CUSTOM_RIBBON_PICKED );
+			await expect( custom ).toBeChecked();
+			const customSample = ribbonColour
+				.locator( 'label' )
+				.filter( { has: page.getByRole( 'radio', { name: 'Custom' } ) } )
+				.locator( '.creel-ribbon-shape' );
+			await expect( customSample ).toHaveCSS( 'background-color', CUSTOM_RIBBON );
+
+			await press( page.getByRole( 'button', { name: 'Save Changes' } ) );
+			await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
+			await expect( custom ).toBeChecked();
+			await expect( picker ).toHaveValue( CUSTOM_RIBBON_PICKED );
+
+			await page.goto( journal.catches.full.url );
+			await expect( page.locator( '.wp-block-creel-catch-facts .creel-ribbon' ) ).toBeVisible();
+			for ( const cardStyle of CARD_STYLES ) {
+				await page.evaluate( putInCardStyle, cardStyle );
+				const { shape, lines, look } = await ribbonIn( page.locator( '.wp-block-creel-catch-facts' ), '.creel-card-head dd' );
+				expect( { shape, lines }, cardStyle ).toEqual( ribbonColours( 'two-tone', cardStyle, look, 'custom' ) );
+			}
+		} finally {
+			await admin.visitAdminPage( 'options-general.php', 'page=creel' );
+			await press( ribbonColour.getByRole( 'radio', { name: 'Same as icons' } ) );
+			await press( page.getByRole( 'button', { name: 'Save Changes' } ) );
+			await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
 		}
 	} );
 } );

@@ -304,6 +304,10 @@ _Avoid_: Theme, skin
 How creel's blocks draw their icons, the same on every block of the site: Line, Two-tone (the default) or Colour. Settings › creel sets it, with the icon colour that Line and Two-tone take, which starts as the theme's accent colour. Colour icons keep their own colours on every site.
 _Avoid_: Icon theme, icon set (that's the drawings themselves)
 
+**Ribbon colour**:
+The colour of the ribbon a personal best's trophy hangs from on catch cards and Catch facts, set in Settings › creel under any icon style: Same as icons (the default: blue with Colour icons, the icon colour otherwise), the theme's accent colour, or one the angler picks.
+_Avoid_: Badge colour, flag colour
+
 **Photo viewer**:
 The full screen a visitor opens by tapping a photo on a catch's page or in a fishing session's story: each photo or video whole, one at a time, swiped through in the page's order with a count, closed to return to the same place on the page. In a story, a photo of a published catch links to that catch.
 _Avoid_: Lightbox, gallery, slideshow

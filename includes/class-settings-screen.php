@@ -53,6 +53,7 @@ final class Settings_Screen {
 		add_settings_section( 'creel-look', __( 'Look', 'creel' ), array( self::class, 'render_look_intro' ), self::PAGE );
 		add_settings_field( 'creel-icon-style', __( 'Icon style', 'creel' ), array( self::class, 'render_icon_style_field' ), self::PAGE, 'creel-look' );
 		add_settings_field( 'creel-icon-colour', __( 'Icon colour', 'creel' ), array( self::class, 'render_icon_colour_field' ), self::PAGE, 'creel-look' );
+		add_settings_field( 'creel-ribbon-colour', __( 'Ribbon colour', 'creel' ), array( self::class, 'render_ribbon_colour_field' ), self::PAGE, 'creel-look' );
 
 		add_settings_section( 'creel-privacy', __( 'Privacy', 'creel' ), array( self::class, 'render_privacy_intro' ), self::PAGE );
 		add_settings_field( 'creel-default-level', __( 'Default privacy level', 'creel' ), array( self::class, 'render_default_level_field' ), self::PAGE, 'creel-privacy' );
@@ -195,6 +196,44 @@ final class Settings_Screen {
 				</label><br>
 			<?php endforeach; ?>
 			<p class="description" id="creel-icon-colour-help"><?php esc_html_e( 'Line and Two-tone icons take this colour. On a block with a background colour picked, icons take the block\'s text colour instead.', 'creel' ); ?></p>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Prints the Ribbon colour field: Same as icons, Theme accent or Custom, each with the
+	 * personal best's trophy on its ribbon, drawn in the icon style saved as a page draws it, and
+	 * Custom's colour picker beside it. Picking a colour there picks Custom (look-settings.js).
+	 */
+	public static function render_ribbon_colour_field(): void {
+		// The samples' drawing, in the theme's colours.
+		wp_enqueue_style( Look::STYLE );
+		wp_enqueue_script( Assets::LOOK_SETTINGS );
+
+		$style   = Settings::icon_style();
+		$colour  = Look::icon_colour();
+		$choices = array(
+			Look::RIBBON_SAME_AS_ICONS => __( 'Same as icons', 'creel' ),
+			Look::RIBBON_THEME_ACCENT  => __( 'Theme accent', 'creel' ),
+			Look::RIBBON_CUSTOM        => __( 'Custom', 'creel' ),
+		);
+		?>
+		<fieldset aria-describedby="creel-ribbon-colour-help">
+			<legend class="screen-reader-text"><?php esc_html_e( 'Ribbon colour', 'creel' ); ?></legend>
+			<?php foreach ( $choices as $choice => $label ) : ?>
+				<label>
+					<input type="radio" name="<?php echo esc_attr( Settings::OPTION ); ?>[ribbon_colour]" value="<?php echo esc_attr( $choice ); ?>" <?php checked( Settings::ribbon_colour(), $choice ); ?>>
+					<span class="creel-ribbon-sample" style="<?php echo esc_attr( 'font-size:1.25em;vertical-align:middle;' . Look::icon_properties( $style, $colour, Look::ribbon_colour( $choice ) ) ); ?>">
+						<?php echo Icons::ribbon( 'trophy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- creel's own drawing. ?>
+					</span>
+					<?php echo esc_html( $label ); ?>
+				</label>
+				<?php if ( Look::RIBBON_CUSTOM === $choice ) : ?>
+					<input type="color" name="<?php echo esc_attr( Settings::OPTION ); ?>[custom_ribbon_colour]" value="<?php echo esc_attr( Settings::custom_ribbon_colour() ); ?>" aria-label="<?php esc_attr_e( 'Custom ribbon colour', 'creel' ); ?>" data-creel-custom-ribbon>
+				<?php endif; ?>
+				<br>
+			<?php endforeach; ?>
+			<p class="description" id="creel-ribbon-colour-help"><?php esc_html_e( 'The ribbon a personal best\'s trophy hangs from, on catch cards and Catch facts. Same as icons is blue with Colour icons, and the icon colour otherwise.', 'creel' ); ?></p>
 		</fieldset>
 		<?php
 	}

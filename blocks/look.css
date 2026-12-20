@@ -166,7 +166,8 @@
 
 /*
  * An icon on a ribbon (Icons::ribbon()), such as the personal best's trophy:
- * a solid shape in the icon colour, or Colour's blue, behind the icon drawn
+ * a solid shape in the ribbon colour (by default the icon colour, or Colour's
+ * blue; or the theme's accent, or one the angler picks), behind the icon drawn
  * in the page's background colour (its lines in Line, with a light fill in
  * Two-tone; Colour keeps its own). A light shadow sets it off a photo, on
  * the outer box, as the shape would clip it. Each block hangs it from an edge.
@@ -202,10 +203,11 @@
 /*
  * On an Accent header's card, the ribbon turns the page's colour and its icon
  * the accent colour, whatever the icon style, so it never vanishes into the
- * header.
+ * header. A Custom ribbon colour keeps its colour there
+ * (Look::custom_properties()), with the same icon.
  */
 .creel-card.is-style-accent .creel-ribbon {
-	--creel-ribbon: var(--creel-on-accent, canvas);
+	--creel-ribbon: var(--creel-ribbon-in-accent, var(--creel-on-accent, canvas));
 }
 
 .creel-card.is-style-accent .creel-ribbon .creel-icon {

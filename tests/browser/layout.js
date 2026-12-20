@@ -200,6 +200,43 @@ export const COLOUR_RIBBON = 'rgb(30, 99, 196)';
 export const COLOUR_INK = 'rgb(38, 50, 56)';
 
 /**
+ * A Custom ribbon colour, as Settings › creel saves it, and as the browser gives it.
+ */
+export const CUSTOM_RIBBON_PICKED = '#c0392b';
+export const CUSTOM_RIBBON = 'rgb(192, 57, 43)';
+
+/**
+ * Each ribbon colour's custom properties, as Look::custom_properties() prints them over an icon
+ * style's: Same as icons prints none of its own, and Theme accent the accent's, which
+ * --creel-accent names too.
+ */
+export const RIBBON_COLOURS = {
+	'same as icons': {},
+	'theme accent': { '--creel-ribbon': 'var(--creel-accent)' },
+	custom: {
+		'--creel-ribbon': CUSTOM_RIBBON_PICKED,
+		'--creel-ribbon-in-accent': CUSTOM_RIBBON_PICKED,
+	},
+};
+
+/**
+ * The colour a ribbon's shape should be in a ribbon colour, but on an Accent header: Same as icons
+ * the icon colour, or Colour's blue; Theme accent the accent colour; Custom the colour picked.
+ *
+ * @param {string} iconStyle    The icon style.
+ * @param {string} ribbonColour The ribbon colour (see RIBBON_COLOURS).
+ * @param {Object} look         The colours the page's look offers (see ribbonIn()).
+ * @return {string} The colour, as rgb().
+ */
+export function ribbonShape( iconStyle, ribbonColour, look ) {
+	return {
+		'same as icons': iconStyle === 'colour' ? COLOUR_RIBBON : look.icon,
+		'theme accent': look.accent,
+		custom: CUSTOM_RIBBON,
+	}[ ribbonColour ];
+}
+
+/**
  * The ribbon an icon hangs on in a box (Icons::ribbon()), as it's drawn: the box's edges and the
  * ribbon's, the edges of what it keeps clear of, and the colours of its shape and its icon's lines;
  * with the colours the page's look offers there, as the browser works them out: the icon colour,

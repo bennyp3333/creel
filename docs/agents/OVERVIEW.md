@@ -115,7 +115,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-updater.php      updates from GitHub releases
   -- output
   class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
-  class-look.php, class-{,menu-}icons.php  card styles (lists' Load more too), icon style, gear rows (blocks/look.css); menu icons
+  class-look.php, class-{,menu-}icons.php  card styles (lists' Load more too), icon style, ribbon colour, gear rows (blocks/look.css); menu icons
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php, class-first-published.php  the main feed, its dates
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
@@ -151,7 +151,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, stats.js, photo-viewer.js   Like (like/); Gear page folds; Stats' year; photo strip, viewer, stories
-  data-settings.js, location-screen.js   Settings › creel › Data's confirmation; a location's Gauge field
+  data-settings.js, look-settings.js, location-screen.js   Settings › creel › Data's confirmation, Ribbon colour; a location's Gauge field
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up images, fake EXIF and GPS at sea; iphone_heic(): a real MIT iPhone HEIC, no position
