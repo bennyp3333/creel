@@ -1,5 +1,5 @@
 /**
- * The Conditions box under Location (decided in #115): a catch's conditions as text, in the
+ * The Conditions box in More (decided in #115, moved in #169): a catch's conditions as text, in the
  * journal's unit system, each with a small label; the angler's corrections, typed in fields that
  * Correct opens; and a line per source saying where the values came from or why one is missing.
  *

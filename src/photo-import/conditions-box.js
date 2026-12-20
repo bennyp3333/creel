@@ -1,5 +1,5 @@
 /**
- * The Conditions box under Location, in the catch editor and Fill in (decided in #115): the
+ * The Conditions box in More, in the catch editor and Fill in (decided in #115, moved in #169): the
  * catch's conditions as text in two columns, each with a small label, a correction marked "typed"
  * with a way to put creel's value back, and a line per source saying where the values came from
  * or why one is missing. Correct turns it into fields in the journal's unit system; Done closes

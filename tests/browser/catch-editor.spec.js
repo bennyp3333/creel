@@ -136,6 +136,16 @@ async function sizeRowOf( editor ) {
 }
 
 /**
+ * How far down the page a part's top is.
+ *
+ * @param {import('@playwright/test').Locator} target The part.
+ * @return {Promise<number>} Its top, in pixels.
+ */
+async function top( target ) {
+	return ( await target.boundingBox() ).y;
+}
+
+/**
  * The editor's parts.
  *
  * @param {import('@playwright/test').Page} page The page.
@@ -227,7 +237,7 @@ test( 'Add New starts from photos, its title follows the fields, and Save draft 
 	} );
 } );
 
-test( 'Change opens Date, Time and Fishing session, the fields come in order, and More holds Allow comments', async ( {
+test( 'Change opens Date, Time and Fishing session, the fields come in order, and More holds Conditions and Allow comments', async ( {
 	page,
 	admin,
 	requestUtils,
@@ -252,7 +262,6 @@ test( 'Change opens Date, Time and Fishing session, the fields come in order, an
 	const session = editor.getByLabel( 'Fishing session', { exact: true } );
 	const more = editor.locator( 'details.creel-import-more' );
 	const allow = more.getByRole( 'checkbox', { name: 'Allow comments' } );
-	const top = async ( target ) => ( await target.boundingBox() ).y;
 	await admin.visitAdminPage( 'post-new.php', 'post_type=creel_catch' );
 
 	await test.step( 'With no date, Change starts open on Date, Time and Fishing session', async () => {
@@ -305,14 +314,16 @@ test( 'Change opens Date, Time and Fishing session, the fields come in order, an
 		);
 	} );
 
-	await test.step( 'More holds Allow comments, ticked as Settings › Discussion says, and saved', async () => {
+	await test.step( 'More holds the Conditions box and Allow comments, ticked as Settings › Discussion says, and saved', async () => {
 		// The new catch has no position, so that's out of More, as in Fill in.
 		await expect( more.locator( 'summary' ) ).toContainText(
-			'Notes, private note, privacy level, title, comments',
+			'Notes, private note, privacy level, title, conditions, comments',
 		);
 		await expect( more ).not.toHaveAttribute( 'open', '' );
+		await expect( editor.getByRole( 'region', { name: 'Conditions' } ), 'Shut, More hides the box.' ).toBeHidden();
 		await press( more.locator( 'summary' ) );
 		await expect( more ).toHaveAttribute( 'open', '' );
+		await expect( more.getByRole( 'region', { name: 'Conditions' } ) ).toBeVisible();
 		await expect( allow ).toBeChecked( { checked: 'open' === byDefault } );
 		await allow.setChecked( 'open' !== byDefault );
 		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
@@ -417,7 +428,7 @@ test( 'publishes a draft with its fishing session, features it, and moves it to 
 	} );
 } );
 
-test( 'the Conditions box under Location shows the weather, and a correction typed in it is saved and undone', async ( {
+test( 'the Conditions box in More shows the weather, and a correction typed in it is saved and undone', async ( {
 	page,
 	admin,
 	requestUtils,
@@ -431,12 +442,18 @@ test( 'the Conditions box under Location shows the weather, and a correction typ
 	const corrections = async () => Object.entries( ( await read( 'catches', catchId, 'conditions' ) ).corrections );
 	await admin.visitAdminPage( 'post.php', `post=${ catchId }&action=edit` );
 	await expect( status ).toHaveText( 'Draft' );
+	const more = editor.locator( 'details.creel-import-more' );
 	const box = editor.getByRole( 'region', { name: 'Conditions' } );
 	const sky = box.locator( '.creel-conditions-list > div' ).filter( { hasText: /^Sky/ } );
 
-	await test.step( 'It sits under Location, the weather as text, with where it came from', async () => {
-		const location = editor.getByRole( 'combobox', { name: 'Location' } );
-		expect( ( await location.boundingBox() ).y ).toBeLessThan( ( await box.boundingBox() ).y );
+	await test.step( 'It sits in More, after Title, the weather as text, with where it came from', async () => {
+		await expect( more.locator( 'summary' ) ).toContainText( 'title, conditions, position, comments' );
+		await expect( more ).not.toHaveAttribute( 'open', '' );
+		await expect( box, 'Shut, More hides the box.' ).toBeHidden();
+		await press( more.locator( 'summary' ) );
+		await expect( more.getByRole( 'region', { name: 'Conditions' } ) ).toBeVisible();
+		expect( await top( box ) ).toBeGreaterThan( await top( more.getByLabel( 'Title' ) ) );
+		expect( await top( more.getByRole( 'checkbox', { name: 'Allow comments' } ) ) ).toBeGreaterThan( await top( box ) );
 		await expect( sky ).toHaveText( 'SkyPartly cloudy' );
 		await expect( box.getByRole( 'listitem' ).first() ).toContainText( /^Weather from Open-Meteo\.com, looked up / );
 		await expect( box.getByRole( 'link', { name: 'Open-Meteo.com' } ) ).toHaveAttribute( 'href', 'https://open-meteo.com/' );
@@ -452,6 +469,18 @@ test( 'the Conditions box under Location shows the weather, and a correction typ
 		await expect( box.getByText( 'Worked out from the date, time and position.' ) ).toBeVisible();
 	} );
 
+	await test.step( 'Saving with a correction that isn’t a number opens More', async () => {
+		const air = box.getByLabel( /^Air temperature/ );
+		await air.fill( 'warm' );
+		await press( more.locator( 'summary' ) );
+		await expect( more ).not.toHaveAttribute( 'open', '' );
+		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
+		await expect( editor.getByText( 'Air temperature: type a number, or empty the field to keep creel’s value.' ) ).toBeVisible();
+		await expect( more ).toHaveAttribute( 'open', '' );
+		await expect( air ).toBeVisible();
+		await air.fill( '' );
+	} );
+
 	await test.step( 'Done shows it as text, marked typed, and saving keeps it', async () => {
 		await press( box.getByRole( 'button', { name: 'Done' } ) );
 		await expect( sky ).toHaveText( 'SkyFog typed Use creel’s value (Partly cloudy)' );
@@ -461,6 +490,7 @@ test( 'the Conditions box under Location shows the weather, and a correction typ
 
 	await test.step( 'Use creel’s value puts creel’s back, and saving keeps that', async () => {
 		await page.reload();
+		await expect( more, 'More stays open.' ).toHaveAttribute( 'open', '' );
 		await expect( sky ).toHaveText( 'SkyFog typed Use creel’s value (Partly cloudy)' );
 		await press( sky.getByRole( 'button', { name: 'Use creel’s value (Partly cloudy)' } ) );
 		await expect( sky ).toHaveText( 'SkyPartly cloudy' );

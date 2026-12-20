@@ -475,6 +475,8 @@ export function FillInScreen( {
 		}
 		const [ notACondition ] = badCorrections( form.corrections );
 		if ( notACondition ) {
+			// The Conditions box is in More, so More opens to show the field.
+			toggleMore( true );
 			setFailure(
 				sprintf(
 					/* translators: %s: a condition, such as Air temperature. */
@@ -855,6 +857,7 @@ export function FillInScreen( {
 		__( 'private note', 'creel' ),
 		__( 'privacy level', 'creel' ),
 		__( 'title', 'creel' ),
+		__( 'conditions', 'creel' ),
 		...( broughtOut.position || ! settings.seesPositions
 			? []
 			: [ __( 'position', 'creel' ) ] ),
@@ -1136,27 +1139,6 @@ export function FillInScreen( {
 									: null
 							}
 						/>
-						<ConditionsBox
-							// Each catch's box opens as text.
-							key={ `conditions-${ catchId }` }
-							conditions={ answer.conditions ?? {} }
-							typed={ form.corrections }
-							onChange={ ( corrections ) =>
-								set( { corrections } )
-							}
-							site={ {
-								units: settings.units,
-								names: settings.conditionNames,
-								locale:
-									document.documentElement.lang || undefined,
-								hidden: waterHidden(
-									form,
-									loaded,
-									answer.conditions,
-									settings
-								),
-							} }
-						/>
 						<GearFields
 							// Each catch's combo line starts shut.
 							key={ catchId }
@@ -1224,6 +1206,28 @@ export function FillInScreen( {
 									answer.title_given ? '' : answer.title.raw
 								}
 								onChange={ ( title ) => set( { title } ) }
+							/>
+							<ConditionsBox
+								// Each catch's box opens as text.
+								key={ `conditions-${ catchId }` }
+								conditions={ answer.conditions ?? {} }
+								typed={ form.corrections }
+								onChange={ ( corrections ) =>
+									set( { corrections } )
+								}
+								site={ {
+									units: settings.units,
+									names: settings.conditionNames,
+									locale:
+										document.documentElement.lang ||
+										undefined,
+									hidden: waterHidden(
+										form,
+										loaded,
+										answer.conditions,
+										settings
+									),
+								} }
 							/>
 							{ ! broughtOut.position &&
 								settings.seesPositions &&

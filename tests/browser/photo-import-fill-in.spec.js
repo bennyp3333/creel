@@ -244,14 +244,16 @@ test.describe( 'Photo import: Fill in', () => {
 			await expect( app.getByLabel( 'Add terminal tackle' ) ).toHaveValue( '' );
 		} );
 
-		await test.step( '"More" holds the notes, and stays open', async () => {
+		await test.step( '"More" holds the notes and the Conditions box, and stays open', async () => {
 			await expect( more ).not.toHaveAttribute( 'open', '' );
+			await expect( app.getByRole( 'region', { name: 'Conditions' } ), 'Shut, More hides the box.' ).toBeHidden();
 			await press( more.locator( 'summary' ) );
 			await expect( more ).toHaveAttribute( 'open', '' );
 			await more.getByLabel( 'Notes' ).fill( 'Made-up notes from the Fill in test.' );
 			await expect( more.getByLabel( 'Private note' ) ).toBeVisible();
 			await expect( more.getByLabel( 'Privacy level' ) ).toBeVisible();
 			await expect( more.getByLabel( 'Title' ) ).toBeVisible();
+			await expect( more.getByRole( 'region', { name: 'Conditions' } ) ).toBeVisible();
 			await expect( more.getByRole( 'checkbox', { name: 'Allow comments' } ) ).toBeVisible();
 		} );
 
