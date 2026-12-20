@@ -777,8 +777,9 @@ final class Catches {
 	}
 
 	/**
-	 * Reads many catches' posts, terms and meta at once, each in one query but for those already
-	 * read, so reading each of them after takes no more.
+	 * Reads many catches' posts, terms and meta at once, and their species' meta, which their size
+	 * estimates read, each in one query but for those already read, so reading each of them after
+	 * takes no more.
 	 *
 	 * @param int[] $catch_ids The catches' IDs.
 	 */
@@ -786,6 +787,15 @@ final class Catches {
 		_prime_post_caches( $catch_ids, false, false );
 		update_meta_cache( 'post', $catch_ids );
 		update_object_term_cache( $catch_ids, self::POST_TYPE );
+
+		$species_ids = array();
+		foreach ( $catch_ids as $catch_id ) {
+			$species = get_object_term_cache( $catch_id, self::SPECIES );
+			foreach ( is_array( $species ) ? $species : array() as $term ) {
+				$species_ids[ $term->term_id ] = $term->term_id;
+			}
+		}
+		update_termmeta_cache( array_values( $species_ids ) );
 	}
 
 	/**

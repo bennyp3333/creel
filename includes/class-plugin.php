@@ -190,6 +190,7 @@ final class Plugin {
 		// The catch list.
 		add_filter( 'post_row_actions', array( Catch_List_Screen::class, 'add_row_actions' ), 10, 2 );
 		add_filter( 'display_post_states', array( Catch_List_Screen::class, 'add_states' ), 10, 2 );
+		add_filter( 'post_states_html', array( Catch_List_Screen::class, 'add_personal_best' ), 10, 3 );
 		add_action( 'admin_post_' . Catch_List_Screen::FEATURE, array( Catch_List_Screen::class, 'set_featured' ) );
 		add_action( 'load-edit.php', array( Catch_List_Screen::class, 'forget_notices' ) );
 		add_action( 'admin_enqueue_scripts', array( Catch_List_Screen::class, 'enqueue_styles' ) );

@@ -6,7 +6,8 @@
  *
  * It's one card, in the card style picked on the block (see Look): the species heads it with the
  * fish icon, then come rows of icon, label and value. It stays one description list, each icon
- * inside its term.
+ * inside its term. A species' personal best says so beside its species, under the trophy on a
+ * ribbon hanging from the card's top edge.
  *
  * The date and time are shown as the clock read where the fish was caught, wherever the visitor or
  * the site is.
@@ -26,6 +27,8 @@ $creel_catch = Creel\Public_View::catch( (int) ( $block->context['postId'] ?? 0 
 // The card's header, the species, and its rows: each an icon, a label and a value, as HTML.
 $creel_species = '';
 $creel_rows    = array();
+// Whether it's its species' personal best, which only a published catch can be.
+$creel_best = $creel_catch && Creel\Public_View::stats()->is_personal_best( $creel_catch->id );
 
 if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 	$creel_species = esc_html__( 'The species of the catch', 'creel' );
@@ -49,6 +52,9 @@ if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 		$creel_species = Creel\Public_View::species( $creel_catch->species->term_id )
 			? '<a href="' . esc_url( get_term_link( $creel_catch->species ) ) . '">' . esc_html( $creel_catch->species->name ) . '</a>'
 			: esc_html( $creel_catch->species->name );
+		if ( $creel_best ) {
+			$creel_species .= ' <span class="creel-catch-facts-best">' . esc_html__( 'Personal best', 'creel' ) . '</span>';
+		}
 	}
 	// A figure the angler didn't take shows its estimate, if there is one.
 	$creel_length = Creel\Units::length_html( $creel_catch->length_cm, $creel_catch->estimated_length_cm, $creel_units );
@@ -95,4 +101,10 @@ if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 			</div>
 		<?php endforeach; ?>
 	</dl>
+	<?php
+	if ( $creel_best ) {
+		// Hidden from screen readers: the words beside the species say it.
+		echo Creel\Icons::ribbon( 'trophy' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing.
+	}
+	?>
 </div>

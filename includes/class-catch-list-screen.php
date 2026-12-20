@@ -153,6 +153,23 @@ final class Catch_List_Screen {
 	}
 
 	/**
+	 * Flags a catch that's its species' personal best with the trophy, straight after its title and
+	 * before its labels, as the public pages flag it. Hooked to post_states_html.
+	 *
+	 * @param string                $html   The labels' HTML, such as " — <span class='post-state'>Featured</span>".
+	 * @param array<string, string> $states The labels.
+	 * @param \WP_Post              $post   The post.
+	 * @return string The HTML.
+	 */
+	public static function add_personal_best( string $html, array $states, \WP_Post $post ): string {
+		if ( Catches::POST_TYPE !== $post->post_type || ! self::is_catch_list() || ! Public_View::stats()->is_personal_best( $post->ID ) ) {
+			return $html;
+		}
+
+		return Icons::svg( 'trophy', __( 'Personal best', 'creel' ) ) . $html;
+	}
+
+	/**
 	 * Features a catch, or stops featuring it, then goes back to the list. Hooked to admin_post_creel_feature_catch.
 	 */
 	public static function set_featured(): void {
@@ -170,8 +187,8 @@ final class Catch_List_Screen {
 
 	/**
 	 * Lays out the list's rows: each catch's cover just before its title, and at phone width
-	 * Caught under it (see List_Screens::lay_out_rows()); and greys size estimates. Hooked to
-	 * admin_enqueue_scripts.
+	 * Caught under it (see List_Screens::lay_out_rows()); greys size estimates; and draws the
+	 * personal best's trophy in the site's icon style and colour. Hooked to admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The screen's file, such as edit.php.
 	 */
@@ -179,7 +196,10 @@ final class Catch_List_Screen {
 		if ( 'edit.php' === $hook_suffix && self::is_catch_list() ) {
 			List_Screens::lay_out_rows( self::COLUMNS['cover'], self::COLUMNS['caught'] );
 			// Size estimates greyed, as WordPress greys its descriptions.
-			wp_add_inline_style( 'list-tables', '.wp-list-table .creel-estimate { color: #646970; }' );
+			wp_add_inline_style( 'list-tables', '.wp-list-table .creel-estimate { color: #646970; } .wp-list-table .row-title + .creel-icon-trophy { margin-left: 0.35em; font-size: 1.15em; }' );
+			wp_enqueue_style( Look::STYLE );
+			Look::add_custom_properties();
+			wp_enqueue_global_styles_css_custom_properties();
 		}
 	}
 

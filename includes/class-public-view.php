@@ -28,6 +28,20 @@ defined( 'ABSPATH' ) || exit;
 final class Public_View {
 
 	/**
+	 * Each species' personal best as last worked out (see personal_bests()), or null before then.
+	 *
+	 * @var array<int, int>|null
+	 */
+	private static ?array $personal_bests = null;
+
+	/**
+	 * When the personal bests were last worked out: the posts' and terms' last changes then.
+	 *
+	 * @var string
+	 */
+	private static string $personal_bests_as_of = '';
+
+	/**
 	 * What the public may see of a catch.
 	 *
 	 * @param int $catch_id The catch's ID.
@@ -822,6 +836,38 @@ final class Public_View {
 	}
 
 	/**
+	 * The journal's stats as the public sees them, of its published catches only.
+	 */
+	public static function stats(): Public_Stats {
+		return new Public_Stats( personal_bests: self::personal_bests() );
+	}
+
+	/**
+	 * Each species' personal best: the first of its published catches in the Biggest sort (see
+	 * Catch_Filters::personal_bests()), Hidden ones included, which show their species. It's worked
+	 * out for every species at once, in the few queries that read every published catch, and again
+	 * only once a post or term has changed since, as every card and row asks.
+	 *
+	 * @return array<int, int> The catch's ID, by the species' term ID.
+	 */
+	private static function personal_bests(): array {
+		$as_of = wp_cache_get_last_changed( 'posts' ) . ' ' . wp_cache_get_last_changed( 'terms' );
+		if ( null === self::$personal_bests || $as_of !== self::$personal_bests_as_of ) {
+			self::$personal_bests       = Catch_Filters::personal_bests(
+				array_map(
+					static fn( Catch_Summary $summary ): array => self::sizes( $summary ) + array(
+						'species' => $summary->species ? $summary->species->term_id : 0,
+					),
+					Catches::summaries( self::published_catch_ids( array() ) )
+				)
+			);
+			self::$personal_bests_as_of = $as_of;
+		}
+
+		return self::$personal_bests;
+	}
+
+	/**
 	 * Whether what's being made is a public output, which shows locations and species only as this
 	 * class gives them: not wp-admin, WP-CLI, WP-Cron, XML-RPC or a REST route that answers only
 	 * creel's editors, which see every one as it is, so nothing that edits a journal loses one.
@@ -1109,21 +1155,26 @@ final class Public_View {
 		return match ( $order ) {
 			'oldest'  => array_reverse( $catch_ids ),
 			'biggest' => array_column(
-				Catch_Filters::biggest_first(
-					array_map(
-						static fn( Catch_Summary $summary ): array => array(
-							'id'                  => $summary->id,
-							'length_cm'           => $summary->length_cm,
-							'weight_kg'           => $summary->weight_kg,
-							'estimated_weight_kg' => $summary->estimated_weight_kg,
-						),
-						Catches::summaries( $catch_ids )
-					)
-				),
+				Catch_Filters::biggest_first( array_map( self::sizes( ... ), Catches::summaries( $catch_ids ) ) ),
 				'id'
 			),
 			default   => $catch_ids,
 		};
+	}
+
+	/**
+	 * What Catch_Filters ranks a catch by in the Biggest sort.
+	 *
+	 * @param Catch_Summary $summary The catch.
+	 * @return array{id: int, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float} Its ID and sizes.
+	 */
+	private static function sizes( Catch_Summary $summary ): array {
+		return array(
+			'id'                  => $summary->id,
+			'length_cm'           => $summary->length_cm,
+			'weight_kg'           => $summary->weight_kg,
+			'estimated_weight_kg' => $summary->estimated_weight_kg,
+		);
 	}
 
 	/**

@@ -212,20 +212,23 @@ final class Look {
 	 * An icon style's custom properties, which creel's icons are drawn in (see blocks/look.css):
 	 * - --creel-icon-colour: Line's and Two-tone's lines, dots and tint;
 	 * - --creel-icon-ink: Colour's lines and dots, or initial for the icon colour's;
-	 * - --creel-icon-fill: the fill regions' paint, none for Line, or initial for each icon's own.
+	 * - --creel-icon-fill: the fill regions' paint, none for Line, or initial for each icon's own;
+	 * - --creel-ribbon: the colour of the ribbon an icon hangs on (see Icons::ribbon()), Colour's
+	 *   blue, or initial for the icon colour.
 	 *
 	 * @param string $style  An icon style: Icons::LINE, Icons::TWO_TONE or Icons::COLOUR.
 	 * @param string $colour The icon colour, as CSS.
 	 * @return string The declarations, without braces.
 	 */
 	public static function icon_properties( string $style, string $colour ): string {
-		$ink  = Icons::COLOUR === $style ? Icons::COLOUR_INK : 'initial';
-		$fill = array(
+		$ink    = Icons::COLOUR === $style ? Icons::COLOUR_INK : 'initial';
+		$ribbon = Icons::COLOUR === $style ? Icons::COLOUR_RIBBON : 'initial';
+		$fill   = array(
 			Icons::LINE   => 'none',
 			Icons::COLOUR => 'initial',
 		)[ $style ] ?? 'color-mix(in srgb,currentColor 24%,transparent)';
 
-		return "--creel-icon-colour:{$colour};--creel-icon-ink:{$ink};--creel-icon-fill:{$fill}";
+		return "--creel-icon-colour:{$colour};--creel-icon-ink:{$ink};--creel-icon-fill:{$fill};--creel-ribbon:{$ribbon}";
 	}
 
 	/**

@@ -31,6 +31,7 @@ final class Settings_Look_Test extends Journal_Test_Case {
 				'--creel-icon-colour' => 'var(--wp--preset--color--accent-1)',
 				'--creel-icon-ink'    => 'initial',
 				'--creel-icon-fill'   => 'color-mix(in srgb,currentColor 24%,transparent)',
+				'--creel-ribbon'      => 'initial',
 			),
 			$this->icon_properties( $this->page_as_visitor( $this->a_catch() ) )
 		);
@@ -65,9 +66,10 @@ final class Settings_Look_Test extends Journal_Test_Case {
 				'--creel-icon-colour' => 'var(--wp--preset--color--contrast)',
 				'--creel-icon-ink'    => 'initial',
 				'--creel-icon-fill'   => 'none',
+				'--creel-ribbon'      => 'initial',
 			),
 			$this->icon_properties( $this->page_as_visitor( $catch_id ) ),
-			'Line: lines in the colour picked, with nothing filled.'
+			'Line: lines in the colour picked, with nothing filled, and ribbons in that colour.'
 		);
 
 		update_option( Settings::OPTION, array( 'icon_style' => 'colour' ) + get_option( Settings::OPTION ) );
@@ -76,9 +78,10 @@ final class Settings_Look_Test extends Journal_Test_Case {
 				'--creel-icon-colour' => 'var(--wp--preset--color--contrast)',
 				'--creel-icon-ink'    => '#263238',
 				'--creel-icon-fill'   => 'initial',
+				'--creel-ribbon'      => '#1e63c4',
 			),
 			$this->icon_properties( $this->page_as_visitor( $catch_id ) ),
-			'Colour: dark lines over each icon\'s own colours.'
+			'Colour: dark lines over each icon\'s own colours, and a first prize\'s blue ribbon on every site.'
 		);
 	}
 
@@ -148,10 +151,11 @@ final class Settings_Look_Test extends Journal_Test_Case {
 	 * The icon style's custom properties a page prints, checking it prints them once.
 	 *
 	 * @param string $html The page.
-	 * @return array<string, string> The values of --creel-icon-colour, --creel-icon-ink and --creel-icon-fill.
+	 * @return array<string, string> The values of --creel-icon-colour, --creel-icon-ink,
+	 *                               --creel-icon-fill and --creel-ribbon.
 	 */
 	private function icon_properties( string $html ): array {
-		return array_intersect_key( $this->look_properties( $html ), array_flip( array( '--creel-icon-colour', '--creel-icon-ink', '--creel-icon-fill' ) ) );
+		return array_intersect_key( $this->look_properties( $html ), array_flip( array( '--creel-icon-colour', '--creel-icon-ink', '--creel-icon-fill', '--creel-ribbon' ) ) );
 	}
 
 	/**

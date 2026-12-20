@@ -51,6 +51,11 @@ final class Icons {
 	public const COLOUR_INK = '#263238';
 
 	/**
+	 * Colour's ribbons (see ribbon()): a first prize's blue.
+	 */
+	public const COLOUR_RIBBON = '#1e63c4';
+
+	/**
 	 * A crescent moon, with two stars: the night's, and a clear sky's at night.
 	 */
 	private const MOON = array(
@@ -245,6 +250,11 @@ final class Icons {
 			'shapes'  => '<path class="sh" d="M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 1 0-17z"/><path class="f" d="M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 1 0-17z"/><circle cx="12" cy="12" r="8.5"/>',
 			'colours' => array( '#fff3c4' ),
 		),
+		// The personal best's trophy: a cup with two handles, on a base, the second fill.
+		'trophy'            => array(
+			'shapes'  => '<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>',
+			'colours' => array( '#ffca28', '#8d6e63' ),
+		),
 	);
 
 	/**
@@ -277,5 +287,26 @@ final class Icons {
 		$aria    = '' === $label ? 'aria-hidden="true"' : 'role="img" aria-label="' . esc_attr( $label ) . '"';
 
 		return '<svg class="creel-icon creel-icon-' . $name . '" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="' . $colours . '" ' . $aria . '>' . $drawing['shapes'] . '</svg>';
+	}
+
+	/**
+	 * An icon on a ribbon: a solid shape behind it, hanging from the top edge of the box it's in,
+	 * such as the personal best's trophy on a card. The ribbon is drawn by creel's styles in the
+	 * icon style's colour (see blocks/look.css), not by the icon. Named, it's an image screen
+	 * readers read out by its name; otherwise they skip it.
+	 *
+	 * @param string $name  The icon's name, such as trophy.
+	 * @param string $label Its name for screen readers, such as Personal best, or '' to hide it.
+	 * @return string The ribbon's HTML, or '' for an icon creel doesn't draw.
+	 */
+	public static function ribbon( string $name, string $label = '' ): string {
+		if ( ! self::has( $name ) ) {
+			return '';
+		}
+
+		$aria = '' === $label ? 'aria-hidden="true"' : 'role="img" aria-label="' . esc_attr( $label ) . '"';
+
+		// The shadow goes on the outer span, as the ribbon's shape would clip it.
+		return '<span class="creel-ribbon" ' . $aria . '><span class="creel-ribbon-shape">' . self::svg( $name ) . '</span></span>';
 	}
 }

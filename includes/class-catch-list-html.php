@@ -200,7 +200,7 @@ final class Catch_List_Html {
 		$html .= '<span class="creel-catch-card-title">' . esc_html( $item->title ) . '</span>';
 		$html .= '<span class="creel-catch-card-cover">' . self::cover( $item, $single ? 'large' : 'medium_large' ) . '</span>';
 		$html .= '<span class="creel-catch-card-text">';
-		$html .= '<span class="creel-catch-card-top">' . $when . self::unpublished_chip( $item ) . '</span>';
+		$html .= '<span class="creel-catch-card-top">' . $when . self::unpublished_chip( $item ) . self::personal_best_ribbon( $item ) . '</span>';
 		$html .= '<span class="creel-catch-card-foot">' . $foot . '</span>';
 		$html .= '</span>';
 		$html .= '</a>';
@@ -263,7 +263,7 @@ final class Catch_List_Html {
 		$html  = self::item( 'creel-catch-row', $item, $anchored );
 		$html .= '<span class="creel-catch-row-photo">' . self::cover( $item, 'thumbnail' ) . '</span>';
 		$html .= '<span class="creel-catch-row-text">';
-		$html .= '<a class="creel-catch-row-title" href="' . esc_url( (string) get_permalink( $item->id ) ) . '">' . esc_html( $item->title ) . '</a>';
+		$html .= '<a class="creel-catch-row-title" href="' . esc_url( (string) get_permalink( $item->id ) ) . '">' . self::row_title( $item ) . '</a>';
 		if ( $facts ) {
 			$html .= '<span class="creel-catch-row-facts">' . implode( '<span class="creel-catch-row-dot" aria-hidden="true"> · </span>', $facts ) . '</span>';
 		}
@@ -294,6 +294,43 @@ final class Catch_List_Html {
 				'loading' => 'lazy',
 			)
 		);
+	}
+
+	/**
+	 * Whether a catch is flagged as its species' personal best: never where creel's look doesn't
+	 * reach, such as a feed, whose items carry no flag.
+	 *
+	 * @param Public_Catch $item The catch.
+	 */
+	private static function is_personal_best( Public_Catch $item ): bool {
+		return ! Output_Context::is_feed_or_rest() && Public_View::stats()->is_personal_best( $item->id );
+	}
+
+	/**
+	 * A row's made title, and after it a personal best's trophy, plain at text size, held to the
+	 * title's last word so it never wraps onto a line of its own.
+	 *
+	 * @param Public_Catch $item The catch.
+	 * @return string The title's HTML.
+	 */
+	private static function row_title( Public_Catch $item ): string {
+		if ( ! self::is_personal_best( $item ) ) {
+			return esc_html( $item->title );
+		}
+		$last = preg_match( '/\S+$/u', $item->title, $word, PREG_OFFSET_CAPTURE ) ? $word[0][1] : strlen( $item->title );
+		return esc_html( substr( $item->title, 0, $last ) )
+			. '<span class="creel-catch-row-title-end">' . esc_html( substr( $item->title, $last ) ) . Icons::svg( 'trophy', __( 'Personal best', 'creel' ) ) . '</span>';
+	}
+
+	/**
+	 * The flag on a personal best's card: the trophy on a ribbon, hanging from the card's top edge
+	 * in the corner across from the date.
+	 *
+	 * @param Public_Catch $item The catch.
+	 * @return string The ribbon, or '' for a catch that isn't its species' personal best.
+	 */
+	private static function personal_best_ribbon( Public_Catch $item ): string {
+		return self::is_personal_best( $item ) ? Icons::ribbon( 'trophy', __( 'Personal best', 'creel' ) ) : '';
 	}
 
 	/**

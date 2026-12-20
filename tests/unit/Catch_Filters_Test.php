@@ -241,6 +241,46 @@ final class Catch_Filters_Test extends TestCase {
 		$this->assertSame( array( 3, 1 ), $this->ids( Catch_Filters::from_query( 'species=walleye&sort=biggest' )->apply( $catches ) ) );
 	}
 
+	public function test_each_species_personal_best_is_its_first_catch_in_the_biggest_sort_an_estimate_included(): void {
+		$catches = array(
+			$this->caught( 1, weight_kg: 1.4 ),
+			$this->caught( 2, species: 'yellow-perch', length_cm: 30.0 ),
+			$this->caught( 3, length_cm: 62.0, estimated_weight_kg: 2.3 ),
+			$this->caught( 4, weight_kg: 2.1 ),
+			$this->caught( 5, species: 'yellow-perch', length_cm: 33.0 ),
+		);
+
+		$this->assertSame(
+			array(
+				'walleye'      => 3,
+				'yellow-perch' => 5,
+			),
+			Catch_Filters::personal_bests( $catches ),
+			'A measured fish whose estimate beats every weighed one is the best.'
+		);
+	}
+
+	public function test_of_two_as_big_the_earlier_catch_stays_the_personal_best(): void {
+		$catches = array(
+			$this->caught( 1, weight_kg: 2.0 ),
+			$this->caught( 2, length_cm: 50.0, estimated_weight_kg: 2.0 ),
+			$this->caught( 3, weight_kg: 1.0 ),
+		);
+
+		$this->assertSame( array( 'walleye' => 2 ), Catch_Filters::personal_bests( $catches ) );
+	}
+
+	public function test_a_fish_with_no_size_is_never_a_personal_best(): void {
+		$catches = array(
+			$this->caught( 1 ),
+			$this->caught( 2, species: 'yellow-perch' ),
+			$this->caught( 3, species: 'yellow-perch', length_cm: 20.0 ),
+			$this->caught( 4, species: '' ),
+		);
+
+		$this->assertSame( array( 'yellow-perch' => 3 ), Catch_Filters::personal_bests( $catches ), 'Nor does a catch with no species have one.' );
+	}
+
 	public function test_an_old_heaviest_or_longest_address_falls_back_to_newest_first(): void {
 		$catches = array(
 			$this->caught( 1, length_cm: 30.0 ),

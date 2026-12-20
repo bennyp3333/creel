@@ -194,6 +194,28 @@ final class Catch_Filters {
 	}
 
 	/**
+	 * Each species' personal best: the first of its catches in the Biggest sort (see
+	 * biggest_first()), so a fish measured but not weighed can be one by its estimated weight. A
+	 * fish with no size is never one, nor is a catch with no species.
+	 *
+	 * @param array[] $catches The catches, newest first, each an array{id: int, species: int|string,
+	 *                         length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float}:
+	 *                         its ID, its species ('' or 0 for none), and its size.
+	 * @return array<int|string, int> The best catch's ID, by species.
+	 */
+	public static function personal_bests( array $catches ): array {
+		$bests = array();
+		foreach ( self::biggest_first( $catches ) as $caught ) {
+			$sized = null !== ( $caught['weight_kg'] ?? $caught['estimated_weight_kg'] ?? $caught['length_cm'] ?? null );
+			if ( $sized && $caught['species'] && ! isset( $bests[ $caught['species'] ] ) ) {
+				$bests[ $caught['species'] ] = $caught['id'];
+			}
+		}
+
+		return $bests;
+	}
+
+	/**
 	 * The address of a page showing these filters, as its form would send them: each species,
 	 * location, year, sun stage and moon phase picked, the square, then the sort and the pages,
 	 * leaving out the first sort and page.

@@ -107,6 +107,54 @@
 }
 
 /*
+ * An icon on a ribbon (Icons::ribbon()), such as the personal best's trophy:
+ * a solid shape in the icon colour, or Colour's blue, behind the icon drawn
+ * in the page's background colour (its lines in Line, with a light fill in
+ * Two-tone; Colour keeps its own). A light shadow sets it off a photo, on
+ * the outer box, as the shape would clip it. Each block hangs it from an edge.
+ */
+.creel-ribbon {
+	display: inline-block;
+	line-height: 0;
+	filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3));
+}
+
+.creel-ribbon-shape {
+	display: inline-grid;
+	box-sizing: border-box;
+	justify-items: center;
+	align-content: start;
+	width: 1.2em;
+	height: 1.6em;
+	padding-top: 0.17em;
+	background-color: var(--creel-ribbon, var(--creel-icon-colour, currentcolor));
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+}
+
+/*
+ * As specific as an icon on a picked background's, so it keeps its colours
+ * there.
+ */
+.creel-ribbon .creel-ribbon-shape .creel-icon {
+	--creel-icon-colour: var(--creel-on-accent, canvas);
+	font-size: 0.86em;
+	vertical-align: 0;
+}
+
+/*
+ * On an Accent header's card, the ribbon turns the page's colour and its icon
+ * the accent colour, whatever the icon style, so it never vanishes into the
+ * header.
+ */
+.creel-card.is-style-accent .creel-ribbon {
+	--creel-ribbon: var(--creel-on-accent, canvas);
+}
+
+.creel-card.is-style-accent .creel-ribbon .creel-icon {
+	--creel-icon-colour: var(--creel-accent, currentcolor);
+}
+
+/*
  * A piece of gear as a row (Gear_Html::item()): a small square photo, or its
  * kind's icon, then its part label above its name, its note and its shop
  * links. A combo's parts follow, indented under it on a line.

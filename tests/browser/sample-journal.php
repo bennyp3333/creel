@@ -182,14 +182,15 @@ creel_sample_made(
 
 // The full catch has every section of a catch page: two photos, one wide and one tall, and a
 // video; a position and a location; gear; notes, the second paragraph of which holds a long link;
-// and a fishing session with another catch.
+// and a fishing session with another catch. It's its species' personal best, heavier than any
+// Smallmouth Bass photo import's tests publish.
 $full      = array(
 	'species'          => 'Smallmouth Bass',
 	'local_date'       => '2026-06-14',
 	'local_time'       => '06:32',
 	'utc_offset'       => '-05:00',
 	'length_cm'        => '43.815',
-	'weight_kg'        => '1.5',
+	'weight_kg'        => '2.5',
 	'kept_or_released' => 'released',
 	'notes'            => "Sample notes: a made-up catch for the browser tests.\n\nThe tide table: https://tides.example/stations/sample-breakwater/predictions?date=2026-06-14&interval=hilo&units=english&time_zone=lst_ldt",
 	'private_note'     => 'Sample private note, never shown to visitors',
@@ -778,9 +779,10 @@ $gear_cards_page_id = creel_sample_made(
 
 // A page of Catch lists of 13 of the Catches page's catches, so the last row is short: one in the
 // content column at each number of columns, then two wide, at 5 and 6, which a PC has room for.
+// The last is the measured walleye, the walleye's personal best, whose card carries the ribbon.
 $card_columns = array( 2, 3, 4, 5, 6, 5, 6 );
 $card_lists   = array();
-$card_catches = array_slice( array_keys( $catches_page_catches ), 0, 13 );
+$card_catches = array( ...array_slice( array_keys( $catches_page_catches ), 0, 12 ), array_keys( $catches_page_catches )[13] );
 foreach ( $card_columns as $number => $columns ) {
 	$card_lists[] = '<!-- wp:creel/catch-list ' . wp_json_encode(
 		array(

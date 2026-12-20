@@ -3,8 +3,8 @@
  * sample page's two lists of the same catches, the first in the content column and the second
  * wide, one at a location too long for a phone's line. On a phone, in each card style, nothing
  * spills sideways, each list's rows are one column in one card, each photo is a square, and each
- * row's date and location keep to one line. On a PC, the wide list shows two columns of rows and
- * the content column's one.
+ * row's date and location keep to one line, and a personal best's trophy sits after its made
+ * title, at text size. On a PC, the wide list shows two columns of rows and the content column's one.
  *
  * A card style is the class WordPress prints on the rows' card for a style picked on the block:
  * it's put on the page in the browser, so the page stays as it is for other tests.
@@ -67,6 +67,33 @@ function lists( page ) {
 	} );
 }
 
+/**
+ * Each personal best's trophy in the rows, as it's drawn: its box, the last line of the made title
+ * it follows, and the title's text size.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {Promise<Array<Object>>} Each trophy.
+ */
+function trophies( page ) {
+	return page.evaluate( () =>
+		[ ...document.querySelectorAll( '.creel-catch-row-title .creel-icon-trophy' ) ].map( ( trophy ) => {
+			const title = trophy.closest( '.creel-catch-row-title' );
+			const words = document.createRange();
+			words.setStart( title, 0 );
+			words.setEndBefore( trophy );
+			const lines = [ ...words.getClientRects() ].filter( ( line ) => line.width > 0 );
+			const { top, bottom, left, height } = trophy.getBoundingClientRect();
+			return {
+				left,
+				height,
+				middle: ( top + bottom ) / 2,
+				lastLine: lines[ lines.length - 1 ].toJSON(),
+				textSize: parseFloat( window.getComputedStyle( title ).fontSize ),
+			};
+		} ),
+	);
+}
+
 test.describe( 'Catch rows', () => {
 	test( 'sit one column to a card, each date and location on one line, spilling nothing sideways in any card style @phone', async ( {
 		page,
@@ -93,6 +120,16 @@ test.describe( 'Catch rows', () => {
 						expect( row.photo.right, 'Its photo should come before its text.' ).toBeLessThanOrEqual( row.text.left );
 						expect( row.facts.height, 'Its date and location should keep to one line.' ).toBeLessThanOrEqual( row.facts.lineHeight + 1 );
 					}
+				}
+
+				const found = await trophies( page );
+				expect( found.length, 'Each list flags its personal bests.' ).toBeGreaterThanOrEqual( 2 );
+				for ( const { left, height, middle, lastLine, textSize } of found ) {
+					expect( left, 'The trophy comes after the made title.' ).toBeGreaterThanOrEqual( lastLine.right );
+					expect( middle, 'On its last line.' ).toBeGreaterThan( lastLine.top );
+					expect( middle ).toBeLessThan( lastLine.bottom );
+					expect( height, 'At text size.' ).toBeGreaterThanOrEqual( textSize );
+					expect( height ).toBeLessThanOrEqual( 1.25 * textSize );
 				}
 			} );
 		}

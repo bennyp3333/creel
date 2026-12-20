@@ -1,7 +1,9 @@
 /**
  * The catch page's cards in the public look, Catch facts and Gear used, on WordPress's default
  * block theme at a phone's width: in each card style and icon style, in the theme's light style
- * and each of its dark ones, nothing spills sideways, and Gear used's rows line up.
+ * and each of its dark ones, nothing spills sideways, and Gear used's rows line up. The full catch
+ * is its species' personal best: its Catch facts' ribbon hangs from the card's top edge at the
+ * right, clear of the species, in the icon style's colours, or the page's on an Accent header.
  *
  * The icon style is saved in Settings › creel, so the test runs on the phone alone. A card style
  * is the class WordPress prints for a style picked on the block, and a dark style is its palette,
@@ -12,7 +14,7 @@
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { loadWholePage, spillingSideways } from './layout';
+import { COLOUR_INK, COLOUR_RIBBON, loadWholePage, ribbonIn, spillingSideways } from './layout';
 
 // Signed in as the site's admin, with the sign-in tests/browser/global-setup.js saved.
 test.use( { storageState: process.env.STORAGE_STATE_PATH } );
@@ -111,6 +113,25 @@ function putInCardStyle( style ) {
 }
 
 /**
+ * The colours a ribbon should be drawn in: its shape the icon colour, or Colour's blue, and its
+ * icon's lines the page's colour, or Colour's ink; on an Accent header, its shape the page's colour
+ * and its icon's lines the accent colour, or Colour's ink.
+ *
+ * @param {string} iconStyle The icon style.
+ * @param {string} cardStyle The card style.
+ * @param {Object} look      The colours the page's look offers (see ribbonIn()).
+ * @return {{shape: string, lines: string}} The colours, as rgb().
+ */
+function ribbonColours( iconStyle, cardStyle, look ) {
+	if ( cardStyle === 'accent' ) {
+		return { shape: look.page, lines: iconStyle === 'colour' ? COLOUR_INK : look.accent };
+	}
+	return iconStyle === 'colour'
+		? { shape: COLOUR_RIBBON, lines: COLOUR_INK }
+		: { shape: look.icon, lines: look.page };
+}
+
+/**
  * The left edges of Gear used's rows' text that don't line up with the others at their level: the
  * card's rows, then a combo's parts.
  *
@@ -151,6 +172,7 @@ test.describe( 'The catch page\'s cards', () => {
 				await page.goto( journal.catches.full.url );
 				await loadWholePage( page );
 				await expect( page.locator( '.wp-block-creel-catch-facts .creel-icon' ).first() ).toBeVisible();
+				await expect( page.locator( '.wp-block-creel-catch-facts .creel-card-head' ).getByText( 'Personal best' ) ).toBeVisible();
 				const gear = page.locator( '.wp-block-creel-gear-used' );
 				await expect( gear.locator( '.creel-gear-picture .creel-icon' ).first() ).toBeVisible();
 				await expect( gear.locator( '.creel-gear-parts .creel-gear-row' ).first() ).toBeVisible();
@@ -167,9 +189,33 @@ test.describe( 'The catch page\'s cards', () => {
 							}, palette );
 							expect( await spillingSideways( page, 'main' ) ).toEqual( [] );
 							expect( await rowsOutOfLine( page ) ).toEqual( [] );
+
+							const { box, ribbon, clearOf: species, shape, lines, look } = await ribbonIn(
+								page.locator( '.wp-block-creel-catch-facts' ),
+								'.creel-card-head dd',
+							);
+							// Inside the Outline style's hairline.
+							expect( Math.abs( ribbon.top - box.top ), 'The ribbon hangs from the card\'s top edge.' ).toBeLessThanOrEqual( 1.5 );
+							expect( ribbon.right, 'It stays on the card.' ).toBeLessThanOrEqual( box.right );
+							expect( box.right - ribbon.right, 'It hangs at the right.' ).toBeLessThan( ribbon.right - ribbon.left );
+							expect( species.right, 'The species and its words keep clear of it.' ).toBeLessThanOrEqual( ribbon.left );
+							expect( { shape, lines } ).toEqual( ribbonColours( iconStyle, cardStyle, look ) );
 						} );
 					}
 				}
+
+				// Where its other icons take the text colour.
+				await test.step( `a picked background with ${ iconStyle } icons`, async () => {
+					await page.evaluate( putInCardStyle, 'tint' );
+					await page.evaluate( () => {
+						document.documentElement.removeAttribute( 'style' );
+						const card = document.querySelector( '.wp-block-creel-catch-facts' );
+						card.classList.add( 'has-background' );
+						card.style.backgroundColor = '#fde7d4';
+					} );
+					const { shape, lines, look } = await ribbonIn( page.locator( '.wp-block-creel-catch-facts' ), '.creel-card-head dd' );
+					expect( { shape, lines }, 'The ribbon keeps its colours.' ).toEqual( ribbonColours( iconStyle, 'tint', look ) );
+				} );
 			}
 		} finally {
 			await saveIconStyle( page, admin, press, 'two-tone' );

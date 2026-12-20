@@ -414,11 +414,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->secrets['an unpublished-only species\' photos']          = $this->pattern_for( 'moonscale-sculpin-species' );
 
 		// A catch at each privacy level. The site's default is Exact, so the others set their own.
+		// The Exact catch, the only walleye weighed, is the walleye's personal best.
 		$this->seed_catch(
 			'Exact',
 			array(
-				'position' => new Position( 12.3451357, -45.6781357 ),
-				'location' => $this->locations['Breakwater Light'],
+				'position'  => new Position( 12.3451357, -45.6781357 ),
+				'location'  => $this->locations['Breakwater Light'],
+				'weight_kg' => 2.1,
 			)
 		);
 		$this->seed_catch(
@@ -519,6 +521,28 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			),
 			'private'
 		);
+		// Walleye bigger than the Exact catch, in a draft and in the Trash: neither takes its flag,
+		// whose loss would tell of a fish the public can't see.
+		foreach ( array(
+			'draft' => 'Bigger in a draft',
+			'trash' => 'Bigger in the Trash',
+		) as $status => $title ) {
+			$catch_id = Catches::create(
+				array(
+					'species'    => 'Walleye',
+					'local_date' => wp_date( 'Y-m-d' ),
+					'weight_kg'  => 6.0,
+					'title'      => $title,
+				)
+			);
+			$this->assertIsInt( $catch_id );
+			if ( 'trash' === $status ) {
+				$this->assertTrue( Catches::publish( $catch_id ) );
+				wp_trash_post( $catch_id );
+			}
+			$this->secrets[ "a bigger walleye's title, {$status}" ]   = $this->pattern_for( $title );
+			$this->secrets[ "a bigger walleye's address, {$status}" ] = "@[?&]p={$catch_id}(?!\\d)@";
+		}
 
 		// Fishing sessions: one with catches at the location the public sees (the Hidden catch among
 		// them, which it leaves out), one at a Hidden location, and ones that aren't published, at
@@ -1473,11 +1497,17 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'page'  => $catches_page,
 			'shows' => array( ...$titles, 'Breakwater Light', 'creel-catch-filters' ),
 		);
-		$outputs['the Catches page, filtered, sorted and paged']   = array(
+		$outputs['the Catches page, filtered, sorted and paged'] = array(
 			'page'  => $catches_page . '?species=walleye&location=breakwater-light&year=' . wp_date( 'Y' ) . '&sort=biggest&pages=2',
 			'shows' => array( get_the_title( $this->published['Exact'] ) ),
 		);
-		$outputs['the Catches page, biggest first']                = array( 'page' => $catches_page . '?sort=biggest' );
+		// The Exact catch is flagged as the walleye's personal best, as no bigger one that isn't
+		// published counts.
+		$outputs['the Catches page, biggest first']                = array(
+			'page'  => $catches_page . '?sort=biggest',
+			'shows' => array( 'aria-label="Personal best"' ),
+		);
+		$outputs['the Exact catch\'s page']['shows'][]             = 'Personal best';
 		$outputs['the Catches page, filtered by unseen locations'] = array( 'page' => $catches_page . '?location=hushwater-pond&location=gullwing-shoal&location=driftwood-cove&location=tidewrack-flats' );
 		$outputs['the Catches page, filtered by unseen species']   = array( 'page' => $catches_page . '?species=moonscale-sculpin&species=muskellunge&species=glimmerfin-darter' );
 		// Its Sun and Moon filters list a Hidden catch like any other, at no location.

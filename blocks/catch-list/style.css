@@ -268,6 +268,35 @@
 }
 
 /*
+ * A personal best's trophy on its ribbon (blocks/look.css), hanging from the
+ * card's top edge in the corner across from the date, sized to the card's
+ * text, which the date keeps clear of. On a theme with no accent, whose icons
+ * take the text colour, it takes the browser's text colour, not the white over
+ * the photo, so its icon, in the page's background colour, still shows.
+ */
+:where(.wp-block-creel-catch-list) .creel-catch-card-top:has(> .creel-ribbon) {
+	padding-right: 3.6em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-top > .creel-ribbon {
+	position: absolute;
+	top: 0;
+	right: 0.8em;
+	color: canvastext;
+	font-size: calc(100% / 0.85);
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-top > .creel-ribbon .creel-ribbon-shape {
+	width: 2.15em;
+	height: 3em;
+	padding-top: 0.45em;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-card-top > .creel-ribbon .creel-icon {
+	font-size: 1.3em;
+}
+
+/*
  * List rows: one card in the block's card style (see Look), a hairline between
  * rows, and two columns of them when the block is wide. A row is a small square
  * photo, then the catch's title, then its date and location on one line, the
@@ -347,6 +376,19 @@
 :where(.wp-block-creel-catch-list) .creel-catch-row:hover .creel-catch-row-title,
 :where(.wp-block-creel-catch-list) .creel-catch-row-title:focus-visible {
 	text-decoration: underline;
+}
+
+/*
+ * A personal best's trophy, plain, after the made title, on the line of its
+ * last word.
+ */
+:where(.wp-block-creel-catch-list) .creel-catch-row-title-end {
+	white-space: nowrap;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-row-title .creel-icon-trophy {
+	margin-left: 0.35em;
+	font-size: 1.15em;
 }
 
 /*

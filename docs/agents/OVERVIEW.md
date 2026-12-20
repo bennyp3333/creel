@@ -88,7 +88,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-gear-html.php    rows, tiles, Gear page cards, shop links, disclosure
   -- public reading and privacy
   class-public-view.php  the only public read path: each record, catch lists, filtered_catches(), gear lists, posts
-  class-public-{catch,session,species,post,conditions}.php   its read models
+  class-public-{catch,session,species,post,conditions,stats}.php  read models
   class-privacy-{rules,settings}.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, squares (pure; ADR 0003)
   class-public-terms.php  unseen locations and species: no address, not in term lists
   class-record-visibility.php  catches, sessions: draft or published, never password or Private
@@ -114,7 +114,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-updater.php      updates from GitHub releases
   -- output
   class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
-  class-look.php, class-{,menu-}icons.php   card styles, icon style, gear rows (blocks/look.css); menu icons
+  class-look.php, class-{,menu-}icons.php  card styles, icon style, gear rows (blocks/look.css); menu icons
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php, class-first-published.php  the main feed, its dates
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View

@@ -190,3 +190,51 @@ export function isBeside( left, right ) {
 		right.y < left.y + left.height
 	);
 }
+
+/**
+ * The colours of a ribbon in Colour (Icons::COLOUR_RIBBON) and of Colour's lines
+ * (Icons::COLOUR_INK), as the browser gives them.
+ */
+export const COLOUR_RIBBON = 'rgb(30, 99, 196)';
+export const COLOUR_INK = 'rgb(38, 50, 56)';
+
+/**
+ * The ribbon an icon hangs on in a box (Icons::ribbon()), as it's drawn: the box's edges and the
+ * ribbon's, the edges of what it keeps clear of, and the colours of its shape and its icon's lines;
+ * with the colours the page's look offers there, as the browser works them out: the icon colour,
+ * the page's colour and the accent colour.
+ *
+ * @param {import('@playwright/test').Locator} box     The box it hangs from, such as a card.
+ * @param {string}                             clearOf A selector for what it keeps clear of in the
+ *                                                     box, such as the date.
+ * @return {Promise<Object>} The edges, and the colours as rgb().
+ */
+export function ribbonIn( box, clearOf ) {
+	return box.evaluate( ( element, selector ) => {
+		const ribbon = element.querySelector( '.creel-ribbon' );
+		const edges = ( part ) => {
+			const { top, bottom, left, right } = part.getBoundingClientRect();
+			return { top, bottom, left, right };
+		};
+		const colourOf = ( value ) => {
+			const probe = document.createElement( 'span' );
+			probe.style.color = value;
+			element.append( probe );
+			const colour = window.getComputedStyle( probe ).color;
+			probe.remove();
+			return colour;
+		};
+		return {
+			box: edges( element ),
+			ribbon: edges( ribbon ),
+			clearOf: edges( element.querySelector( selector ) ),
+			shape: window.getComputedStyle( ribbon.querySelector( '.creel-ribbon-shape' ) ).backgroundColor,
+			lines: window.getComputedStyle( ribbon.querySelector( '.creel-icon' ) ).stroke,
+			look: {
+				icon: colourOf( 'var(--creel-icon-colour)' ),
+				page: colourOf( 'var(--creel-on-accent, canvas)' ),
+				accent: colourOf( 'var(--creel-accent, currentcolor)' ),
+			},
+		};
+	}, clearOf );
+}

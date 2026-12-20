@@ -33,7 +33,8 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 		$groups = $this->groups( $card );
 		$this->assertSame(
 			array(
-				array( 'fish', 'Species', 'Rainbow Trout' ),
+				// The only rainbow trout is its species' personal best.
+				array( 'fish', 'Species', 'Rainbow Trout Personal best' ),
 				array( 'ruler', 'Length', '22 in' ),
 				array( 'weight', 'Weight', '4 lb 10 oz' ),
 				array( 'released', 'Kept or released', 'Released' ),
