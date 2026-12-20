@@ -780,7 +780,7 @@ final class Sessions {
 			$start                 = Local_Time::moment( $fields['local_date'], $fields['start_time'], $fields['utc_offset'], $fields['time_zone'] );
 			$data['post_date']     = $start->setTimezone( wp_timezone() )->format( 'Y-m-d H:i:s' );
 			$data['post_date_gmt'] = $start->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d H:i:s' );
-			$data['post_name']     = self::address_slug( $fields['local_date'], $data['post_name'], $session_id, $data['post_status'] );
+			$data['post_name']     = Record_Visibility::address_slug( $fields['local_date'], $data['post_name'], $session_id, $data['post_status'], self::POST_TYPE );
 		} else {
 			// WordPress makes a slug from the title when asked to publish. A session without its date
 			// keeps the address it had instead, so a title never becomes an old address.
@@ -1030,28 +1030,6 @@ final class Sessions {
 
 		/* translators: 1: a location, such as Milwaukee River. 2: the session's date, such as 11 Dec 2026. */
 		return sprintf( __( '%1$s · %2$s', 'creel' ), $place, $date );
-	}
-
-	/**
-	 * A session's address slug: its date, with -2, -3… for more sessions on the same day. A slug that
-	 * already fits is kept, so a session's -2 never changes on its own. A draft that has none gets
-	 * none until it's published: WordPress doesn't keep drafts' slugs apart, and a draft named like a
-	 * published session would take that session's address.
-	 *
-	 * @param string $local_date The session's date, as YYYY-MM-DD.
-	 * @param string $current    The slug WordPress would save.
-	 * @param int    $session_id The session's ID, or 0 for a new session.
-	 * @param string $status     The status WordPress is saving.
-	 */
-	private static function address_slug( string $local_date, string $current, int $session_id, string $status ): string {
-		if ( preg_match( '/^' . preg_quote( $local_date, '/' ) . '(-[0-9]+)?$/', $current ) ) {
-			return $current;
-		}
-		if ( in_array( $status, self::UNPUBLISHED, true ) ) {
-			return '';
-		}
-
-		return wp_unique_post_slug( $local_date, $session_id, $status, self::POST_TYPE, 0 );
 	}
 
 	/**

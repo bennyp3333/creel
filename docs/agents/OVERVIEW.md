@@ -91,7 +91,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-public-{catch,session,species,post,conditions,stats}.php  read models
   class-privacy-{rules,settings}.php, class-cell.php, class-square.php   levels, effective_level(), the settings, cells, squares (pure; ADR 0003)
   class-public-terms.php  unseen locations and species: no address, not in term lists
-  class-record-visibility.php  catches, sessions: draft or published, never password or Private
+  class-record-visibility.php  catches, sessions: draft or published, never password or Private; address slugs
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
   class-record-files.php  a record's files: add, order, cover, status, deletion
@@ -241,7 +241,7 @@ From the repo root, after `composer install` and `npm install`.
 - **WordPress applies `tax_input` before `save_post`.** `Species::refuse_names_in_use()` on `pre_insert_term` guards names WP-CLI's `tax_input` gives.
 - **WordPress's export declares functions as it runs:** `Moving_*` tests run one a process (`WP_TESTS_SKIP_INSTALL`).
 - **In wp-admin, `creel_settings` writes pass the form's sanitize:** creel's own use `Settings::write()`.
-- **Drafts' slugs aren't kept apart,** so a draft session has no date address until published.
+- **Drafts' slugs aren't kept apart:** a draft gets only a free address.
 - **The location taxonomy is on catches and sessions,** so term lookups return both. `Catches::get()` gives null for a session.
 - **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Terms` hooks `request` and `terms_clauses`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.

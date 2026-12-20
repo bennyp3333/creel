@@ -41,6 +41,58 @@ final class Catch_Address_Test extends Journal_Test_Case {
 		$this->assertSame( home_url( '/catches/yellow-perch-2026-03-01-3/' ), get_permalink( $third ) );
 	}
 
+	public function test_a_draft_never_shares_a_published_catchs_address(): void {
+		$published = $this->publish_catch(
+			array(
+				'species'    => 'Yellow Perch',
+				'local_date' => '2026-12-19',
+				'local_time' => '13:50',
+			)
+		);
+		$draft     = Catches::create(
+			array(
+				'species'    => 'Yellow Perch',
+				'local_date' => '2026-12-19',
+				'local_time' => '14:20',
+				'title'      => 'Unshared perch',
+			)
+		);
+		wp_set_current_user( 0 );
+
+		$page = $this->request_page( home_url( '/catches/yellow-perch-2026-12-19/' ) );
+
+		$this->assertSame( 200, $page['status'] );
+		$this->assertSame( $published, get_queried_object_id() );
+		$this->assertStringNotContainsString( 'Unshared perch', $page['html'] );
+
+		$this->sign_in_as( 'administrator' );
+		$this->assertTrue( Catches::publish( $draft ) );
+		$this->assertSame( home_url( '/catches/yellow-perch-2026-12-19-2/' ), get_permalink( $draft ) );
+		$this->assertSame( home_url( '/catches/yellow-perch-2026-12-19/' ), get_permalink( $published ) );
+	}
+
+	public function test_a_catch_restored_from_the_trash_never_takes_the_address_another_catch_took_meanwhile(): void {
+		$catch    = array(
+			'species'    => 'Yellow Perch',
+			'local_date' => '2026-12-19',
+		);
+		$restored = $this->publish_catch( $catch + array( 'local_time' => '14:20' ) );
+		wp_trash_post( $restored );
+		$published = $this->publish_catch( $catch + array( 'local_time' => '13:50' ) );
+
+		wp_untrash_post( $restored );
+		wp_set_current_user( 0 );
+
+		$this->assertSame( 'draft', get_post_status( $restored ) );
+		$this->assertSame( 200, $this->request_page( home_url( '/catches/yellow-perch-2026-12-19/' ) )['status'] );
+		$this->assertSame( $published, get_queried_object_id() );
+
+		$this->sign_in_as( 'administrator' );
+		$this->assertTrue( Catches::publish( $restored ) );
+		$this->assertSame( home_url( '/catches/yellow-perch-2026-12-19-2/' ), get_permalink( $restored ) );
+		$this->assertSame( home_url( '/catches/yellow-perch-2026-12-19/' ), get_permalink( $published ) );
+	}
+
 	public function test_correcting_the_species_moves_the_catch_and_its_old_address_redirects(): void {
 		$catch_id = $this->publish_catch(
 			array(

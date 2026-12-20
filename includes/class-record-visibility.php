@@ -101,6 +101,31 @@ final class Record_Visibility {
 	}
 
 	/**
+	 * A catch's or session's address slug: what it's named for, with -2, -3… for more records named
+	 * alike. A slug that already fits is kept, so a record's -2 never changes on its own.
+	 *
+	 * WordPress keeps only published records' slugs apart, and a draft named like a published record
+	 * would take that record's address. So a draft keeps a slug that fits only while no other record
+	 * has it, such as one restored from the trash, and otherwise gets none until it's published.
+	 *
+	 * @param string $base      What the record is named for, such as walleye-2026-05-02 or 2026-05-02.
+	 * @param string $current   The slug WordPress would save.
+	 * @param int    $record_id The record's ID, or 0 for a new record.
+	 * @param string $status    The status WordPress is saving.
+	 * @param string $post_type The record's post type.
+	 */
+	public static function address_slug( string $base, string $current, int $record_id, string $status, string $post_type ): string {
+		$fits = 1 === preg_match( '/^' . preg_quote( $base, '/' ) . '(-[0-9]+)?$/', $current );
+		if ( ! in_array( $status, array( 'draft', 'pending' ), true ) ) {
+			// WordPress has already kept a published record's slug apart from the rest.
+			return $fits ? $current : wp_unique_post_slug( $base, $record_id, $status, $post_type, 0 );
+		}
+
+		// wp_unique_post_slug() checks a slug against the other records' only when it's to be published.
+		return $fits && wp_unique_post_slug( $current, $record_id, 'publish', $post_type, 0 ) === $current ? $current : '';
+	}
+
+	/**
 	 * Whether a post is locked, as WordPress's own Visibility locks it: Private, or a password.
 	 *
 	 * @param string $status   The post's status.

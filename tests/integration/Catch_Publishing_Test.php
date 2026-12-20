@@ -62,6 +62,7 @@ final class Catch_Publishing_Test extends Journal_Test_Case {
 
 		$this->assertSame( 'Spotted Bass', Catches::get( $catch_id )->species->name );
 		$this->assertCount( 1, get_the_terms( $catch_id, Catches::SPECIES ) );
+		$this->assertTrue( Catches::publish( $catch_id ) );
 		$this->assertSame( 'spotted-bass-2026-07-04', get_post_field( 'post_name', $catch_id ) );
 	}
 

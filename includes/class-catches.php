@@ -1177,7 +1177,8 @@ final class Catches {
 		}
 
 		if ( '' !== $fields['species_slug'] && '' !== $fields['local_date'] ) {
-			$data['post_name'] = self::address_slug( $fields, $data['post_name'], $catch_id, $data['post_status'] );
+			$base              = $fields['species_slug'] . '-' . $fields['local_date'];
+			$data['post_name'] = Record_Visibility::address_slug( $base, $data['post_name'], $catch_id, $data['post_status'], self::POST_TYPE );
 		} else {
 			// WordPress makes a slug from the title when asked to publish. A catch without its species
 			// and date keeps the address it had instead, so a title never becomes an old address.
@@ -2219,23 +2220,5 @@ final class Catches {
 				'name' => trim( $species ),
 			)
 			: $none;
-	}
-
-	/**
-	 * A catch's address slug: its species and date, with -2, -3… for more catches on the same day.
-	 * A slug that already fits is kept, so a catch's -2 never changes on its own.
-	 *
-	 * @param array{species_slug: string, local_date: string} $fields   The catch's fields.
-	 * @param string                                          $current  The slug WordPress would save.
-	 * @param int                                             $catch_id The catch's ID, or 0 for a new catch.
-	 * @param string                                          $status   The status WordPress is saving.
-	 */
-	private static function address_slug( array $fields, string $current, int $catch_id, string $status ): string {
-		$base = $fields['species_slug'] . '-' . $fields['local_date'];
-		if ( preg_match( '/^' . preg_quote( $base, '/' ) . '(-[0-9]+)?$/', $current ) ) {
-			return $current;
-		}
-
-		return wp_unique_post_slug( $base, $catch_id, $status, self::POST_TYPE, 0 );
 	}
 }

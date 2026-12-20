@@ -83,6 +83,34 @@ final class Session_Publishing_Test extends Journal_Test_Case {
 		$this->assertSame( home_url( '/sessions/2026-12-11/' ), get_permalink( $published ) );
 	}
 
+	public function test_a_session_restored_from_the_trash_never_takes_the_address_another_session_took_meanwhile(): void {
+		$restored = $this->publish_session(
+			array(
+				'local_date' => '2026-12-11',
+				'start_time' => '17:00',
+			)
+		);
+		wp_trash_post( $restored );
+		$published = $this->publish_session(
+			array(
+				'local_date' => '2026-12-11',
+				'start_time' => '06:00',
+			)
+		);
+
+		wp_untrash_post( $restored );
+		wp_set_current_user( 0 );
+
+		$this->assertSame( 'draft', get_post_status( $restored ) );
+		$this->assertSame( 200, $this->request_page( home_url( '/sessions/2026-12-11/' ) )['status'] );
+		$this->assertSame( $published, get_queried_object_id() );
+
+		$this->sign_in_as( 'administrator' );
+		$this->assertTrue( Sessions::publish( $restored ) );
+		$this->assertSame( home_url( '/sessions/2026-12-11-2/' ), get_permalink( $restored ) );
+		$this->assertSame( home_url( '/sessions/2026-12-11/' ), get_permalink( $published ) );
+	}
+
 	public function test_wordpress_date_is_the_sessions_start_where_it_was_fished(): void {
 		update_option( 'timezone_string', 'Europe/Berlin' );
 

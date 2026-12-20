@@ -85,8 +85,9 @@ final class Species_Merge_Test extends Journal_Test_Case {
 		Species::merge( $merged, $kept );
 		wp_untrash_post( $catch_id );
 
-		$this->assertSame( 'smallmouth-bass-2026-06-14', get_post_field( 'post_name', $catch_id ) );
 		$this->assertSame( 'Smallmouth Bass', get_the_title( $catch_id ) );
+		$this->assertTrue( Catches::publish( $catch_id ) );
+		$this->assertSame( 'smallmouth-bass-2026-06-14', get_post_field( 'post_name', $catch_id ) );
 	}
 
 	public function test_merging_is_not_giving_the_species_to_a_catch(): void {
