@@ -711,6 +711,23 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A record's comment status, as its editor reads it for the Allow comments tick, through its
+	 * route as the signed-in user: open or closed.
+	 *
+	 * @param int $record_id The catch or fishing session.
+	 */
+	protected function comment_status_of( int $record_id ): string {
+		$response = $this->rest(
+			'GET',
+			Catches::POST_TYPE === get_post_type( $record_id ) ? "/wp/v2/catches/{$record_id}" : "/wp/v2/sessions/{$record_id}",
+			array( 'context' => 'edit' )
+		);
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+
+		return $response->get_data()['comment_status'];
+	}
+
+	/**
 	 * Fills in a record's edit screen as the signed-in user and presses a button, as a browser
 	 * submits the form, then follows WordPress back to the edit screen.
 	 *

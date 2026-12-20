@@ -12,8 +12,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * wp-admin's All Sessions: each fishing session's cover, location, catches, species and when it
- * was fished, newest first, filters by month and location, and a bulk action that publishes the
- * sessions ticked. Edit always opens the session editor: there's no Quick Edit or Bulk Edit.
+ * was fished, newest first, filters by month and location, a bulk action that publishes the
+ * sessions ticked, and Allow comments and Turn off comments (List_Screens'). Edit always opens the
+ * session editor: there's no Quick Edit or Bulk Edit.
  */
 final class Session_List_Screen {
 
@@ -83,10 +84,10 @@ final class Session_List_Screen {
 	}
 
 	/**
-	 * Puts the list's bulk actions in order: Publish, for those who may, then WordPress's Move to
-	 * Trash. There's no Bulk edit, as a session changes in its editor, and no Move to draft: that's
-	 * in the editor too. The Trash keeps only WordPress's own. Hooked to
-	 * bulk_actions-edit-creel_session.
+	 * Puts the list's bulk actions in order: Publish, Allow comments and Turn off comments, for those
+	 * who may, then WordPress's Move to Trash. There's no Bulk edit, as a session changes in its
+	 * editor, and no Move to draft: that's in the editor too. The Trash keeps only WordPress's own.
+	 * Hooked to bulk_actions-edit-creel_session.
 	 *
 	 * @param array<string, string|array<string, string>> $actions The bulk actions, by value.
 	 * @return array<string, string|array<string, string>> The actions.
@@ -97,7 +98,7 @@ final class Session_List_Screen {
 			return $actions;
 		}
 
-		return array( self::PUBLISH => __( 'Publish', 'creel' ) ) + $actions;
+		return array( self::PUBLISH => __( 'Publish', 'creel' ) ) + List_Screens::comment_actions() + $actions;
 	}
 
 	/**

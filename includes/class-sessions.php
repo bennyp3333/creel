@@ -219,6 +219,36 @@ final class Sessions {
 	}
 
 	/**
+	 * Allows comments on a session, or turns them off, as its editor's Allow comments tick does: its
+	 * comment status, open or closed. Like update(), it leaves a published session that lacks what
+	 * publishing needs as it is, rather than make it a draft.
+	 *
+	 * @param int  $session_id The session's ID.
+	 * @param bool $allowed    Whether it takes comments.
+	 * @return true|\WP_Error True once it's saved, or why it couldn't be.
+	 */
+	public static function allow_comments( int $session_id, bool $allowed ): true|\WP_Error {
+		if ( self::POST_TYPE !== get_post_type( $session_id ) ) {
+			return self::no_such_session();
+		}
+
+		$missing = 'publish' === get_post_status( $session_id ) ? self::missing_to_publish( $session_id ) : array();
+		if ( $missing ) {
+			return self::publish_refusal( $missing );
+		}
+
+		$result = wp_update_post(
+			array(
+				'ID'             => $session_id,
+				'comment_status' => $allowed ? 'open' : 'closed',
+			),
+			true
+		);
+
+		return is_wp_error( $result ) ? $result : true;
+	}
+
+	/**
 	 * Whether a session is unpublished, waiting to be published: a draft or pending review. A
 	 * session in the Trash has let go of its catches (see let_go_of_catches()).
 	 *

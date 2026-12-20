@@ -172,22 +172,6 @@ final class Record_Comments_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * A record's comment status, as its editor reads it: open or closed.
-	 *
-	 * @param int $record_id The catch or fishing session.
-	 */
-	private function comment_status_of( int $record_id ): string {
-		$response = $this->rest(
-			'GET',
-			Catches::POST_TYPE === get_post_type( $record_id ) ? "/wp/v2/catches/{$record_id}" : "/wp/v2/sessions/{$record_id}",
-			array( 'context' => 'edit' )
-		);
-		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
-
-		return $response->get_data()['comment_status'];
-	}
-
-	/**
 	 * Comments on a record as a visitor does, through the page's comment form.
 	 *
 	 * @param int    $record_id The catch or session.

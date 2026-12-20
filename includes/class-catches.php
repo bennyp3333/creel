@@ -486,6 +486,36 @@ final class Catches {
 	}
 
 	/**
+	 * Allows comments on a catch, or turns them off, as its editor's Allow comments tick does: its
+	 * comment status, open or closed. Like update(), it leaves a published catch that lacks what
+	 * publishing needs as it is, rather than make it a draft.
+	 *
+	 * @param int  $catch_id The catch's ID.
+	 * @param bool $allowed  Whether it takes comments.
+	 * @return true|\WP_Error True once it's saved, or why it couldn't be.
+	 */
+	public static function allow_comments( int $catch_id, bool $allowed ): true|\WP_Error {
+		if ( self::POST_TYPE !== get_post_type( $catch_id ) ) {
+			return self::no_such_catch();
+		}
+
+		$missing = 'publish' === get_post_status( $catch_id ) ? self::missing_to_publish( $catch_id ) : array();
+		if ( $missing ) {
+			return self::publish_refusal( $missing );
+		}
+
+		$result = wp_update_post(
+			array(
+				'ID'             => $catch_id,
+				'comment_status' => $allowed ? 'open' : 'closed',
+			),
+			true
+		);
+
+		return is_wp_error( $result ) ? $result : true;
+	}
+
+	/**
 	 * How many catches are unpublished: drafts and catches pending review, which Finish catches
 	 * lists. A new catch that Add New hasn't saved yet isn't one.
 	 *

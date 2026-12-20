@@ -123,6 +123,11 @@ final class Plugin {
 		add_filter( 'quick_edit_enabled_for_post_type', array( List_Screens::class, 'turn_off_quick_edit' ), 10, 2 );
 		add_action( 'wp_ajax_inline-save', array( List_Screens::class, 'refuse_quick_edit' ), 0 );
 		add_action( 'load-edit.php', array( List_Screens::class, 'refuse_bulk_edit' ) );
+		// All Catches' and All Sessions' Allow comments and Turn off comments.
+		add_filter( 'handle_bulk_actions-edit-' . Catches::POST_TYPE, array( List_Screens::class, 'set_comments' ), 10, 3 );
+		add_filter( 'handle_bulk_actions-edit-' . Sessions::POST_TYPE, array( List_Screens::class, 'set_comments' ), 10, 3 );
+		add_action( 'admin_notices', array( List_Screens::class, 'render_comments_notice' ) );
+		add_action( 'load-edit.php', array( List_Screens::class, 'forget_notices' ) );
 
 		// The Gear screen: its list.
 		add_action( 'admin_enqueue_scripts', array( Gear_List_Screen::class, 'enqueue_styles' ) );

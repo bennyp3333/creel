@@ -14,7 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * wp-admin's list of catches: a "Featured" label after a featured catch's title, a row action
  * that features a catch, or stops featuring it, in one click, the title typed in Quick Edit, each
  * catch's fishing session, bulk actions that group the catches ticked into a new session or add
- * them to one near their dates, and bulk actions that set their combo, bait or terminal tackle.
+ * them to one near their dates, bulk actions that set their species, location, whether they were
+ * kept or released, or their combo, bait or terminal tackle, and Allow comments and Turn off
+ * comments (List_Screens').
  */
 final class Catch_List_Screen {
 
@@ -56,9 +58,15 @@ final class Catch_List_Screen {
 
 	/**
 	 * What the bulk actions that set a field on the catches ticked start with, before the field and
-	 * the species', location's or gear item's ID, as in creel_set_combo-12.
+	 * what it's set to: the species', location's or gear item's ID, as in creel_set_combo-12, or
+	 * whether the fish was kept or released, as in creel_set_kept_or_released-kept.
 	 */
 	public const SET = 'creel_set_';
+
+	/**
+	 * What Set kept or released sends for Not recorded, which clears it.
+	 */
+	private const NOT_RECORDED = 'none';
 
 	/**
 	 * The query arguments that bring the list back after setting a field: what it was set to, the
@@ -225,10 +233,11 @@ final class Catch_List_Screen {
 	/**
 	 * Puts the list's bulk actions in order: Publish and Publish with their sessions; Group into new
 	 * session and Add to session (each session within a day of the catches the list shows); Set
-	 * species, Set location, Set combo, Set bait and Set terminal tackle (each a group of the
-	 * journal's species, locations or active gear of that kind); then WordPress's Move to Trash.
-	 * Each is for those who may do it. There's no Bulk edit, as a catch changes in its editor, and
-	 * the Trash keeps only WordPress's own. Hooked to bulk_actions-edit-creel_catch.
+	 * species, Set location, Set kept or released, Set combo, Set bait and Set terminal tackle (each
+	 * a group of the journal's species, locations, Kept, Released and Not recorded, or active gear of
+	 * that kind); Allow comments and Turn off comments; then WordPress's Move to Trash. Each is for
+	 * those who may do it. There's no Bulk edit, as a catch changes in its editor, and the Trash
+	 * keeps only WordPress's own. Hooked to bulk_actions-edit-creel_catch.
 	 *
 	 * @param array<string, string|array<string, string>> $actions The bulk actions, by value; an
 	 *                                                             array is a group of them.
@@ -269,6 +278,7 @@ final class Catch_List_Screen {
 					$ours[ $group ] = $choices;
 				}
 			}
+			$ours += List_Screens::comment_actions();
 		}
 
 		return $ours + $actions;
@@ -343,12 +353,7 @@ final class Catch_List_Screen {
 	 * @return int[] The catches' IDs.
 	 */
 	private static function catches_ticked( array $post_ids ): array {
-		return array_values(
-			array_filter(
-				array_map( 'intval', $post_ids ),
-				static fn( int $post_id ): bool => Catches::POST_TYPE === get_post_type( $post_id ) && 'trash' !== get_post_status( $post_id ) && current_user_can( 'edit_post', $post_id )
-			)
-		);
+		return List_Screens::ticked( Catches::POST_TYPE, $post_ids );
 	}
 
 	/**
@@ -532,24 +537,33 @@ final class Catch_List_Screen {
 	 */
 	private static function set_groups(): array {
 		return array(
-			'species'  => __( 'Set species', 'creel' ),
-			'location' => __( 'Set location', 'creel' ),
-			'combo'    => __( 'Set combo', 'creel' ),
-			'bait'     => __( 'Set bait', 'creel' ),
-			'tackle'   => __( 'Set terminal tackle', 'creel' ),
+			'species'          => __( 'Set species', 'creel' ),
+			'location'         => __( 'Set location', 'creel' ),
+			'kept_or_released' => __( 'Set kept or released', 'creel' ),
+			'combo'            => __( 'Set combo', 'creel' ),
+			'bait'             => __( 'Set bait', 'creel' ),
+			'tackle'           => __( 'Set terminal tackle', 'creel' ),
 		);
 	}
 
 	/**
-	 * What a field can be set to in bulk: each of the journal's species or locations, or its
-	 * active gear of the field's kind.
+	 * What a field can be set to in bulk: each of the journal's species or locations, its active
+	 * gear of the field's kind, or Kept, Released and Not recorded.
 	 *
 	 * @param string $field The field, one of set_groups()'s.
-	 * @return array<int, string> Names, by term or gear item ID.
+	 * @return array<int|string, string> Names, by term or gear item ID, or by what Set kept or
+	 *                                   released sends.
 	 */
 	private static function set_choices( string $field ): array {
 		$choices = array();
-		if ( 'species' === $field ) {
+		if ( 'kept_or_released' === $field ) {
+			$labels  = Catches::kept_or_released_choices();
+			$choices = array(
+				'kept'             => $labels['kept'],
+				'released'         => $labels['released'],
+				self::NOT_RECORDED => __( 'Not recorded', 'creel' ),
+			);
+		} elseif ( 'species' === $field ) {
 			foreach ( Species::all() as $species ) {
 				$choices[ $species->id ] = $species->name;
 			}
@@ -567,10 +581,10 @@ final class Catch_List_Screen {
 	}
 
 	/**
-	 * Sets a species, location, combo, bait or terminal tackle item on the catches ticked, then
-	 * goes back to the list saying so. Only that field changes: a combo brings its parts, and tackle
-	 * becomes the catches' only tackle. wp-admin/edit.php has checked the form's nonce. Hooked to
-	 * handle_bulk_actions-edit-creel_catch.
+	 * Sets a species, location, whether the fish was kept or released, a combo, bait or terminal
+	 * tackle item on the catches ticked, then goes back to the list saying so. Only that field
+	 * changes: a combo brings its parts, and tackle becomes the catches' only tackle. wp-admin/edit.php
+	 * has checked the form's nonce. Hooked to handle_bulk_actions-edit-creel_catch.
 	 *
 	 * @param string $back_to  Where the list goes back to.
 	 * @param string $action   The bulk action.
@@ -586,16 +600,22 @@ final class Catch_List_Screen {
 			wp_die( esc_html__( 'You can\'t change catches.', 'creel' ), 403 );
 		}
 
-		$set_to  = absint( substr( $action, strlen( self::SET . $field . '-' ) ) );
+		$set_to  = substr( $action, strlen( self::SET . $field . '-' ) );
 		$back_to = remove_query_arg( array_values( self::SET_DONE ), $back_to );
-		// Only what the list offers: a species or location of the journal's, or active gear of the field's kind.
+		// Only what the list offers: a species or location of the journal's, active gear of the
+		// field's kind, or Kept, Released or Not recorded.
 		if ( '' === self::name_of( $field, $set_to ) ) {
 			return add_query_arg( self::SET_DONE['failed'], $field, $back_to );
 		}
 
+		$value = match ( $field ) {
+			'kept_or_released' => self::NOT_RECORDED === $set_to ? '' : $set_to,
+			'tackle'           => array( absint( $set_to ) ),
+			default            => absint( $set_to ),
+		};
 		$count = 0;
 		foreach ( self::catches_ticked( $post_ids ) as $catch_id ) {
-			if ( true === Catches::update( $catch_id, array( $field => 'tackle' === $field ? array( $set_to ) : $set_to ) ) ) {
+			if ( true === Catches::update( $catch_id, array( $field => $value ) ) ) {
 				++$count;
 			}
 		}
@@ -613,12 +633,14 @@ final class Catch_List_Screen {
 	/**
 	 * The name of what a field can be set to in bulk (see set_choices()).
 	 *
-	 * @param string $field The field, one of set_groups()'s.
-	 * @param int    $id    The species', location's or gear item's ID.
+	 * @param string $field  The field, one of set_groups()'s.
+	 * @param string $choice The species', location's or gear item's ID, or what Set kept or
+	 *                       released sends, as the action sent it.
 	 * @return string The name, or '' if the field can't be set to it.
 	 */
-	private static function name_of( string $field, int $id ): string {
-		return self::set_choices( $field )[ $id ] ?? '';
+	private static function name_of( string $field, string $choice ): string {
+		// An ID's digits find its key, as PHP keeps whole numbers' keys as integers.
+		return self::set_choices( $field )[ $choice ] ?? '';
 	}
 
 	/**
@@ -632,16 +654,17 @@ final class Catch_List_Screen {
 		$failed = self::filter_sent( self::SET_DONE['failed'] );
 		if ( '' !== $failed ) {
 			$message = match ( $failed ) {
-				'species'  => __( 'No species was set: that species is no longer in your journal.', 'creel' ),
-				'location' => __( 'No location was set: that location is no longer in your journal.', 'creel' ),
-				default    => __( 'No gear was set: that item is no longer in your gear.', 'creel' ),
+				'species'          => __( 'No species was set: that species is no longer in your journal.', 'creel' ),
+				'location'         => __( 'No location was set: that location is no longer in your journal.', 'creel' ),
+				'kept_or_released' => __( 'Nothing was set: a catch is kept, released or not recorded.', 'creel' ),
+				default            => __( 'No gear was set: that item is no longer in your gear.', 'creel' ),
 			};
 			wp_admin_notice( esc_html( $message ), array( 'type' => 'error' ) );
 			return;
 		}
 
 		$field = self::filter_sent( self::SET_DONE['field'] );
-		$name  = array_key_exists( $field, self::set_groups() ) ? self::name_of( $field, absint( self::filter_sent( self::SET_DONE['to'] ) ) ) : '';
+		$name  = array_key_exists( $field, self::set_groups() ) ? self::name_of( $field, self::filter_sent( self::SET_DONE['to'] ) ) : '';
 		$count = absint( self::filter_sent( self::SET_DONE['count'] ) );
 		if ( '' === $name ) {
 			return;
@@ -649,15 +672,17 @@ final class Catch_List_Screen {
 
 		$message = match ( $field ) {
 			/* translators: 1: the species' name, such as Walleye. 2: how many catches, such as 3. */
-			'species'  => _n( '%1$s set as the species of %2$d catch.', '%1$s set as the species of %2$d catches.', $count, 'creel' ),
+			'species'          => _n( '%1$s set as the species of %2$d catch.', '%1$s set as the species of %2$d catches.', $count, 'creel' ),
 			/* translators: 1: the location's name, such as Mill Pond. 2: how many catches, such as 3. */
-			'location' => _n( '%1$s set as the location of %2$d catch.', '%1$s set as the location of %2$d catches.', $count, 'creel' ),
+			'location'         => _n( '%1$s set as the location of %2$d catch.', '%1$s set as the location of %2$d catches.', $count, 'creel' ),
+			/* translators: 1: Kept, Released or Not recorded. 2: how many catches, such as 3. */
+			'kept_or_released' => _n( 'Kept or released set to %1$s on %2$d catch.', 'Kept or released set to %1$s on %2$d catches.', $count, 'creel' ),
 			/* translators: 1: the combo's name, such as Combo 4. 2: how many catches, such as 3. */
-			'combo'    => _n( '%1$s set as the combo of %2$d catch.', '%1$s set as the combo of %2$d catches.', $count, 'creel' ),
+			'combo'            => _n( '%1$s set as the combo of %2$d catch.', '%1$s set as the combo of %2$d catches.', $count, 'creel' ),
 			/* translators: 1: the bait's name, such as Glow Grub. 2: how many catches, such as 3. */
-			'bait'     => _n( '%1$s set as the bait of %2$d catch.', '%1$s set as the bait of %2$d catches.', $count, 'creel' ),
+			'bait'             => _n( '%1$s set as the bait of %2$d catch.', '%1$s set as the bait of %2$d catches.', $count, 'creel' ),
 			/* translators: 1: the tackle item's name, such as Split Shot. 2: how many catches, such as 3. */
-			default    => _n( '%1$s set as the terminal tackle of %2$d catch.', '%1$s set as the terminal tackle of %2$d catches.', $count, 'creel' ),
+			default            => _n( '%1$s set as the terminal tackle of %2$d catch.', '%1$s set as the terminal tackle of %2$d catches.', $count, 'creel' ),
 		};
 
 		wp_admin_notice(
