@@ -26,7 +26,7 @@ final class Gear_Html {
 	 * photo, cropped from the centre, or its kind's icon when it has none; its part label above its
 	 * name; its catch count under it, where asked for; its note; and, where shop links may be
 	 * printed, its shop links. A combo's parts follow as rows of a list under its own, which the look
-	 * indents on a line, with no catch counts.
+	 * indents on a line, with no catch counts; where asked, they fold, closed at first.
 	 *
 	 * @param Public_Gear $item       The item.
 	 * @param bool        $with_links Whether to print its shop links (see Blocks::may_show_shop_links()).
@@ -34,15 +34,17 @@ final class Gear_Html {
 	 *                                Rod, or its place in a catch's gear, such as Bait; or ''.
 	 * @param bool        $with_count Whether to print its catch count, if it has one: "14 catches",
 	 *                                with the fish icon, as plain text.
+	 * @param bool        $fold_parts Whether a combo's parts fold, as a <details> closed at first,
+	 *                                its summary naming them: "Rod, Reel, Main line".
 	 * @return string The item's HTML, a list item.
 	 */
-	public static function item( Public_Gear $item, bool $with_links, string $part = '', bool $with_count = false ): string {
+	public static function item( Public_Gear $item, bool $with_links, string $part = '', bool $with_count = false, bool $fold_parts = false ): string {
 		$html = '<li class="creel-gear-item"><div class="creel-gear-row">' . self::picture( $item ) . '<div class="creel-gear-about">'
 			. self::about( $item, $part, $with_count );
 		if ( $with_links && $item->shop_links ) {
 			$html .= self::shop_links( $item->shop_links );
 		}
-		$html .= '</div></div>' . self::parts( $item, $with_links );
+		$html .= '</div></div>' . self::parts( $item, $with_links, $fold_parts );
 
 		return $html . '</li>';
 	}
@@ -107,24 +109,35 @@ final class Gear_Html {
 	}
 
 	/**
-	 * A combo's parts, as rows of a list, each labelled with its part, with no catch counts.
+	 * A combo's parts, as rows of a list, each labelled with its part, with no catch counts; or that
+	 * list folded, as a <details> closed at first, its summary naming the parts.
 	 *
 	 * @param Public_Gear $item       The item: a combo, or another item, which has none.
 	 * @param bool        $with_links Whether to print their shop links.
+	 * @param bool        $fold       Whether to fold them.
 	 * @return string Their HTML, or '' for none.
 	 */
-	private static function parts( Public_Gear $item, bool $with_links ): string {
+	private static function parts( Public_Gear $item, bool $with_links, bool $fold = false ): string {
 		if ( ! $item->parts ) {
 			return '';
 		}
 
-		$labels = Gear::part_labels();
-		$html   = '<ul class="creel-gear-parts">';
+		$part_labels = Gear::part_labels();
+		$labels      = array();
+		$html        = '<ul class="creel-gear-parts">';
 		foreach ( $item->parts as $part_name => $part_item ) {
-			$html .= self::item( $part_item, $with_links, $labels[ $part_name ] );
+			$labels[] = $part_labels[ $part_name ];
+			$html    .= self::item( $part_item, $with_links, $part_labels[ $part_name ] );
+		}
+		$html .= '</ul>';
+		if ( ! $fold ) {
+			return $html;
 		}
 
-		return $html . '</ul>';
+		// Its summary names the parts, in their order: "Rod, Reel, Main line".
+		$names = implode( _x( ', ', 'between the parts a combo folds away, such as Rod, Reel, Main line', 'creel' ), $labels );
+
+		return '<details class="creel-gear-parts-fold"><summary>' . esc_html( $names ) . '</summary>' . $html . '</details>';
 	}
 
 	/**

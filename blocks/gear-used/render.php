@@ -4,11 +4,11 @@
  *
  * It's a card of rows, in the card style picked on the block (see Look), its heading above the
  * card, or inside it in the Accent style. The combo comes first, with the rod, reel, main line and
- * leader the catch had indented under it, or those parts on their own with no combo. Then the bait
- * and terminal tackle. Each item is a row of its photo or icon, part, name, note and shop links
- * (Gear_Html::item()), and the disclosure sits at the card's foot when one is an affiliate link.
- * Gear the angler has since retired still shows, but gear that isn't published doesn't. It shows no
- * catch counts.
+ * leader the catch had indented under it, folded and closed at first (a <details>, its summary
+ * naming them), or those parts on their own with no combo. Then the bait and terminal tackle. Each
+ * item is a row of its photo or icon, part, name, note and shop links (Gear_Html::item()), and the
+ * disclosure sits at the card's foot when one is an affiliate link. Gear the angler has since
+ * retired still shows, but gear that isn't published doesn't. It shows no catch counts.
  *
  * In a feed or a REST answer, such as WordPress's pages route showing a list of catches, it lists
  * the gear without shop links or the disclosure, and links to the catch instead. With no gear it
@@ -89,7 +89,7 @@ $creel_heading = '<h2' . ( $creel_in_card ? ' class="creel-card-head"' : '' ) . 
 		<?php echo $creel_in_card ? $creel_heading : ''; ?>
 		<ul class="creel-gear-items">
 			<?php foreach ( $creel_rows as list( $creel_item, $creel_label ) ) : ?>
-				<?php echo Creel\Gear_Html::item( $creel_item, $creel_with_links, $creel_label ); ?>
+				<?php echo Creel\Gear_Html::item( $creel_item, $creel_with_links, $creel_label, fold_parts: true ); ?>
 			<?php endforeach; ?>
 		</ul>
 		<?php if ( $creel_with_links && $creel_used->has_affiliate_link() ) : ?>

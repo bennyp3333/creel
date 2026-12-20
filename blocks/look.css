@@ -280,6 +280,55 @@
 	font-size: 1.15rem;
 }
 
+/*
+ * A combo's parts folded (a <details>, closed at first): on the same line,
+ * its summary names them and ends in a chevron that points down while it's
+ * folded; open, the parts hang under it.
+ */
+.creel-gear-parts-fold {
+	margin: 0.6rem 0 0 2.1rem;
+}
+
+.creel-gear-parts-fold > summary {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: fit-content;
+	max-width: 100%;
+	padding: 0.3rem 0 0.3rem 1rem;
+	border-left: 2px solid color-mix(in srgb, currentcolor 14%, transparent);
+	font-size: 0.85em;
+	line-height: 1.3;
+	list-style: none;
+	cursor: pointer;
+}
+
+.creel-gear-parts-fold > summary::-webkit-details-marker {
+	display: none;
+}
+
+.creel-gear-parts-fold > summary::after {
+	content: "";
+	flex: none;
+	width: 0.45em;
+	height: 0.45em;
+	margin-top: -0.25em;
+	border-right: 2px solid;
+	border-bottom: 2px solid;
+	opacity: 0.6;
+	transform: rotate(45deg);
+}
+
+.creel-gear-parts-fold[open] > summary::after {
+	margin-top: 0.25em;
+	transform: rotate(-135deg);
+}
+
+.creel-gear-parts-fold > .creel-gear-parts {
+	margin: 0;
+	padding-top: 0.5rem;
+}
+
 /* Rows in a card, a hairline between each. */
 .creel-card .creel-gear-items > li {
 	padding: 0.95rem 1.25rem;

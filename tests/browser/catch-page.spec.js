@@ -1,7 +1,8 @@
 /**
  * A catch's page, as a visitor sees it on WordPress's default block theme, at a PC's size and a
- * phone's: every section shows, its map leaves room around the catch, nothing spills sideways, and
- * its links work. The page is measured, never compared with screenshots.
+ * phone's: every section shows, Gear used's combo folds its parts, its map leaves room around the
+ * catch, nothing spills sideways, and its links work. The page is measured, never compared with
+ * screenshots.
  *
  * License: GPL-2.0-or-later
  */
@@ -13,7 +14,7 @@ test.describe( 'A catch page', () => {
 		await page.goto( journal.catches.full.url );
 	} );
 
-	test( 'shows every section', async ( { page, journal } ) => {
+	test( 'shows every section', async ( { page, journal, press } ) => {
 		const full = journal.catches.full;
 		const main = page.getByRole( 'main' );
 
@@ -142,6 +143,9 @@ test.describe( 'A catch page', () => {
 			await expect(
 				gear.getByRole( 'heading', { name: 'Gear used' } ),
 			).toBeVisible();
+			// The combo's parts, folded, are named in its summary.
+			await expect( gear.locator( 'summary' ) ).toHaveText( 'Rod, Reel, Main line' );
+			await press( gear.locator( 'summary' ) );
 			for ( const name of full.gear ) {
 				await expect( gear.getByText( name ).first() ).toBeVisible();
 			}
@@ -157,6 +161,46 @@ test.describe( 'A catch page', () => {
 					name: journal.catches.other.title,
 				} ),
 			).toBeVisible();
+		} );
+	} );
+
+	test( 'folds a combo\'s Gear used parts, opening and closing by tap, click or key', async ( {
+		page,
+		journal,
+		press,
+	} ) => {
+		const gear = page.locator( '.wp-block-creel-gear-used' );
+		const fold = gear.locator( '.creel-gear-parts-fold' );
+		const summary = fold.locator( 'summary' );
+		const { rod, reel, line, combo, bait, tackle } = journal.gear;
+
+		await test.step( 'The parts start folded under the combo\'s row', async () => {
+			for ( const name of [ combo, bait, tackle ] ) {
+				await expect( gear.getByText( name ) ).toBeVisible();
+			}
+			await expect( summary ).toHaveText( 'Rod, Reel, Main line' );
+			for ( const name of [ rod, reel, line ] ) {
+				await expect( gear.getByText( name ) ).toBeHidden();
+			}
+		} );
+
+		await test.step( 'A tap or click opens them, and another closes them', async () => {
+			await press( summary );
+			for ( const name of [ rod, reel, line ] ) {
+				await expect( gear.getByText( name ) ).toBeVisible();
+			}
+			await press( summary );
+			await expect( gear.getByText( rod ) ).toBeHidden();
+		} );
+
+		await test.step( 'So do the keyboard\'s Enter and Space', async () => {
+			await summary.focus();
+			await page.keyboard.press( 'Enter' );
+			await expect( fold ).toHaveAttribute( 'open' );
+			await expect( gear.getByText( rod ) ).toBeVisible();
+			await page.keyboard.press( 'Space' );
+			await expect( fold ).not.toHaveAttribute( 'open' );
+			await expect( gear.getByText( rod ) ).toBeHidden();
 		} );
 	} );
 

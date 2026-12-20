@@ -11,7 +11,8 @@ use Creel\Gear;
 /**
  * Gear used is a card of rows. Each row is a small square photo, or the item's icon when it has
  * none; the part label above the name; the note; then the shop links, each with its paid-link
- * label. A combo's parts are indented under it, and the disclosure sits at the card's foot.
+ * label. A combo's parts are indented under it, folded and closed at first, and the disclosure
+ * sits at the card's foot.
  */
 final class Catch_Gear_Used_Card_Test extends Journal_Test_Case {
 
@@ -75,9 +76,43 @@ final class Catch_Gear_Used_Card_Test extends Journal_Test_Case {
 				array( 'icon line', 'Main line', '20 lb Braid', '', array() ),
 				array( 'icon line', 'Leader', '12 lb Fluoro Leader', '', array() ),
 			),
-			array_map( fn( DOMElement $item ): array => $this->row( $item ), $this->items( $this->items( $card )[0] ) ),
+			array_map( fn( DOMElement $item ): array => $this->row( $item ), $this->parts( $this->items( $card )[0] ) ),
 			'The combo\'s parts should be rows inside its item, under its own row.'
 		);
+	}
+
+	public function test_a_combos_parts_fold_under_its_row_closed_at_first_naming_the_parts(): void {
+		$combo    = $this->gear(
+			'Combo 4',
+			'combo',
+			array(
+				'rod'       => $this->gear( 'Tidecaster Rod', 'rod' ),
+				'reel'      => $this->gear( 'Driftline 2500 Reel', 'reel' ),
+				'main_line' => $this->gear( '20 lb Braid', 'line' ),
+			)
+		);
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+				'combo'      => $combo,
+				'bait'       => $this->gear( 'Glow Grub', 'bait' ),
+				'tackle'     => array( $this->gear( '1/4 oz Jig Head', 'tackle' ) ),
+			)
+		);
+
+		$items = $this->items( $this->card( $this->block( $this->page_as_visitor( $catch_id ) ) ) );
+
+		$this->assertSame(
+			array( 1, 0, 0 ),
+			array_map( fn( DOMElement $item ): int => count( $this->find( $item, './/details' ) ), $items ),
+			'Only the combo folds: the bait and terminal tackle are plain rows.'
+		);
+		$fold = $this->find( $items[0], './details' )[0];
+		$this->assertSame( array( 'div', 'details' ), array_map( static fn( DOMElement $child ): string => $child->nodeName, $this->find( $items[0], './*' ) ), 'The combo\'s own row stays, its parts folded under it.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+		$this->assertFalse( $fold->hasAttribute( 'open' ), 'Its parts should start closed.' );
+		$this->assertSame( 'Rod, Reel, Main line', $this->text_of( $this->find( $fold, './summary' )[0] ), 'Closed, it names the parts it holds.' );
+		$this->assertCount( 3, $this->parts( $items[0] ) );
 	}
 
 	public function test_the_disclosure_sits_at_the_foot_of_the_card(): void {
@@ -221,7 +256,7 @@ final class Catch_Gear_Used_Card_Test extends Journal_Test_Case {
 				array( 'icon line', 'Main line' ),
 				array( 'icon line', 'Leader' ),
 			),
-			array_map( fn( DOMElement $item ): array => array_slice( $this->row( $item ), 0, 2 ), $this->items( $items[0] ) )
+			array_map( fn( DOMElement $item ): array => array_slice( $this->row( $item ), 0, 2 ), $this->parts( $items[0] ) )
 		);
 	}
 
@@ -307,9 +342,22 @@ final class Catch_Gear_Used_Card_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * The gear items of a list directly inside an element: a card's items, or a combo's parts.
+	 * A combo's parts: the items of the list it folds, as a <details>, under its own row.
 	 *
-	 * @param DOMElement $element The card, or a combo's item.
+	 * @param DOMElement $combo The combo's item.
+	 * @return array<int, DOMElement> The parts, in order.
+	 */
+	private function parts( DOMElement $combo ): array {
+		$folds = $this->find( $combo, './details[summary]' );
+		$this->assertCount( 1, $folds, 'A combo\'s parts should fold under its row.' );
+
+		return $this->items( $folds[0] );
+	}
+
+	/**
+	 * The gear items of a list directly inside an element: a card's items, or a combo's parts' fold.
+	 *
+	 * @param DOMElement $element The card, or a combo's fold.
 	 * @return array<int, DOMElement> The items, in order.
 	 */
 	private function items( DOMElement $element ): array {

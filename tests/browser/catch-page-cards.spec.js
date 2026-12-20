@@ -1,9 +1,10 @@
 /**
  * The catch page's cards in the public look, Catch facts and Gear used, on WordPress's default
  * block theme at a phone's width: in each card style and icon style, in the theme's light style
- * and each of its dark ones, nothing spills sideways, and Gear used's rows line up. The full catch
- * is its species' personal best: its Catch facts' ribbon hangs from the card's top edge at the
- * right, clear of the species, in the icon style's colours, or the page's on an Accent header.
+ * and each of its dark ones, nothing spills sideways, and Gear used's rows line up, its combo's
+ * parts folded and open. The full catch is its species' personal best: its Catch facts' ribbon
+ * hangs from the card's top edge at the right, clear of the species, in the icon style's colours,
+ * or the page's on an Accent header.
  *
  * The icon style is saved in Settings › creel, so the test runs on the phone alone. A card style
  * is the class WordPress prints for a style picked on the block, and a dark style is its palette,
@@ -133,7 +134,7 @@ function ribbonColours( iconStyle, cardStyle, look ) {
 
 /**
  * The left edges of Gear used's rows' text that don't line up with the others at their level: the
- * card's rows, then a combo's parts.
+ * card's rows, then a combo's parts, then the fold's summary with its parts' rows.
  *
  * @param {import('@playwright/test').Page} page The page.
  * @return {Promise<string[]>} Each row out of line, by its text.
@@ -144,10 +145,19 @@ function rowsOutOfLine( page ) {
 		const levels = [
 			card.querySelectorAll( ':scope > .creel-gear-items > li > .creel-gear-row .creel-gear-about' ),
 			card.querySelectorAll( '.creel-gear-parts > li > .creel-gear-row .creel-gear-about' ),
+			card.querySelectorAll( '.creel-gear-parts-fold > summary, .creel-gear-parts > li > .creel-gear-row' ),
 		];
-		return levels.flatMap( ( rows ) => {
-			const lefts = [ ...rows ].map( ( row ) => Math.round( row.getBoundingClientRect().left ) );
-			return [ ...rows ]
+		// Where a row starts, or the summary's words, inside its line and padding.
+		const leftOf = ( row ) => {
+			const range = document.createRange();
+			range.selectNodeContents( row );
+			return ( row.matches( 'summary' ) ? range : row ).getBoundingClientRect().left;
+		};
+		return levels.flatMap( ( level ) => {
+			// Folded parts aren't drawn.
+			const rows = [ ...level ].filter( ( row ) => row.checkVisibility() );
+			const lefts = rows.map( ( row ) => Math.round( leftOf( row ) ) );
+			return rows
 				.filter( ( row, at ) => lefts[ at ] !== lefts[ 0 ] )
 				.map( ( row ) => row.textContent.trim() );
 		} );
@@ -175,7 +185,10 @@ test.describe( 'The catch page\'s cards', () => {
 				await expect( page.locator( '.wp-block-creel-catch-facts .creel-card-head' ).getByText( 'Personal best' ) ).toBeVisible();
 				const gear = page.locator( '.wp-block-creel-gear-used' );
 				await expect( gear.locator( '.creel-gear-picture .creel-icon' ).first() ).toBeVisible();
-				await expect( gear.locator( '.creel-gear-parts .creel-gear-row' ).first() ).toBeVisible();
+				// The combo's parts start folded, under its row.
+				const fold = gear.locator( '.creel-gear-parts-fold' );
+				await expect( fold.locator( 'summary' ) ).toBeVisible();
+				await expect( fold.locator( '.creel-gear-parts' ) ).toBeHidden();
 
 				for ( const { title, palette } of styles ) {
 					for ( const cardStyle of CARD_STYLES ) {
@@ -187,8 +200,14 @@ test.describe( 'The catch page\'s cards', () => {
 									document.documentElement.style.setProperty( `--wp--preset--color--${ slug }`, colour );
 								}
 							}, palette );
-							expect( await spillingSideways( page, 'main' ) ).toEqual( [] );
-							expect( await rowsOutOfLine( page ) ).toEqual( [] );
+							// Folded, then open.
+							for ( const open of [ false, true ] ) {
+								await fold.evaluate( ( details, opening ) => ( details.open = opening ), open );
+								await expect( fold.locator( '.creel-gear-parts .creel-gear-row' ).first() ).toBeVisible( { visible: open } );
+								expect( await spillingSideways( page, 'main' ), open ? 'open' : 'folded' ).toEqual( [] );
+								expect( await rowsOutOfLine( page ), open ? 'open' : 'folded' ).toEqual( [] );
+							}
+							await fold.evaluate( ( details ) => ( details.open = false ) );
 
 							const { box, ribbon, clearOf: species, shape, lines, look } = await ribbonIn(
 								page.locator( '.wp-block-creel-catch-facts' ),
