@@ -231,9 +231,11 @@ final class Journal_Import {
 		$ids = new Imported_Ids( self::$posts, self::terms_here(), self::$featured_images );
 		foreach ( self::written( Catches::POST_TYPE ) as $catch_id ) {
 			Catches::after_import( $catch_id, $ids );
+			Record_Files::after_import( $catch_id, $ids );
 		}
 		foreach ( self::written( Sessions::POST_TYPE ) as $session_id ) {
 			Sessions::after_import( $session_id, $ids );
+			Record_Files::after_import( $session_id, $ids );
 		}
 		foreach ( self::written( Gear::POST_TYPE ) as $gear_id ) {
 			Gear::after_import( $gear_id, $ids );

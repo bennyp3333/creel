@@ -88,11 +88,14 @@ final class Plugin {
 		add_filter( 'post_thumbnail_id', array( Public_View::class, 'show_session_cover' ), 10, 2 );
 		add_filter( 'rest_pre_insert_' . Sessions::POST_TYPE, array( Session_Rest::class, 'check_and_declare_save' ), 10, 2 );
 		add_action( Catches::REMAKE_CELLS, array( Catches::class, 'remake_cells' ) );
-		add_action( 'delete_attachment', array( Catches::class, 'let_go_of_file' ) );
-		add_action( 'delete_attachment', array( Sessions::class, 'let_go_of_file' ) );
+
+		// A catch's or session's files.
+		add_action( 'init', array( Record_Files::class, 'register' ) );
+		add_action( 'delete_attachment', array( Record_Files::class, 'let_go_of_file' ) );
+		add_action( 'delete_attachment', array( Sessions::class, 'take_out_of_stories' ) );
 		add_action( 'delete_attachment', array( Videos::class, 'delete_poster' ) );
-		add_action( 'before_delete_post', array( Catches::class, 'delete_files' ) );
-		add_filter( 'get_post_status', array( Catches::class, 'status_of_file' ), 10, 2 );
+		add_action( 'before_delete_post', array( Record_Files::class, 'delete_with_record' ) );
+		add_filter( 'get_post_status', array( Record_Files::class, 'status_of_file' ), 10, 2 );
 
 		// Catches and sessions are a draft or published: never Password protected or Private.
 		add_filter( 'wp_insert_post_data', array( Record_Visibility::class, 'keep_a_draft' ), 9 );

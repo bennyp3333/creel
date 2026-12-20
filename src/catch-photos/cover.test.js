@@ -1,6 +1,6 @@
 /**
  * Tests for which of a catch's photos and videos Fill in's photos label as the cover. It
- * must follow the server's rule (Catches::save_media()): the first photo, skipping videos, or
+ * must follow the server's rule (Record_Files::store()): the first photo, skipping videos, or
  * else the first video that has a poster.
  *
  * License: GPL-2.0-or-later

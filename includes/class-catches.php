@@ -106,12 +106,6 @@ final class Catches {
 	private const HAND_PICK_KEY = '_creel_personal_best';
 
 	/**
-	 * Where a catch keeps the order of its photos: their attachment IDs, separated by commas. The
-	 * photos themselves are attachments whose parent is the catch.
-	 */
-	private const MEDIA_KEY = '_creel_media';
-
-	/**
 	 * A catch's gear fields, and the kind of gear each is picked from (see Gear::KINDS). The combo's
 	 * parts are copied onto the catch when it's picked, so each catch keeps the parts it was caught
 	 * with however the combo changes later.
@@ -196,7 +190,7 @@ final class Catches {
 		// REST meta: only this class reads and writes it, and Catch_Rest's fields carry it, the
 		// private note and the position only for editing. WordPress refuses direct writes to these
 		// protected keys (XML-RPC's custom fields, for one), so every change goes through this class.
-		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY, self::HAND_PICK_KEY, self::MEDIA_KEY, ...array_values( self::GEAR_KEYS ) ) as $meta_key ) {
+		foreach ( array( ...array_values( self::META_KEYS ), ...array_values( self::POSITION_KEYS ), self::CELL_KEY, self::TIME_ZONE_KEY, self::TITLE_GIVEN_KEY, self::HAND_PICK_KEY, ...array_values( self::GEAR_KEYS ) ) as $meta_key ) {
 			register_post_meta(
 				self::POST_TYPE,
 				$meta_key,
@@ -615,7 +609,7 @@ final class Catches {
 			featured: '1' === get_post_meta( $catch_id, self::META_KEYS['featured'], true ),
 			hand_picked: '1' === get_post_meta( $catch_id, self::HAND_PICK_KEY, true ),
 			privacy_level: (string) get_post_meta( $catch_id, self::META_KEYS['privacy_level'], true ),
-			media: self::stored_media( $catch_id ),
+			media: Record_Files::of( $catch_id ),
 			location: self::stored_location( $catch_id ),
 			session: self::stored_session( $catch_id ),
 			gear: self::stored_gear( $catch_id ),
@@ -1299,7 +1293,7 @@ final class Catches {
 		}
 
 		if ( array_key_exists( 'media', $changes ) ) {
-			self::write_media( $catch_id, $changes['media'] );
+			Record_Files::put_in_order( $catch_id, $changes['media'] );
 		}
 
 		if ( array_key_exists( 'corrections', $changes ) ) {
@@ -1497,53 +1491,21 @@ final class Catches {
 	}
 
 	/**
-	 * Adds a file that has arrived to a catch's media, after its others, and fills in what the
-	 * catch lacks from what creel read from the file (see fill_from()). The file must be an
-	 * attachment whose parent is the catch, or has no parent yet, when the catch becomes it.
+	 * Saves a catch as a file joins its files (Record_Files::add()): its files in their new order,
+	 * and what the file fills in that the catch lacks (see fill_from()). A file photo import sends
+	 * leaves the catch's date, time and position its files' (see retake_from_files()).
 	 *
-	 * A file photo import sends takes its place among the others in the order taken instead, as
-	 * a group fix may have sent it to a catch that holds later files, and the catch keeps its
-	 * date, time and position its files' (see retake_from_files()).
-	 *
-	 * @param int  $catch_id      The catch's ID.
-	 * @param int  $attachment_id The file's attachment ID.
-	 * @param bool $as_taken      Whether photo import sends it.
+	 * @param int             $catch_id The catch's ID.
+	 * @param int[]           $media    Its files in their new order, the one joining among them.
+	 * @param File_Facts|null $facts    What creel read from the file joining, or null if nothing.
+	 * @param bool            $as_taken Whether photo import sends it.
 	 * @return array<string, mixed>|\WP_Error The fields the file filled in, as create() takes them,
-	 *                                        or why it couldn't be added.
+	 *                                        or why the catch couldn't be saved.
 	 */
-	public static function add_file( int $catch_id, int $attachment_id, bool $as_taken = false ): array|\WP_Error {
+	public static function file_joined( int $catch_id, array $media, ?File_Facts $facts, bool $as_taken ): array|\WP_Error {
 		$fields = self::get( $catch_id );
-		if ( ! $fields ) {
-			return self::no_such_catch();
-		}
-
-		// The catch wp-admin makes as Add New opens becomes a draft once it holds a photo, as
-		// WordPress keeps a new post as a draft once something's typed into it.
-		if ( 'auto-draft' === get_post_status( $catch_id ) ) {
-			$drafted = wp_update_post(
-				array(
-					'ID'          => $catch_id,
-					'post_status' => 'draft',
-				),
-				true
-			);
-			if ( is_wp_error( $drafted ) ) {
-				return $drafted;
-			}
-		}
-
-		if ( 0 === wp_get_post_parent_id( $attachment_id ) ) {
-			wp_update_post(
-				array(
-					'ID'          => $attachment_id,
-					'post_parent' => $catch_id,
-				)
-			);
-		}
-
 		$before = $as_taken ? self::taken_from_files( $fields->media ) : array();
-		$media  = $as_taken ? self::in_order_taken( $fields->media, array( $attachment_id ) ) : array( ...$fields->media, $attachment_id );
-		$filled = self::fill_from( $catch_id, $fields, Media_Pipeline::facts( $attachment_id ) );
+		$filled = self::fill_from( $catch_id, $fields, $facts );
 		$saved  = self::update( $catch_id, $filled + array( 'media' => $media ) );
 		if ( $as_taken && ! is_wp_error( $saved ) ) {
 			$saved = self::retake_from_files( $catch_id, $before );
@@ -1613,8 +1575,8 @@ final class Catches {
 
 	/**
 	 * Moves files from their catches into another, as photo import's Groups fixes a group. Each
-	 * goes among the catch's files in the order taken (see in_order_taken()), a video's poster with
-	 * it. Every catch involved keeps its date, time and position its files' (see
+	 * goes among the catch's files in the order taken (see Record_Files::move()), a video's poster
+	 * with it. Every catch involved keeps its date, time and position its files' (see
 	 * retake_from_files()), and one left with no files is deleted: a draft for good, any other to
 	 * the Trash.
 	 *
@@ -1629,18 +1591,9 @@ final class Catches {
 		}
 
 		$moving  = array_values( array_unique( $attachment_ids ) );
-		$catches = array_values( array_unique( array( $catch_id, ...array_map( array( self::class, 'catch_of_file' ), $moving ) ) ) );
+		$catches = array_values( array_unique( array( $catch_id, ...array_map( array( Record_Files::class, 'record_of' ), $moving ) ) ) );
 		$before  = self::taken_from_files_of( $catches );
-		$joining = array_diff( $moving, self::stored_media( $catch_id ) );
-		foreach ( $joining as $attachment_id ) {
-			wp_update_post(
-				array(
-					'ID'          => $attachment_id,
-					'post_parent' => $catch_id,
-				)
-			);
-		}
-		self::save_media( $catch_id, self::in_order_taken( array_diff( self::stored_media( $catch_id ), $joining ), $joining ) );
+		Record_Files::move( $moving, $catch_id );
 
 		return self::after_files_changed( $before, $catch_id );
 	}
@@ -1659,7 +1612,7 @@ final class Catches {
 			return $refused;
 		}
 
-		$before = self::taken_from_files_of( array_values( array_unique( array_map( array( self::class, 'catch_of_file' ), $attachment_ids ) ) ) );
+		$before = self::taken_from_files_of( array_values( array_unique( array_map( array( Record_Files::class, 'record_of' ), $attachment_ids ) ) ) );
 		foreach ( array_unique( $attachment_ids ) as $attachment_id ) {
 			wp_delete_attachment( $attachment_id, true );
 		}
@@ -1680,13 +1633,12 @@ final class Catches {
 	private static function after_files_changed( array $before, int $kept = 0 ): array|\WP_Error {
 		$deleted = array();
 		foreach ( $before as $catch_id => $taken_before ) {
-			$media = self::stored_media( $catch_id );
-			if ( ! $media && $catch_id !== $kept ) {
+			if ( ! Record_Files::of( $catch_id ) && $catch_id !== $kept ) {
 				self::delete_emptied( $catch_id );
 				$deleted[] = $catch_id;
 				continue;
 			}
-			self::save_media( $catch_id, $media );
+			Record_Files::remake_cover( $catch_id );
 			$retaken = self::retake_from_files( $catch_id, $taken_before );
 			if ( is_wp_error( $retaken ) ) {
 				return $retaken;
@@ -1739,7 +1691,7 @@ final class Catches {
 			return new \WP_Error( 'creel_merge_itself', __( 'A catch can\'t be merged into itself.', 'creel' ), array( 'status' => 400 ) );
 		}
 
-		$media   = self::stored_media( $other_id );
+		$media   = Record_Files::of( $other_id );
 		$deleted = $media ? self::move_files( $media, $catch_id ) : array();
 		if ( is_wp_error( $deleted ) || in_array( $other_id, $deleted, true ) ) {
 			return $deleted;
@@ -1762,8 +1714,9 @@ final class Catches {
 			return self::no_such_catch();
 		}
 		foreach ( $attachment_ids as $attachment_id ) {
-			$file_catch = is_int( $attachment_id ) ? self::catch_of_file( $attachment_id ) : 0;
-			if ( ! $file_catch || 'trash' === get_post_status( $file_catch ) ) {
+			$file_catch = is_int( $attachment_id ) ? Record_Files::record_of( $attachment_id, self::POST_TYPE ) : 0;
+			// A video's poster, whose catch is a level up, goes with its video, never on its own.
+			if ( ! $file_catch || 'trash' === get_post_status( $file_catch ) || wp_get_post_parent_id( $attachment_id ) !== $file_catch ) {
 				return new \WP_Error( 'creel_not_catch_files', __( 'Only the files of catches outside the Trash can be moved.', 'creel' ), array( 'status' => 400 ) );
 			}
 		}
@@ -1783,32 +1736,6 @@ final class Catches {
 		} else {
 			wp_trash_post( $catch_id );
 		}
-	}
-
-	/**
-	 * A catch's files with others added among them in the order taken: each goes before the first
-	 * of them taken after it, or last when none was or it has no capture moment.
-	 *
-	 * @param int[] $media The catch's files, in order.
-	 * @param int[] $added The files added, in order.
-	 * @return int[] The files, in order.
-	 */
-	private static function in_order_taken( array $media, array $added ): array {
-		$order = array_values( $media );
-		foreach ( $added as $attachment_id ) {
-			$moment = Media_Pipeline::facts( $attachment_id )->capture_moment ?? '';
-			$at     = count( $order );
-			foreach ( $order as $i => $other_id ) {
-				$other = Media_Pipeline::facts( $other_id )->capture_moment ?? '';
-				if ( '' !== $moment && '' !== $other && $other > $moment ) {
-					$at = $i;
-					break;
-				}
-			}
-			array_splice( $order, $at, 0, array( $attachment_id ) );
-		}
-
-		return $order;
 	}
 
 	/**
@@ -1852,7 +1779,7 @@ final class Catches {
 	 * @return array<int, array<string, mixed>> What each takes, by its ID.
 	 */
 	private static function taken_from_files_of( array $catch_ids ): array {
-		return array_combine( $catch_ids, array_map( static fn( int $catch_id ): array => self::taken_from_files( self::stored_media( $catch_id ) ), $catch_ids ) );
+		return array_combine( $catch_ids, array_map( static fn( int $catch_id ): array => self::taken_from_files( Record_Files::of( $catch_id ) ), $catch_ids ) );
 	}
 
 	/**
@@ -1914,69 +1841,6 @@ final class Catches {
 	}
 
 	/**
-	 * Takes a file out of its catch's media as the file is deleted, wherever it's deleted from, and
-	 * makes the next photo the cover if it was. Hooked to delete_attachment.
-	 *
-	 * @param int $attachment_id The file's attachment ID.
-	 */
-	public static function let_go_of_file( int $attachment_id ): void {
-		$catch_id = self::catch_of_file( $attachment_id );
-		if ( ! $catch_id ) {
-			return;
-		}
-
-		self::save_media( $catch_id, array_values( array_diff( self::stored_media( $catch_id ), array( $attachment_id ) ) ) );
-	}
-
-	/**
-	 * Deletes a catch's or fishing session's files as it's deleted for good (not when it goes to
-	 * the Trash), so no stray file of it stays reachable. A file is its record's own, so it goes
-	 * with it. Hooked to before_delete_post.
-	 *
-	 * @param int $post_id The post being deleted.
-	 */
-	public static function delete_files( int $post_id ): void {
-		if ( ! in_array( get_post_type( $post_id ), array( self::POST_TYPE, Sessions::POST_TYPE ), true ) ) {
-			return;
-		}
-
-		$files = get_children(
-			array(
-				'post_parent' => $post_id,
-				'post_type'   => 'attachment',
-				'fields'      => 'ids',
-			)
-		);
-		foreach ( $files as $attachment_id ) {
-			wp_delete_attachment( $attachment_id, true );
-		}
-	}
-
-	/**
-	 * Lets go of a catch's or fishing session's files, so each stays in the Media Library, attached
-	 * to nothing, rather than going with it when it's deleted (delete_files()). As WordPress lets
-	 * go of a deleted post's files, without the hooks of a save, which creel's would refuse.
-	 *
-	 * @param int $post_id The catch or session.
-	 */
-	public static function let_go_of_files( int $post_id ): void {
-		global $wpdb;
-
-		$files = get_children(
-			array(
-				'post_parent' => $post_id,
-				'post_type'   => 'attachment',
-				'fields'      => 'ids',
-			)
-		);
-		foreach ( $files as $attachment_id ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Only the parent changes; the cache is cleared next.
-			$wpdb->update( $wpdb->posts, array( 'post_parent' => 0 ), array( 'ID' => $attachment_id ) );
-			clean_post_cache( $attachment_id );
-		}
-	}
-
-	/**
 	 * Deletes every catch for good, whatever its status, the Trash included, with its comments and
 	 * likes, as creel is deleted with its data. Its files stay in the Media Library.
 	 */
@@ -1991,98 +1855,15 @@ final class Catches {
 			)
 		);
 		foreach ( $catch_ids as $catch_id ) {
-			self::let_go_of_files( $catch_id );
+			Record_Files::let_go_of_all( $catch_id );
 			wp_delete_post( $catch_id, true );
 		}
 	}
 
 	/**
-	 * Treats a trashed catch's or fishing session's files as trashed too. WordPress gives a trashed
-	 * post's file the status the post had before it was trashed, so a published catch's photos
-	 * would stay public on their own pages after the catch went to the Trash.
-	 *
-	 * A video, and its posters, are private until its web version is ready, wherever it was
-	 * uploaded, so visitors never get a clip that won't play. A catch's or session's video is
-	 * always private: it plays only on its record's own page, which shows it once its web version
-	 * is ready (Public_View). Hooked to get_post_status.
-	 *
-	 * @param string   $status The status WordPress gives the post.
-	 * @param \WP_Post $post   The post.
-	 * @return string The status to give it.
-	 */
-	public static function status_of_file( string $status, \WP_Post $post ): string {
-		if ( 'attachment' !== $post->post_type || 'inherit' !== $post->post_status ) {
-			return $status;
-		}
-
-		$record    = $post->post_parent ? get_post( $post->post_parent ) : null;
-		$on_record = $record && in_array( $record->post_type, array( self::POST_TYPE, Sessions::POST_TYPE ), true );
-		if ( $on_record && 'trash' === $record->post_status ) {
-			return 'trash';
-		}
-		if ( str_starts_with( $post->post_mime_type, 'video/' ) && ( $on_record || Web_Versions::holds_back( $post->ID ) ) ) {
-			return 'private';
-		}
-		// A video's poster has the video's status, which WordPress would take for published once
-		// the video's catch is in the Trash.
-		if ( $record && 'attachment' === $record->post_type ) {
-			return get_post_status( $record );
-		}
-
-		return $status;
-	}
-
-	/**
-	 * Saves a catch's media in a new order. Its own photos come in the order given, then any left
-	 * out, in their old order. Files that aren't its own are ignored.
-	 *
-	 * @param int   $catch_id The catch's ID.
-	 * @param int[] $order    Attachment IDs, already validated.
-	 */
-	private static function write_media( int $catch_id, array $order ): void {
-		$listed = array_filter( $order, static fn( int $attachment_id ): bool => self::is_own_file( $catch_id, $attachment_id ) );
-
-		self::save_media( $catch_id, array_values( array_unique( array( ...$listed, ...self::stored_media( $catch_id ) ) ) ) );
-	}
-
-	/**
-	 * Stores a catch's media order, and keeps its cover, WordPress's featured image, as its first
-	 * photo, skipping videos, or its first video's poster when it has no photo.
-	 *
-	 * @param int   $catch_id The catch's ID.
-	 * @param int[] $media    Its files' attachment IDs, in order.
-	 */
-	private static function save_media( int $catch_id, array $media ): void {
-		if ( $media ) {
-			update_post_meta( $catch_id, self::MEDIA_KEY, implode( ',', $media ) );
-		} else {
-			delete_post_meta( $catch_id, self::MEDIA_KEY );
-		}
-
-		$photos  = array_filter( $media, 'wp_attachment_is_image' );
-		$posters = array_filter( array_map( array( Videos::class, 'poster_of' ), $media ) );
-		$cover   = $photos ? reset( $photos ) : reset( $posters );
-		if ( $cover ) {
-			set_post_thumbnail( $catch_id, $cover );
-		} else {
-			delete_post_thumbnail( $catch_id );
-		}
-	}
-
-	/**
-	 * A catch's cover: its first photo, or its first video's poster when it has no photo.
-	 *
-	 * @param int $catch_id The catch's ID.
-	 * @return int The cover's attachment ID, or 0 if it has none.
-	 */
-	public static function cover( int $catch_id ): int {
-		return (int) get_post_thumbnail_id( $catch_id );
-	}
-
-	/**
 	 * Links a catch an import has just written to the records it was linked to on the old site, by
-	 * their IDs here: its fishing session, gear and files, in their order, with its cover made from
-	 * them. One that didn't come across is let go.
+	 * their IDs here: its fishing session and gear (its files: Record_Files::after_import()). One
+	 * that didn't come across is let go.
 	 *
 	 * @param int          $catch_id The catch's ID.
 	 * @param Imported_Ids $ids      Where the import put the old site's records.
@@ -2095,52 +1876,6 @@ final class Catches {
 				add_post_meta( $catch_id, $meta_key, (string) $record_id );
 			}
 		}
-
-		$media = $ids->posts( array_map( 'intval', explode( ',', (string) get_post_meta( $catch_id, self::MEDIA_KEY, true ) ) ) );
-		self::save_media( $catch_id, array_values( array_filter( $media, static fn( int $attachment_id ): bool => self::is_own_file( $catch_id, $attachment_id ) ) ) );
-	}
-
-	/**
-	 * Makes a catch's cover again, such as after its video's poster changed.
-	 *
-	 * @param int $catch_id The catch's ID.
-	 */
-	public static function remake_cover( int $catch_id ): void {
-		self::save_media( $catch_id, self::stored_media( $catch_id ) );
-	}
-
-	/**
-	 * A catch's media in order: its own files, as stored.
-	 *
-	 * @param int $catch_id The catch's ID.
-	 * @return int[] Attachment IDs.
-	 */
-	private static function stored_media( int $catch_id ): array {
-		$stored = array_map( 'intval', explode( ',', (string) get_post_meta( $catch_id, self::MEDIA_KEY, true ) ) );
-
-		return array_values( array_filter( $stored, static fn( int $attachment_id ): bool => self::is_own_file( $catch_id, $attachment_id ) ) );
-	}
-
-	/**
-	 * The catch a file belongs to: its parent, if that's a catch.
-	 *
-	 * @param int $attachment_id The file's attachment ID.
-	 * @return int The catch's ID, or 0 if the file isn't a catch's.
-	 */
-	public static function catch_of_file( int $attachment_id ): int {
-		$parent = (int) wp_get_post_parent_id( $attachment_id );
-
-		return $parent && self::POST_TYPE === get_post_type( $parent ) ? $parent : 0;
-	}
-
-	/**
-	 * Whether a file belongs to a catch: an attachment whose parent is the catch.
-	 *
-	 * @param int $catch_id      The catch's ID.
-	 * @param int $attachment_id The file's attachment ID.
-	 */
-	private static function is_own_file( int $catch_id, int $attachment_id ): bool {
-		return $attachment_id > 0 && 'attachment' === get_post_type( $attachment_id ) && wp_get_post_parent_id( $attachment_id ) === $catch_id;
 	}
 
 	/**

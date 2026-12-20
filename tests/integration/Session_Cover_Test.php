@@ -8,6 +8,7 @@
 
 use Creel\Catches;
 use Creel\Public_View;
+use Creel\Record_Files;
 use Creel\Sessions;
 use Creel\Videos;
 
@@ -61,8 +62,8 @@ final class Session_Cover_Test extends Journal_Test_Case {
 		$first = $this->catch_in( $session_id, '07:30', 'first-walleye.jpg' );
 		$this->catch_in( $session_id, '08:00', 'second-walleye.jpg' );
 
-		$this->assertSame( Catches::cover( $first ), Public_View::session( $session_id )->cover );
-		$this->assertSame( Catches::cover( $first ), get_post_thumbnail_id( $session_id ) );
+		$this->assertSame( Record_Files::cover( $first ), Public_View::session( $session_id )->cover );
+		$this->assertSame( Record_Files::cover( $first ), get_post_thumbnail_id( $session_id ) );
 	}
 
 	public function test_then_the_poster_of_the_first_video_in_the_story_once_its_ready(): void {
@@ -87,7 +88,7 @@ final class Session_Cover_Test extends Journal_Test_Case {
 		wp_delete_attachment( $picked, true );
 
 		$this->assertSame( 0, Sessions::get( $session_id )->cover );
-		$this->assertSame( Catches::cover( $first ), Public_View::session_cover( $session_id ) );
+		$this->assertSame( Record_Files::cover( $first ), Public_View::session_cover( $session_id ) );
 	}
 
 	public function test_lists_show_the_cover(): void {

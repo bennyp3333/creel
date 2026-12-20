@@ -930,7 +930,7 @@ final class Catch_List_Screen {
 		}
 
 		$cell = match ( $column ) {
-			self::COLUMNS['cover']   => List_Screens::picture_cell( Catches::cover( $catch_id ), $catch_id ),
+			self::COLUMNS['cover']   => List_Screens::picture_cell( Record_Files::cover( $catch_id ), $catch_id ),
 			self::COLUMNS['session'] => self::session_cell( $fields->session ),
 			self::COLUMNS['caught']  => self::caught_cell( $fields ),
 			self::COLUMNS['size']    => self::size_cell( $fields ),

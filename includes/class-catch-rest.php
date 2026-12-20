@@ -179,7 +179,7 @@ final class Catch_Rest {
 			'cover',
 			array(
 				'get_callback' => static function ( array $item ): string {
-					$cover = Catches::cover( (int) $item['id'] );
+					$cover = Record_Files::cover( (int) $item['id'] );
 					$url   = $cover ? wp_get_attachment_image_url( $cover, 'thumbnail' ) : false;
 
 					return (string) $url;

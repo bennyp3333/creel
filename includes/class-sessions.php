@@ -56,12 +56,6 @@ final class Sessions {
 	private const TITLE_GIVEN_KEY = '_creel_title_given';
 
 	/**
-	 * The meta key of a session's files: their attachment IDs, comma-separated, in the order they
-	 * arrived. Only files whose parent is the session count.
-	 */
-	private const MEDIA_KEY = '_creel_media';
-
-	/**
 	 * Lets the Discussion setting that closes comments on posts older than so many days close them
 	 * on old sessions too, as WordPress does only for posts. Hooked to close_comments_for_post_types.
 	 *
@@ -422,60 +416,16 @@ final class Sessions {
 			story: (string) get_post_field( 'post_content', $session_id, 'raw' ),
 			location: is_array( $locations ) && $locations ? reset( $locations ) : null,
 			catches: Catches::in_session( $session_id ),
-			media: self::stored_media( $session_id ),
+			media: Record_Files::of( $session_id ),
 			// As picked: get_post_thumbnail_id() gives the cover it falls back to.
 			cover: (int) get_post_meta( $session_id, '_thumbnail_id', true ),
 		);
 	}
 
 	/**
-	 * Adds a file that has arrived to a session's media, after its others. The file must be an
-	 * attachment whose parent is the session, or has no parent yet, when the session becomes it. A
-	 * file fills in nothing on a session.
-	 *
-	 * @param int $session_id    The session's ID.
-	 * @param int $attachment_id The file's attachment ID.
-	 * @return array<string, mixed>|\WP_Error The fields the file filled in (none), or why it
-	 *                                        couldn't be added.
-	 */
-	public static function add_file( int $session_id, int $attachment_id ): array|\WP_Error {
-		$fields = self::get( $session_id );
-		if ( ! $fields ) {
-			return self::no_such_session();
-		}
-
-		// The session wp-admin makes as Add New opens becomes a draft once it holds a file, as
-		// WordPress keeps a new post as a draft once something's typed into it.
-		if ( 'auto-draft' === get_post_status( $session_id ) ) {
-			$drafted = wp_update_post(
-				array(
-					'ID'          => $session_id,
-					'post_status' => 'draft',
-				),
-				true
-			);
-			if ( is_wp_error( $drafted ) ) {
-				return $drafted;
-			}
-		}
-
-		if ( 0 === wp_get_post_parent_id( $attachment_id ) ) {
-			wp_update_post(
-				array(
-					'ID'          => $attachment_id,
-					'post_parent' => $session_id,
-				)
-			);
-		}
-		update_post_meta( $session_id, self::MEDIA_KEY, implode( ',', array( ...$fields->media, $attachment_id ) ) );
-
-		return array();
-	}
-
-	/**
 	 * Links a session an import has just written to the files it was linked to on the old site, by
-	 * their IDs here: its files, in the order they arrived, the cover picked and the photos placed
-	 * in its story. One that didn't come across is let go.
+	 * their IDs here: the cover picked and the photos placed in its story (its own files:
+	 * Record_Files::after_import()). One that didn't come across is let go.
 	 *
 	 * @param int          $session_id The session's ID.
 	 * @param Imported_Ids $ids        Where the import put the old site's records.
@@ -491,50 +441,12 @@ final class Sessions {
 			clean_post_cache( $session_id );
 		}
 
-		$media = $ids->posts( array_map( 'intval', explode( ',', (string) get_post_meta( $session_id, self::MEDIA_KEY, true ) ) ) );
-		if ( $media ) {
-			update_post_meta( $session_id, self::MEDIA_KEY, implode( ',', $media ) );
-		} else {
-			delete_post_meta( $session_id, self::MEDIA_KEY );
-		}
-
 		$cover = $ids->featured_image( $session_id );
 		if ( $cover ) {
 			set_post_thumbnail( $session_id, $cover );
 		} else {
 			delete_post_thumbnail( $session_id );
 		}
-	}
-
-	/**
-	 * The session a file belongs to.
-	 *
-	 * @param int $attachment_id The file's attachment ID.
-	 * @return int The session's ID, or 0 if the file isn't a session's.
-	 */
-	public static function session_of_file( int $attachment_id ): int {
-		$parent = (int) wp_get_post_parent_id( $attachment_id );
-
-		return $parent && self::POST_TYPE === get_post_type( $parent ) ? $parent : 0;
-	}
-
-	/**
-	 * A session's files as stored, leaving out any that are no longer its own.
-	 *
-	 * @param int $session_id The session's ID.
-	 * @return int[] Their attachment IDs.
-	 */
-	private static function stored_media( int $session_id ): array {
-		$stored = array_map( 'intval', explode( ',', (string) get_post_meta( $session_id, self::MEDIA_KEY, true ) ) );
-
-		return array_values(
-			array_unique(
-				array_filter(
-					$stored,
-					static fn( int $attachment_id ): bool => $attachment_id > 0 && 'attachment' === get_post_type( $attachment_id ) && wp_get_post_parent_id( $attachment_id ) === $session_id
-				)
-			)
-		);
 	}
 
 	/**
@@ -551,21 +463,9 @@ final class Sessions {
 			return array();
 		}
 
-		$own        = get_children(
-			array(
-				'post_parent' => $session_id,
-				'post_type'   => 'attachment',
-				'post_status' => 'any',
-				'fields'      => 'ids',
-				'orderby'     => array(
-					'date' => 'DESC',
-					'ID'   => 'DESC',
-				),
-			)
-		);
-		$of_catches = array_map( static fn( int $catch_id ): array => Catches::get( $catch_id )->media, $fields->catches );
+		$of_catches = array_map( array( Record_Files::class, 'of' ), $fields->catches );
 
-		return array_values( array_map( 'intval', array_merge( $own, ...$of_catches ) ) );
+		return array_merge( Record_Files::all_of( $session_id ), ...$of_catches );
 	}
 
 	/**
@@ -584,7 +484,7 @@ final class Sessions {
 			)
 		);
 		foreach ( $session_ids as $session_id ) {
-			Catches::let_go_of_files( $session_id );
+			Record_Files::let_go_of_all( $session_id );
 			wp_delete_post( $session_id, true );
 		}
 	}
@@ -1008,7 +908,7 @@ final class Sessions {
 	 *
 	 * @param int $attachment_id The file's attachment ID.
 	 */
-	public static function let_go_of_file( int $attachment_id ): void {
+	public static function take_out_of_stories( int $attachment_id ): void {
 		global $wpdb;
 
 		$is_photo = wp_attachment_is_image( $attachment_id );

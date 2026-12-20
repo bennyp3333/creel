@@ -325,7 +325,7 @@ final class Upload_Routes {
 	 * The fields a file filled in, as the uploader is told them, so the screen it's on can show
 	 * them. A position is told only to those who may see exact positions.
 	 *
-	 * @param array<string, mixed> $filled The fields, as Catches::add_file() gives them.
+	 * @param array<string, mixed> $filled The fields, as Record_Files::add() gives them.
 	 * @return array<string, mixed>
 	 */
 	private static function filled_as_told( array $filled ): array {

@@ -79,9 +79,8 @@ final class Public_View {
 	 * @return Public_Catch|null The catch, or null if it belongs to none the public may follow it to.
 	 */
 	public static function story_file_catch( int $file_id ): ?Public_Catch {
-		$parent_id = (int) wp_get_post_parent_id( $file_id );
-		$catch_id  = Catches::catch_of_file( $parent_id && 'attachment' === get_post_type( $parent_id ) ? $parent_id : $file_id );
-		$catch     = $catch_id ? self::listed_catch( $catch_id ) : null;
+		$catch_id = Record_Files::record_of( $file_id, Catches::POST_TYPE );
+		$catch    = $catch_id ? self::listed_catch( $catch_id ) : null;
 
 		return $catch && Privacy_Rules::HIDDEN !== $catch->privacy_level ? $catch : null;
 	}
@@ -321,7 +320,7 @@ final class Public_View {
 		}
 
 		// The cover is a photo the public sees, or a poster of a video it would see on the catch's page.
-		$cover = Catches::cover( $catch_id );
+		$cover = Record_Files::cover( $catch_id );
 		if ( $cover && ! in_array( $cover, $media, true ) ) {
 			$video = (int) wp_get_post_parent_id( $cover );
 			$cover = in_array( $video, $fields->media, true ) && Videos::poster_of( $video ) === $cover && Web_Versions::is_ready( $video ) ? $cover : 0;

@@ -19,6 +19,7 @@ use Creel\Conditions;
 use Creel\Gear;
 use Creel\Locations;
 use Creel\Position;
+use Creel\Record_Files;
 use Creel\Sessions;
 use Creel\Species;
 use Creel\Starting_Content;
@@ -78,7 +79,7 @@ function creel_sample_file( int $record_id, string $name, string $bytes ): int {
 		),
 		$name
 	);
-	$added         = Sessions::POST_TYPE === get_post_type( $record_id ) ? Sessions::add_file( $record_id, $attachment_id ) : Catches::add_file( $record_id, $attachment_id );
+	$added         = Record_Files::add( $record_id, $attachment_id );
 	creel_sample_made( $added, "{$name} on its record" );
 	return $attachment_id;
 }

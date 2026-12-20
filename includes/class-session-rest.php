@@ -203,7 +203,7 @@ final class Session_Rest {
 			'id'        => $catch_id,
 			'title'     => '' !== $fields->title ? $fields->title : __( '(no title)', 'creel' ),
 			'edit_link' => (string) get_edit_post_link( $catch_id, 'raw' ),
-			'cover'     => self::photo_shown( Catches::cover( $catch_id ) ),
+			'cover'     => self::photo_shown( Record_Files::cover( $catch_id ) ),
 			'time'      => '' !== $fields->local_time ? Local_Time::time_label( $fields->local_time ) : '',
 			'draft'     => in_array( get_post_status( $catch_id ), Catches::UNPUBLISHED, true ),
 			'outside'   => Sessions::is_outside_times( $catch_id ),

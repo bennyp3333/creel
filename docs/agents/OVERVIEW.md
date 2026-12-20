@@ -24,7 +24,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 
 ## How it fits together
 - **Storage** is WordPress-native (ADR 0001): catches and sessions public post types, gear a private one, species and locations taxonomies (`creel_*`), files attachments; meta `_creel_*`, options and transients `creel_*`, the names uninstall deletes.
-- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, `Likes` (counts only), `First_Published`, `Conditions`. All reads and writes use it; nothing else touches its meta.
+- **Each type has its own data layer:** `Catches`, `Sessions`, `Gear`, `Species`, `Locations`, `Mentions` for posts, `Likes` (counts only), `First_Published`, `Conditions`. All reads and writes use it; nothing else touches its meta, bar `Record_Files`.
   - A post type saves in three steps through `Declared_Changes`: screens and routes call `declare_changes()`, `wp_insert_post_data` derives post fields (not during an import), `save_post_<type>` writes meta.
   - `get()` returns a read model for editors (`Catch_Fields`, `Session_Fields`, …).
 - **Public code reads only through `Public_View`.** It applies the privacy rules (`Privacy_Rules`) and gives `Public_*` read models.
@@ -56,7 +56,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-settings{,-screen}.php   the settings (creel_settings) for every reader; Settings › creel, its sanitize, the import notice
   class-admin-notices.php, class-built-files.php   the missing-build/ and classic-theme notices
   -- catches
-  class-catches.php      the catch data layer: saving, publishing, reading and checking a catch; carry-over
+  class-catches.php      the catch data layer; carry-over
   class-catch-{fields,gear}.php   the editors' read model (never the private note or position) and its gear
   class-{conditions{,-queue},sun-moon,weather{,-source},gauge-source}.php   conditions, corrections, lookups; sun, moon, sky (pure)
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
@@ -94,6 +94,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-record-visibility.php  catches, sessions: draft or published, never password or Private
   class-position.php     a latitude and longitude; distance_to()
   -- uploads and files
+  class-record-files.php  a record's files: add, order, cover, status, deletion
   class-media-pipeline.php  every upload refused or stripped before it's moved; Site Health
   class-heic-converter.php  HEIC to JPEG through Imagick, EXIF kept
   class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH, usual bins or CREEL_FFMPEG
@@ -231,11 +232,11 @@ From the repo root, after `composer install` and `npm install`.
 - **A block's Site Editor preview has no post:** blocks show what goes where (`Output_Context::is_editor_preview()`).
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
-- **A trashed post's attachments keep its old status,** so `Catches::status_of_file()` trashes a catch's photos with it. A file with no parent is public.
+- **A trashed post's files keep its old status;** `Record_Files::status_of_file()` trashes them. A file with no parent is public.
 - **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`.
-- **A poster is its video's attachment** (`post_parent` lookups go a level up); Media Library lists hide it (`Videos::hide_posters()`).
-- **A session's `get_post_thumbnail_id()` is its cover after the fallbacks** (`Public_View`); `Sessions::get()->cover` is the picked one.
-- **The catch made on Add New is an `auto-draft`,** which isn't derived and is deleted after a week. `add_file()` makes it a draft.
+- **A poster is its video's attachment,** a level down (`Record_Files::record_of()`); Media Library lists hide it (`Videos::hide_posters()`).
+- **A session's `get_post_thumbnail_id()` is its cover after fallbacks** (`Public_View`); `Sessions::get()->cover` is as picked.
+- **Add New's catch is an `auto-draft`** (not derived, deleted in a week); `Record_Files::add()` drafts it.
 - **`Catches::update()` doesn't change a trashed catch,** but returns true anyway. Merging uses `move_to_location()`.
 - **WordPress applies `tax_input` before `save_post`.** `Species::refuse_names_in_use()` on `pre_insert_term` guards names WP-CLI's `tax_input` gives.
 - **WordPress's export declares functions as it runs:** `Moving_*` tests run one a process (`WP_TESTS_SKIP_INSTALL`).

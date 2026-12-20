@@ -8,6 +8,7 @@
 
 use Creel\Catches;
 use Creel\Position;
+use Creel\Record_Files;
 use Creel\Sessions;
 
 /**
@@ -30,7 +31,7 @@ final class Photo_Import_Groups_Test extends Journal_Test_Case {
 		$split = $response->get_data()['catch'];
 		$this->assertTrue( Catches::is_draft( $split ), 'The new catch should be a draft.' );
 		$this->assertSame( array( $second, $third ), Catches::get( $split )->media );
-		$this->assertSame( $second, Catches::cover( $split ) );
+		$this->assertSame( $second, Record_Files::cover( $split ) );
 		$this->assertSame( '2026-06-14', Catches::get( $split )->local_date );
 		$this->assertSame( '06:33', Catches::get( $split )->local_time, 'It should take its earliest file\'s time.' );
 		$this->assertEqualsWithDelta( 12.3, Catches::position( $split )?->latitude, 0.0000001, 'It should take its first position.' );
@@ -49,7 +50,7 @@ final class Photo_Import_Groups_Test extends Journal_Test_Case {
 
 		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
 		$this->assertSame( array( $second, $third ), Catches::get( $catch )->media );
-		$this->assertSame( $second, Catches::cover( $catch ), 'Its next photo should be its cover.' );
+		$this->assertSame( $second, Record_Files::cover( $catch ), 'Its next photo should be its cover.' );
 		$this->assertSame( '06:33', Catches::get( $catch )->local_time );
 		$this->assertEqualsWithDelta( 12.3, Catches::position( $catch )?->latitude, 0.0000001 );
 	}
@@ -110,7 +111,7 @@ final class Photo_Import_Groups_Test extends Journal_Test_Case {
 			$response->get_data()
 		);
 		$this->assertSame( array( $first, $second, $third ), Catches::get( $catch )->media );
-		$this->assertSame( $first, Catches::cover( $catch ) );
+		$this->assertSame( $first, Record_Files::cover( $catch ) );
 		$this->assertSame( '06:30', Catches::get( $catch )->local_time );
 		$this->assertEqualsWithDelta( 12.1, Catches::position( $catch )?->latitude, 0.0000001 );
 		$this->assertNull( get_post( $other ), 'The draft merged away should be deleted for good.' );
@@ -136,7 +137,7 @@ final class Photo_Import_Groups_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
 		$this->assertSame( array( $first ), Catches::get( $catch )->media );
 		$this->assertSame( array( $moved, $last ), Catches::get( $next )->media );
-		$this->assertSame( $moved, Catches::cover( $next ) );
+		$this->assertSame( $moved, Record_Files::cover( $next ) );
 		$this->assertSame( '06:33', Catches::get( $next )->local_time );
 	}
 
@@ -243,7 +244,7 @@ final class Photo_Import_Groups_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
 		$earlier = $response->get_data()['added']['attachment'];
 		$this->assertSame( array( $earlier, $later ), Catches::get( $catch )->media );
-		$this->assertSame( $earlier, Catches::cover( $catch ) );
+		$this->assertSame( $earlier, Record_Files::cover( $catch ) );
 		$this->assertSame( '06:30', Catches::get( $catch )->local_time, 'It should take its earliest file\'s time.' );
 		$this->assertEqualsWithDelta( 12.1, Catches::position( $catch )?->latitude, 0.0000001, 'It should take its first file\'s position.' );
 	}

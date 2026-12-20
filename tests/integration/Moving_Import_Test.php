@@ -12,6 +12,7 @@ use Creel\Gear;
 use Creel\Mentions;
 use Creel\Plugin;
 use Creel\Position;
+use Creel\Record_Files;
 use Creel\Sessions;
 use Creel\Settings;
 use Creel\Settings_Screen;
@@ -248,7 +249,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 
 		$moved_catch = url_to_postid( $catch_address );
 		$this->assertSame( array( 'second', 'first' ), array_map( 'get_the_title', Catches::get( $moved_catch )->media ), 'The photos keep their order.' );
-		$this->assertSame( 'second', get_the_title( Catches::cover( $moved_catch ) ), 'The cover is the first photo.' );
+		$this->assertSame( 'second', get_the_title( Record_Files::cover( $moved_catch ) ), 'The cover is the first photo.' );
 		$this->assertSame( 'dock', get_the_title( Sessions::get( url_to_postid( $session_address ) )->cover ), 'The session keeps the cover picked.' );
 		$this->assertSame( 'rod', get_the_title( Gear::get( Gear::named( 'Tidecaster Rod', 'rod' ) )->photo ) );
 	}
@@ -274,7 +275,7 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$poster = Videos::poster_of( $video );
 		$this->assertNotSame( 0, $poster, 'The video keeps a poster.' );
 		$this->assertSame( $video, wp_get_post_parent_id( $poster ), 'The poster is the video\'s own.' );
-		$this->assertSame( $poster, Catches::cover( $moved ), 'With no photo, the poster is the catch\'s cover.' );
+		$this->assertSame( $poster, Record_Files::cover( $moved ), 'With no photo, the poster is the catch\'s cover.' );
 		$this->assertStringContainsString( '<video', $this->page_as_visitor( $moved ), 'The video plays on the catch\'s page.' );
 	}
 

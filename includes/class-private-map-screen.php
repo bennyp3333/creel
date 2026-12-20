@@ -91,7 +91,7 @@ final class Private_Map_Screen {
 		$summaries = Catches::summaries( Catches::with_position() );
 		$covers    = array();
 		foreach ( $summaries as $summary ) {
-			$covers[ $summary->id ] = Catches::cover( $summary->id );
+			$covers[ $summary->id ] = Record_Files::cover( $summary->id );
 		}
 		_prime_post_caches( array_filter( $covers ), false, true );
 

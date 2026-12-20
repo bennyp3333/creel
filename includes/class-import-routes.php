@@ -282,7 +282,7 @@ final class Import_Routes {
 		$named = array(
 			(int) $request['catch'],
 			(int) $request['from'],
-			...array_map( array( Catches::class, 'catch_of_file' ), array_map( 'intval', (array) $request['files'] ) ),
+			...array_map( static fn( int $file ): int => Record_Files::record_of( $file, Catches::POST_TYPE ), array_map( 'intval', (array) $request['files'] ) ),
 		);
 		foreach ( array_filter( $named ) as $catch_id ) {
 			if ( Catches::POST_TYPE === get_post_type( $catch_id ) && ! current_user_can( 'edit_post', $catch_id ) ) {

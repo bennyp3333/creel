@@ -189,7 +189,7 @@ final class Uploads {
 	 *                                        file's size, and once it's whole, what was added: the
 	 *                                        attachment, its record, whether it's a copy creel already
 	 *                                        had (duplicate), the fields it filled in (filled, as
-	 *                                        Catches::add_file() gives them), what creel read from the
+	 *                                        Record_Files::add() gives them), what creel read from the
 	 *                                        file (facts, a File_Facts or null) and, for a video, how
 	 *                                        long it runs in whole seconds (length); or why the piece
 	 *                                        wasn't taken.
@@ -380,7 +380,7 @@ final class Uploads {
 			if ( is_wp_error( $record ) ) {
 				return $record;
 			}
-			$filled = Sessions::POST_TYPE === get_post_type( $record ) ? Sessions::add_file( $record, $attachment_id ) : Catches::add_file( $record, $attachment_id, ! empty( $state['import'] ) );
+			$filled = Record_Files::add( $record, $attachment_id, ! empty( $state['import'] ) );
 		}
 		if ( is_wp_error( $filled ) ) {
 			return $filled;
@@ -418,7 +418,7 @@ final class Uploads {
 
 		$found = null;
 		foreach ( $copies as $attachment_id ) {
-			$catch_id = Catches::catch_of_file( $attachment_id );
+			$catch_id = Record_Files::record_of( $attachment_id, Catches::POST_TYPE );
 			if ( ! $catch_id || 'trash' === get_post_status( $catch_id ) ) {
 				continue;
 			}
@@ -460,7 +460,7 @@ final class Uploads {
 
 		$found = null;
 		foreach ( $copies as $copy ) {
-			$catch_id = Catches::catch_of_file( $copy );
+			$catch_id = Record_Files::record_of( $copy, Catches::POST_TYPE );
 			$on_it    = array(
 				'attachment' => $copy,
 				'record'     => $catch_id,
@@ -485,7 +485,7 @@ final class Uploads {
 	 */
 	private static function sessions_copy( array $copies, int $session_id ): ?array {
 		foreach ( $copies as $copy ) {
-			if ( Sessions::session_of_file( $copy ) === $session_id ) {
+			if ( Record_Files::record_of( $copy ) === $session_id ) {
 				return array(
 					'attachment' => $copy,
 					'record'     => $session_id,

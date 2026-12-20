@@ -103,11 +103,6 @@ final class Video_Routes {
 	 * @return int The record's ID, or 0 if it isn't a video of the journal's.
 	 */
 	private static function record_of( int $video_id ): int {
-		if ( ! wp_attachment_is( 'video', $video_id ) ) {
-			return 0;
-		}
-		$catch_id = Catches::catch_of_file( $video_id );
-
-		return $catch_id ? $catch_id : Sessions::session_of_file( $video_id );
+		return wp_attachment_is( 'video', $video_id ) ? Record_Files::record_of( $video_id ) : 0;
 	}
 }

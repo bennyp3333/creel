@@ -1,6 +1,6 @@
 /**
  * Which of a catch's photos and videos is its cover, as the server picks it
- * (Catches::save_media()): the first photo, skipping videos, or else the first video with a
+ * (Record_Files::store()): the first photo, skipping videos, or else the first video with a
  * poster.
  *
  * License: GPL-2.0-or-later

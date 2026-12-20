@@ -28,6 +28,7 @@ use Creel\Gear;
 use Creel\Likes;
 use Creel\Locations;
 use Creel\Position;
+use Creel\Record_Files;
 use Creel\Sessions;
 use Creel\Settings;
 use Creel\Species;
@@ -241,7 +242,7 @@ foreach ( $catches as $name => $sample ) {
 		if ( is_wp_error( $attachment_id ) ) {
 			WP_CLI::error( "Couldn't add the {$name} catch's photo: " . $attachment_id->get_error_message() );
 		}
-		$added = Catches::add_file( $catch_id, $attachment_id );
+		$added = Record_Files::add( $catch_id, $attachment_id );
 		if ( is_wp_error( $added ) ) {
 			WP_CLI::error( "Couldn't add the {$name} catch's photo: " . $added->get_error_message() );
 		}
@@ -262,7 +263,7 @@ foreach ( $catches as $name => $sample ) {
 		if ( is_wp_error( $attachment_id ) ) {
 			WP_CLI::error( "Couldn't add the {$name} catch's video: " . $attachment_id->get_error_message() );
 		}
-		$added = Catches::add_file( $catch_id, $attachment_id );
+		$added = Record_Files::add( $catch_id, $attachment_id );
 		if ( is_wp_error( $added ) ) {
 			WP_CLI::error( "Couldn't add the {$name} catch's video: " . $added->get_error_message() );
 		}

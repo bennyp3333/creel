@@ -222,9 +222,9 @@ final class Videos {
 		if ( $old ) {
 			wp_delete_attachment( $old, true );
 		}
-		$catch_id = Catches::catch_of_file( $video_id );
+		$catch_id = Record_Files::record_of( $video_id, Catches::POST_TYPE );
 		if ( $catch_id ) {
-			Catches::remake_cover( $catch_id );
+			Record_Files::remake_cover( $catch_id );
 		}
 
 		return $poster_id;
