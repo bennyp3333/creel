@@ -100,6 +100,15 @@ final class Catch_Page_Test extends Journal_Test_Case {
 		$this->assertSame( 'creel', $catch_layout['plugin'] );
 	}
 
+	public function test_the_catch_layout_runs_catch_facts_notes_the_photos_conditions_the_map_gear_used_the_fishing_session_posts_and_like(): void {
+		$this->sign_in_as( 'administrator' );
+
+		$this->assertSame(
+			array( 'catch-facts', 'notes', 'photos-and-videos', 'conditions', 'map', 'gear-used', 'fishing-session', 'posts', 'like' ),
+			$this->layout_blocks( 'single-creel_catch' )
+		);
+	}
+
 	public function test_a_layout_the_angler_customised_is_kept_and_reset_brings_back_creels(): void {
 		$catch_id = $this->publish_catch(
 			array(

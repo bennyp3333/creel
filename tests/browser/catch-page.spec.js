@@ -33,6 +33,12 @@ test.describe( 'A catch page', () => {
 			).toBeVisible();
 		} );
 
+		await test.step( 'Notes', async () => {
+			await expect(
+				main.locator( '.wp-block-creel-notes' ).getByText( full.notes ),
+			).toBeVisible();
+		} );
+
 		await test.step( 'Photos & videos', async () => {
 			// The cover in the frame, then every photo and the video's poster in the strip.
 			const media = main.locator( '.wp-block-creel-photos-and-videos' );
@@ -49,44 +55,6 @@ test.describe( 'A catch page', () => {
 			}
 			// The video waits in the frame for its square.
 			await expect( media.locator( 'video' ) ).toHaveCount( full.videos );
-		} );
-
-		await test.step( 'Map', async () => {
-			const map = main.locator( '.wp-block-creel-map' );
-			await map.scrollIntoViewIfNeeded();
-			await expect( map.locator( '.creel-map.leaflet-container' ) ).toBeVisible();
-			await expect(
-				map.locator( '.creel-map-pin, .leaflet-overlay-pane path' ),
-			).toBeVisible();
-			await expect( map.locator( '.creel-map-caption' ) ).toBeVisible();
-		} );
-
-		await test.step( 'Gear used', async () => {
-			const gear = main.locator( '.wp-block-creel-gear-used' );
-			await expect(
-				gear.getByRole( 'heading', { name: 'Gear used' } ),
-			).toBeVisible();
-			for ( const name of full.gear ) {
-				await expect( gear.getByText( name ).first() ).toBeVisible();
-			}
-		} );
-
-		await test.step( 'Notes', async () => {
-			await expect(
-				main.locator( '.wp-block-creel-notes' ).getByText( full.notes ),
-			).toBeVisible();
-		} );
-
-		await test.step( 'Fishing session', async () => {
-			const session = main.locator( '.wp-block-creel-fishing-session' );
-			await expect(
-				session.getByRole( 'link', { name: journal.session.title } ),
-			).toBeVisible();
-			await expect(
-				session.getByRole( 'link', {
-					name: journal.catches.other.title,
-				} ),
-			).toBeVisible();
 		} );
 
 		// At 06:32 UTC-5 there, 15 hours before June 15's new moon.
@@ -157,6 +125,38 @@ test.describe( 'A catch page', () => {
 					} ),
 				).toEqual( [ 1 ] );
 			}
+		} );
+
+		await test.step( 'Map', async () => {
+			const map = main.locator( '.wp-block-creel-map' );
+			await map.scrollIntoViewIfNeeded();
+			await expect( map.locator( '.creel-map.leaflet-container' ) ).toBeVisible();
+			await expect(
+				map.locator( '.creel-map-pin, .leaflet-overlay-pane path' ),
+			).toBeVisible();
+			await expect( map.locator( '.creel-map-caption' ) ).toBeVisible();
+		} );
+
+		await test.step( 'Gear used', async () => {
+			const gear = main.locator( '.wp-block-creel-gear-used' );
+			await expect(
+				gear.getByRole( 'heading', { name: 'Gear used' } ),
+			).toBeVisible();
+			for ( const name of full.gear ) {
+				await expect( gear.getByText( name ).first() ).toBeVisible();
+			}
+		} );
+
+		await test.step( 'Fishing session', async () => {
+			const session = main.locator( '.wp-block-creel-fishing-session' );
+			await expect(
+				session.getByRole( 'link', { name: journal.session.title } ),
+			).toBeVisible();
+			await expect(
+				session.getByRole( 'link', {
+					name: journal.catches.other.title,
+				} ),
+			).toBeVisible();
 		} );
 	} );
 

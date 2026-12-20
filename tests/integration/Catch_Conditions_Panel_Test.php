@@ -10,12 +10,12 @@ use Creel\Catches;
 use Creel\Position;
 
 /**
- * At the foot of a catch's page, the Conditions block shows the catch's conditions under "Conditions
- * at 7:42 am": a big tile for its weather, with the sky's icon, the air temperature and the sky's
- * name over a line with the wind and the pressure, then small tiles, each a card with an icon beside
- * a label and value, for the sun stage and the moon. A condition creel didn't find leaves no gap, and
- * with neither sky nor air temperature the big tile goes. "Weather data by Open-Meteo.com" sits under
- * the panel when weather shows.
+ * On a catch's page, between its photos and its map, the Conditions block shows the catch's
+ * conditions under "Conditions at 7:42 am": a big tile for its weather, with the sky's icon, the
+ * air temperature and the sky's name over a line with the wind and the pressure, then small tiles,
+ * each a card with an icon beside a label and value, for the sun stage and the moon. A condition
+ * creel didn't find leaves no gap, and with neither sky nor air temperature the big tile goes.
+ * "Weather data by Open-Meteo.com" sits under the panel when weather shows.
  *
  * The positions are made up, out at sea: the Pacific off Oregon, where on June 21, 2026 dawn by its
  * summer clock (UTC-7) runs from 04:56 to 06:33, in the moon's first quarter. The weather is
@@ -46,15 +46,6 @@ final class Catch_Conditions_Panel_Test extends Journal_Test_Case {
 	 * Its made-up gauge that measures flow and level only.
 	 */
 	private const CREEK = 'USGS-99990002';
-
-	public function test_the_panel_sits_at_the_foot_of_the_catch_layout_after_gear_used_and_the_fishing_session_before_posts_and_like(): void {
-		$this->sign_in_as( 'administrator' );
-
-		$this->assertSame(
-			array( 'catch-facts', 'photos-and-videos', 'map', 'gear-used', 'notes', 'fishing-session', 'conditions', 'posts', 'like' ),
-			$this->layout_blocks( 'single-creel_catch' )
-		);
-	}
 
 	public function test_under_conditions_at_the_catchs_time_a_tile_each_shows_the_sun_stage_and_the_moon(): void {
 		$catch_id = $this->publish_catch(

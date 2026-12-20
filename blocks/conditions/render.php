@@ -1,7 +1,8 @@
 <?php
 /**
- * Renders the Conditions block, the weather panel: at the foot of a catch's page, the conditions
- * when the fish was caught, and under a fishing session's catch list, its catches' (decided in #115).
+ * Renders the Conditions block, the weather panel: on a catch's page, between its photos and its
+ * map, the conditions when the fish was caught, and under a fishing session's catch list, its
+ * catches' (decided in #115).
  *
  * Under its heading, "Conditions at 7:42 am" or, for a catch with no time, "Conditions", a big tile
  * leads with the weather: the sky's icon, the air temperature in large type and the sky's name, and
