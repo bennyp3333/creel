@@ -1,5 +1,6 @@
 /**
- * Layout checks that measure the page in the browser, rather than compare screenshots.
+ * Checks that measure the page in the browser, its layout and its look's colours, rather than
+ * compare screenshots.
  *
  * License: GPL-2.0-or-later
  */
@@ -237,4 +238,133 @@ export function ribbonIn( box, clearOf ) {
 			},
 		};
 	}, clearOf );
+}
+
+/**
+ * The card styles (see Look).
+ */
+export const CARD_STYLES = [ 'tint', 'outline', 'accent' ];
+
+/**
+ * Picks a card style on a block, as WordPress prints it: the class on the block's wrapper. It's
+ * put on the page in the browser, so the page stays as it is for other tests.
+ *
+ * @param {import('@playwright/test').Locator} block The block.
+ * @param {string}                             style The card style: tint, outline or accent.
+ */
+export function pickCardStyle( block, style ) {
+	return block.evaluate( ( element, { picked, styles } ) => {
+		element.classList.remove( ...styles.map( ( name ) => `is-style-${ name }` ) );
+		element.classList.add( `is-style-${ picked }` );
+	}, { picked: style, styles: CARD_STYLES } );
+}
+
+/**
+ * What's out of the card style among a block's controls, such as the Catches page's filters and
+ * Load more, in the style picked on the block (see pickCardStyle()):
+ * - Tint: each a faint tint of the block's text colour, with no hairline;
+ * - Outline: each see-through, with a hairline of the text colour;
+ * - Accent: each as in Tint, bar Load more, filled with the accent colour, its text in the colour
+ *   on it.
+ * In every style, a control focused from the keyboard shows an outline in the text colour. An
+ * empty list means nothing is out of style.
+ *
+ * @param {import('@playwright/test').Locator} block    The block.
+ * @param {string}                             controls A selector for its controls: those hidden at
+ *                                                      this size are left out.
+ * @param {string}                             filled   A selector for the one Accent fills: its Load
+ *                                                      more.
+ * @param {string}                             style    The card style picked: tint, outline or accent.
+ * @return {Promise<string[]>} What's out of it, such as "Load more: it has a hairline".
+ */
+export async function controlsOutOfStyle( block, controls, filled, style ) {
+	const { text, accent, onAccent, shown } = await block.evaluate( ( element, selectors ) => {
+		// A colour as [red, green, blue, alpha], from rgb(), rgba() or, for a mix, color(srgb).
+		const channelsOf = ( colour ) => {
+			const srgb = colour.match( /^color\(srgb ([^ ]+) ([^ ]+) ([^ )]+)(?: \/ ([^ )]+))?\)$/ );
+			if ( srgb ) {
+				return [ ...srgb.slice( 1, 4 ).map( ( channel ) => Math.round( channel * 255 ) ), Number( srgb[ 4 ] ?? 1 ) ];
+			}
+			const [ red, green, blue, alpha = 1 ] = colour.match( /[\d.]+/g ).map( Number );
+			return [ red, green, blue, alpha ];
+		};
+		const colourOf = ( value ) => {
+			const probe = document.createElement( 'span' );
+			probe.style.color = value;
+			element.append( probe );
+			const colour = window.getComputedStyle( probe ).color;
+			probe.remove();
+			return channelsOf( colour );
+		};
+		// What a control says: a select's label, or its text.
+		const nameOf = ( control ) => ( control.labels?.[ 0 ]?.firstChild ?? control ).textContent.trim().replace( /\s+/g, ' ' );
+		// The element its text is in, which may be a box inside it.
+		const labelOf = ( control ) => {
+			const walker = document.createTreeWalker( control, window.NodeFilter.SHOW_TEXT, ( node ) => ( node.textContent.trim() ? window.NodeFilter.FILTER_ACCEPT : window.NodeFilter.FILTER_SKIP ) );
+			return walker.nextNode()?.parentElement ?? control;
+		};
+
+		return {
+			text: channelsOf( window.getComputedStyle( element ).color ),
+			accent: colourOf( 'var(--creel-accent, currentcolor)' ),
+			onAccent: colourOf( 'var(--creel-on-accent, currentcolor)' ),
+			shown: [ ...element.querySelectorAll( selectors.controls ) ]
+				.filter( ( control ) => control.checkVisibility() )
+				.map( ( control ) => {
+					const look = window.getComputedStyle( control );
+					const hairline = parseFloat( look.borderTopWidth ) > 0 ? channelsOf( look.borderTopColor ) : null;
+					const drawn = {
+						name: nameOf( control ),
+						filled: control.matches( selectors.filled ),
+						fill: channelsOf( look.backgroundColor ),
+						hairline: hairline && hairline[ 3 ] > 0 ? hairline : null,
+						label: channelsOf( window.getComputedStyle( labelOf( control ) ).color ),
+					};
+					control.focus();
+					const focused = window.getComputedStyle( control );
+					drawn.focus = {
+						fromKeyboard: control.matches( ':focus-visible' ),
+						outline: focused.outlineStyle === 'none' ? 0 : parseFloat( focused.outlineWidth ),
+						colour: channelsOf( focused.outlineColor ),
+					};
+					control.blur();
+					return drawn;
+				} ),
+		};
+	}, { controls, filled } );
+
+	const isIn = ( colour, of ) => colour.slice( 0, 3 ).every( ( channel, at ) => Math.abs( channel - of[ at ] ) <= 1 );
+	const wrong = shown.some( ( control ) => control.filled ) ? [] : [ `${ filled }: it isn't shown` ];
+	for ( const control of shown ) {
+		const out = ( what ) => wrong.push( `${ control.name }: ${ what }` );
+		if ( style === 'accent' && control.filled ) {
+			if ( ! isIn( control.fill, accent ) || control.fill[ 3 ] < 1 ) {
+				out( 'it isn\'t filled with the accent colour' );
+			}
+			if ( ! isIn( control.label, onAccent ) ) {
+				out( 'its text isn\'t in the colour on the accent' );
+			}
+		} else if ( style === 'outline' ) {
+			if ( control.fill[ 3 ] > 0 ) {
+				out( 'it isn\'t see-through' );
+			}
+			if ( ! control.hairline || ! isIn( control.hairline, text ) ) {
+				out( 'it has no hairline of the text colour' );
+			}
+		} else {
+			// Faint: a fifth of the text's opacity at most.
+			if ( ! isIn( control.fill, text ) || control.fill[ 3 ] === 0 || control.fill[ 3 ] > 0.2 * text[ 3 ] ) {
+				out( 'it isn\'t a faint tint of the text colour' );
+			}
+			if ( control.hairline ) {
+				out( 'it has a hairline' );
+			}
+		}
+		if ( ! control.focus.fromKeyboard ) {
+			out( 'it doesn\'t take focus as from the keyboard' );
+		} else if ( control.focus.outline < 1 || ! isIn( control.focus.colour, text ) || Math.abs( control.focus.colour[ 3 ] - text[ 3 ] ) > 0.01 ) {
+			out( `its focus outline isn't in the text colour: ${ control.focus.outline }px of rgba(${ control.focus.colour }), the text rgba(${ text })` );
+		}
+	}
+	return wrong;
 }

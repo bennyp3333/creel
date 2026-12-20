@@ -59,6 +59,6 @@
 		}
 	},
 	"editorScript": "creel-session-list",
-	"style": "file:./style.css",
+	"style": [ "creel-look", "file:./style.css" ],
 	"render": "file:./render.php"
 }

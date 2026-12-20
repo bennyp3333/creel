@@ -63,6 +63,31 @@ final class Sessions_Page_Test extends Journal_Test_Case {
 		$this->assertSame( array( $newer, $middle, $older, $newer, $middle ), $this->listed( $this->page_at( $address . '?pages=2' ) ) );
 	}
 
+	public function test_the_session_list_offers_tint_outline_and_accent_with_tint_the_default_for_its_load_more(): void {
+		$styles = WP_Block_Styles_Registry::get_instance()->get_registered_styles_for_block( 'creel/session-list' );
+
+		$this->assertSame(
+			array(
+				'tint'    => 'Tint',
+				'outline' => 'Outline',
+				'accent'  => 'Accent',
+			),
+			array_column( $styles, 'label', 'name' )
+		);
+		$this->assertSame( array( 'tint' ), array_keys( wp_list_filter( array_column( $styles, null, 'name' ), array( 'is_default' => true ) ) ), 'Tint should be the default.' );
+	}
+
+	public function test_a_session_list_with_load_more_brings_the_look_its_card_style_takes(): void {
+		$this->publish_session( array( 'local_date' => '2026-06-01' ) );
+		$this->publish_session( array( 'local_date' => '2026-06-02' ) );
+
+		$page = $this->page_holding( '<!-- wp:creel/session-list {"count":1,"loadMore":true,"className":"is-style-accent"} /-->' );
+
+		$this->assertNotSame( '', $this->load_more( $page ) );
+		$this->assertMatchesRegularExpression( '#<div class="[^"]*\\bis-style-accent\\b[^"]*wp-block-creel-session-list"#', $page, 'Its card style is on its wrapper, which Load more\'s look follows.' );
+		$this->assertStringContainsString( ':root{--creel-icon-colour:', $page, 'creel\'s look is on the page, with its custom properties: Accent fills Load more with the theme\'s accent colour, one of them.' );
+	}
+
 	/**
 	 * Where a page's Load more links to.
 	 *
@@ -70,7 +95,7 @@ final class Sessions_Page_Test extends Journal_Test_Case {
 	 * @return string The address, or '' if there's no Load more.
 	 */
 	private function load_more( string $html ): string {
-		return preg_match( '#<a class="creel-session-more-link" href="([^"]+)">Load more</a>#', $html, $link ) ? html_entity_decode( $link[1] ) : '';
+		return preg_match( '#<a class="creel-session-more-link" href="([^"]+)"><span>Load more</span></a>#', $html, $link ) ? html_entity_decode( $link[1] ) : '';
 	}
 
 	/**

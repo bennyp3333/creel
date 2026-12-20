@@ -12,7 +12,7 @@
  *
  * Every catch with its filters shown is the Catches page (see Catches_Page and Catch_Filters_Html): visitors filter and
  * sort the catches through the page's address, and how many is how many a page shows before Load
- * more.
+ * more. The filters and Load more are in the card style picked on the block, whichever display.
  *
  * Visitors only ever see published catches, as Public_View gives them. A chosen catch that isn't
  * published, or was deleted, is left out, and a list with nothing left prints nothing. In an

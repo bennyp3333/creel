@@ -54,7 +54,7 @@ final class Catch_Filters_Html {
 
 		$html .= Catch_List_Html::html( $found->catches, $attributes, anchored: true );
 		if ( $found->next ) {
-			$html .= '<p class="creel-catch-more"><a class="creel-catch-more-link" href="' . esc_url( $filters->next_page()->address( $base ) . '#' . Catch_List_Html::anchor( $found->next ) ) . '">' . esc_html__( 'Load more', 'creel' ) . '</a></p>';
+			$html .= '<p class="creel-catch-more"><a class="creel-catch-more-link" href="' . esc_url( $filters->next_page()->address( $base ) . '#' . Catch_List_Html::anchor( $found->next ) ) . '"><span>' . esc_html__( 'Load more', 'creel' ) . '</span></a></p>';
 		}
 
 		return $html;

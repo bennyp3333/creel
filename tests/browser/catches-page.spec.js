@@ -1,10 +1,10 @@
 /**
  * The Catches page: its filters, chips, sorts and Load more, with JavaScript and without, at a
- * PC's size and a phone's. Its tests look at the sample journal's catches of one year, which no
- * other test's catches share, so they hold however many catches the other tests publish. The Sun
- * and Moon filters' tests look at the map's six trout, of another year: three caught at dawn, two
- * by day and one at night; four under a waning gibbous moon and two in its last quarter, the one
- * at night among them.
+ * PC's size and a phone's, the filters and Load more in each card style. Its tests look at the
+ * sample journal's catches of one year, which no other test's catches share, so they hold however
+ * many catches the other tests publish. The Sun and Moon filters' tests look at the map's six
+ * trout, of another year: three caught at dawn, two by day and one at night; four under a waning
+ * gibbous moon and two in its last quarter, the one at night among them.
  *
  * License: GPL-2.0-or-later
  */
@@ -15,7 +15,13 @@ import {
 	openFilters,
 	pickFilter as pick,
 } from './fixtures';
-import { loadWholePage, spillingSideways } from './layout';
+import {
+	loadWholePage,
+	spillingSideways,
+	CARD_STYLES,
+	pickCardStyle,
+	controlsOutOfStyle,
+} from './layout';
 
 /**
  * Closes the filters once a change shows its catches: the phone's sheet, or the PC's dropdown.
@@ -308,6 +314,24 @@ test.describe( 'The Catches page', () => {
 		await expect( page.getByLabel( 'Sort' ) ).toBeVisible();
 		// Each change shows its catches at once, so there's no button to send the form.
 		await expect( page.getByRole( 'button', { name: /^Show/ } ) ).toBeHidden();
+	} );
+
+	test( 'draws its filters and Load more in the card style picked on the block, their focus outlines showing in each', async ( {
+		page,
+	} ) => {
+		const list = page.locator( '.wp-block-creel-catch-list.has-filters' );
+		for ( const style of CARD_STYLES ) {
+			await pickCardStyle( list, style );
+			expect(
+				await controlsOutOfStyle(
+					list,
+					'.creel-catch-filter summary, .creel-catch-filters-open, .creel-catch-sort select, .creel-catch-more-link',
+					'.creel-catch-more-link',
+					style,
+				),
+				style,
+			).toEqual( [] );
+		}
 	} );
 
 	test( 'spills nothing sideways', async ( { page } ) => {

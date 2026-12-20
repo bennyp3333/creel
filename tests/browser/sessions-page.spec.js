@@ -1,7 +1,7 @@
 /**
  * The Sessions page: its cards and Load more, with JavaScript and without, at a PC's size and a
- * phone's. The sample journal's sessions fill its first page and leave more to Load more, however
- * many sessions the other tests publish.
+ * phone's, Load more in each card style. The sample journal's sessions fill its first page and
+ * leave more to Load more, however many sessions the other tests publish.
  *
  * Other tests can publish a session while one of these runs, which lands at the top of the page and
  * moves every card down a place. So these tests find the cards Load more adds by their sessions, not
@@ -10,7 +10,13 @@
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { loadWholePage, spillingSideways } from './layout';
+import {
+	loadWholePage,
+	spillingSideways,
+	CARD_STYLES,
+	pickCardStyle,
+	controlsOutOfStyle,
+} from './layout';
 
 /**
  * The Sessions page's cards.
@@ -90,6 +96,19 @@ test.describe( 'The Sessions page', () => {
 		// Its middle, wherever the title is.
 		await press( card );
 		await expect( page ).toHaveURL( address );
+	} );
+
+	test( 'draws Load more in the card style picked on the block, its focus outline showing in each', async ( {
+		page,
+	} ) => {
+		const list = page.locator( '.wp-block-creel-session-list.has-load-more' );
+		for ( const style of CARD_STYLES ) {
+			await pickCardStyle( list, style );
+			expect(
+				await controlsOutOfStyle( list, '.creel-session-more-link', '.creel-session-more-link', style ),
+				style,
+			).toEqual( [] );
+		}
 	} );
 
 	test( 'spills nothing sideways', async ( { page } ) => {

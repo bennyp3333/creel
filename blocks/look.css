@@ -1,7 +1,8 @@
 /**
  * The public look every one of creel's card blocks shares (see Look):
- * the cards in their card styles, creel's icons in the icon style, the rows
- * the gear blocks draw their gear in, and size estimates.
+ * the cards in their card styles, and lists' Load more in them, creel's icons
+ * in the icon style, the rows the gear blocks draw their gear in, and size
+ * estimates.
  *
  * Every tint, line and hairline is mixed from the text colour, so a card
  * reads on light and dark styles alike. The block's own colour, border,
@@ -52,6 +53,61 @@
  */
 .creel-card.is-style-accent:not([class*="wp-elements-"]) .creel-card-head a {
 	color: inherit;
+}
+
+/*
+ * A list's Load more, the Catches and Sessions pages' (Catch_Filters_Html,
+ * Session_List_Html), in the card style picked on its block, whose wrapper
+ * has the style's class: in Tint a faint tint of the text colour, as a card
+ * is; in Outline see-through with a hairline; in Accent filled with the
+ * theme's accent colour, its words in the theme's base colour, as an Accent
+ * card's header is. Its border is see-through but in Outline, so it's the
+ * same size in every style. The link keeps the text colour, which its focus
+ * outline takes, so the outline shows on the page in every style.
+ */
+:where(.wp-block-creel-catch-list, .wp-block-creel-session-list) :is(.creel-catch-more-link, .creel-session-more-link) {
+	display: inline-block;
+	padding: 0.5em 1.5em;
+	border: 1px solid transparent;
+	border-radius: 1.5em;
+	background: color-mix(in srgb, currentcolor 6%, transparent);
+	color: inherit;
+	text-decoration: none;
+}
+
+:where(.wp-block-creel-catch-list, .wp-block-creel-session-list) :is(.creel-catch-more-link, .creel-session-more-link):hover {
+	background-color: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+:where(.wp-block-creel-catch-list, .wp-block-creel-session-list) :is(.creel-catch-more-link, .creel-session-more-link):focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
+}
+
+:where(.wp-block-creel-catch-list.is-style-outline, .wp-block-creel-session-list.is-style-outline) :is(.creel-catch-more-link, .creel-session-more-link) {
+	border-color: color-mix(in srgb, currentcolor 35%, transparent);
+	background: transparent;
+}
+
+:where(.wp-block-creel-catch-list.is-style-outline, .wp-block-creel-session-list.is-style-outline) :is(.creel-catch-more-link, .creel-session-more-link):hover {
+	background-color: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+/*
+ * Accent's fill, or a deeper tint on a theme without an accent colour (its
+ * words then the text colour). Hovered, the text colour shades it.
+ */
+:where(.wp-block-creel-catch-list.is-style-accent, .wp-block-creel-session-list.is-style-accent) :is(.creel-catch-more-link, .creel-session-more-link) {
+	--creel-deeper-tint: color-mix(in srgb, currentcolor 14%, transparent);
+	background: var(--creel-accent, var(--creel-deeper-tint));
+}
+
+:where(.wp-block-creel-catch-list.is-style-accent, .wp-block-creel-session-list.is-style-accent) :is(.creel-catch-more-link, .creel-session-more-link):hover {
+	background: linear-gradient(color-mix(in srgb, currentcolor 15%, transparent) 0 0) var(--creel-accent, var(--creel-deeper-tint));
+}
+
+:where(.wp-block-creel-catch-list.is-style-accent, .wp-block-creel-session-list.is-style-accent) :is(.creel-catch-more-link, .creel-session-more-link) > span {
+	color: var(--creel-on-accent, inherit);
 }
 
 /* Icons on a picked background, or an Accent header, take the text colour. */

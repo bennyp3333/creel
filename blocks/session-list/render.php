@@ -6,7 +6,8 @@
  * picked, however many. The latest sessions with Load more page through them all, as the
  * Sessions page does (see Sessions_Page): how many is how many a page shows before Load more.
  *
- * The cards sit in up to the block's number of columns, in its card shape.
+ * The cards sit in up to the block's number of columns, in its card shape. Load more is in the
+ * card style picked on the block (see Look); the cards are photos, in every style.
  *
  * Visitors only ever see published sessions, as Public_View gives them. A chosen session that
  * isn't published, or was deleted, is left out, and a list with nothing left prints nothing. In an

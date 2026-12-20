@@ -461,6 +461,14 @@
 	position: relative;
 }
 
+/*
+ * The filters and the Filters button, in the card style picked on the block
+ * (see Look), as its Load more is (in look.css): in Tint, the default, and
+ * Accent, a faint tint of the text colour, as a card is; in Outline,
+ * see-through with a hairline. Each keeps a border, see-through but in
+ * Outline, so it's the same size in every style. The button that sends them
+ * shares their shape, filled with the text colour in every style (below).
+ */
 :where(.wp-block-creel-catch-list) .creel-catch-filter summary,
 :where(.wp-block-creel-catch-list) .creel-catch-filters-open,
 :where(.wp-block-creel-catch-list) .creel-catch-sort select,
@@ -468,13 +476,44 @@
 	box-sizing: border-box;
 	min-height: 2.5em;
 	padding: 0.375em 0.875em;
-	border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
+	border: 1px solid transparent;
 	border-radius: 1.25em;
-	background: transparent;
+	background: color-mix(in srgb, currentcolor 6%, transparent);
 	color: inherit;
 	font: inherit;
 	line-height: 1.5;
 	cursor: pointer;
+}
+
+:where(.wp-block-creel-catch-list) .creel-catch-filter summary:hover,
+:where(.wp-block-creel-catch-list) .creel-catch-filters-open:hover,
+:where(.wp-block-creel-catch-list) .creel-catch-sort select:hover {
+	background-color: color-mix(in srgb, currentcolor 12%, transparent);
+}
+
+:where(.wp-block-creel-catch-list.is-style-outline) .creel-catch-filter summary,
+:where(.wp-block-creel-catch-list.is-style-outline) .creel-catch-filters-open,
+:where(.wp-block-creel-catch-list.is-style-outline) .creel-catch-sort select {
+	border-color: color-mix(in srgb, currentcolor 35%, transparent);
+	background: transparent;
+}
+
+:where(.wp-block-creel-catch-list.is-style-outline) .creel-catch-filter summary:hover,
+:where(.wp-block-creel-catch-list.is-style-outline) .creel-catch-filters-open:hover,
+:where(.wp-block-creel-catch-list.is-style-outline) .creel-catch-sort select:hover {
+	background-color: color-mix(in srgb, currentcolor 8%, transparent);
+}
+
+/*
+ * Focused from the keyboard, each shows an outline in the text colour, clear
+ * of its fill, in every style.
+ */
+:where(.wp-block-creel-catch-list) .creel-catch-filter summary:focus-visible,
+:where(.wp-block-creel-catch-list) .creel-catch-filters-open:focus-visible,
+:where(.wp-block-creel-catch-list) .creel-catch-sort select:focus-visible,
+:where(.wp-block-creel-catch-list) .creel-catch-filters-show:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
 }
 
 :where(.wp-block-creel-catch-list) .creel-catch-filter summary {
@@ -566,6 +605,15 @@
 	gap: 0.375em;
 }
 
+/*
+ * The sort's list, in the dropdowns' colours, as some browsers draw it in the
+ * see-through tint of its box.
+ */
+:where(.wp-block-creel-catch-list) .creel-catch-sort option {
+	background: var(--wp--preset--color--base, Canvas);
+	color: var(--wp--preset--color--contrast, CanvasText);
+}
+
 :where(.wp-block-creel-catch-list) .creel-catch-filters-show {
 	background: currentcolor;
 }
@@ -624,23 +672,10 @@
 	font-size: 0.875em;
 }
 
+/* Load more: its link is in the card style, in look.css. */
 :where(.wp-block-creel-catch-list) .creel-catch-more {
 	margin: 1.5em 0 0;
 	text-align: center;
-}
-
-:where(.wp-block-creel-catch-list) .creel-catch-more-link {
-	display: inline-block;
-	padding: 0.5em 1.5em;
-	border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
-	border-radius: 1.5em;
-	color: inherit;
-	text-decoration: none;
-}
-
-:where(.wp-block-creel-catch-list) .creel-catch-more-link:hover,
-:where(.wp-block-creel-catch-list) .creel-catch-more-link:focus-visible {
-	background: color-mix(in srgb, currentcolor 8%, transparent);
 }
 
 /* On a phone: the Filters button, and the filters as a full-screen sheet. */
@@ -699,12 +734,18 @@
 		border-bottom: 1px solid color-mix(in srgb, currentcolor 15%, transparent);
 	}
 
+	/*
+	 * Each filter a row, flat in every card style, its focus outline inside it,
+	 * as the rows' list scrolls and so clips what's outside.
+	 */
 	:where(.wp-block-creel-catch-list) .creel-catch-filters-sheet .creel-catch-filter summary {
 		justify-content: space-between;
 		min-height: 3em;
 		padding: 0.5em 0;
 		border: 0;
 		border-radius: 0;
+		outline-offset: -2px;
+		background: transparent;
 		font-weight: 600;
 	}
 

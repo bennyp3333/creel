@@ -256,21 +256,8 @@
 	transition: opacity 0.2s 0.2s;
 }
 
+/* Load more: its link is in the card style picked on the block, in look.css. */
 :where(.wp-block-creel-session-list) .creel-session-more {
 	margin: 1.5em 0 0;
 	text-align: center;
-}
-
-:where(.wp-block-creel-session-list) .creel-session-more-link {
-	display: inline-block;
-	padding: 0.5em 1.5em;
-	border: 1px solid color-mix(in srgb, currentcolor 35%, transparent);
-	border-radius: 1.5em;
-	color: inherit;
-	text-decoration: none;
-}
-
-:where(.wp-block-creel-session-list) .creel-session-more-link:hover,
-:where(.wp-block-creel-session-list) .creel-session-more-link:focus-visible {
-	background: color-mix(in srgb, currentcolor 8%, transparent);
 }

@@ -44,12 +44,15 @@ final class Look {
 	public const ACCENT = 'accent';
 
 	/**
-	 * creel's blocks drawn as cards, which offer the card styles. Each is a .creel-card, or holds
-	 * one under its heading, or Species details' photo, or several, as the Gear list and the Gear
-	 * card's tiles do (see card_attributes()), with a card's header in .creel-card-head. The Catch
-	 * list's List display is one, its rows the card; its Photo cards aren't.
+	 * creel's blocks that offer the card styles: those drawn as cards, and the lists.
+	 * - A card block is a .creel-card, or holds one under its heading, or Species details' photo,
+	 *   or several, as the Gear list and the Gear card's tiles do (see card_attributes()), with a
+	 *   card's header in .creel-card-head.
+	 * - The Catch list's List display is one, its rows the card; its Photo cards aren't, nor are
+	 *   the Session list's. A list's filters and Load more take the style picked, from the class
+	 *   on its wrapper (blocks/look.css, blocks/catch-list/style.css).
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list' );
 
 	/**
 	 * The palette colours that are a theme's accent, the first a theme has.

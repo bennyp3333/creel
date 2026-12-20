@@ -50,7 +50,7 @@ final class Session_List_Html {
 	 * @param int    $next    The first session it adds.
 	 */
 	public static function load_more( string $address, int $next ): string {
-		return '<p class="creel-session-more"><a class="creel-session-more-link" href="' . esc_url( $address . '#' . self::anchor( $next ) ) . '">' . esc_html__( 'Load more', 'creel' ) . '</a></p>';
+		return '<p class="creel-session-more"><a class="creel-session-more-link" href="' . esc_url( $address . '#' . self::anchor( $next ) ) . '"><span>' . esc_html__( 'Load more', 'creel' ) . '</span></a></p>';
 	}
 
 	/**

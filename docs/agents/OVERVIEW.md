@@ -115,7 +115,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-updater.php      updates from GitHub releases
   -- output
   class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
-  class-look.php, class-{,menu-}icons.php  card styles, icon style, gear rows (blocks/look.css); menu icons
+  class-look.php, class-{,menu-}icons.php  card styles (lists' Load more too), icon style, gear rows (blocks/look.css); menu icons
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php, class-first-published.php  the main feed, its dates
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
