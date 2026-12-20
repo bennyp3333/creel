@@ -1,7 +1,8 @@
 <?php
 /**
- * Renders the Catch facts block: the species, size, whether it was released or kept, the date
- * and time, and the location (unless it's Hidden) of the catch whose page it's on.
+ * Renders the Catch facts block: the species, size (an estimate, greyed with "~", for a figure the
+ * angler didn't take), whether it was released or kept, the date and time, and the location
+ * (unless it's Hidden) of the catch whose page it's on.
  *
  * It's one card, in the card style picked on the block (see Look): the species heads it with the
  * fish icon, then come rows of icon, label and value. It stays one description list, each icon
@@ -49,11 +50,14 @@ if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 			? '<a href="' . esc_url( get_term_link( $creel_catch->species ) ) . '">' . esc_html( $creel_catch->species->name ) . '</a>'
 			: esc_html( $creel_catch->species->name );
 	}
-	if ( null !== $creel_catch->length_cm ) {
-		$creel_rows[] = array( 'ruler', __( 'Length', 'creel' ), esc_html( Creel\Units::length( $creel_catch->length_cm, $creel_units ) ) );
+	// A figure the angler didn't take shows its estimate, if there is one.
+	$creel_length = Creel\Units::length_html( $creel_catch->length_cm, $creel_catch->estimated_length_cm, $creel_units );
+	if ( '' !== $creel_length ) {
+		$creel_rows[] = array( 'ruler', __( 'Length', 'creel' ), $creel_length );
 	}
-	if ( null !== $creel_catch->weight_kg ) {
-		$creel_rows[] = array( 'weight', __( 'Weight', 'creel' ), esc_html( Creel\Units::weight( $creel_catch->weight_kg, $creel_units ) ) );
+	$creel_weight = Creel\Units::weight_html( $creel_catch->weight_kg, $creel_catch->estimated_weight_kg, $creel_units );
+	if ( '' !== $creel_weight ) {
+		$creel_rows[] = array( 'weight', __( 'Weight', 'creel' ), $creel_weight );
 	}
 	if ( '' !== $creel_catch->kept_or_released ) {
 		$creel_rows[] = array( 'kept' === $creel_catch->kept_or_released ? 'kept' : 'released', __( 'Kept or released', 'creel' ), esc_html( Creel\Catches::kept_or_released_choices()[ $creel_catch->kept_or_released ] ?? '' ) );

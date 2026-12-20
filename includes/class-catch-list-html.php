@@ -127,8 +127,8 @@ final class Catch_List_Html {
 	}
 
 	/**
-	 * Catches as List rows in a card: each one's small square photo, its title, then its date and
-	 * location on one line.
+	 * Catches as List rows in a card: each one's small square photo, its title, then any size
+	 * estimate, its date and location on one line.
 	 *
 	 * @param Public_Catch[] $catches  The catches, in order.
 	 * @param string         $card     The card's attributes, escaped (see Look::card_attributes()).
@@ -176,20 +176,19 @@ final class Catch_List_Html {
 	 */
 	private static function card( Public_Catch $item, bool $single, bool $anchored, string $when ): string {
 		$units = Settings::units();
-		$sizes = array();
-		if ( null !== $item->length_cm ) {
-			$sizes[] = Units::length( $item->length_cm, $units );
-		}
-		if ( null !== $item->weight_kg ) {
-			$sizes[] = Units::weight( $item->weight_kg, $units );
-		}
+		$sizes = array_filter(
+			array(
+				Units::length_html( $item->length_cm, $item->estimated_length_cm, $units ),
+				Units::weight_html( $item->weight_kg, $item->estimated_weight_kg, $units ),
+			)
+		);
 
 		$foot = '';
 		if ( $item->species ) {
 			$foot .= '<span class="creel-catch-card-species">' . esc_html( $item->species->name ) . '</span>';
 		}
 		if ( $sizes ) {
-			$foot .= '<span class="creel-catch-card-size">' . esc_html( implode( ' · ', $sizes ) ) . '</span>';
+			$foot .= '<span class="creel-catch-card-size">' . implode( ' · ', $sizes ) . '</span>';
 		}
 		if ( $item->location ) {
 			$foot .= '<span class="creel-catch-card-location">' . esc_html( $item->location->name ) . '</span>';
@@ -246,7 +245,14 @@ final class Catch_List_Html {
 	 * @param string       $today    Today's date where the site is, as YYYY-MM-DD.
 	 */
 	private static function row( Public_Catch $item, bool $anchored, string $today ): string {
-		$facts = array();
+		$units = Settings::units();
+		// The made title has the length, or else the weight; the row adds the estimate of the other.
+		$facts = array_filter(
+			array(
+				Units::estimate_html( Units::estimated_weight( $item->estimated_weight_kg, $units ) ),
+				Units::estimate_html( Units::estimated_length( $item->estimated_length_cm, $units ) ),
+			)
+		);
 		if ( '' !== $item->local_date ) {
 			$facts[] = '<time class="creel-catch-row-date" datetime="' . esc_attr( $item->local_date ) . '">' . esc_html( Local_Time::short_date_label( $item->local_date, $today ) ) . '</time>';
 		}

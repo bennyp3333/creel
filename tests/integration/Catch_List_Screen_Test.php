@@ -136,7 +136,7 @@ final class Catch_List_Screen_Test extends Journal_Test_Case {
 				'taxonomy-creel_location' => 'Mill Pond',
 				'creel_session'           => 'Opening evening',
 				'creel_caught'            => 'June 14, 2026 at 10:15 pm',
-				'creel_size'              => '18 in',
+				'creel_size'              => '18 in · ~3 lb 4 oz',
 				'creel_kept'              => 'Released',
 				'creel_bait'              => 'Glow Grub',
 			),

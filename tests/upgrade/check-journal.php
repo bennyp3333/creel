@@ -62,8 +62,9 @@ $expect( 'Where the data stands', Upgrade_Status::CURRENT, Upgrades::status()->s
 
 $private = array();
 
-// Species with their names, list fish, descriptions and photos, which loaders of releases before
-// them didn't make, and the address of one merged into another.
+// Species with their names, list fish, descriptions, photos and size-estimate formulas (the one
+// picked, and the one each takes), which loaders of releases before them didn't make, and the
+// address of one merged into another.
 foreach ( $journal['species'] ?? array() as $name => $made ) {
 	$species = Species::get( (int) $made['id'] );
 	if ( ! $species ) {
@@ -71,10 +72,13 @@ foreach ( $journal['species'] ?? array() as $name => $made ) {
 		continue;
 	}
 
-	foreach ( array( 'name', 'scientific_name', 'other_names', 'list_fish', 'description', 'photo' ) as $field ) {
+	foreach ( array( 'name', 'scientific_name', 'other_names', 'list_fish', 'description', 'photo', 'size_estimates' ) as $field ) {
 		if ( array_key_exists( $field, $made ) ) {
 			$expect( "The {$name} species' {$field}", $made[ $field ], $species->{$field}, $problems );
 		}
+	}
+	if ( array_key_exists( 'size_formula', $made ) ) {
+		$expect( "The {$name} species' size formula", $made['size_formula'], Species::size_formula( $species )?->id, $problems );
 	}
 	if ( $species->photo && ! wp_attachment_is_image( $species->photo ) ) {
 		$problems[] = "The {$name} species' photo ({$species->photo}) isn't an image in the Media Library.";

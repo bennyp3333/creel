@@ -46,4 +46,6 @@ creel checks GitHub for its own updates. Twice a day, and when you click Check a
 
 The species list creel suggests species from is built from the Integrated Taxonomic Information System (ITIS) on-line database, www.itis.gov, CC0, https://doi.org/10.5066/F7KH0KBK, as its data stood on the date given as "sources.itis" in data/species-list.json, with fish and English names from Wikidata (CC0, https://www.wikidata.org). creel's sites never contact either.
 
+creel's size estimates use the standard-weight equations of the R package FSA (https://github.com/fishR-Core-Team/FSA), GPL-2.0-or-later, from its list WSlit as it stood at the commit given as "source" in data/standard-weights.json, where each equation's paper is named beside it.
+
 creel works out the moon's phase with a PHP port of part of SunCalc (https://github.com/mourner/suncalc), copyright (c) 2026 Volodymyr Agafonkin, under the BSD 2-Clause License, whose notice is kept in includes/class-sun-moon.php.

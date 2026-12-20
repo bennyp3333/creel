@@ -1,0 +1,34 @@
+{
+	"about": "What creel's two size estimators, Size_Formula (PHP) and src/photo-import/size-estimate.js, must both give. Each formula's numbers are as data/standard-weights.json has them. The weights are the length-weight research's worked examples (docs/research/length-weight-formulas.md on the research/length-weight-formulas branch, section 4.4), to the hundredth of a pound, and European perch's, whose equation is quadratic, is worked out by hand at 300 mm. Each length is the weight's fish turned round. Lengths are total lengths in cm, weights in kg.",
+	"formulas": {
+		"largemouth-bass": { "a": -5.528, "b": 3.273, "q": 0, "min": 150, "max": null },
+		"smallmouth-bass": { "a": -5.329, "b": 3.2, "q": 0, "min": 150, "max": null },
+		"walleye/overall": { "a": -5.453, "b": 3.18, "q": 0, "min": 150, "max": null },
+		"walleye/30-149-mm": { "a": -4.804, "b": 2.869, "q": 0, "min": 30, "max": 149 },
+		"northern-pike": { "a": -5.437, "b": 3.096, "q": 0, "min": 100, "max": null },
+		"muskellunge/overall": { "a": -6.066, "b": 3.325, "q": 0, "min": 380, "max": null },
+		"rainbow-trout/lotic": { "a": -5.023, "b": 3.024, "q": 0, "min": 120, "max": null },
+		"chinook-salmon": { "a": -4.661, "b": 2.901, "q": 0, "min": 200, "max": null },
+		"european-perch": { "a": -3.1483, "b": 1.2663, "q": 0.4291, "min": 80, "max": 460 }
+	},
+	"fish": [
+		{ "formula": "largemouth-bass", "length_cm": 50.8, "weight_kg": 2.1273, "fish": "20 in, 4.69 lb" },
+		{ "formula": "smallmouth-bass", "length_cm": 45.72, "weight_kg": 1.5241, "fish": "18 in, 3.36 lb" },
+		{ "formula": "walleye/overall", "length_cm": 60.96, "weight_kg": 2.531, "fish": "24 in, 5.58 lb" },
+		{ "formula": "northern-pike", "length_cm": 91.44, "weight_kg": 5.3796, "fish": "36 in, 11.86 lb" },
+		{ "formula": "muskellunge/overall", "length_cm": 114.3, "weight_kg": 12.6462, "fish": "45 in, 27.88 lb" },
+		{ "formula": "rainbow-trout/lotic", "length_cm": 50.8, "weight_kg": 1.4424, "fish": "20 in, 3.18 lb" },
+		{ "formula": "chinook-salmon", "length_cm": 86.36, "weight_kg": 7.1985, "fish": "34 in, 15.87 lb" },
+		{ "formula": "european-perch", "length_cm": 30, "weight_kg": 0.4183, "fish": "300 mm, 418.3 g" }
+	],
+	"tolerance": { "weight_kg": 0.003, "length_cm": 0.05 },
+	"out_of_range": [
+		{ "formula": "largemouth-bass", "length_cm": 14.9, "why": "shorter than its 150 mm" },
+		{ "formula": "largemouth-bass", "weight_kg": 0.03, "why": "lighter than a 150 mm fish (39 g)" },
+		{ "formula": "european-perch", "length_cm": 46.1, "why": "longer than its 460 mm" },
+		{ "formula": "european-perch", "weight_kg": 2, "why": "heavier than a 460 mm fish (1.8 kg)" },
+		{ "formula": "walleye/30-149-mm", "length_cm": 15, "why": "longer than its 149 mm" },
+		{ "formula": "largemouth-bass", "length_cm": 0, "why": "no length" },
+		{ "formula": "largemouth-bass", "weight_kg": 0, "why": "no weight" }
+	]
+}

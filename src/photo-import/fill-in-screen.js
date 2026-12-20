@@ -61,6 +61,7 @@ import { Photos, useWebVersions } from './fill-in-photos';
 import { useUploads } from './fill-in-uploads';
 import { WhenLine } from './fill-in-when';
 import { locationHidden } from './new-session';
+import { estimatesShown } from './size-estimate';
 import { SpeciesField } from './species-field';
 
 /**
@@ -820,6 +821,16 @@ export function FillInScreen( {
 		? outOfMore( opened, settings )
 		: { position: false };
 	const imperial = 'imperial' === settings.units;
+	// The species' formula's estimate of the size not typed, greyed in its empty field.
+	const estimates = form
+		? estimatesShown(
+				( mine ?? [] ).find(
+					( species ) => species.id === form.species
+				)?.size_formula ?? null,
+				form,
+				settings.units
+			)
+		: { length: '', weight: '' };
 	const inMore = [
 		__( 'Notes', 'creel' ),
 		__( 'private note', 'creel' ),
@@ -1031,6 +1042,7 @@ export function FillInScreen( {
 										: _x( 'cm', 'centimetres', 'creel' )
 								) }
 								value={ form.length }
+								estimate={ estimates.length }
 								invalid={ bad.includes( 'length' ) }
 								onChange={ ( length ) => set( { length } ) }
 								helpId={ `${ sizeHintId }-length` }
@@ -1044,6 +1056,7 @@ export function FillInScreen( {
 										: _x( 'kg', 'kilograms', 'creel' )
 								) }
 								value={ form.weight }
+								estimate={ estimates.weight }
 								invalid={ bad.includes( 'weight' ) }
 								onChange={ ( weight ) => set( { weight } ) }
 								helpId={
@@ -1260,6 +1273,7 @@ function wasMoreOpen() {
  * @param {Object}                  props
  * @param {string}                  props.label      Its label.
  * @param {string}                  props.value      What it holds.
+ * @param {string}                  [props.estimate] The estimate it shows greyed while it's empty, such as ~3.25, or ''.
  * @param {(value: string) => void} props.onChange   Takes what's typed.
  * @param {string}                  [props.helpId]   The ID of what to type, if it needs saying, under the row.
  * @param {boolean}                 [props.invalid]  Whether what's typed isn't a number.
@@ -1269,6 +1283,7 @@ function wasMoreOpen() {
 function NumberField( {
 	label,
 	value,
+	estimate = '',
 	onChange,
 	helpId,
 	invalid = false,
@@ -1287,6 +1302,7 @@ function NumberField( {
 				autoComplete="off"
 				enterKeyHint="next"
 				value={ value }
+				placeholder={ estimate || undefined }
 				aria-invalid={ invalid || undefined }
 				aria-describedby={ helpId }
 				onChange={ ( event ) => onChange( event.target.value ) }

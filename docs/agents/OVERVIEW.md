@@ -62,7 +62,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-record-editor-screen.php  the catch, session and gear editors (Add New, Edit, ?creel_session=), a session warning
   class-list-screens.php  what the lists share
   class-catch-list-screen.php  All Catches
-  class-catch-rest.php   the catch REST fields and the publish check on REST saves
+  class-catch-rest.php   the catch REST fields, the publish check on REST saves
   class-publish-notice.php, class-local-time.php   the "Saved as a draft" notice; local time, its labels
   -- sessions
   class-session{s,-fields}.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
@@ -72,6 +72,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- species
   class-species{,-fields}.php   the species data layer (duplicates, named(), merge()) and read model
   class-species-{list,routes}.php   reads data/species-list.json; creel/v1/species
+  class-size-{estimates,formula}.php  size estimates: formulas, picks, rounding, sums (pure)
   class-species-screen.php  Catches › Species (Add species, Merge into)
   class-species-visibility.php  merged species' redirects; species photos' status
   -- locations
@@ -132,6 +133,7 @@ templates/             Site Editor layouts: single-creel_{catch,session}.html, t
                        creel-map-page.html (pages)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
 data/species-list.json the species list: built by bin/species-list/, never edited by hand
+data/standard-weights.json  size estimates' formulas, by hand from FSA, checked yearly (README)
 src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
   map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js heat, squares
@@ -165,17 +167,15 @@ tests/
 bin/                   install-wp-tests.sh (+ WordPress Importer), build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
                        check-install.sh and check-browser.sh (debian-machine.sh's throwaway Debian, in Docker),
                        check-quick.sh (.githooks/pre-push), wsl-setup.sh, wsl-check.sh
-install/install.sh     the install script (/srv/creel/): `wp`, CREEL_FFMPEG's ffmpeg, nginx per way in, certbot,
-                       fail2ban's blocks in nginx, unattended-upgrades, nightly dumps
-.github/workflows/ci.yml  lint, unit and integration tests (Debian 12 and 13, Ubuntu, WordPress nightly), the zip, Plugin Check,
-                       the upgrade from the last release, install and browser checks
+install/install.sh     the install script (/srv/creel/): `wp`, CREEL_FFMPEG's ffmpeg, nginx per way in, certbot, fail2ban (in nginx), unattended-upgrades, nightly dumps
+.github/workflows/ci.yml  lint, unit, integration tests (Debian 12, 13, Ubuntu, WP nightly), the zip, Plugin Check, upgrade, install, browser
 .github/workflows/release.yml  Actions › Release (see README), with .github/release-checklist.md
 .github/workflows/update-screenshots.yml  Actions › Update screenshots: retakes, commits
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, *.config.mjs, .nvmrc   tools and settings
 readme.txt             WordPress-format readme, shipped (its Stable tag matches the plugin Version)
 README.md, LICENSE, next-steps.md, CLAUDE.md, GLOSSARY.md
-docs/agents/           this overview, OVERVIEW-ARCHIVE.md, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
+docs/agents/           this overview, its archive, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
 docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 0003 cell grid
 research/, prototype/  unmerged branches, linked from tickets
 ```
@@ -195,16 +195,16 @@ From the repo root, after `composer install` and `npm install`.
 ## Dependencies
 - **Runtime:**
   - WordPress core, including its `wp-i18n` and `wp-api-fetch` scripts (never bundled).
-  - Leaflet 1.9.4, Leaflet.heat 1.0.1 (with simpleheat 1.0.0), Leaflet.markercluster 2.0.0 and ExifReader 4.58.0, bundled.
+  - Leaflet, Leaflet.heat (+ simpleheat), Leaflet.markercluster and ExifReader, bundled.
   - Map tiles (OpenStreetMap, OpenTopoMap, USGS), USGS gauges, GitHub's releases, Open-Meteo (readme.txt's "External services").
 - **Planned:** in the specs. Outside data is kept with its record; no failed call blocks one.
 - **Build time only:** ITIS's SQLite download and Wikidata's query service, for the species list; sites never reach them.
 - **Tooling:** `gh`, `package.json`'s, `composer.json`'s (PHPUnit 9.6, Playwright); CI adds `wp i18n make-pot`, ShellCheck, Plugin Check.
 
 ## Workflow
-- **Pipeline:** mattpocock-skills ([`next-steps.md`](../../next-steps.md)). `/dispatch <spec>` (`.claude/skills/dispatch/`) builds them all, `/mattpocock-skills:implement` one.
+- **Pipeline:** mattpocock-skills ([`next-steps.md`](../../next-steps.md)); `/dispatch <spec>` builds all, `/mattpocock-skills:implement` one.
 - **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one after #122.
-- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close it on push); close it once CI is green.
+- **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close on push); close it on green CI.
 
 ## Gotchas
 - **Two `gh` accounts:** "not found" usually means the wrong one (`gh auth switch --user bennyp3333`).

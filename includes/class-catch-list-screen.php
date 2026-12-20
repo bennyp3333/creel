@@ -170,13 +170,16 @@ final class Catch_List_Screen {
 
 	/**
 	 * Lays out the list's rows: each catch's cover just before its title, and at phone width
-	 * Caught under it (see List_Screens::lay_out_rows()). Hooked to admin_enqueue_scripts.
+	 * Caught under it (see List_Screens::lay_out_rows()); and greys size estimates. Hooked to
+	 * admin_enqueue_scripts.
 	 *
 	 * @param string $hook_suffix The screen's file, such as edit.php.
 	 */
 	public static function enqueue_styles( string $hook_suffix ): void {
 		if ( 'edit.php' === $hook_suffix && self::is_catch_list() ) {
 			List_Screens::lay_out_rows( self::COLUMNS['cover'], self::COLUMNS['caught'] );
+			// Size estimates greyed, as WordPress greys its descriptions.
+			wp_add_inline_style( 'list-tables', '.wp-list-table .creel-estimate { color: #646970; }' );
 		}
 	}
 
@@ -962,21 +965,22 @@ final class Catch_List_Screen {
 	}
 
 	/**
-	 * A catch's length and weight, in the site's units.
+	 * A catch's length and weight, in the site's units, and the estimate of one it lacks, greyed.
 	 *
 	 * @param Catch_Fields $fields The catch.
 	 * @return string The cell's HTML.
 	 */
 	private static function size_cell( Catch_Fields $fields ): string {
-		$sizes = array();
-		if ( null !== $fields->length_cm ) {
-			$sizes[] = Units::length( $fields->length_cm, Settings::units() );
-		}
-		if ( null !== $fields->weight_kg ) {
-			$sizes[] = Units::weight( $fields->weight_kg, Settings::units() );
-		}
+		$units     = Settings::units();
+		$estimates = Species::estimated_sizes( $fields->species, $fields->length_cm, $fields->weight_kg );
+		$sizes     = array_filter(
+			array(
+				Units::length_html( $fields->length_cm, $estimates['length_cm'], $units ),
+				Units::weight_html( $fields->weight_kg, $estimates['weight_kg'], $units ),
+			)
+		);
 
-		return $sizes ? esc_html( implode( ' · ', $sizes ) ) : self::empty_cell( __( 'Not measured', 'creel' ) );
+		return $sizes ? implode( ' · ', $sizes ) : self::empty_cell( __( 'Not measured', 'creel' ) );
 	}
 
 	/**

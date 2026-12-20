@@ -7,12 +7,13 @@
  */
 
 use Creel\Catches;
+use Creel\Size_Estimates;
 use Creel\Species;
 
 /**
  * Catches › Species, WordPress's own screen for a taxonomy's terms: it lists the angler's species,
- * adds one with the catch editor's species field, edits a species' fields, merges one into
- * another, and won't delete one that catches use.
+ * adds one with the catch editor's species field, edits a species' fields and the formula its size
+ * estimates use, merges one into another, and won't delete one that catches use.
  */
 final class Species_Screen_Test extends Journal_Test_Case {
 
@@ -131,6 +132,38 @@ final class Species_Screen_Test extends Journal_Test_Case {
 		$this->assertSame( $kept, Catches::get( $catch_id )->species->term_id );
 		$this->assertSame( array( 'Smallie Bass', 'Bronzeback' ), Species::get( $kept )->other_names );
 		$this->assertStringContainsString( 'Smallie Bass was merged into Smallmouth Bass.', $this->notices_on( $back_to ) );
+	}
+
+	public function test_the_size_estimates_drop_down_picks_any_formula_and_sub_group_or_turns_estimates_off(): void {
+		$species_id = Species::create( array( 'name' => 'Steelhead' ) );
+		$this->sign_in_as( 'editor' );
+
+		$options = $this->size_estimate_options( $this->species_edit_form( $species_id ) );
+		$this->assertSame(
+			array(
+				''    => 'Automatic: Rainbow Trout (rivers)',
+				'off' => 'Off',
+			),
+			array_slice( $options, 0, 2, true ),
+			'Automatic says which formula it takes.'
+		);
+		$this->assertSame( 'Rainbow Trout (lakes)', $options['rainbow-trout/lentic'] );
+		$this->assertSame( 'Muskellunge (female)', $options['muskellunge/female'] );
+		$this->assertSame( 'Largemouth Bass', $options['largemouth-bass'] );
+		$this->assertCount( 2 + count( Size_Estimates::shipped()->formulas() ), $options, 'Every formula and sub-group in creel\'s file.' );
+		$this->assertSame( '', $this->form_fields( $this->species_edit_form( $species_id ) )['creel_size_estimates'] );
+
+		$this->submit_species_form( $species_id, array( 'creel_size_estimates' => 'rainbow-trout/lentic' ) );
+		$this->assertSame( 'rainbow-trout/lentic', Species::get( $species_id )->size_estimates );
+		$this->assertSame( 'rainbow-trout/lentic', $this->form_fields( $this->species_edit_form( $species_id ) )['creel_size_estimates'] );
+		$this->submit_species_form( $species_id, array( 'creel_size_estimates' => 'off' ) );
+		$this->assertSame( Size_Estimates::OFF, Species::get( $species_id )->size_estimates );
+		$this->submit_species_form( $species_id, array( 'creel_size_estimates' => '' ) );
+		$this->assertSame( Size_Estimates::AUTOMATIC, Species::get( $species_id )->size_estimates );
+
+		$coho = Species::create( array( 'name' => 'Coho Salmon' ) );
+		$this->assertSame( 'Automatic: none', $this->size_estimate_options( $this->species_edit_form( $coho ) )[''] );
+		$this->assertInstanceOf( WP_Error::class, Species::update( $coho, array( 'size_estimates' => 'coho-salmon' ) ), 'There are no typed formulas.' );
 	}
 
 	public function test_a_file_uploaded_in_the_photo_window_is_private_until_a_species_with_a_page_has_it(): void {
@@ -256,6 +289,24 @@ final class Species_Screen_Test extends Journal_Test_Case {
 		do_action( Species::TAXONOMY . '_edit_form_fields', get_term( $species_id, Species::TAXONOMY ), Species::TAXONOMY );
 
 		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The Size estimates drop-down's options on a species' edit screen.
+	 *
+	 * @param string $form The edit screen's fields.
+	 * @return array<string, string> Each option's text, by its value, in order.
+	 */
+	private function size_estimate_options( string $form ): array {
+		$document = new DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?>' . $form, LIBXML_NOERROR | LIBXML_NOWARNING );
+		$options = array();
+		foreach ( ( new DOMXPath( $document ) )->query( '//select[@name="creel_size_estimates"]/option' ) as $option ) {
+			$options[ $option->getAttribute( 'value' ) ] = $this->text_of( $option );
+		}
+		$this->assertNotEmpty( $options, 'The edit screen should have a Size estimates drop-down.' );
+
+		return $options;
 	}
 
 	/**

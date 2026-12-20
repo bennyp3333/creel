@@ -97,7 +97,8 @@ foreach ( $locations as $name => $sample ) {
 }
 
 // Species: one from the species list, with other names, a description and a photo the angler
-// added, and one typed. The published catch's Smallmouth Bass is the one from the list.
+// added, and one typed, whose size estimates use a formula picked on its screen (the one from the
+// list takes its fish's). The published catch's Smallmouth Bass is the one from the list.
 $species_made = static function ( int $species_id ): array {
 	$species = Species::get( $species_id );
 
@@ -109,6 +110,8 @@ $species_made = static function ( int $species_id ): array {
 		'list_fish'       => $species->list_fish,
 		'description'     => $species->description,
 		'photo'           => $species->photo,
+		'size_estimates'  => $species->size_estimates,
+		'size_formula'    => Species::size_formula( $species )?->id,
 	);
 };
 $made_species = array();
@@ -119,10 +122,13 @@ foreach ( array(
 		'description' => "Sample description: a made-up note on the species.\n\nA second paragraph.",
 		'photo'       => 'creel-sample-species-photo.jpg',
 	),
-	'typed'     => array( 'name' => 'Sample Tiger Muskie' ),
+	'typed'     => array(
+		'name'           => 'Sample Tiger Muskie',
+		'size_estimates' => 'tiger-muskellunge',
+	),
 ) as $name => $sample ) {
 	$species_id = isset( $sample['list_fish'] ) ? Species::create_from_list( $sample['list_fish'] ) : Species::create( array( 'name' => $sample['name'] ) );
-	$changes    = array_intersect_key( $sample, array_flip( array( 'other_names', 'description' ) ) );
+	$changes    = array_intersect_key( $sample, array_flip( array( 'other_names', 'description', 'size_estimates' ) ) );
 	if ( ! is_wp_error( $species_id ) && isset( $sample['photo'] ) ) {
 		$file = wp_tempnam( 'creel-sample.jpg' );
 		file_put_contents( $file, Sample_Image::jpeg( 300, 200 )->bytes() );

@@ -27,6 +27,8 @@ final class Species_Fields {
 	 *                                     itis:550562, or null if it was typed. It's kept out of sight.
 	 * @param string      $description     Its description, as plain text, or '' if it has none.
 	 * @param int         $photo           Its photo's attachment ID, or 0 if it has none.
+	 * @param string      $size_estimates  The formula its size estimates use: Size_Estimates::AUTOMATIC,
+	 *                                     Size_Estimates::OFF, or a formula's ID picked on its screen.
 	 */
 	public function __construct(
 		public readonly int $id,
@@ -36,6 +38,7 @@ final class Species_Fields {
 		public readonly ?string $list_fish,
 		public readonly string $description,
 		public readonly int $photo,
+		public readonly string $size_estimates = Size_Estimates::AUTOMATIC,
 	) {}
 
 	/**

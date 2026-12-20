@@ -52,6 +52,12 @@ final class Species {
 	private const PHOTO_KEY = '_creel_photo';
 
 	/**
+	 * Where a species keeps the formula its size estimates use, as term meta: a formula's ID, or
+	 * Size_Estimates::OFF. None means Size_Estimates::AUTOMATIC.
+	 */
+	private const SIZE_ESTIMATES_KEY = '_creel_size_estimates';
+
+	/**
 	 * The post meta that marks a file as a species photo, kept once no species has it (see
 	 * mark_as_photo()).
 	 */
@@ -155,6 +161,7 @@ final class Species {
 			self::LIST_FISH_KEY       => true,
 			self::DESCRIPTION_KEY     => true,
 			self::PHOTO_KEY           => true,
+			self::SIZE_ESTIMATES_KEY  => true,
 			self::OLD_SLUG_KEY        => false,
 		) as $meta_key => $single ) {
 			register_term_meta(
@@ -207,8 +214,9 @@ final class Species {
 	 * @param array<string, mixed> $changes    The fields that change: name, scientific_name ('' for
 	 *                                         none), other_names (a list of names, in order),
 	 *                                         description (plain text, '' for none) and photo (an
-	 *                                         image's attachment ID, 0 for none). The list fish it
-	 *                                         came from never changes.
+	 *                                         image's attachment ID, 0 for none) and size_estimates
+	 *                                         (Size_Estimates::AUTOMATIC, Size_Estimates::OFF or a
+	 *                                         formula's ID). The list fish it came from never changes.
 	 * @return true|\WP_Error True once they're saved, or why they couldn't be.
 	 */
 	public static function update( int $species_id, array $changes ): true|\WP_Error {
@@ -468,6 +476,7 @@ final class Species {
 				'list_fish'       => is_string( $value ) && '' !== $value ? '' : __( 'The fish a species came from must be a list ID, such as itis:550562.', 'creel' ),
 				'description'     => is_string( $value ) ? '' : __( 'A species\' description must be text, or empty for none.', 'creel' ),
 				'photo'           => 0 === $value || ( is_int( $value ) && wp_attachment_is_image( $value ) ) ? '' : __( 'A species\' photo must be an image in the Media Library, or 0 for none.', 'creel' ),
+				'size_estimates'  => is_string( $value ) && ( in_array( $value, array( Size_Estimates::AUTOMATIC, Size_Estimates::OFF ), true ) || isset( Size_Estimates::shipped()->formulas()[ $value ] ) ) ? '' : __( 'A species\' size estimates must use one of creel\'s formulas, automatic or off.', 'creel' ),
 				/* translators: %s: the name of a field that doesn't exist. */
 				default           => sprintf( __( 'Species have no field called %s.', 'creel' ), $field ),
 			};
@@ -675,12 +684,13 @@ final class Species {
 	}
 
 	/**
-	 * A species as creel's routes give it to the picker: its fields, and when the signed-in user
-	 * last gave it to a catch.
+	 * A species as creel's routes give it to the picker: its fields, when the signed-in user last
+	 * gave it to a catch, and the formula the catch editor works its size estimates out by.
 	 *
 	 * @param Species_Fields $species The species.
-	 * @return array{id: int, name: string, scientific_name: string, other_names: string[], list_fish: string|null, last_used: string|null}
-	 *         The time as ISO 8601 in UTC, or null if they never have.
+	 * @return array{id: int, name: string, scientific_name: string, other_names: string[], list_fish: string|null, last_used: string|null, size_formula: array{a: float, b: float, q: float, min: int, max: int|null}|null}
+	 *         The time as ISO 8601 in UTC, or null if they never have; the formula as
+	 *         Size_Formula::numbers() gives it, or null for none.
 	 */
 	public static function described( Species_Fields $species ): array {
 		$used = self::last_used( get_current_user_id() )[ $species->id ] ?? null;
@@ -692,6 +702,40 @@ final class Species {
 			'other_names'     => $species->other_names,
 			'list_fish'       => $species->list_fish,
 			'last_used'       => null === $used ? null : gmdate( 'c', $used ),
+			'size_formula'    => self::size_formula( $species )?->numbers(),
+		);
+	}
+
+	/**
+	 * The formula a species' size estimates use (see Size_Estimates::for_species()).
+	 *
+	 * @param Species_Fields $species The species.
+	 * @param string|null    $choice  A choice to use in place of the species' own, such as
+	 *                                Size_Estimates::AUTOMATIC for the one it takes automatically, or
+	 *                                null for its own.
+	 * @return Size_Formula|null The formula, or null for none.
+	 */
+	public static function size_formula( Species_Fields $species, ?string $choice = null ): ?Size_Formula {
+		return Size_Estimates::shipped()->for_species( $choice ?? $species->size_estimates, $species->list_fish, array( $species->name, ...$species->other_names ) );
+	}
+
+	/**
+	 * The size estimates of a fish of a species with only one of its length and weight (see
+	 * Size_Formula::estimates()).
+	 *
+	 * @param \WP_Term|null $species   The fish's species, or null for none.
+	 * @param float|null    $length_cm Its length in cm, or null if it wasn't measured.
+	 * @param float|null    $weight_kg Its weight in kg, or null if it wasn't weighed.
+	 * @return array{length_cm: float|null, weight_kg: float|null} The estimated length and weight,
+	 *                                                             each null for none.
+	 */
+	public static function estimated_sizes( ?\WP_Term $species, ?float $length_cm, ?float $weight_kg ): array {
+		$fields  = $species ? self::get( $species->term_id ) : null;
+		$formula = $fields ? self::size_formula( $fields ) : null;
+
+		return $formula ? $formula->estimates( $length_cm, $weight_kg ) : array(
+			'length_cm' => null,
+			'weight_kg' => null,
 		);
 	}
 
@@ -727,6 +771,14 @@ final class Species {
 				delete_term_meta( $species_id, self::DESCRIPTION_KEY );
 			} else {
 				update_term_meta( $species_id, self::DESCRIPTION_KEY, wp_slash( $fields['description'] ) );
+			}
+		}
+
+		if ( array_key_exists( 'size_estimates', $fields ) ) {
+			if ( Size_Estimates::AUTOMATIC === $fields['size_estimates'] ) {
+				delete_term_meta( $species_id, self::SIZE_ESTIMATES_KEY );
+			} else {
+				update_term_meta( $species_id, self::SIZE_ESTIMATES_KEY, $fields['size_estimates'] );
 			}
 		}
 
@@ -821,6 +873,7 @@ final class Species {
 			list_fish: '' === $list_fish ? null : $list_fish,
 			description: (string) get_term_meta( $species_id, self::DESCRIPTION_KEY, true ),
 			photo: (int) get_term_meta( $species_id, self::PHOTO_KEY, true ),
+			size_estimates: (string) get_term_meta( $species_id, self::SIZE_ESTIMATES_KEY, true ),
 		);
 	}
 

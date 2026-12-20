@@ -1,7 +1,7 @@
 /**
  * The public look every one of creel's card blocks shares (see Look):
- * the cards in their card styles, creel's icons in the icon style, and the
- * rows the gear blocks draw their gear in.
+ * the cards in their card styles, creel's icons in the icon style, the rows
+ * the gear blocks draw their gear in, and size estimates.
  *
  * Every tint, line and hairline is mixed from the text colour, so a card
  * reads on light and dark styles alike. The block's own colour, border,
@@ -89,6 +89,14 @@
 .creel-icon .d {
 	fill: var(--creel-icon-ink, currentcolor);
 	stroke: none;
+}
+
+/*
+ * A size estimate, such as "~3 lb 4 oz" (Units::estimate_html()): slightly
+ * greyed, on any card or photo.
+ */
+.creel-estimate {
+	opacity: 0.7;
 }
 
 /* The moon's dark side, so its phase shows in every icon style. */

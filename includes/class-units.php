@@ -27,9 +27,15 @@ final class Units {
 	 */
 	public const METRIC = 'metric';
 
-	private const CM_PER_INCH = 2.54;
+	/**
+	 * Centimetres in an inch.
+	 */
+	public const CM_PER_INCH = 2.54;
 
-	private const KG_PER_POUND = 0.45359237;
+	/**
+	 * Kilograms in a pound.
+	 */
+	public const KG_PER_POUND = 0.45359237;
 
 	private const OUNCES_PER_POUND = 16;
 
@@ -81,6 +87,84 @@ final class Units {
 
 		/* translators: 1: a number of pounds. 2: a number of ounces. */
 		return sprintf( __( '%1$s lb %2$s oz', 'creel' ), number_format_i18n( $pounds ), number_format_i18n( $ounces ) );
+	}
+
+	/**
+	 * A length as HTML: the one taken, or else its estimate, greyed (see estimate_html()).
+	 *
+	 * @param float|null $cm           The length taken in centimetres, or null if it wasn't measured.
+	 * @param float|null $estimated_cm Its estimate, or null for none.
+	 * @param string     $system       The unit system.
+	 * @return string The length's HTML, or '' for none.
+	 */
+	public static function length_html( ?float $cm, ?float $estimated_cm, string $system ): string {
+		return null !== $cm ? esc_html( self::length( $cm, $system ) ) : self::estimate_html( self::estimated_length( $estimated_cm, $system ) );
+	}
+
+	/**
+	 * A weight as HTML: the one taken, or else its estimate, greyed (see estimate_html()).
+	 *
+	 * @param float|null $kg           The weight taken in kilograms, or null if it wasn't weighed.
+	 * @param float|null $estimated_kg Its estimate, or null for none.
+	 * @param string     $system       The unit system.
+	 * @return string The weight's HTML, or '' for none.
+	 */
+	public static function weight_html( ?float $kg, ?float $estimated_kg, string $system ): string {
+		return null !== $kg ? esc_html( self::weight( $kg, $system ) ) : self::estimate_html( self::estimated_weight( $estimated_kg, $system ) );
+	}
+
+	/**
+	 * An estimated length as visitors read it: to the nearest 0.5 in or 1 cm, with "~" in front,
+	 * such as "~20.5 in".
+	 *
+	 * @param float|null $cm     The estimate in centimetres, or null for none.
+	 * @param string     $system The unit system.
+	 * @return string The estimate, or '' for none.
+	 */
+	public static function estimated_length( ?float $cm, string $system ): string {
+		$rounded = null === $cm ? null : Size_Estimates::rounded_length_cm( $cm, $system );
+
+		return null === $rounded ? '' : self::estimate( self::length( $rounded, $system ) );
+	}
+
+	/**
+	 * An estimated weight as visitors read it: to the nearest 4 oz or 0.1 kg, with "~" in front,
+	 * such as "~3 lb 4 oz".
+	 *
+	 * @param float|null $kg     The estimate in kilograms, or null for none.
+	 * @param string     $system The unit system.
+	 * @return string The estimate, or '' for none or one that rounds to nothing.
+	 */
+	public static function estimated_weight( ?float $kg, string $system ): string {
+		$rounded = null === $kg ? null : Size_Estimates::rounded_weight_kg( $kg, $system );
+
+		return null === $rounded ? '' : self::estimate( self::weight( $rounded, $system ) );
+	}
+
+	/**
+	 * An estimate as HTML: greyed by its class (creel-estimate), and said to be one for screen
+	 * readers, which skip the "~".
+	 *
+	 * @param string $estimate The estimate, as estimated_length() or estimated_weight() gives it.
+	 * @return string Its HTML, or '' for none.
+	 */
+	public static function estimate_html( string $estimate ): string {
+		if ( '' === $estimate ) {
+			return '';
+		}
+
+		/* translators: said by screen readers after a size estimate, such as ~3 lb 4 oz. */
+		return '<span class="creel-estimate">' . esc_html( $estimate ) . '<span class="screen-reader-text"> ' . esc_html__( '(estimated)', 'creel' ) . '</span></span>';
+	}
+
+	/**
+	 * A size marked as an estimate.
+	 *
+	 * @param string $size The size, such as 3 lb 4 oz.
+	 */
+	private static function estimate( string $size ): string {
+		/* translators: %s: an estimated size, such as 3 lb 4 oz. */
+		return sprintf( __( '~%s', 'creel' ), $size );
 	}
 
 	/**

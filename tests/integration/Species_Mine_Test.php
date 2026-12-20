@@ -16,7 +16,7 @@ use Creel\Species;
  */
 final class Species_Mine_Test extends Journal_Test_Case {
 
-	public function test_the_angler_gets_every_species_with_its_names_and_list_fish(): void {
+	public function test_the_angler_gets_every_species_with_its_names_list_fish_and_size_formula(): void {
 		$this->sign_in_as( 'editor' );
 		$striped = Species::create_from_list( 'itis:167680' );
 		$tiger   = Species::create( array( 'name' => 'Tiger Muskie' ) );
@@ -34,6 +34,13 @@ final class Species_Mine_Test extends Journal_Test_Case {
 					'other_names'     => array(),
 					'list_fish'       => 'itis:167680',
 					'last_used'       => null,
+					'size_formula'    => array(
+						'a'   => -4.924,
+						'b'   => 3.007,
+						'q'   => 0.0,
+						'min' => 150,
+						'max' => null,
+					),
 				),
 				array(
 					'id'              => $tiger,
@@ -42,6 +49,13 @@ final class Species_Mine_Test extends Journal_Test_Case {
 					'other_names'     => array( 'Tiger Musky' ),
 					'list_fish'       => null,
 					'last_used'       => null,
+					'size_formula'    => array(
+						'a'   => -6.126,
+						'b'   => 3.337,
+						'q'   => 0.0,
+						'min' => 240,
+						'max' => null,
+					),
 				),
 			),
 			$answer->get_data()

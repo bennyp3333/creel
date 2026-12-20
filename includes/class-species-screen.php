@@ -42,6 +42,11 @@ final class Species_Screen {
 	private const PHOTO_FIELD = 'creel_photo';
 
 	/**
+	 * The Size estimates field: Size_Estimates::AUTOMATIC, Size_Estimates::OFF or a formula's ID.
+	 */
+	private const SIZE_ESTIMATES_FIELD = 'creel_size_estimates';
+
+	/**
 	 * The Merge into field: the term ID of the species to merge into, or '' to keep this one.
 	 */
 	private const MERGE_FIELD = 'creel_merge_into';
@@ -114,7 +119,8 @@ final class Species_Screen {
 
 	/**
 	 * Prints creel's fields on a species' edit screen, below WordPress's Name: scientific name,
-	 * other names, description, photo and Merge into. Hooked to creel_species_edit_form_fields.
+	 * other names, description, photo, Size estimates and Merge into. Hooked to
+	 * creel_species_edit_form_fields.
 	 *
 	 * @param \WP_Term $term The species.
 	 */
@@ -123,7 +129,8 @@ final class Species_Screen {
 		if ( ! $species ) {
 			return;
 		}
-		$others = array_filter( Species::all(), static fn( Species_Fields $other ): bool => $other->id !== $species->id );
+		$others    = array_filter( Species::all(), static fn( Species_Fields $other ): bool => $other->id !== $species->id );
+		$automatic = Species::size_formula( $species, Size_Estimates::AUTOMATIC );
 		?>
 		<tr class="form-field">
 			<th scope="row"><label for="creel-scientific-name"><?php esc_html_e( 'Scientific name', 'creel' ); ?></label></th>
@@ -156,6 +163,24 @@ final class Species_Screen {
 					<button type="button" class="button-link button-link-delete creel-remove-photo" disabled<?php echo $species->photo ? '' : ' hidden'; ?>><?php esc_html_e( 'Remove photo', 'creel' ); ?></button>
 				</p>
 				<p class="description"><?php esc_html_e( 'Shown on the species\' page. Pick a photo from the Media Library or upload one: like every photo, it\'s uploaded without its camera details or where it was taken.', 'creel' ); ?></p>
+			</td>
+		</tr>
+		<tr class="form-field">
+			<th scope="row"><label for="creel-size-estimates"><?php esc_html_e( 'Size estimates', 'creel' ); ?></label></th>
+			<td>
+				<select id="creel-size-estimates" name="<?php echo esc_attr( self::SIZE_ESTIMATES_FIELD ); ?>" aria-describedby="creel-size-estimates-help">
+					<option value="<?php echo esc_attr( Size_Estimates::AUTOMATIC ); ?>">
+						<?php
+						/* translators: %s: the standard-weight formula a species takes, such as Rainbow Trout (rivers), or none. */
+						echo esc_html( sprintf( __( 'Automatic: %s', 'creel' ), $automatic ? self::formula_label( $automatic ) : _x( 'none', 'no standard-weight formula', 'creel' ) ) );
+						?>
+					</option>
+					<option value="<?php echo esc_attr( Size_Estimates::OFF ); ?>"<?php selected( $species->size_estimates, Size_Estimates::OFF ); ?>><?php esc_html_e( 'Off', 'creel' ); ?></option>
+					<?php foreach ( Size_Estimates::shipped()->formulas() as $id => $formula ) : ?>
+						<option value="<?php echo esc_attr( $id ); ?>"<?php selected( $species->size_estimates, $id ); ?>><?php echo esc_html( self::formula_label( $formula ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<p id="creel-size-estimates-help" class="description"><?php esc_html_e( 'A catch with a length but no weight shows an estimated weight, and one with a weight but no length an estimated length, from a standard-weight formula: the size of a well-fed fish. Automatic takes the formula for the fish this species came from on the species list, or for a fish with its name. Off shows no estimates.', 'creel' ); ?></p>
 			</td>
 		</tr>
 		<tr class="form-field">
@@ -214,6 +239,9 @@ final class Species_Screen {
 		if ( isset( $_POST[ self::PHOTO_FIELD ] ) ) {
 			$changes['photo'] = absint( $_POST[ self::PHOTO_FIELD ] );
 		}
+		if ( isset( $_POST[ self::SIZE_ESTIMATES_FIELD ] ) ) {
+			$changes['size_estimates'] = sanitize_text_field( wp_unslash( $_POST[ self::SIZE_ESTIMATES_FIELD ] ) );
+		}
 
 		$saved = Species::update( $species_id, $changes );
 		if ( is_wp_error( $saved ) ) {
@@ -227,6 +255,27 @@ final class Species_Screen {
 		// Back to the edit screen, as WordPress goes back after saving a term.
 		wp_safe_redirect( add_query_arg( 'message', 3, wp_get_referer() ? remove_query_arg( array( 'message', 'error' ), wp_get_referer() ) : self::list_url() ) );
 		exit;
+	}
+
+	/**
+	 * A standard-weight formula as the Size estimates field names it: its fish, and its sub-group in
+	 * brackets, such as Rainbow Trout (rivers).
+	 *
+	 * @param Size_Formula $formula The formula.
+	 */
+	private static function formula_label( Size_Formula $formula ): string {
+		$group = match ( $formula->group ) {
+			''        => '',
+			'lotic'   => _x( 'rivers', 'a standard-weight formula\'s sub-group', 'creel' ),
+			'lentic'  => _x( 'lakes', 'a standard-weight formula\'s sub-group', 'creel' ),
+			'overall' => _x( 'overall', 'a standard-weight formula\'s sub-group', 'creel' ),
+			'male'    => _x( 'male', 'a standard-weight formula\'s sub-group', 'creel' ),
+			'female'  => _x( 'female', 'a standard-weight formula\'s sub-group', 'creel' ),
+			default   => $formula->group,
+		};
+
+		/* translators: 1: a fish, such as Rainbow Trout. 2: the sub-group its formula is for, such as rivers. */
+		return '' === $group ? $formula->fish : sprintf( __( '%1$s (%2$s)', 'creel' ), $formula->fish, $group );
 	}
 
 	/**

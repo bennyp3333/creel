@@ -308,6 +308,8 @@ final class Public_View {
 			$cover = in_array( $video, $fields->media, true ) && Videos::poster_of( $video ) === $cover && Web_Versions::is_ready( $video ) ? $cover : 0;
 		}
 
+		$estimates = Species::estimated_sizes( $fields->species, $fields->length_cm, $fields->weight_kg );
+
 		return new Public_Catch(
 			id: $catch_id,
 			species: $fields->species,
@@ -315,6 +317,8 @@ final class Public_View {
 			local_time: $fields->local_time,
 			length_cm: $fields->length_cm,
 			weight_kg: $fields->weight_kg,
+			estimated_length_cm: $estimates['length_cm'],
+			estimated_weight_kg: $estimates['weight_kg'],
 			kept_or_released: $fields->kept_or_released,
 			title: $fields->title,
 			notes: $fields->notes,
