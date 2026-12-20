@@ -23,14 +23,30 @@ import { loadWholePage, spillingSideways } from './layout';
 const scrolled = ( page ) => page.evaluate( () => window.scrollY );
 
 /**
- * Swipes a finger across a box from right to left, as Chrome takes a real finger's: Playwright's
- * own touch screen only taps.
+ * Swipes a finger across a box from right to left, as Chrome takes a real finger's (Playwright's
+ * own touch screen only taps), then waits for the scroll it made to settle, snapped to a photo or
+ * video, so the next swipe starts from rest. One started while the last was still snapping could
+ * snap back to that photo. The swipe must scroll the box: it can't start at the last photo.
  *
  * @param {import('@playwright/test').Page}    page The page.
  * @param {import('@playwright/test').Locator} box  The box.
  */
 async function swipeLeft( page, box ) {
 	const { x, y, width, height } = await box.boundingBox();
+	// The scroll the swipe makes ends after the finger lifts.
+	await box.evaluate( ( element ) => {
+		window.creelSwipeSettled = false;
+		element.addEventListener(
+			'touchend',
+			() =>
+				element.addEventListener(
+					'scrollend',
+					() => ( window.creelSwipeSettled = true ),
+					{ capture: true, once: true },
+				),
+			{ capture: true, once: true },
+		);
+	} );
 	const chrome = await page.context().newCDPSession( page );
 	const touch = ( type, at ) =>
 		chrome.send( 'Input.dispatchTouchEvent', { type, touchPoints: at ? [ at ] : [] } );
@@ -41,6 +57,11 @@ async function swipeLeft( page, box ) {
 	}
 	await touch( 'touchEnd' );
 	await chrome.detach();
+	await expect
+		.poll( () => page.evaluate( () => window.creelSwipeSettled ), {
+			message: 'The swipe scrolled, then settled',
+		} )
+		.toBe( true );
 }
 
 /**
