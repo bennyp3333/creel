@@ -3,18 +3,22 @@
  * cell it falls in, and elsewhere overview maps of cells (./map/overview.js). The page never holds
  * more than the catches' privacy levels allow. A map of every catch has filters over its top-left
  * corner (src/catch-filters.js), which swap in new data and say so with a creel-map-data event.
- * Each map is drawn in the look the page gives it (./map/look.js).
+ * Each map is drawn in the look the page gives it (./map/look.js), and an overview map's legend
+ * opens from its (i) button (./map/legend.js).
  *
  * License: GPL-2.0-or-later
  */
 import { createMap, pinIcon, PIN_ZOOM, L } from './map/base-map';
 import { drawOverview } from './map/overview';
+import { toggleLegendsOnPress } from './map/legend';
 
 /**
  * How many zoom levels further out than its closest framing a catch's own map starts, so it shows
  * the land and water around the catch and not only the spot.
  */
 const ROOM_AROUND = 2;
+
+toggleLegendsOnPress();
 
 for ( const element of document.querySelectorAll(
 	'.creel-map[data-creel-map]'

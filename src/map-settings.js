@@ -1,7 +1,8 @@
 /**
  * Settings › creel › Maps' live preview: the journal's catches as an overview map, drawn by the
  * shared map code in the look the fields below it give (./map-settings/preview-look.js), redrawn
- * as they change and before they're saved. It keeps the view the angler moved it to.
+ * as they change and before they're saved. It keeps the view the angler moved it to, and its
+ * legend opens from its (i) button as visitors' does (./map/legend.js).
  *
  * It also shows the custom tile address's fields only while it's picked, and offers Bolder blue
  * only on base maps whose water colour creel knows.
@@ -10,6 +11,7 @@
  */
 import { __ } from '@wordpress/i18n';
 import { drawOverview } from './map/overview';
+import { toggleLegendsOnPress } from './map/legend';
 import { previewLook } from './map-settings/preview-look';
 import './map-settings/preview.css';
 
@@ -29,6 +31,7 @@ const settings = preview?.closest( 'form' );
 if ( preview && settings ) {
 	const data = JSON.parse( preview.dataset.creelPreview );
 	const legend = preview.querySelector( '.creel-map-legend' );
+	toggleLegendsOnPress();
 	const note = document.createElement( 'p' );
 	note.className = 'creel-map-preview-note';
 	note.hidden = true;
@@ -127,10 +130,10 @@ function offerChoices( form, data, fields ) {
 }
 
 /**
- * Shows the legend as visitors will see it: the shading, and the angler's wording or creel's own,
- * or nothing while it's turned off.
+ * Shows the legend as visitors will see it (Map_Html::legend()): behind its (i) button, the
+ * shading, and the angler's wording or creel's own; or nothing while it's turned off.
  *
- * @param {HTMLElement}            legend The legend's element.
+ * @param {HTMLElement}            legend The legend's box.
  * @param {Object}                 data   What the screen holds for the preview.
  * @param {Object<string, string>} fields The Maps fields' values.
  */
@@ -138,16 +141,30 @@ function showLegend( legend, data, fields ) {
 	legend.hidden = '1' !== fields.map_legend;
 	const ramp = document.createElement( 'span' );
 	ramp.className = 'creel-map-legend-ramp';
+	ramp.setAttribute( 'aria-hidden', 'true' );
 	ramp.style.background = `linear-gradient(90deg, ${ data.shading
 		.map( ( [ at, colour ] ) => `${ colour } ${ at * 100 }%` )
 		.join( ', ' ) })`;
-	legend.replaceChildren(
+	const scale = document.createElement( 'span' );
+	scale.className = 'creel-map-legend-scale';
+	scale.append(
 		`${ __( 'Fewer', 'creel' ) } `,
 		ramp,
-		` ${ __( 'More', 'creel' ) } · `,
-		( fields.map_legend_text?.trim() || data.legend.own ).replaceAll(
-			'{size}',
-			data.legend.size
-		)
+		` ${ __( 'More', 'creel' ) }`
 	);
+	const dot = document.createElement( 'span' );
+	dot.setAttribute( 'aria-hidden', 'true' );
+	dot.textContent = '·';
+	legend
+		.querySelector( '.creel-map-legend-text' )
+		.replaceChildren(
+			scale,
+			' ',
+			dot,
+			' ',
+			( fields.map_legend_text?.trim() || data.legend.own ).replaceAll(
+				'{size}',
+				data.legend.size
+			)
+		);
 }

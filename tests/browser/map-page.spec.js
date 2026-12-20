@@ -1,10 +1,11 @@
 /**
  * The Map page and overview maps, as a visitor sees them at a PC's size and a phone's: the site's
  * header, then the map filling the rest of the window, soft shading of the squares catches fall
- * in, never their exact spots, a legend, zooming that stops at level 15, and a square's popup
- * that opens its newest catches. The Map page's filters carry over to the Catches page and back,
- * and a popup lists its square's catches there. Its tests filter the sample journal's map
- * catches apart by their year, which no other test's catches share.
+ * in, never their exact spots, a legend behind an (i) button, zooming that stops at level 15, and
+ * a square's popup that opens its newest catches; without JavaScript, the legend shows open.
+ * Settings › creel › Maps' preview has the same legend. The Map page's filters carry over to the
+ * Catches page and back, and a popup lists its square's catches there. Its tests filter the
+ * sample journal's map catches apart by their year, which no other test's catches share.
  *
  * License: GPL-2.0-or-later
  */
@@ -24,6 +25,48 @@ import {
  */
 function squaresOf( page ) {
 	return page.locator( '.creel-map path.leaflet-interactive' );
+}
+
+/**
+ * Checks that a map shows only its legend's (i) button at first, a button big enough to tap that
+ * opens the legend over the map, by a press or from the keyboard, and closes it again.
+ *
+ * @param {import('@playwright/test').Page}                               page     The page.
+ * @param {(target: import('@playwright/test').Locator) => Promise<void>} press    Clicks, or taps on a touch screen.
+ * @param {boolean}                                                       isMobile Whether it's a phone.
+ * @return {Promise<import('@playwright/test').Locator>} The legend's words, open.
+ */
+async function expectLegendBehindButton( page, press, isMobile ) {
+	const button = page.getByRole( 'button', { name: 'Map legend' } );
+	const words = page.locator(
+		`[id="${ await button.getAttribute( 'aria-controls' ) }"]`,
+	);
+	await expect( button ).toBeVisible();
+	await expect( button ).toHaveAttribute( 'aria-expanded', 'false' );
+	await expect( words ).toBeHidden();
+	const tap = await button.boundingBox();
+	expect( Math.min( tap.width, tap.height ) ).toBeGreaterThanOrEqual(
+		isMobile ? 44 : 24,
+	);
+
+	await press( button );
+	await expect( button ).toHaveAttribute( 'aria-expanded', 'true' );
+	await expect( words ).toBeVisible();
+	const open = await words.boundingBox();
+	const map = await page.locator( '.creel-map' ).boundingBox();
+	expect( open.x + open.width ).toBeLessThanOrEqual( map.x + map.width );
+	await press( button );
+	await expect( button ).toHaveAttribute( 'aria-expanded', 'false' );
+	await expect( words ).toBeHidden();
+
+	await button.focus();
+	await page.keyboard.press( 'Enter' );
+	await expect( words ).toBeVisible();
+	await page.keyboard.press( 'Space' );
+	await expect( words ).toBeHidden();
+	await page.keyboard.press( 'Enter' );
+
+	return words;
 }
 
 /**
@@ -48,10 +91,11 @@ async function expectHeaderThenMapFillingWindow( page ) {
 }
 
 test.describe( 'The Map page', () => {
-	test( 'fills the window below the site header with shading and a legend, and stops zooming in at level 15', async ( {
+	test( 'fills the window below the site header with shading and a legend behind its (i) button, and stops zooming in at level 15', async ( {
 		page,
 		journal,
 		press,
+		isMobile,
 	} ) => {
 		await page.goto( journal.map.url );
 		const map = page.locator( '.wp-block-creel-map .creel-map' );
@@ -61,10 +105,12 @@ test.describe( 'The Map page', () => {
 		await expect(
 			map.locator( 'path.leaflet-interactive' ).first(),
 		).toBeAttached();
-		await expect( page.locator( '.creel-map-legend' ) ).toHaveText(
+		await expectHeaderThenMapFillingWindow( page );
+		await expect(
+			await expectLegendBehindButton( page, press, isMobile ),
+		).toHaveText(
 			'Fewer More · Each square is about 1 km. Catches are never shown at their exact spot.',
 		);
-		await expectHeaderThenMapFillingWindow( page );
 
 		// Zoom in until the button turns off: the map starts at level 13 at most.
 		const zoomIn = map.getByRole( 'button', { name: 'Zoom in' } );
@@ -267,6 +313,25 @@ test.describe( 'The Map page', () => {
 	} );
 } );
 
+test.describe( 'The Map page, without JavaScript', () => {
+	test.use( { javaScriptEnabled: false } );
+
+	test( 'shows the legend open, with no (i) button', async ( {
+		page,
+		journal,
+	} ) => {
+		await page.goto( journal.map.url );
+
+		await expect( page.locator( '.creel-map-legend-text' ) ).toBeVisible();
+		await expect( page.locator( '.creel-map-legend-text' ) ).toHaveText(
+			'Fewer More · Each square is about 1 km. Catches are never shown at their exact spot.',
+		);
+		await expect(
+			page.getByRole( 'button', { name: 'Map legend' } ),
+		).toBeHidden();
+	} );
+} );
+
 test.describe( 'The Map page, to the signed-in owner', () => {
 	test.use( { storageState: process.env.STORAGE_STATE_PATH } );
 
@@ -281,5 +346,29 @@ test.describe( 'The Map page, to the signed-in owner', () => {
 		);
 
 		await expectHeaderThenMapFillingWindow( page );
+	} );
+} );
+
+test.describe( 'Settings › creel › Maps', () => {
+	test.use( { storageState: process.env.STORAGE_STATE_PATH } );
+
+	test( 'previews the map with its legend behind the same (i) button', async ( {
+		page,
+		admin,
+		press,
+		isMobile,
+	} ) => {
+		await admin.visitAdminPage( 'options-general.php', 'page=creel' );
+		const preview = page.getByRole( 'region', { name: 'Preview of your maps' } );
+		await preview.scrollIntoViewIfNeeded();
+		await expect( preview.locator( '.creel-map' ) ).toHaveClass(
+			/leaflet-container/,
+		);
+
+		await expect(
+			await expectLegendBehindButton( page, press, isMobile ),
+		).toHaveText(
+			'Fewer More · Each square is about 1 km. Catches are never shown at their exact spot.',
+		);
 	} );
 } );

@@ -877,6 +877,44 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * What a page's first map legend says, as text: the words its (i) button opens.
+	 *
+	 * @param string $html The page.
+	 * @return string|null The words, or null if the page has no legend.
+	 */
+	protected function map_legend( string $html ): ?string {
+		if ( ! preg_match( '#<p class="creel-map-legend-text"[^>]*>(.*?)</p>#s', $html, $legend ) ) {
+			return null;
+		}
+
+		return trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $legend[1] ) ) );
+	}
+
+	/**
+	 * Checks that the next map legend shows only its (i) button at first, a button that says what
+	 * it opens, then moves past the words it opens.
+	 *
+	 * @param WP_HTML_Tag_Processor $html  The page, before the legend.
+	 * @param string                $which Which legend, for the failure's message.
+	 * @return string The id of the words the button opens.
+	 */
+	protected function assertLegendBehindClosedButton( WP_HTML_Tag_Processor $html, string $which ): string {
+		$this->assertTrue( $html->next_tag( array( 'class_name' => 'creel-map-legend-button' ) ), "{$which}'s (i) button." );
+		$this->assertSame( 'BUTTON', $html->get_tag() );
+		$this->assertSame( 'button', $html->get_attribute( 'type' ) );
+		$this->assertSame( 'Map legend', $html->get_attribute( 'aria-label' ), "{$which}'s button says what it opens." );
+		$this->assertSame( 'false', $html->get_attribute( 'aria-expanded' ), "{$which} is closed at first." );
+		$opens = (string) $html->get_attribute( 'aria-controls' );
+
+		$this->assertTrue( $html->next_tag( array( 'class_name' => 'creel-map-legend-text' ) ), "{$which}'s words." );
+		$this->assertNotSame( '', $opens );
+		$this->assertSame( $opens, $html->get_attribute( 'id' ), "{$which}'s button opens its words." );
+		$this->assertTrue( $html->get_attribute( 'hidden' ), "Only {$which}'s button shows at first." );
+
+		return $opens;
+	}
+
+	/**
 	 * Prints wp-admin's notices for the signed-in user, as WordPress does at the top of each screen.
 	 */
 	protected function admin_notices(): string {

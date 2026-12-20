@@ -21,9 +21,10 @@
  * and whether a map of every catch shows its filters, puts them behind a Filters button or has none.
  *
  * The page holds the map's data (see Map_Data) and look, and a script draws the map from them. Without
- * JavaScript, a catch's map still says where in words, and an overview map shows its legend. A feed
- * or a REST answer, such as WordPress's posts route, gets "See the map →" instead, linking to the
- * post it's in.
+ * JavaScript, a catch's map still says where in words, and an overview map shows its legend open,
+ * where a script puts it behind an (i) button (see Map_Html::legend_box()). A feed or a REST
+ * answer, such as WordPress's posts route, gets "See the map →" instead, linking to the post it's
+ * in.
  * In the editors it's a still picture instead (see Map_Picture), as Leaflet misbehaves in their
  * frame, of cells only; where there's no record yet, as in the Site Editor's layouts, it pictures
  * every catch and says what goes there.

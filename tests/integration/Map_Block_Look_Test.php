@@ -89,7 +89,7 @@ final class Map_Block_Look_Test extends Journal_Test_Case {
 		$this->assertTrue( $look['wheelZoom'] );
 		$this->assertFalse( $look['fullScreen'] );
 		$this->assertNull( $look['view'], 'It fits all catches.' );
-		$this->assertStringContainsString( '<p class="creel-map-legend">', $html );
+		$this->assertNotNull( $this->map_legend( $html ) );
 	}
 
 	public function test_other_maps_are_360_px_with_no_filters_no_wheel_zoom_and_a_full_screen_button(): void {
@@ -105,7 +105,7 @@ final class Map_Block_Look_Test extends Journal_Test_Case {
 		$this->assertFalse( $look['wheelZoom'] );
 		$this->assertTrue( $look['fullScreen'] );
 		$this->assertNull( $look['view'] );
-		$this->assertStringContainsString( '<p class="creel-map-legend">', $html );
+		$this->assertNotNull( $this->map_legend( $html ) );
 	}
 
 	public function test_the_map_pages_filters_can_sit_behind_a_filters_button_or_be_left_off(): void {
@@ -138,11 +138,19 @@ final class Map_Block_Look_Test extends Journal_Test_Case {
 		$map = $this->map_of( $this->catch_at_sea() );
 
 		$this->set_maps( array( 'map_legend_text' => 'Squares are {size} wide.' ) );
-		$this->assertSame( 1, preg_match( '#<p class="creel-map-legend">(.*?)</p>#s', $this->page_holding( $map ), $legend ) );
-		$this->assertSame( 'Fewer More · Squares are about 1 km wide.', trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $legend[1] ) ) ) );
+		$this->assertSame( 'Fewer More · Squares are about 1 km wide.', $this->map_legend( $this->page_holding( $map ) ) );
 
 		$this->set_maps( array( 'map_legend' => false ) );
 		$this->assertStringNotContainsString( 'creel-map-legend', $this->page_holding( $map ) );
+	}
+
+	public function test_each_maps_legend_sits_behind_an_i_button_closed_at_first(): void {
+		$map  = $this->map_of( $this->catch_at_sea() );
+		$page = new WP_HTML_Tag_Processor( $this->page_holding( $map . $map ) );
+
+		$first  = $this->assertLegendBehindClosedButton( $page, 'The first map\'s legend' );
+		$second = $this->assertLegendBehindClosedButton( $page, 'The second map\'s legend' );
+		$this->assertNotSame( $first, $second, 'Each button opens its own map\'s legend.' );
 	}
 
 	public function test_a_block_shades_in_classic_or_its_own_colour_at_its_own_strength(): void {

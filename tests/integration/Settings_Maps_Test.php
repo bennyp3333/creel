@@ -224,6 +224,14 @@ final class Settings_Maps_Test extends Journal_Test_Case {
 		return $offered;
 	}
 
+	public function test_the_previews_legend_sits_behind_the_same_i_button_closed_at_first(): void {
+		$this->sign_in_as( 'administrator' );
+
+		$screen = new WP_HTML_Tag_Processor( $this->settings_screen() );
+		$this->assertTrue( $screen->next_tag( array( 'class_name' => 'creel-map-preview' ) ) );
+		$this->assertLegendBehindClosedButton( $screen, 'The preview\'s legend' );
+	}
+
 	/**
 	 * What the preview is drawn from, as the screen holds it.
 	 *

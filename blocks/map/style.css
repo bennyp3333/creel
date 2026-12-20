@@ -1,8 +1,8 @@
 /**
  * The Map block on the site and in the editors: its size, the Map page
- * layout that fits it to the window, an overview map's legend and a map of
- * every catch's filters over it, and the editors' still picture. The live
- * map's own look is in src/map/map.css.
+ * layout that fits it to the window, an overview map's legend behind its (i)
+ * button and a map of every catch's filters over it, and the editors' still
+ * picture. The live map's own look is in src/map/map.css.
  *
  * License: GPL-2.0-or-later
  */
@@ -57,21 +57,89 @@
 	min-height: 120px;
 }
 
-/* Bottom left, above the credit line and Leaflet's panes (z-index 400-1000). */
+/*
+ * Bottom left, above the credit line and Leaflet's panes (z-index 400-1000):
+ * an (i) button, which opens what the legend says beside it. On a phone, or
+ * any touch screen, the button is big enough to tap. Without JavaScript, the
+ * legend shows open, with no button.
+ */
 .creel-map-frame .creel-map-legend {
+	--creel-map-legend-button-size: 30px;
 	position: absolute;
 	left: 10px;
 	bottom: 24px;
 	z-index: 1000;
-	max-width: min(22em, calc(100% - 20px));
-	margin: 0;
-	padding: 5px 10px;
-	border-radius: 6px;
+	display: flex;
+	align-items: center;
+	max-width: min(24em, calc(100% - 20px));
+	border-radius: calc(var(--creel-map-legend-button-size) / 2);
 	background: rgba(255, 255, 255, 0.92);
 	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 	color: #1e1e1e;
 	font-size: 12px;
 	line-height: 1.35;
+}
+
+.creel-map-frame .creel-map-legend[hidden],
+.creel-map-legend-text[hidden] {
+	display: none;
+}
+
+.creel-map-frame .creel-map-legend-button {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	align-self: flex-start;
+	box-sizing: border-box;
+	width: var(--creel-map-legend-button-size);
+	height: var(--creel-map-legend-button-size);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	box-shadow: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.creel-map-frame .creel-map-legend-button:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: -2px;
+}
+
+.creel-map-frame .creel-map-legend-text {
+	margin: 0;
+	padding: 5px 10px 5px 0;
+}
+
+@media (max-width: 599px), (pointer: coarse) {
+
+	.creel-map-frame .creel-map-legend {
+		--creel-map-legend-button-size: 44px;
+	}
+
+	.creel-map-frame .creel-map-legend-button svg {
+		width: 24px;
+		height: 24px;
+	}
+
+	.creel-map-frame .creel-map-legend-text {
+		padding-block: 8px;
+	}
+}
+
+@media (scripting: none) {
+
+	.creel-map-frame .creel-map-legend-button {
+		display: none;
+	}
+
+	.creel-map-frame .creel-map-legend-text[hidden] {
+		display: block;
+		padding-left: 10px;
+	}
 }
 
 .creel-map-legend-scale {

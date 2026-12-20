@@ -312,7 +312,7 @@ final class Settings_Screen {
 		<div class="creel-map-preview" data-creel-preview="<?php echo esc_attr( (string) wp_json_encode( $preview ) ); ?>" role="region" aria-label="<?php esc_attr_e( 'Preview of your maps', 'creel' ); ?>">
 			<div class="creel-map-frame">
 				<div class="creel-map"></div>
-				<p class="creel-map-legend"></p>
+				<?php echo Map_Html::legend_box( '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Map_Html escapes it. ?>
 			</div>
 		</div>
 		<p class="description"><?php esc_html_e( 'Your catches as an overview map shows them, with the choices below. Changes show here at once, and on your site once saved.', 'creel' ); ?></p>

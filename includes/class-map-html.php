@@ -11,7 +11,8 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The Map block's HTML around the map its script draws: its size, and an overview map's legend.
+ * The Map block's HTML around the map its script draws: its size, and an overview map's legend
+ * behind its (i) button.
  * In a feed or a REST answer, where no script draws it, it's a link instead.
  */
 final class Map_Html {
@@ -100,7 +101,8 @@ final class Map_Html {
 
 	/**
 	 * An overview map's legend, as Settings › creel › Maps says: the shading from fewer catches to
-	 * more, and what a square is, in the angler's wording or creel's own; or nothing, turned off.
+	 * more, and what a square is, in the angler's wording or creel's own, behind its (i) button
+	 * (see legend_box()); or nothing, turned off.
 	 *
 	 * @param string                                 $size    The map's cell size: one of
 	 *                                                        Privacy_Rules::CELL_SIZES.
@@ -113,11 +115,31 @@ final class Map_Html {
 			return '';
 		}
 
-		return '<p class="creel-map-legend">'
-			. '<span class="creel-map-legend-scale">' . esc_html__( 'Fewer', 'creel' ) . ' <span class="creel-map-legend-ramp" style="' . esc_attr( 'background: ' . self::ramp( $shading ) ) . '" aria-hidden="true"></span> ' . esc_html__( 'More', 'creel' ) . '</span>'
+		return self::legend_box(
+			'<span class="creel-map-legend-scale">' . esc_html__( 'Fewer', 'creel' ) . ' <span class="creel-map-legend-ramp" style="' . esc_attr( 'background: ' . self::ramp( $shading ) ) . '" aria-hidden="true"></span> ' . esc_html__( 'More', 'creel' ) . '</span>'
 			. ' <span aria-hidden="true">·</span> '
 			. esc_html( str_replace( '{size}', Settings::cell_size_label( $size ), '' !== $maps->legend_text ? $maps->legend_text : self::own_legend_sentence() ) )
-			. '</p>';
+		);
+	}
+
+	/**
+	 * A legend's box, in its map's bottom-left corner: an (i) button that opens what the legend
+	 * says beside it, and closes it again (src/map/legend.js). It's closed at first. Without
+	 * JavaScript it's open, with no button (blocks/map/style.css).
+	 *
+	 * @param string $says What the legend says, as escaped HTML: '' for the Settings › creel
+	 *                     preview's, which its script fills in.
+	 * @return string The box's HTML.
+	 */
+	public static function legend_box( string $says ): string {
+		$words_id = wp_unique_id( 'creel-map-legend-' );
+
+		return '<div class="creel-map-legend">'
+			. '<button type="button" class="creel-map-legend-button" aria-expanded="false" aria-controls="' . esc_attr( $words_id ) . '" aria-label="' . esc_attr__( 'Map legend', 'creel' ) . '">'
+			. '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.25"/><path d="M12 11v6"/><circle cx="12" cy="7.75" r="1.1" fill="currentColor" stroke="none"/></svg>'
+			. '</button>'
+			. '<p class="creel-map-legend-text" id="' . esc_attr( $words_id ) . '" hidden>' . $says . '</p>'
+			. '</div>';
 	}
 
 	/**

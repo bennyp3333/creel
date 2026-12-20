@@ -138,7 +138,7 @@ data/standard-weights.json  size estimates' formulas, by hand from FSA, checked 
 src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
   map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js heat, squares
-                         (squares.js merges cells), popup.js a popup's catch; catch-map.js draws the Map block, map-block.js its sidebar
+                         (squares.js merges cells), popup.js a popup's catch; legend.js the legend's (i) button; catch-map.js draws the Map block, map-block.js its sidebar
   map-settings.js        Settings › creel › Maps' preview (preview-look.js: Map_Look in JS)
   private-map.js         the private map's pins in numbered bubbles (Leaflet.markercluster)
   combobox/              the species, location and gear fields' list (React, ARIA; options.js pure)

@@ -275,7 +275,7 @@ final class Map_Block_Test extends Journal_Test_Case {
 		$none = $this->map_page_at( get_permalink( $map_page ) . '?species=yellow-perch&year=2025' );
 		$this->assertSame( array(), $this->map_data( $none )['cells'], 'A map with no catch to show still offers its filters.' );
 		$this->assertSame( '0 catches on the map List them →', $this->map_total( $none ) );
-		$this->assertStringContainsString( '<p class="creel-map-legend">', $none );
+		$this->assertNotNull( $this->map_legend( $none ) );
 	}
 
 	public function test_maps_on_other_pages_have_no_filters(): void {
@@ -420,8 +420,7 @@ final class Map_Block_Test extends Journal_Test_Case {
 			$html = $this->page_holding( '<!-- wp:creel/map {"source":"chosen","catchIds":[' . $catch_id . ']} /-->' );
 
 			$this->assertSame( $size, $this->map_data( $html )['size'] );
-			$this->assertSame( 1, preg_match( '#<p class="creel-map-legend">(.*?)</p>#s', $html, $legend ), $size );
-			$this->assertSame( "Fewer More · Each square is {$label}. Catches are never shown at their exact spot.", trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( $legend[1] ) ) ) );
+			$this->assertSame( "Fewer More · Each square is {$label}. Catches are never shown at their exact spot.", $this->map_legend( $html ), $size );
 		}
 	}
 
@@ -455,7 +454,7 @@ final class Map_Block_Test extends Journal_Test_Case {
 		$preview = $this->preview_block( 'creel/map', array() );
 
 		$this->assertNull( $this->map_data( $preview ), 'No live map: Leaflet misbehaves in the editor\'s frame.' );
-		$this->assertStringContainsString( '<p class="creel-map-legend">', $preview );
+		$this->assertNotNull( $this->map_legend( $preview ), 'Behind its (i) button, as visitors see it at first.' );
 		$this->assertStringContainsString( 'OpenStreetMap', $preview, 'The base map\'s credit shows.' );
 		$this->assertSame( 1, substr_count( $preview, '<rect ' ), 'The one cell is shaded.' );
 		$this->assertNoPositionIn( $preview );
