@@ -149,7 +149,7 @@ body.phone .sh-hovernone .cov :is(.ar,.half){display:none}
 .vf-fade .cov.playing:not(.awake) :is(.ar,.half,.n){opacity:0;pointer-events:none}
 
 /* The strip: squares that swap a photo or video onto the cover */
-.strip{--sq:68px;position:relative;display:flex;gap:var(--gap);margin:4px -6px 0;padding:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
+.strip{--sq:68px;position:relative;display:flex;gap:var(--gap);margin:8px -6px 0;padding:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
 .pager+.strip{margin-top:2px}
 .strip li{position:relative;flex:none;scroll-snap-align:start}
 .strip button{position:relative;display:block;width:var(--sq);height:var(--sq);border-radius:10px;overflow:hidden;background:var(--tint);transition:opacity .15s}
@@ -502,6 +502,12 @@ const VARIANTS = {
     hash: 'c',
     desc: 'The photo\'s left and right quarters step back and on: on a computer a big ‹ or › shows while the pointer is over the photo, and a shadow over the edge it\'s on. The middle still opens the viewer. A phone shows no arrows: a swipe steps. Squares three times today\'s size, in one row that scrolls sideways, the current one outlined. While a video plays, the arrows fade as its own controls do.',
     parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'scroll', size: '204', current: 'outline', video: 'fade', story: 'grid' },
+  },
+  P: {
+    name: 'Picked so far',
+    hash: 'picked',
+    desc: 'The owner\'s picks so far: the photo\'s edges step back and on (C), stopping at the ends, with squares that fill the row, 4 across and 3 on a phone, wrapping onto more rows (B). Still open: when the edge arrows show, a playing video, how the current square shows, many photos and a story\'s galleries.',
+    parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'wrap', size: 'fill', current: 'outline', video: 'fade', story: 'grid' },
   },
 };
 const KEYS = Object.keys(VARIANTS);
