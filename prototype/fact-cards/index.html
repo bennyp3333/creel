@@ -10,7 +10,7 @@
   Session details order and lay out their items?" (map #176).
 
   Plan: four variants of the two fact cards (A rows in two columns, B label over value, C tiles,
-  D icons only), switchable from the bar at the bottom (or ?variant=A|B|C|D&page=…&ccase=…&scase=…
+  D icons only), plus Picked, the owner's mix of C and B, switchable from the bar at the bottom (or ?variant=Picked|A|B|C|D&page=…&ccase=…&scase=…
   &style=…&icons=…&long=…&fourth=…&theme=…&width=…; ← and → cycle). "Every case" shows the variant
   on each awkward catch and session at once; the Catch and Session pages put one on its page;
   "Every style" shows it in each card style and icon style.
@@ -125,6 +125,23 @@ main>.meta{margin-top:.5rem}
 .vC .fact .ic{font-size:1.15rem}
 .vC .fact dd{font-weight:600;font-size:1.15rem;line-height:1.3}
 
+/* Picked: C's tiles, with B's facts in them (the label over the value, beside a bigger icon) */
+.fx.vPicked{padding:0}
+.vPicked .band{display:flex;flex-wrap:wrap}
+.vPicked .fact{flex:1 1 0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.75rem;align-items:center;padding:.8rem 1.1rem .85rem;box-shadow:-1px -1px 0 var(--line)}
+@container not (min-width:30rem){.vPicked .fact{flex:1 1 40%}}
+.vPicked .fact dt{display:contents}
+.vPicked .fact dt .ic{grid-row:1/3;font-size:1.75rem}
+.vPicked .fact dt span{grid-column:2;font-size:.8rem;line-height:1.3;opacity:.72}
+.vPicked .fact dd{grid-column:2;font-weight:600;font-size:1.1rem;line-height:1.35}
+/* On a phone: C's small icon beside the label, the value under both; or one tile a row */
+@container not (min-width:30rem){
+  [data-phone=small] .vPicked .fact{display:flex;flex-direction:column;align-items:stretch;gap:.25rem}
+  [data-phone=small] .vPicked .fact dt{display:flex;align-items:center;gap:.5rem}
+  [data-phone=small] .vPicked .fact dt .ic{font-size:1.15rem}
+  [data-phone=row] .vPicked .fact{flex:1 1 100%}
+}
+
 /* D: the icon alone says what each fact is */
 .vD .fact dt{flex:none;display:flex}
 .vD .fact dd{flex:1 1 0;font-weight:500}
@@ -186,6 +203,8 @@ main>.meta{margin-top:.5rem}
   <label data-for="ccase">Catch <select data-k="ccase" id="ccase"></select></label>
   <label data-for="scase">Session <select data-k="scase" id="scase"></select></label>
   <label>Session's 4th <select data-k="fourth"><option value="count">Catches</option><option value="spp">Catches and species</option><option value="dur">Time fished</option></select></label>
+  <label data-for="phone">On a phone <select data-k="phone"><option value="small">Small icon, as in C</option><option value="row">One tile a row</option><option value="same">As on a PC</option></select></label>
+  <label data-for="few">Short bands <select data-k="few"><option value="two">Keep two bands</option><option value="one">One band, for 3 or fewer</option></select></label>
   <label>Long names <select data-k="long"><option value="cut">Shrink to 70%, then cut…</option><option value="shrinkwrap">Shrink to 70%, then wrap</option><option value="any">Shrink as far as it takes</option><option value="wrap">Wrap, as now</option></select></label>
   <label data-for="style">Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
   <label data-for="icons">Icons <select data-k="icons"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour</option></select></label>
@@ -280,6 +299,7 @@ function sessionCols(s) {
 
 // ---- The variants ----
 const VARIANTS = {
+  Picked: { name: 'Picked', desc: '<b>Picked.</b> The owner\'s pick: C\'s tiles, with B\'s facts in them. Two bands of tiles across the card, the fish then when and where, a band\'s tiles sharing its width; in each tile a bigger icon beside the label, small, over the value. On a phone, half a tile leaves the value little room beside the big icon: try <b>On a phone</b>. A band of one tile spans the card: try <b>Short bands</b> on "The fewest" and the sessions with no time or no location.' },
   A: { name: 'Rows in two columns', desc: '<b>A, rows in two columns.</b> Today\'s rows (icon, label, and the value at the far end), filled down the columns instead of across. A shorter column ends a row early. Below about 480 pixels wide (a phone, a sidebar) it\'s one column, the left one\'s facts first.' },
   B: { name: 'Label over value', desc: '<b>B, label over value.</b> Each fact\'s label small, its value under it and bigger, beside a bigger icon, all to the left. The same columns as A. A value gets its column\'s whole width, so long names shrink less; the card is taller.' },
   C: { name: 'Tiles', desc: '<b>C, tiles.</b> No columns: two bands of tiles across the card, the first group then the second (the fish, then when and where). A band\'s tiles share its width, so a band of two has wider tiles and there\'s never a gap. On a phone a band of three wraps, its third tile across the card.' },
@@ -291,9 +311,10 @@ const fact = f => `<div class="fact"><dt>${ic(f.i)}<span${st.variant === 'D' ? '
 const RIB = `<span class="pb-hang" aria-hidden="true"><span class="rib">${ic('trophy')}</span></span>`;
 function card(kind, d) {
   const [L, R] = kind === 'catch' ? catchCols(d) : sessionCols(d);
-  const groups = [L, R].filter(g => g.length);
-  const body = st.variant === 'C'
-    ? `<dl class="fx vC">${groups.map(g => `<div class="band">${g.map(fact).join('')}</div>`).join('')}</dl>`
+  let groups = [L, R].filter(g => g.length);
+  if (['C', 'Picked'].includes(st.variant) && st.few === 'one' && L.length + R.length <= 3) groups = [[...L, ...R]];
+  const body = ['C', 'Picked'].includes(st.variant)
+    ? `<dl class="fx v${st.variant}">${groups.map(g => `<div class="band">${g.map(fact).join('')}</div>`).join('')}</dl>`
     : `<dl class="fx cols v${st.variant}">${groups.map(g => `<div class="col">${g.map(fact).join('')}</div>`).join('')}</dl>`;
   const head = kind === 'catch' ? `<div class="fh">${ic('fish')}<div><span class="sp">${link(d.sp)}</span>${d.pb ? '<span class="pbw">Personal best</span>' : ''}</div></div>` : '';
   return `<div class="blk"><div class="card ${head ? '' : 'nohead'} ${d.pb ? 'has-rib' : ''}">${head}${body}${d.pb ? RIB : ''}</div></div>`;
@@ -306,7 +327,7 @@ const PAGES = {
   cases: { name: 'Every case', draw() {
     const cells = (kind, all) => `<div class="cells wide" style="--cellw:${st.width === 'phone' ? '358px' : '640px'}">${Object.values(all).map(d => `<figure class="cell"><figcaption>${d.cap}<small>${split(kind, d)}</small></figcaption>${card(kind, d)}</figure>`).join('')}</div>`;
     return `<h1 class="ttl wide">Fact cards, every case</h1>
-      <p class="meta wide">${st.variant}, ${VARIANTS[st.variant].name}, ${st.width === 'phone' ? 'as wide as on a phone' : 'as wide as on a PC'}. The small numbers count each column's facts (each band's, in C).</p>
+      <p class="meta wide">${st.variant === 'Picked' ? 'Picked' : `${st.variant}, ${VARIANTS[st.variant].name}`}, ${st.width === 'phone' ? 'as wide as on a phone' : 'as wide as on a PC'}. The small numbers count each column's facts (each band's, in C and Picked).</p>
       <h2 class="bh wide">Catch facts</h2>${cells('catch', CATCHES)}
       <h2 class="bh wide">Session details</h2>${cells('session', SESSIONS)}`;
   } },
@@ -328,7 +349,7 @@ const PAGES = {
     const rows = S.flatMap(([s, sn]) => I.map(([i, iname]) => `<div class="ml">${sn}<small>${iname} icons</small></div>` +
       `<div data-style="${s}" data-icons="${i}">${card('catch', CATCHES.all)}</div><div data-style="${s}" data-icons="${i}">${card('session', SESSIONS.all)}</div>`)).join('');
     return `<h1 class="ttl wide">Fact cards, every style</h1>
-      <p class="meta wide">${st.variant}, ${VARIANTS[st.variant].name}: each card style with each icon style.</p>
+      <p class="meta wide">${st.variant === 'Picked' ? 'Picked' : `${st.variant}, ${VARIANTS[st.variant].name}`}: each card style with each icon style.</p>
       <div class="sty wide"><div></div><div class="mh">Catch facts</div><div class="mh">Session details</div>${rows}</div>`;
   } },
 };
@@ -351,10 +372,10 @@ function fitAll() {
 }
 
 // ---- State, bar and drawing ----
-const st = { variant: 'A', page: 'cases', ccase: 'all', scase: 'all', fourth: 'count', long: 'cut', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
+const st = { variant: 'Picked', page: 'cases', ccase: 'all', scase: 'all', fourth: 'count', long: 'cut', phone: 'small', few: 'two', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
 const q = new URLSearchParams(location.search);
 for (const k of Object.keys(st)) if (q.has(k)) st[k] = q.get(k);
-if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!VARIANTS[st.variant]) st.variant = 'Picked';
 if (!PAGES[st.page]) st.page = 'cases';
 if (!CATCHES[st.ccase]) st.ccase = 'all';
 if (!SESSIONS[st.scase]) st.scase = 'all';
@@ -367,17 +388,17 @@ function draw() {
   site.style.setProperty('--bfont', FONTS[t.font]); site.style.setProperty('--hfont', FONTS[t.font]);
   site.style.setProperty('--creel-icon', t.a1);
   const mix = st.page === 'styles', onPage = ['catch', 'session'].includes(st.page);
-  Object.assign(site.dataset, { width: onPage ? st.width : 'pc', icons: mix ? 'mix' : st.icons, style: mix ? 'mix' : st.style });
+  Object.assign(site.dataset, { phone: st.phone, width: onPage ? st.width : 'pc', icons: mix ? 'mix' : st.icons, style: mix ? 'mix' : st.style });
   $('#page').innerHTML = p.draw();
   document.body.style.background = st.theme === 'evening' ? '#2a2a2a' : '#cfd3d7';
   // bar
-  $('#vlabel').textContent = `${st.variant} (${VARIANTS[st.variant].name})`;
+  $('#vlabel').textContent = st.variant === 'Picked' ? 'Picked' : `${st.variant} (${VARIANTS[st.variant].name})`;
   for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
-  const show = { ccase: st.page === 'catch', scase: st.page === 'session', style: !mix, icons: !mix, width: !mix };
+  const show = { phone: st.variant === 'Picked', few: ['C', 'Picked'].includes(st.variant), ccase: st.page === 'catch', scase: st.page === 'session', style: !mix, icons: !mix, width: !mix };
   for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
   $('#vdesc').innerHTML = VARIANTS[st.variant].desc;
   $('#state').innerHTML = `variant ${st.variant} (${VARIANTS[st.variant].name}) · ${p.name}` + (show.ccase ? ` · ${CATCHES[st.ccase].cap}` : '') + (show.scase ? ` · ${SESSIONS[st.scase].cap}` : '') +
-    ` · session's 4th: ${{ count: 'catches', spp: 'catches and species', dur: 'time fished' }[st.fourth]}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons}`) + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + ' · <span id="fitstate"></span>';
+    ` · session's 4th: ${{ count: 'catches', spp: 'catches and species', dur: 'time fished' }[st.fourth]}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons}`) + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + (show.phone ? ` · on a phone: ${st.phone}` : '') + (show.few ? ` · short bands: ${st.few}` : '') + ' · <span id="fitstate"></span>';
   try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
   document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
   fitAll();
