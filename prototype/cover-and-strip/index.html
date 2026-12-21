@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cover and strip prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's catch photos: a big cover photo with arrows to step through the photos and videos in place, and a strip of bigger square previews under it. Compare where the arrows sit, whether they wrap around, how big the squares are and whether they scroll or wrap, on a computer or a phone, on a catch page or a fishing session's story, with sample photos or your own. Also called an image carousel, slideshow or thumbnail gallery mock-up.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #179, "Photos & videos block: how do arrows
+  on the cover and bigger strip squares look?" (map #176, round 3).
+
+  Plan: Today and three new ways (A, B, C) of the Photos & videos block's cover and strip, on a mock
+  catch page and a mock session story, switchable from the bar at the bottom (or #today, #a, #b,
+  #c; ← and → cycle). Each way is a preset of parts (arrows, when they show, swipe, ends, strip,
+  squares, the current square, a playing video, a story's galleries) that the Parts panel sets one
+  by one, so parts can be mixed.
+
+  As round 2's prototype (branch prototype/photos-and-videos), a standalone page rather than the dev
+  site, so it can hold made-up photos (the repo is public) and the owner's own photos, read in the
+  browser and never uploaded. The mock site is Ipsum's default style (the dev site's theme: a 640 px
+  column). The block CSS (".pv" down) is roughly what creel would ship.
+
+  Test-only query parameters: ?page=session&screen=phone&count=12&note=0&scroll=600&at=2 (start on
+  the third) and any part, such as &arrows=halves.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html{color-scheme:light}
+html,body{margin:0}
+body{background:#fcfcfc;overflow-x:clip;font-family:system-ui,sans-serif}
+body.phone{background:#dedede}
+html:has(body.viewing){overflow:hidden}
+
+/* ---- The screen: the whole window, or a phone ---- */
+#frame{--sh:100vh}
+#frame.phone{width:390px;max-width:calc(100vw - 16px);height:min(844px,calc(100vh - var(--barh,64px) - 32px));margin:12px auto;border:10px solid #111;border-radius:38px;overflow:hidden;position:relative;transform:translateZ(0);background:#fcfcfc}
+#frame.phone #scroller{height:100%;overflow-y:auto;overscroll-behavior:contain}
+body.viewing #scroller{overflow:hidden}
+
+/* ---- The mock site: what the theme draws (Ipsum's default style) ---- */
+#site{background:#fcfcfc;color:#000000bf;font-family:"Inter",system-ui,sans-serif;font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:16rem}
+#site.dark{background:#17191d;color:#ffffffd9}
+#frame.phone #site{min-height:100%;padding-bottom:3rem}
+#site a{color:inherit}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:1.25rem 16px}
+.hdr b{font-weight:500}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:1rem}
+#site .hdr a{text-decoration:none}
+main{padding:0 16px;margin-top:2.5rem}
+main>*{max-width:640px;margin:0 auto}
+main>*+*{margin-top:1.6rem}
+main>.alignwide{max-width:1280px}
+main h1{font-weight:500;font-size:clamp(1.75rem,5vw,2.4rem);line-height:1.1}
+main p{margin-bottom:0}
+.meta{font-size:1rem;opacity:.8}
+.ftr{max-width:640px;margin:4rem auto 0;padding:1.25rem 16px 0;font-size:.875rem;opacity:.75;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)}
+
+/* Context only: Catch facts as tiles (round 3's fact cards), Conditions and the map */
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:.95rem}
+@media (min-width:560px){.facts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+#frame.phone .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.facts div{background:color-mix(in srgb,currentColor 6%,transparent);border-radius:12px;padding:.6rem .8rem;line-height:1.3}
+.facts small{display:block;opacity:.7;font-size:.8rem}
+.facts b{font-weight:600}
+.ph{border-radius:16px;background:color-mix(in srgb,currentColor 6%,transparent);display:grid;place-items:center;font-size:.9rem;opacity:.85}
+.ph.cond{height:110px}
+.ph.map{aspect-ratio:16/9;background:color-mix(in srgb,#3355ff 10%,transparent)}
+.placed{margin-left:auto;margin-right:auto}
+.placed button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.placed img{display:block;width:100%;height:auto}
+.placed figcaption{font-size:.875rem;opacity:.75;margin-top:.4rem}
+.placedvid video{display:block;width:100%;max-height:var(--cap,80vh);background:#000}
+
+/* ---- The block: what creel would ship ---- */
+.pv{container:pv/inline-size;--tint:color-mix(in srgb,currentColor 6%,transparent);--rad:16px;--cap:calc(var(--sh) * .8);--gap:8px}
+.pv ul{list-style:none;margin:0;padding:0}
+.pv img,.pv video{display:block;max-width:100%}
+.pv button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}
+.play{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;gap:5px;background:rgba(0,0,0,.62);color:#fff;border-radius:999px;padding:4px 6px;font-size:12px;line-height:1.3;pointer-events:none}
+.play svg{width:10px;height:10px;fill:currentColor}
+.making{position:relative;height:100%}
+.making img{width:100%;height:100%;object-fit:contain}
+.making span{position:absolute;left:0;right:0;bottom:0;padding:6px 10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px}
+.pv .one{display:block;width:100%;cursor:zoom-in}
+.pv .one img{width:100%;height:auto;max-height:var(--cap);object-fit:contain;background:var(--tint);border-radius:var(--rad)}
+.pv .one video{width:100%;max-height:var(--cap);background:#000;border-radius:var(--rad)}
+
+/* The cover: a frame the cover's shape (held between 4:5 and 16:9), holding a sideways track of
+   slides, one showing. A photo or video of another shape sits whole inside it, on the tint. */
+.cov{position:relative;height:min(calc(100cqw / var(--lr)),var(--cap));border-radius:var(--rad);overflow:hidden;background:var(--tint)}
+.trk{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.trk::-webkit-scrollbar{display:none}
+.sw-no .trk{overflow-x:hidden}
+.sl{flex:0 0 100%;height:100%;scroll-snap-align:center;scroll-snap-stop:always}
+.sl .tile{display:block;width:100%;height:100%;cursor:zoom-in}
+.sl img{width:100%;height:100%;object-fit:contain}
+.sl video{width:100%;height:100%;object-fit:contain;background:#000}
+/* "2 / 7", on the frame */
+.n{position:absolute;top:10px;right:10px;z-index:2;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:1px 9px;font-size:12px;line-height:1.6;pointer-events:none;transition:opacity .2s}
+
+/* Arrows · On the photo, at its sides: round white buttons at mid-height */
+.ar{position:absolute;top:50%;translate:0 -50%;z-index:2;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.92);color:#111;box-shadow:0 1px 6px rgba(0,0,0,.3);transition:opacity .2s}
+.pv .ar{background:rgba(255,255,255,.92);color:#111}
+.ar.prev{left:10px}
+.ar.next{right:10px}
+.ar svg{width:22px;height:22px}
+.ar:hover{background:#fff}
+@container pv (max-width:480px){.ar{width:38px;height:38px}.ar svg{width:20px;height:20px}.ar.prev{left:8px}.ar.next{right:8px}}
+
+/* Arrows · The photo's edges: each side's quarter steps; a ‹ or › and a shadow show over it */
+.half{position:absolute;top:0;bottom:0;z-index:2;width:26%;display:flex;align-items:center;color:#fff}
+.pv .half{cursor:pointer;color:#fff}
+.half.prev{left:0;justify-content:flex-start;padding-left:6px}
+.half.next{right:0;justify-content:flex-end;padding-right:6px}
+.half::before{content:"";position:absolute;inset:0;opacity:0;transition:opacity .2s;pointer-events:none}
+.half.prev::before{background:linear-gradient(to right,rgba(0,0,0,.42),transparent)}
+.half.next::before{background:linear-gradient(to left,rgba(0,0,0,.42),transparent)}
+.half:hover::before,.half:focus-visible::before{opacity:1}
+.half span{position:relative;display:grid;place-items:center;width:44px;height:44px;transition:opacity .2s}
+.half svg{width:36px;height:36px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.65))}
+.cov.on-video .half{bottom:64px}
+.cov.on-video .half::before{display:none}
+
+/* Arrows · Under the photo, either side of its count */
+.pager{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:8px;font-size:.95rem}
+.pager button{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:color-mix(in srgb,currentColor 8%,transparent)}
+.pager button:hover{background:color-mix(in srgb,currentColor 15%,transparent)}
+.pager svg{width:20px;height:20px}
+.pv .pager button[disabled]{opacity:.28;cursor:default;background:color-mix(in srgb,currentColor 8%,transparent)}
+.pager .n2{min-width:4.2em;text-align:center;font-variant-numeric:tabular-nums}
+
+/* At an end (Stop): no arrow on that side */
+.ar[disabled],.half[disabled]{opacity:0;pointer-events:none}
+
+/* Arrows shown · On a computer, while the pointer's over the photo or an arrow has focus */
+@media (hover:hover){
+  body:not(.phone) :is(.sh-hover,.sh-hovernone) .cov:not(:hover):not(:focus-within) :is(.ar,.half span){opacity:0}
+}
+.sh-always .half span{opacity:.95}
+:is(.sh-hover,.sh-hovernone) .half span{opacity:.95}
+/* … and none on a phone: a swipe steps */
+body.phone .sh-hovernone .cov :is(.ar,.half){display:none}
+@media (hover:none){.sh-hovernone .cov :is(.ar,.half){display:none}}
+
+/* While a video plays · Arrows fade with its controls, back when the pointer moves or it pauses */
+.vf-fade .cov.playing:not(.awake) :is(.ar,.half,.n){opacity:0;pointer-events:none}
+
+/* The strip: squares that swap a photo or video onto the cover */
+.strip{--sq:68px;position:relative;display:flex;gap:var(--gap);margin:4px -6px 0;padding:6px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:thin}
+.pager+.strip{margin-top:2px}
+.strip li{position:relative;flex:none;scroll-snap-align:start}
+.strip button{position:relative;display:block;width:var(--sq);height:var(--sq);border-radius:10px;overflow:hidden;background:var(--tint);transition:opacity .15s}
+.strip img{width:100%;height:100%;object-fit:cover}
+.sz-136 .strip{--sq:136px}
+.sz-204 .strip{--sq:204px}
+.sz-fill .strip{--sq:calc((100cqw - 3 * var(--gap)) / 4)}
+@container pv (max-width:480px){.sz-fill .strip{--sq:calc((100cqw - 2 * var(--gap)) / 3)}}
+.sz-68 .strip .play{left:4px;bottom:4px;padding:3px 5px}
+.sz-68 .strip .play svg{width:9px;height:9px}
+/* Strip · Wraps onto more rows: every square shows, stretched to fill the row, at least two across */
+.st-wrap .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--sq),calc((100cqw - var(--gap)) / 2)),1fr));overflow:visible}
+.st-wrap .strip button{width:100%;height:auto;aspect-ratio:1}
+
+/* Current square · Outlined, the rest dimmed (today) */
+.cur-dim .strip button{opacity:.6}
+.cur-dim .strip button:hover{opacity:.9}
+.cur-dim .strip button[aria-current=true]{opacity:1;outline:2px solid currentColor;outline-offset:2px}
+/* Current square · Outlined only */
+.cur-outline .strip button[aria-current=true]{outline:3px solid currentColor;outline-offset:2px}
+.cur-outline .strip button:hover{filter:brightness(1.08)}
+/* Current square · A bar under it */
+.cur-bar .strip{padding-bottom:16px;row-gap:18px}
+.cur-bar .strip li.on::after{content:"";position:absolute;left:22%;right:22%;bottom:-10px;height:4px;border-radius:2px;background:currentColor}
+.cur-bar .strip button:hover{filter:brightness(1.08)}
+
+/* A story's gallery as it draws today: a square grid, the first twice the size */
+.sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.sgrid.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.sgrid li{position:relative;overflow:hidden;border-radius:10px;background:var(--tint);aspect-ratio:1}
+.sgrid li.big{grid-row:span 2;grid-column:span 2}
+.sgrid .tile{position:absolute;inset:0;cursor:zoom-in}
+.sgrid img{width:100%;height:100%;object-fit:cover}
+.more{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.5);color:#fff;font-size:1.6rem;font-weight:600;pointer-events:none}
+
+.pv :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.pv .ar:focus-visible,.pv .half:focus-visible span{outline:2px solid #fff;outline-offset:2px;box-shadow:0 0 0 4px #111}
+@media (prefers-reduced-motion:reduce){.strip button,.ar,.half span,.half::before,.n{transition:none}}
+
+/* ---- The full-screen viewer, as built in round 2 ---- */
+#viewer{position:fixed;inset:0;z-index:60;background:#0b0b0b;color:#fff;font:15px/1.3 system-ui,sans-serif}
+#viewer[hidden]{display:none}
+#vtrack{position:absolute;inset:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none}
+#vtrack::-webkit-scrollbar{display:none}
+#vtrack>div{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:center;scroll-snap-stop:always;padding:56px 0 20px}
+#vtrack img,#vtrack video{display:block;width:100%;height:100%;object-fit:contain}
+#vtop{position:absolute;left:0;right:0;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:6px 8px 6px 18px;pointer-events:none}
+#vtop>*{pointer-events:auto}
+#viewer button{width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center}
+#vprev,#vnext{position:absolute;top:50%;translate:0 -50%;z-index:1}
+#vprev{left:12px}
+#vnext{right:12px}
+#viewer button[disabled]{opacity:0;pointer-events:none}
+#frame.phone #vprev,#frame.phone #vnext{display:none}
+@media (hover:none){#vprev,#vnext{display:none}}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:70;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#bar button,#bar select,#note select{font:inherit;font-size:16px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:36px;padding:0 12px;cursor:pointer}
+#bar select:disabled{opacity:.45;cursor:default}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#vlabel{min-width:13em;text-align:center;font-weight:600}
+#opts{display:contents}
+#more{display:none}
+@media (max-width:760px){#more{display:inline-block}#opts{display:none}#bar.open #opts{display:contents}#vlabel{min-width:0}}
+#bar :focus-visible,#note :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;top:12px;bottom:calc(var(--barh,60px) + 22px);z-index:69;width:min(400px,calc(100vw - 24px));overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.15)}
+#note[hidden]{display:none}
+#note h2{font-size:15px;margin:0 0 4px}
+#note h3{font-size:14px;margin:12px 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#parts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 8px;align-items:center}
+#parts label{font-weight:600}
+#note select{font-size:14px;min-height:30px;padding:0 8px;width:100%;color:#2a2410;background:#fff;border:1px solid #d9c56a;border-radius:8px}
+#note select.changed{background:#e6f0ff;border-color:#8ab4ff}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff;border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+body.viewing:not(.phone) #bar,body.viewing:not(.phone) #note{display:none}
+/* While the panel is open on a wide window, the page moves aside so the panel covers none of it */
+@media (min-width:1100px){body.noted #frame:not(.phone){margin-right:424px}body.noted #frame.phone{translate:-212px}}
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="scroller">
+    <div id="site">
+      <header class="hdr"><b>My fishing journal</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a></nav></header>
+      <main id="pg"></main>
+      <footer class="ftr">Sample catch, session and photos, made up for this prototype.</footer>
+    </div>
+  </div>
+  <div id="viewer" role="dialog" aria-modal="true" aria-label="Photos and videos" hidden>
+    <div id="vtrack"></div>
+    <div id="vtop"><span id="vcount" aria-live="polite"></span><button id="vclose" type="button" aria-label="Close">×</button></div>
+    <button id="vprev" type="button" aria-label="Previous">‹</button>
+    <button id="vnext" type="button" aria-label="Next">›</button>
+  </div>
+</div>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button id="prev" type="button" aria-label="Previous way">‹</button>
+  <span id="vlabel" aria-live="polite"></span>
+  <button id="next" type="button" aria-label="Next way">›</button>
+  <button id="more" type="button" aria-controls="opts" aria-expanded="false">Settings</button>
+  <span id="opts">
+  <label>Page <select data-k="page"><option value="catch">Catch</option><option value="session">Session story</option></select></label>
+  <label>Photos <select id="o-count" data-k="count"><option>1</option><option>2</option><option>3</option><option>5</option><option>8</option><option>12</option><option>20</option></select></label>
+  <label>Video <select id="o-video" data-k="video"><option value="none">None</option><option value="one">One</option></select></label>
+  <label>Shapes <select id="o-shapes" data-k="shapes"><option value="mixed">Mixed</option><option value="portrait">Tall</option><option value="landscape">Wide</option></select></label>
+  <label>Block <select data-k="width"><option value="content">Column width</option><option value="wide">Wide</option></select></label>
+  <label>Theme <select data-k="theme"><option value="light">Light</option><option value="dark">Dark</option></select></label>
+  <label>Screen <select data-k="screen"><option value="computer">Computer</option><option value="phone">Phone</option></select></label>
+  <button id="ownbtn" type="button">Your photos…</button>
+  <input type="file" id="own" multiple accept="image/*,video/*" hidden>
+  </span>
+  <button id="help" type="button" aria-controls="note" aria-expanded="true">Parts &amp; notes</button>
+</div>
+
+<aside id="note" aria-label="Parts and notes">
+  <h2>Prototype: arrows on the cover, bigger squares</h2>
+  <p id="vdesc"></p>
+  <h3>Parts</h3>
+  <p>Each way is a preset of these. Change any one to mix them: the label then says Mixed.</p>
+  <div id="parts"></div>
+  <h3>Notes</h3>
+  <ul>
+    <li>Clicking the photo still opens the full-screen viewer. The arrows and squares only change which photo or video the cover shows. The frame keeps the cover's shape: a photo of another shape sits whole inside it.</li>
+    <li>Try 2, 5 and 20 photos, Tall and Wide shapes, the Phone screen and the Session story page.</li>
+    <li>← and → step through the photos while an arrow or a square has focus, and change the way when anything else does.</li>
+    <li>On the Phone screen a mouse drag stands in for a finger's swipe. On a real phone, a finger swipes.</li>
+    <li><b>Your photos…</b> puts your own photos and videos in the block. They're read in this browser tab only, never uploaded or saved.</li>
+  </ul>
+  <p id="ownmsg" hidden></p>
+  <p id="state"></p>
+</aside>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+const frame = $('#frame'), scroller = $('#scroller'), pg = $('#pg'), viewer = $('#viewer'), vtrack = $('#vtrack');
+
+// ---- Made-up photos and a made-up clip, painted here (the repo is public) ----
+const SIZES = { P: [750, 1000], L: [1000, 750], W: [1120, 630], V: [540, 960] };
+const SEQ = { mixed: 'PLPPWLPPLPWP', portrait: 'PPPPPPPPPPPP', landscape: 'LLWLLLWLLLLL' };
+const canvasOf = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+const toUrl = c => new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/jpeg', 0.85));
+const once = (el, ev, ms = 5000) => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new Error('timeout')), ms);
+  el.addEventListener(ev, e => { clearTimeout(t); res(e); }, { once: true });
+});
+
+function paint(g, w, h, seed, label, t = 0) {
+  const hue = (195 + seed * 47) % 360, m = Math.min(w, h), hz = h * (0.34 + (seed % 3) * 0.07);
+  let gr = g.createLinearGradient(0, 0, 0, hz);
+  gr.addColorStop(0, `hsl(${hue} 50% 70%)`);
+  gr.addColorStop(1, `hsl(${(hue + 25) % 360} 60% 88%)`);
+  g.fillStyle = gr;
+  g.fillRect(0, 0, w, hz);
+  g.fillStyle = `hsl(${(hue + 110) % 360} 22% 32%)`;
+  g.beginPath();
+  g.moveTo(0, hz);
+  for (let x = 0; x <= w + 1; x += w / 12) g.lineTo(x, hz - h * (0.02 + 0.05 * Math.abs(Math.sin(seed * 1.7 + (x / w) * 4))));
+  g.lineTo(w, hz);
+  g.closePath();
+  g.fill();
+  gr = g.createLinearGradient(0, hz, 0, h);
+  gr.addColorStop(0, `hsl(${hue} 40% 46%)`);
+  gr.addColorStop(1, `hsl(${hue} 50% 20%)`);
+  g.fillStyle = gr;
+  g.fillRect(0, hz, w, h - hz);
+  g.strokeStyle = 'rgba(255,255,255,.2)';
+  g.lineWidth = Math.max(2, m / 200);
+  for (let k = 1; k < 16; k++) {
+    const y = hz + ((h - hz) * k) / 16, x = (((k * 97 + seed * 31) % 100) / 100) * w + Math.sin(t * 2 + k) * m * 0.04;
+    g.beginPath();
+    g.moveTo(x - m * 0.08, y);
+    g.lineTo(x + m * 0.08, y);
+    g.stroke();
+  }
+  // The fish, held up to the camera.
+  const L = m * 0.36, wag = Math.sin(t * 9) * L * 0.05;
+  g.save();
+  g.translate(w / 2 + Math.sin(t * 1.5) * m * 0.03, h * 0.58);
+  g.rotate((seed % 2 ? -0.12 : 0.1) + Math.sin(t * 3) * 0.03);
+  g.fillStyle = `hsl(${(hue + 160) % 360} 28% 36%)`;
+  g.beginPath();
+  g.moveTo(L * 0.55, 0);
+  g.lineTo(L * 0.95, -L * 0.26 + wag);
+  g.lineTo(L * 0.95, L * 0.26 + wag);
+  g.closePath();
+  g.fill();
+  g.beginPath();
+  g.ellipse(0, 0, L * 0.62, L * 0.22, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = `hsl(${(hue + 160) % 360} 30% 72%)`;
+  g.beginPath();
+  g.ellipse(-L * 0.05, L * 0.09, L * 0.48, L * 0.09, 0, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.beginPath();
+  g.arc(-L * 0.42, -L * 0.05, L * 0.035, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#111';
+  g.beginPath();
+  g.arc(-L * 0.42, -L * 0.05, L * 0.018, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  // Its number, to follow the order through each layout.
+  const r = m * 0.07;
+  g.fillStyle = 'rgba(0,0,0,.5)';
+  g.beginPath();
+  g.arc(r * 1.5, r * 1.5, r, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = '#fff';
+  g.font = `600 ${r * 1.05}px system-ui,sans-serif`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(label, r * 1.5, r * 1.55);
+}
+
+const photos = {};
+async function photo(i, shape) {
+  const key = i + shape;
+  if (!photos[key]) {
+    const [w, h] = SIZES[shape], c = canvasOf(w, h);
+    paint(c.getContext('2d'), w, h, i, String(i + 1));
+    photos[key] = { kind: 'photo', src: await toUrl(c), w, h, alt: `Sample photo ${i + 1}` };
+  }
+  return photos[key];
+}
+
+const clips = {};
+async function clip(shape) {
+  if (clips[shape]) return clips[shape];
+  const [w, h] = SIZES[shape], c = canvasOf(w, h), g = c.getContext('2d');
+  paint(g, w, h, 9, '▶');
+  const item = clips[shape] = { kind: 'video', src: '', poster: await toUrl(c), w, h, dur: 4, alt: 'Sample video' };
+  record(c, g, w, h).then(src => {
+    if (src) {
+      item.src = src;
+      draw();
+    }
+  });
+  return item;
+}
+
+// Records four seconds of the painted scene moving, where the browser can.
+async function record(c, g, w, h) {
+  try {
+    const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+    if (!type || !c.captureStream) return '';
+    const rec = new MediaRecorder(c.captureStream(30), { mimeType: type, videoBitsPerSecond: 2e6 }), parts = [];
+    rec.ondataavailable = e => e.data.size && parts.push(e.data);
+    const t0 = performance.now();
+    let live = true;
+    const tick = () => {
+      if (!live) return;
+      paint(g, w, h, 9, '▶', (performance.now() - t0) / 1000);
+      requestAnimationFrame(tick);
+    };
+    tick();
+    rec.start();
+    await new Promise(r => setTimeout(r, 4000));
+    const stopped = once(rec, 'stop');
+    rec.stop();
+    await stopped;
+    live = false;
+    return URL.createObjectURL(new Blob(parts, { type }));
+  } catch {
+    return '';
+  }
+}
+
+// ---- The owner's own photos and videos, read in this tab only ----
+let own = null;
+async function ownPhoto(f, n) {
+  const src = URL.createObjectURL(f), im = new Image();
+  im.src = src;
+  await im.decode();
+  return { kind: 'photo', src, w: im.naturalWidth, h: im.naturalHeight, alt: `Your photo ${n}` };
+}
+async function ownVideo(f, n) {
+  const src = URL.createObjectURL(f), v = document.createElement('video');
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = 'auto';
+  v.src = src;
+  await once(v, 'loadeddata', 8000);
+  const item = { kind: 'video', src, poster: '', w: v.videoWidth || 9, h: v.videoHeight || 16, dur: v.duration, alt: `Your video ${n}` };
+  try {
+    v.currentTime = Math.min(1, (v.duration || 0) / 2);
+    await once(v, 'seeked', 4000);
+    const c = canvasOf(v.videoWidth, v.videoHeight);
+    c.getContext('2d').drawImage(v, 0, 0);
+    item.poster = await toUrl(c);
+  } catch {}
+  return item;
+}
+
+// ---- Markup ----
+const PLAY = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1l7 4-7 4z"/></svg>';
+const badge = m => (m.kind === 'video' ? `<span class="play">${PLAY}</span>` : '');
+const pic = m => (m.kind === 'video' && !m.poster ? '<span></span>' : `<img src="${m.kind === 'video' ? m.poster : m.src}" width="${m.w}" height="${m.h}" alt="${esc(m.alt)}" draggable="false">`);
+const vid = m => (m.src
+  ? `<video src="${m.src}"${m.poster ? ` poster="${m.poster}"` : ''} preload="none" controls playsinline aria-label="${esc(m.alt)}"></video>`
+  : `<div class="making">${pic(m)}<span>Sample clip being made…</span></div>`);
+const tile = (m, k, extra = '') => `<button type="button" class="tile" data-open="${k}" aria-label="Open ${esc(m.alt)} full screen">${pic(m)}${extra}</button>`;
+const single = (m, k) => (m.kind === 'video' ? `<div class="one">${vid(m)}</div>` : `<button type="button" class="one" data-open="${k}" aria-label="Open ${esc(m.alt)} full screen">${pic(m)}</button>`);
+const shape = m => m.w / m.h;
+const frameShape = m => Math.min(16 / 9, Math.max(4 / 5, shape(m))).toFixed(4);
+const chev = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d < 0 ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'}"/></svg>`;
+const what = m => (m.kind === 'video' ? 'video' : 'photo');
+
+// ---- The parts, and the ways as presets of them ----
+const PARTS = {
+  arrows: ['Arrows', { none: 'None (today)', sides: 'On the photo, at its sides', below: 'Under the photo, either side of its count', halves: "The photo's left and right edges" }],
+  show: ['Arrows show', { always: 'Always', hover: 'On a computer, while the pointer is over the photo; a phone, always', hovernone: 'On a computer, while the pointer is over the photo; a phone, never (swipe)' }],
+  swipe: ['Swipe', { yes: 'Yes: the photos slide', no: 'No: the photos swap in place' }],
+  ends: ['At the ends', { stop: 'Stop: no arrow past the first or last', wrap: 'Wrap around: the last goes on to the first' }],
+  strip: ['Strip', { scroll: 'One row, scrolling sideways', wrap: 'Wraps onto more rows, every square showing' }],
+  size: ['Squares', { 68: '68 px (today)', 136: '136 px (twice)', 204: '204 px (three times)', fill: 'Fill the row: 4 across, 3 on a phone' }],
+  current: ['Current square', { dim: 'Outlined, the rest dimmed (today)', outline: 'Outlined, thicker; none dimmed', bar: 'A bar under it' }],
+  video: ['While a video plays', { stay: 'Arrows stay', fade: 'Arrows and count fade with its controls' }],
+  story: ["A story's galleries", { grid: 'A square grid (today)', strip: "Cover, arrows and strip, as a catch's" }],
+};
+const VARIANTS = {
+  T: {
+    name: 'Today',
+    hash: 'today',
+    desc: 'What the block does now: the cover big and whole, the rest as 68 px squares under it that swap onto the cover. No arrows and no swipe. A story\'s galleries are square grids.',
+    parts: { arrows: 'none', show: 'always', swipe: 'no', ends: 'stop', strip: 'scroll', size: '68', current: 'dim', video: 'stay', story: 'grid' },
+  },
+  A: {
+    name: 'Arrows on the photo',
+    hash: 'a',
+    desc: 'Round white arrows on the photo, at its sides, always shown, on a phone too; a swipe also steps. They stop at the ends: the first photo has no ‹, the last no ›. Squares twice today\'s size, in one row that scrolls sideways and keeps the current square in view, outlined as today. A story\'s galleries stay square grids.',
+    parts: { arrows: 'sides', show: 'always', swipe: 'yes', ends: 'stop', strip: 'scroll', size: '136', current: 'dim', video: 'stay', story: 'grid' },
+  },
+  B: {
+    name: 'Arrows under the photo',
+    hash: 'b',
+    desc: 'The arrows under the photo, either side of its count, so nothing sits on the photo or on a video\'s controls; a swipe also steps. They wrap around: › on the last photo goes on to the first. Squares fill the row, 4 across on a computer and 3 on a phone, wrapping onto more rows so every one shows, with a bar under the current one. A story\'s galleries take the same cover, arrows and strip.',
+    parts: { arrows: 'below', show: 'always', swipe: 'yes', ends: 'wrap', strip: 'wrap', size: 'fill', current: 'bar', video: 'stay', story: 'strip' },
+  },
+  C: {
+    name: "The photo's edges",
+    hash: 'c',
+    desc: 'The photo\'s left and right quarters step back and on: on a computer a big ‹ or › shows while the pointer is over the photo, and a shadow over the edge it\'s on. The middle still opens the viewer. A phone shows no arrows: a swipe steps. Squares three times today\'s size, in one row that scrolls sideways, the current one outlined. While a video plays, the arrows fade as its own controls do.',
+    parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'scroll', size: '204', current: 'outline', video: 'fade', story: 'grid' },
+  },
+};
+const KEYS = Object.keys(VARIANTS);
+const BY_HASH = Object.fromEntries(KEYS.map(k => [VARIANTS[k].hash, k]));
+
+// ---- The block ----
+function block(items, base, p) {
+  if (items.length < 2) return single(items[0], base);
+  const n = items.length, label = d => `${d < 0 ? 'Previous' : 'Next'} photo or video`;
+  const slides = items.map((m, i) => `<div class="sl" role="group" aria-label="${what(m)} ${i + 1} of ${n}"${i ? ' aria-hidden="true"' : ''}>${m.kind === 'video' ? vid(m) : tile(m, base + i)}</div>`).join('');
+  let over = '', under = '';
+  if (p.arrows === 'sides') over = [-1, 1].map(d => `<button type="button" class="ar ${d < 0 ? 'prev' : 'next'}" data-step="${d}" aria-label="${label(d)}">${chev(d)}</button>`).join('');
+  if (p.arrows === 'halves') over = [-1, 1].map(d => `<button type="button" class="half ${d < 0 ? 'prev' : 'next'}" data-step="${d}" aria-label="${label(d)}"><span>${chev(d)}</span></button>`).join('');
+  if (p.arrows === 'below') under = `<div class="pager"><button type="button" data-step="-1" aria-label="${label(-1)}">${chev(-1)}</button><span class="n2" aria-live="polite">1 / ${n}</span><button type="button" data-step="1" aria-label="${label(1)}">${chev(1)}</button></div>`;
+  const count = p.arrows === 'below' ? '' : `<span class="n" aria-live="polite">1 / ${n}</span>`;
+  const strip = `<ul class="strip">${items.map((m, i) => `<li${i ? '' : ' class="on"'}><button type="button" data-pick="${i}" aria-current="${i === 0}" aria-label="Show ${esc(m.alt)}">${pic(m)}${badge(m)}</button></li>`).join('')}</ul>`;
+  return `<div class="cov" style="--lr:${frameShape(items[0])}"><div class="trk">${slides}</div>${count}${over}</div>${under}${strip}`;
+}
+
+const rootClass = p => `pv ar-${p.arrows} sh-${p.show} sw-${p.swipe} st-${p.strip} sz-${p.size} cur-${p.current} vf-${p.video}`;
+
+function storyGrid(items, base) {
+  if (items.length < 2) return single(items[0], base);
+  const n = items.length, even = n === 2 || n === 4;
+  return `<ul class="sgrid${even ? ' even' : ''}">${items.slice(0, 9).map((m, i) => `<li${!even && i === 0 ? ' class="big"' : ''}>${tile(m, base + i, i === 8 && n > 9 ? `<span class="more">+${n - 9}</span>` : '')}</li>`).join('')}</ul>`;
+}
+
+// ---- The pages ----
+let pageMedia = [];
+const wide = () => (st.width === 'wide' ? ' alignwide' : '');
+
+function catchPage(items, p) {
+  pageMedia = items;
+  return '<h1>Smallmouth Bass · 17.25 in</h1>'
+    + '<div class="facts"><div><small>Species</small><b>Smallmouth Bass</b></div><div><small>Length</small><b>17.25 in</b></div><div><small>Caught</small><b>Sep 14, 7:42 pm</b></div><div><small>Where</small><b>Sample Lake</b></div></div>'
+    + '<p>Came on a tube dragged down the drop-off, just as the wind laid down. Fought deep, two jumps at the boat.</p>'
+    + `<div class="${rootClass(p)}${wide()}">${block(items, 0, p)}</div>`
+    + '<div class="ph cond">Conditions</div><div class="ph map">The catch\'s map</div>';
+}
+
+function sessionPage(items, p) {
+  const pics = items.filter(m => m.kind === 'photo'), vids = items.filter(m => m.kind === 'video');
+  const placed = pics[0], rest = pics.slice(1);
+  pageMedia = [...pics, ...vids];
+  const gallery = !rest.length ? '' : p.story === 'strip'
+    ? `<div class="${rootClass(p)}${wide()}">${block(rest, 1, p)}</div>`
+    : `<div class="pv${wide()}">${storyGrid(rest, 1)}</div>`;
+  return '<h1>Evening on the river</h1><p class="meta">Sat 14 Sep 2026 · 6:10 to 8:40 pm · 3 catches</p>'
+    + '<p>Wind dropped around six, so I walked the bank down to the point and started with a tube along the weed edge.</p>'
+    + (placed ? `<figure class="placed"><button type="button" data-open="0" aria-label="Open ${esc(placed.alt)} full screen">${pic(placed)}</button><figcaption>First fish of the evening, right off the point.</figcaption></figure>` : '')
+    + '<p>After that it went quiet until the light went orange, then they turned on for half an hour.</p>'
+    + gallery
+    + (vids.length ? '<p>Last cast, a good one on the drop-off, filmed for once:</p>' : '')
+    + vids.map(m => `<div class="placedvid">${vid(m)}</div>`).join('')
+    + '<p>Back next week with the canoe.</p>';
+}
+
+// ---- State ----
+const st = { v: 'A', page: 'catch', count: '5', video: 'one', shapes: 'mixed', width: 'content', theme: 'light', screen: 'computer' };
+let parts = { ...VARIANTS.A.parts };
+if (BY_HASH[location.hash.slice(1)]) st.v = BY_HASH[location.hash.slice(1)];
+parts = { ...VARIANTS[st.v].parts };
+const q = new URLSearchParams(location.search);
+for (const [k, val] of q) {
+  if (k in st && k !== 'v') st[k] = val;
+  if (k in PARTS) parts[k] = val;
+}
+const mixed = () => Object.keys(PARTS).some(k => parts[k] !== VARIANTS[st.v].parts[k]);
+
+async function items() {
+  if (own) return own;
+  const seq = SEQ[st.shapes], out = await Promise.all(Array.from({ length: +st.count }, (_, i) => photo(i, seq[i % seq.length])));
+  if (st.video === 'one') out.splice(Math.min(2, out.length), 0, await clip(st.shapes === 'landscape' ? 'W' : 'V'));
+  return out;
+}
+
+let drawing = 0, pending = false;
+async function draw() {
+  if (!viewer.hidden) {
+    pending = true;
+    return;
+  }
+  pending = false;
+  const n = ++drawing, list = await items();
+  if (n !== drawing) return;
+  const v = VARIANTS[st.v];
+  document.body.classList.toggle('phone', st.screen === 'phone');
+  frame.classList.toggle('phone', st.screen === 'phone');
+  $('#site').classList.toggle('dark', st.theme === 'dark');
+  pg.innerHTML = st.page === 'catch' ? catchPage(list, parts) : sessionPage(list, parts);
+  pg.querySelectorAll('.pv').forEach(wire);
+  if (q.get('at')) pg.querySelectorAll('.pv').forEach(r => {
+    const t = r.querySelector('.trk');
+    if (t) {
+      t.scrollLeft = +q.get('at') * t.clientWidth;
+      sync(r);
+    }
+  });
+  measure();
+  const mix = mixed();
+  $('#vlabel').textContent = mix ? `Mixed, from ${st.v}` : `${st.v} · ${v.name}`;
+  $('#vdesc').innerHTML = `<b>${st.v} · ${v.name}.</b> ${v.desc}${mix ? ' <b>Mixed:</b> the parts in blue differ from it.' : ''}`;
+  for (const sel of $('#parts').querySelectorAll('select')) {
+    sel.value = parts[sel.dataset.p];
+    sel.classList.toggle('changed', parts[sel.dataset.p] !== v.parts[sel.dataset.p]);
+  }
+  showState();
+  if (q.get('scroll')) scroller.scrollTop = +q.get('scroll');
+  if (q.get('scroll')) document.scrollingElement.scrollTop = +q.get('scroll');
+}
+
+function showState() {
+  const strip = pg.querySelector('.strip'), sq = strip?.querySelector('button');
+  const across = strip && sq ? Math.round(((strip.clientWidth - 8) / (sq.offsetWidth + 8)) * 10) / 10 : null;
+  $('#state').textContent = JSON.stringify({
+    way: mixed() ? `mixed from ${st.v}` : `${st.v} ${VARIANTS[st.v].name}`,
+    ...parts,
+    page: st.page, screen: st.screen, photos: own ? `yours (${own.length})` : st.count, video: st.video,
+    square: sq ? `${sq.offsetWidth} px` : '-', squaresInView: across,
+    showing: [...pg.querySelectorAll('.pv')].filter(r => r._i != null).map(r => r._i + 1).join(', ') || '-',
+  });
+}
+
+function measure() {
+  frame.style.setProperty('--sh', (st.screen === 'phone' ? scroller.clientHeight : innerHeight) + 'px');
+}
+const screenWatch = new ResizeObserver(measure);
+screenWatch.observe(scroller);
+const barWatch = new ResizeObserver(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'));
+barWatch.observe($('#bar'));
+
+function cycle(d) {
+  st.v = KEYS[(KEYS.indexOf(st.v) + d + KEYS.length) % KEYS.length];
+  parts = { ...VARIANTS[st.v].parts };
+  history.replaceState(null, '', location.pathname + location.search + '#' + VARIANTS[st.v].hash);
+  draw();
+}
+addEventListener('hashchange', () => {
+  const k = BY_HASH[location.hash.slice(1)];
+  if (k && k !== st.v) {
+    st.v = k;
+    parts = { ...VARIANTS[k].parts };
+    draw();
+  }
+});
+
+// ---- Behaviour: what the block's small script would do ----
+function wire(root) {
+  const trk = root.querySelector('.trk');
+  if (!trk) return;
+  root._i = 0;
+  sync(root);
+  trk.addEventListener('scroll', () => sync(root), { passive: true });
+  new ResizeObserver(() => {
+    trk.style.scrollSnapType = 'none';
+    trk.scrollLeft = root._i * trk.clientWidth;
+    trk.style.scrollSnapType = '';
+  }).observe(trk);
+  if (parts.swipe === 'yes' && st.screen === 'phone') dragScroll(trk);
+}
+
+// Which photo or video shows: the slide the track is scrolled to.
+function sync(root, force) {
+  const trk = root.querySelector('.trk'), n = trk.children.length;
+  const i = Math.max(0, Math.min(n - 1, Math.round(trk.scrollLeft / (trk.clientWidth || 1))));
+  if (i === root._i && !force) return;
+  root._i = i;
+  root.querySelectorAll('.n, .n2').forEach(c => { c.textContent = `${i + 1} / ${n}`; });
+  [...trk.children].forEach((s, k) => {
+    if (k === i) s.removeAttribute('aria-hidden');
+    else {
+      s.setAttribute('aria-hidden', 'true');
+      s.querySelector('video')?.pause();
+    }
+  });
+  const stop = parts.ends === 'stop';
+  root.querySelectorAll('[data-step]').forEach(b => { b.disabled = stop && (+b.dataset.step < 0 ? i === 0 : i === n - 1); });
+  root.querySelector('.cov').classList.toggle('on-video', !!trk.children[i].querySelector('video, .making'));
+  const strip = root.querySelector('.strip');
+  strip.querySelectorAll('li').forEach((li, k) => {
+    li.classList.toggle('on', k === i);
+    li.firstElementChild.setAttribute('aria-current', String(k === i));
+  });
+  if (parts.strip === 'scroll') {
+    const li = strip.children[i];
+    strip.scrollTo({ left: li.offsetLeft - (strip.clientWidth - li.offsetWidth) / 2, behavior });
+  }
+  showState();
+}
+
+function go(root, to) {
+  const trk = root.querySelector('.trk'), n = trk.children.length;
+  let i = to;
+  if (parts.ends === 'wrap') i = ((to % n) + n) % n;
+  else i = Math.max(0, Math.min(n - 1, to));
+  // A wrap jumps rather than sliding back past every photo; no swipe swaps in place.
+  const jump = i !== to || parts.swipe === 'no';
+  trk.scrollTo({ left: i * trk.clientWidth, behavior: jump ? 'auto' : behavior });
+  if (jump) sync(root);
+}
+
+pg.addEventListener('click', e => {
+  const open = e.target.closest('[data-open]'), pick = e.target.closest('[data-pick]'), step = e.target.closest('[data-step]');
+  const root = e.target.closest('.pv');
+  if (step) go(root, root._i + +step.dataset.step);
+  else if (pick) go(root, +pick.dataset.pick);
+  else if (open) {
+    e.preventDefault();
+    openViewer(+open.dataset.open, open);
+  }
+});
+
+// A playing video: its cover knows, so arrows can fade; a pointer moving over it wakes them.
+pg.addEventListener('play', e => e.target.closest('.cov')?.classList.add('playing'), true);
+for (const ev of ['pause', 'ended']) pg.addEventListener(ev, e => e.target.closest('.cov')?.classList.remove('playing'), true);
+for (const ev of ['pointermove', 'pointerdown']) pg.addEventListener(ev, e => {
+  const c = e.target.closest('.cov');
+  if (!c) return;
+  c.classList.add('awake');
+  clearTimeout(c._t);
+  c._t = setTimeout(() => c.classList.remove('awake'), 2500);
+});
+
+// A mouse drags a sideways scroller as a finger would (the Phone screen); touch scrolls it natively.
+let drag = null;
+function dragScroll(el) {
+  el.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button || e.target.closest('video')) return;
+    e.preventDefault();
+    drag = { el, x0: e.clientX, s0: el.scrollLeft, moved: false };
+  });
+  el.addEventListener('click', e => {
+    if (el.dataset.dragged) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+}
+addEventListener('pointermove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x0;
+  if (!drag.moved && Math.abs(dx) < 6) return;
+  drag.moved = true;
+  drag.el.style.scrollSnapType = 'none';
+  drag.el.scrollLeft = drag.s0 - dx;
+});
+addEventListener('pointerup', e => {
+  if (!drag) return;
+  const { el, x0, s0, moved } = drag;
+  drag = null;
+  if (!moved) return;
+  el.dataset.dragged = '1';
+  setTimeout(() => delete el.dataset.dragged, 0);
+  const w = el.clientWidth, dx = e.clientX - x0, step = dx < -w * 0.12 ? 1 : dx > w * 0.12 ? -1 : 0;
+  const to = Math.max(0, Math.min(el.children.length - 1, Math.round(s0 / w) + step));
+  el.scrollTo({ left: to * w, behavior });
+  setTimeout(() => { el.style.scrollSnapType = ''; }, 450);
+});
+
+// ---- The full-screen viewer, as built ----
+let vcur = 0, opener = null;
+function openViewer(i, from) {
+  opener = from;
+  vtrack.innerHTML = pageMedia.map(m => `<div>${m.kind === 'video' && m.src ? `<video src="${m.src}"${m.poster ? ` poster="${m.poster}"` : ''} preload="metadata" controls playsinline aria-label="${esc(m.alt)}"></video>` : pic(m)}</div>`).join('');
+  viewer.hidden = false;
+  document.body.classList.add('viewing');
+  vtrack.style.scrollSnapType = 'none';
+  vtrack.scrollLeft = i * vtrack.clientWidth;
+  vtrack.style.scrollSnapType = '';
+  vcur = -1;
+  vsync();
+  $('#vclose').focus({ preventScroll: true });
+}
+function vsync() {
+  const i = Math.round(vtrack.scrollLeft / vtrack.clientWidth);
+  if (i === vcur) return;
+  vcur = i;
+  $('#vcount').textContent = `${i + 1} / ${pageMedia.length}`;
+  $('#vprev').disabled = i === 0;
+  $('#vnext').disabled = i === pageMedia.length - 1;
+  vtrack.querySelectorAll('video').forEach(v => v.parentElement !== vtrack.children[i] && v.pause());
+}
+const vgo = d => vtrack.scrollTo({ left: Math.max(0, Math.min(pageMedia.length - 1, vcur + d)) * vtrack.clientWidth, behavior });
+function closeViewer() {
+  vtrack.querySelectorAll('video').forEach(v => v.pause());
+  viewer.hidden = true;
+  vtrack.innerHTML = '';
+  document.body.classList.remove('viewing');
+  opener?.focus({ preventScroll: true });
+  if (pending) draw();
+}
+vtrack.addEventListener('scroll', vsync, { passive: true });
+dragScroll(vtrack);
+$('#vclose').onclick = closeViewer;
+$('#vprev').onclick = () => vgo(-1);
+$('#vnext').onclick = () => vgo(1);
+
+addEventListener('keydown', e => {
+  if (!viewer.hidden) {
+    if (e.key === 'Escape') closeViewer();
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      vgo(e.key === 'ArrowRight' ? 1 : -1);
+    }
+    return;
+  }
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  if (e.target.closest('input,select,textarea,[contenteditable],video')) return;
+  const root = e.target.closest('.pv');
+  if (root?.querySelector('.trk') && e.target.closest('.cov,.pager,.strip')) {
+    e.preventDefault();
+    go(root, root._i + (e.key === 'ArrowRight' ? 1 : -1));
+    // Focus follows to the current square, when a square had it.
+    if (e.target.closest('.strip')) setTimeout(() => root.querySelector('.strip li.on button')?.focus({ preventScroll: true }), 0);
+    return;
+  }
+  cycle(e.key === 'ArrowRight' ? 1 : -1);
+});
+
+// ---- The bar and the parts ----
+$('#parts').innerHTML = Object.entries(PARTS).map(([k, [label, opts]]) => `<label for="p-${k}">${label}</label><select id="p-${k}" data-p="${k}">${Object.entries(opts).map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select>`).join('');
+for (const sel of $('#parts').querySelectorAll('select')) {
+  sel.onchange = () => {
+    parts[sel.dataset.p] = sel.value;
+    draw();
+  };
+}
+$('#prev').onclick = () => cycle(-1);
+$('#next').onclick = () => cycle(1);
+for (const sel of document.querySelectorAll('#bar select')) {
+  sel.value = st[sel.dataset.k];
+  sel.onchange = () => {
+    if (sel.dataset.k === 'count' && sel.value !== 'own') {
+      own = null;
+      sel.querySelector('[value=own]')?.remove();
+      $('#ownmsg').hidden = true;
+      $('#o-video').disabled = $('#o-shapes').disabled = false;
+    }
+    if (sel.value !== 'own') st[sel.dataset.k] = sel.value;
+    draw();
+  };
+}
+$('#ownbtn').onclick = () => $('#own').click();
+$('#own').onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (!files.length) return;
+  const out = [];
+  let skipped = 0;
+  for (const f of files) {
+    try {
+      out.push(await (f.type.startsWith('video') ? ownVideo(f, out.length + 1) : ownPhoto(f, out.length + 1)));
+    } catch {
+      skipped++;
+    }
+  }
+  const msg = $('#ownmsg');
+  msg.hidden = false;
+  msg.textContent = out.length
+    ? `Showing your ${out.length} photos and videos, in the order picked.${skipped ? ` ${skipped} couldn't be opened by this browser.` : ''} Pick a number under Photos to go back to the samples.`
+    : 'This browser couldn\'t open any of those files.';
+  if (!out.length) return;
+  own = out;
+  const count = $('#o-count');
+  count.querySelector('[value=own]')?.remove();
+  count.append(new Option(`Yours (${out.length})`, 'own'));
+  count.value = 'own';
+  $('#o-video').disabled = $('#o-shapes').disabled = true;
+  draw();
+};
+const note = $('#note'), help = $('#help');
+const showNote = on => {
+  note.hidden = !on;
+  document.body.classList.toggle('noted', on);
+  help.setAttribute('aria-expanded', String(on));
+};
+help.onclick = () => showNote(note.hidden);
+$('#more').onclick = () => $('#more').setAttribute('aria-expanded', String($('#bar').classList.toggle('open')));
+showNote(q.get('note') ? q.get('note') === '1' : innerWidth > 1100);
+
+draw();
+}
+</script>
+</body>
+</html>
