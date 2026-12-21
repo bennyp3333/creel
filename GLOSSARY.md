@@ -69,15 +69,15 @@ The image that stands for a catch or fishing session wherever it's shown small, 
 _Avoid_: Featured image (clashes with featured catch), thumbnail
 
 **Poster**:
-The image a video shows before it plays: one frame of the video, picked by creel or by the angler. It's the cover of a catch that has only videos.
+The image a video shows before it plays: one frame of the video, picked by creel or by the angler. It's the cover of a catch that has only videos. Where creel couldn't take a frame, a plain placeholder stands in until the angler picks one.
 _Avoid_: Thumbnail, still (that's the angler's own photo grabbed from a video), cover
 
 **Web version**:
-The copy of a video that creel plays on the site, made in the background after the upload: H.264 in an MP4, small enough to stream. A clip already that small is its own web version. Visitors see a video only once its web version is ready.
+The copy of a video that creel plays on the site, made in the background after the upload: H.264 in an MP4, small enough to stream. A clip already that small is its own web version. Visitors see a video only once its web version is ready. A site whose server can't make web versions (it has no ffmpeg) has none: each clip plays as uploaded, less where it was made, as soon as it's uploaded, and gets a web version only if the angler asks for one once the server can make them.
 _Avoid_: Transcode, rendition, proxy
 
 **Kept original**:
-An uploaded video as it came from the phone, less where it was made, kept privately beside its web version when the angler has asked for originals to be kept. It's never shown, only downloaded by the angler, and a new web version can be made from it.
+An uploaded video as it came from the phone, less where it was made, kept privately beside its web version when the angler has asked for originals to be kept (so only where creel makes web versions). It's never shown, only downloaded by the angler, and a new web version can be made from it.
 _Avoid_: Source, master, raw file
 
 **Location**:
