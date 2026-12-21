@@ -94,10 +94,10 @@ main>p{margin-bottom:0}
 .tbl :is(th,td):first-child{text-align:left;white-space:normal}
 .tbl thead tr{border-bottom:1px solid var(--line)}
 .tbl th{padding-block:.7rem;color:color-mix(in srgb,currentColor 75%,transparent);font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
-[data-style=accent] .tbl thead tr{background:var(--accent);color:var(--wp--preset--color--base);border-bottom-color:transparent}
-[data-style=accent] .tbl th{color:inherit}
+[data-style=accent] .tbl thead tr.ch{background:var(--accent);color:var(--wp--preset--color--base);border-bottom-color:transparent}
+[data-style=accent] .tbl thead tr.ch th{color:inherit}
 .tbl th .ic{margin-right:.35em;font-size:1.35em;vertical-align:-.3em}
-[data-style=accent] .tbl th .ic{--icon:currentColor}
+[data-style=accent] .tbl tr.ch th .ic{--icon:currentColor}
 .tbl tbody tr+tr{border-top:1px solid var(--line)}
 .spl{display:flex;align-items:center;gap:.75rem}
 .pic{display:grid;flex:none;place-items:center;width:2.5rem;height:2.5rem;border-radius:8px;background:var(--well)}
@@ -153,7 +153,9 @@ main>p{margin-bottom:0}
 .gh{display:flex;align-items:center;gap:.5rem;padding:.7rem 1.1rem;border-bottom:1px solid var(--line);color:color-mix(in srgb,currentColor 75%,transparent);font-size:.75rem;font-weight:600;letter-spacing:.06em;line-height:1.4;text-transform:uppercase}
 .gh .ic{font-size:1.35em}
 .gh .sub{font-weight:500;letter-spacing:.03em;text-transform:none;opacity:.85}
-[data-style=accent] .gh{color:var(--wp--preset--color--base)}
+[data-style=accent] .gh.ch{color:var(--wp--preset--color--base)}
+.yh.solo{border-bottom:0}
+.phd{border:1.5px dashed color-mix(in srgb,currentColor 25%,transparent);border-radius:12px;padding:1.5rem 1rem;text-align:center;font-size:.9rem;opacity:.7}
 .gbody{padding:1rem 1.1rem .85rem}
 @container (max-width:30rem){.gbody{padding:.9rem .9rem .75rem}}
 
@@ -218,6 +220,7 @@ main>p{margin-bottom:0}
   <p>Where and how should the Stats page show catches per month? Flip between the three layouts with ← and →.</p>
   <p id="vdesc"></p>
   <ul>
+    <li><b>Show</b> (Totals, Graph, Species): the Stats block's new switches. Turn the totals off to see where the year goes: "Year, totals off".</li>
     <li><b>Pick a year</b> with the drop-down at the top of the totals card. It sets the graph too. <b>All time</b> has three ways to try (bottom bar).</li>
     <li><b>Point at or tab to a bar</b> for its month and count. Bars link nowhere: the Catches page has no month filter.</li>
     <li><b>Today</b>: switch to 15 June 2026 to see 2026's months still to come.</li>
@@ -231,6 +234,8 @@ main>p{margin-bottom:0}
 <div id="bar" role="toolbar" aria-label="Prototype controls">
   <button type="button" id="prev" aria-label="Previous layout">←</button><span id="vlabel" aria-live="polite"></span><button type="button" id="next" aria-label="Next layout">→</button>
   <label>Page <select data-k="page"><option value="stats">Stats page</option><option value="post">Post (fixed year)</option></select></label>
+  <span class="seg" id="parts" role="group" aria-label="Show"><button type="button" data-p="tot">Totals</button><button type="button" data-p="graph">Graph</button><button type="button" data-p="spc">Species</button></span>
+  <label id="yat-l">Year, totals off <select data-k="yat"><option value="head">Heads the first card</option><option value="own">A slim card of its own</option></select></label>
   <label id="all-l">All time <select data-k="all"><option value="sum">Each month, years summed</option><option value="line">Every month, in a line</option><option value="rows">A row per year</option></select></label>
   <label>Counts <select data-k="counts"><option value="best">Best month only</option><option value="every">On every bar</option><option value="none">None (point at a bar)</option></select></label>
   <label>Empty months <select data-k="empty"><option value="stub">A stub</option><option value="none">Nothing</option></select></label>
@@ -337,12 +342,12 @@ const size = len => `${(Math.round(len * 4) / 4).toFixed(2).replace(/\.?0+$/, ''
 
 // ---- State, kept in the address ----
 const VARIANTS = {
-  A: ['A', 'Columns, a card of its own', 'Columns in a card of their own, between the totals and the species table. Its header names it, as the species table\'s does.'],
+  A: ['A', 'Columns, a card of its own (picked)', 'Columns in a card of their own, between the totals and the species table. Its header names it, as the species table\'s does.'],
   B: ['B', 'Rows, like the species table', 'A card of rows, one a month: its count beside a bar, as the species table shows each species. Tall: twelve rows.'],
   C: ['C', 'Small columns in the totals card', 'No card of its own: small columns under the four totals, inside the card the year drop-down heads, with the best month named above them.'],
 };
 const KEYS = Object.keys(VARIANTS);
-const DEF = { variant: 'A', page: 'stats', year: '', all: 'sum', counts: 'best', empty: 'stub', today: 'dec', width: 'pc', journal: 'lot', bars: 'accent', iconc: 'accent', style: 'tint', icons: 'duo', theme: 'ipsum' };
+const DEF = { variant: 'A', page: 'stats', year: '', tot: '1', graph: '1', spc: '1', yat: 'head', all: 'sum', counts: 'none', empty: 'stub', today: 'dec', width: 'pc', journal: 'lot', bars: 'accent', iconc: 'accent', style: 'tint', icons: 'duo', theme: 'ipsum' };
 const S = { ...DEF };
 const q = new URLSearchParams(location.search);
 for (const k in DEF) if (q.has(k)) S[k] = q.get(k);
@@ -428,10 +433,10 @@ function graphColumns(g, h, o = {}) {
 }
 
 // ---- A: columns in a card of its own ----
-function graphA(J, y) {
+function graphA(J, y, lead = '') {
   const g = graphData(J, y);
   const sub = graphTitle(g);
-  return `<div class="card ga"><div class="gh ch">${ic('chart')}<span>Catches by month</span>${sub ? `<span class="sub">· ${sub}</span>` : ''}</div>
+  return `<div class="card ga">${lead}<div class="gh${lead ? '' : ' ch'}">${ic('chart')}<span>Catches by month</span>${sub ? `<span class="sub">· ${sub}</span>` : ''}</div>
     <div class="gbody">${graphColumns(g, S.width === 'phone' ? '7rem' : '8.5rem')}</div></div>`;
 }
 
@@ -470,18 +475,30 @@ function graphC(J, y) {
 function statsBlock(J, fixed) {
   const y = fixed || (J.years.includes(+S.year) ? +S.year : 0);
   const t = totals(J, y);
-  const head = fixed
-    ? `<h2 class="yh ch">${ic('calendar')}<span>${fixed}</span></h2>`
-    : `<div class="yh ch"><label>${ic('calendar')}<span class="sr">Year</span><select id="year"><option value="">All time</option>${J.years.map(yr => `<option value="${yr}"${yr === y ? ' selected' : ''}>${yr}</option>`).join('')}</select></label></div>`;
+  const yearRow = (cls = '') => fixed
+    ? `<h2 class="yh ch ${cls}">${ic('calendar')}<span>${fixed}</span></h2>`
+    : `<div class="yh ch ${cls}"><label>${ic('calendar')}<span class="sr">Year</span><select id="year"><option value="">All time</option>${J.years.map(yr => `<option value="${yr}"${yr === y ? ' selected' : ''}>${yr}</option>`).join('')}</select></label></div>`;
+  const head = yearRow();
   const figs = [['fish', 'catch', 'catches', t.catches], ['species', 'species', 'species', t.species], ['dawn', 'fishing session', 'fishing sessions', t.sessions], ['calendar', 'day fished', 'days fished', t.days]]
     .map(([i, one, many, k]) => `<div><dt>${ic(i)}<span>${k === 1 ? one : many}</span></dt><dd>${k}</dd></div>`).join('');
   const newl = y && t.newSp ? `<p class="newl">${ic('new')}<span>${t.newSp} new species</span></p>` : '';
-  const totalsCard = `<div class="card">${head}<dl class="figs">${figs}</dl>${S.variant === 'C' ? graphC(J, y) : ''}${newl}</div>`;
-  const graph = S.variant === 'A' ? graphA(J, y) : S.variant === 'B' ? graphB(J, y) : '';
-  return `<div class="blk">${totalsCard}${graph}${speciesTable(J, y)}</div>`;
+  const on = { t: S.tot === '1', g: S.graph === '1', s: S.spc === '1' };
+  if (!on.t && !on.g && !on.s) return `<div class="phd">In the editor: "Nothing to show: turn on Totals, Catches by month or Species in the block's settings." On the site: nothing.</div>`;
+  let out = '', lead = '';
+  if (on.t) out += `<div class="card">${head}<dl class="figs">${figs}</dl>${S.variant === 'C' && on.g ? graphC(J, y) : ''}${newl}</div>`;
+  // Without the totals, the year row heads the first part shown, or sits in a slim card of its own.
+  else if (S.yat === 'own' || (S.variant !== 'A' && on.g)) out += `<div class="card">${yearRow('solo')}</div>`;
+  else lead = head;
+  if (on.g) {
+    if (S.variant === 'A') { out += graphA(J, y, lead); lead = ''; }
+    else if (S.variant === 'B') out += graphB(J, y);
+    else if (!on.t) out += `<div class="card">${graphC(J, y)}</div>`;
+  }
+  if (on.s) out += speciesTable(J, y, lead);
+  return `<div class="blk">${out}</div>`;
 }
 
-function speciesTable(J, y) {
+function speciesTable(J, y, lead = '') {
   const rows = new Map();
   for (const c of of(J, y)) { const r = rows.get(c.sp) || { sp: c.sp, k: 0, best: 0 }; r.k++; r.best = Math.max(r.best, c.len); rows.set(c.sp, r); }
   const list = [...rows.values()].sort((a, b) => b.k - a.k || a.sp.localeCompare(b.sp));
@@ -490,7 +507,7 @@ function speciesTable(J, y) {
   const body = list.map(r => `<tr><td><span class="spl"><span class="pic">${ic('fish')}</span><span><span class="nm">${esc(r.sp)}</span>${y && J.first.get(r.sp) === y ? '<span class="newk">New</span>' : ''}</span></span></td>
     <td class="cc"><span class="cw"><span class="cn">${r.k}</span><span class="trk"><i style="width:${(100 * r.k / most).toFixed(1)}%"></i></span></span></td>
     <td class="best">${size(r.best)}${y && r.best === J.pb.get(r.sp) ? ic('trophy') : ''}</td></tr>`).join('');
-  return `<div class="card sp-t"><table class="tbl"><thead><tr class="ch"><th scope="col">Species</th><th scope="col" class="cc">Caught</th><th scope="col">${y ? '' : ic('trophy')}Best</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  return `<div class="card sp-t">${lead}<table class="tbl"><thead><tr class="${lead ? '' : 'ch'}"><th scope="col">Species</th><th scope="col" class="cc">Caught</th><th scope="col">${y ? '' : ic('trophy')}Best</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 
 // ---- The page ----
@@ -521,10 +538,12 @@ function render() {
   $('#vlabel').textContent = `${key} · ${name}`;
   $('#vdesc').innerHTML = `<b>${key}: ${esc(name)}.</b> ${esc(desc)}`;
   for (const el of document.querySelectorAll('#bar select[data-k]')) el.value = S[el.dataset.k];
+  for (const b of document.querySelectorAll('#parts button')) b.setAttribute('aria-pressed', String(S[b.dataset.p] === '1'));
+  $('#yat-l').style.opacity = S.tot === '1' ? '.45' : '1';
   for (const b of document.querySelectorAll('#width button')) b.setAttribute('aria-pressed', String(b.dataset.w === S.width));
   const y = J.years.includes(+S.year) ? +S.year : 0;
   $('#all-l').style.opacity = S.page === 'stats' && !y ? '1' : '.45';
-  $('#state').textContent = `variant=${S.variant} page=${S.page} year=${S.page === 'post' ? fixed + ' (fixed)' : (y || 'all time')} all=${S.all} counts=${S.counts} empty=${S.empty} today=${S.today} width=${S.width} journal=${S.journal} bars=${S.bars} iconColour=${S.iconc} cardStyle=${S.style} icons=${S.icons} theme=${S.theme}`;
+  $('#state').textContent = `variant=${S.variant} show=${['tot', 'graph', 'spc'].filter(k => S[k] === '1').join('+') || 'nothing'} yearWithoutTotals=${S.yat} page=${S.page} year=${S.page === 'post' ? fixed + ' (fixed)' : (y || 'all time')} all=${S.all} counts=${S.counts} empty=${S.empty} today=${S.today} width=${S.width} journal=${S.journal} bars=${S.bars} iconColour=${S.iconc} cardStyle=${S.style} icons=${S.icons} theme=${S.theme}`;
   hideTip();
   requestAnimationFrame(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'));
 }
@@ -561,6 +580,7 @@ const step = d => { S.variant = KEYS[(KEYS.indexOf(S.variant) + d + KEYS.length)
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 for (const el of document.querySelectorAll('#bar select[data-k]')) el.addEventListener('change', () => { S[el.dataset.k] = el.value; sync(); });
+for (const b of document.querySelectorAll('#parts button')) b.onclick = () => { S[b.dataset.p] = S[b.dataset.p] === '1' ? '0' : '1'; sync(); };
 for (const b of document.querySelectorAll('#width button')) b.onclick = () => { S.width = b.dataset.w; sync(); };
 $('#help').onclick = () => { const nt = $('#note'); nt.hidden = !nt.hidden; $('#help').setAttribute('aria-expanded', String(!nt.hidden)); };
 document.addEventListener('keydown', e => {
