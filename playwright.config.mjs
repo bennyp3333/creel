@@ -66,6 +66,7 @@ export default defineConfig( {
 				'catch-list-editor.spec.js',
 				'session-list-editor.spec.js',
 				'gear-card-editor.spec.js',
+				'creel-credit-editor.spec.js',
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
 			],

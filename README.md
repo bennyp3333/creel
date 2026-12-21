@@ -146,13 +146,15 @@ Check that your server gives creel what the install script would:
 - **A timer for scheduled jobs:** `define( 'DISABLE_WP_CRON', true );` in `wp-config.php`, and a cron job or systemd timer running `wp cron event run --due-now` every minute as the web server's user. creel makes videos' web versions in scheduled jobs, which never run inside a page load, and which a quiet site would otherwise run hours late.
 - **`wp-content/uploads/creel-originals/` never served.** It holds videos as they were uploaded, with where they were filmed (nginx: `location ^~ /wp-content/uploads/creel-originals/ { deny all; }`).
 
-### creel's pages and your menu
+### creel's pages, your menu and your footer
 
 When it's first activated, creel makes five ordinary Pages: Catches (`/catches/`), Sessions (`/sessions/`), Map (`/map/`), Gear (`/gear/`) and Stats (`/stats/`), with Page Order 1 to 5. A menu that lists your Pages, such as the one a block theme makes by itself (a Page List block), shows them after your own pages, in that order. Pages › All Pages labels them "— Catches Page", "— Sessions Page", "— Map Page", "— Gear Page" and "— Stats Page".
 
 They're yours to rename, move, edit or delete: creel never makes one again, and never edits a menu. Any published Page holding the same block counts as that page: a Catch list of every catch with its filters shown is the Catches page, a Session list of the latest sessions with Load more is the Sessions page, a Map of every catch is the Map page, a Gear list is the Gear page, and a Stats block with the visitor's choice of year (its Year setting left empty) is the Stats page. Links to them, such as a map popup's "See all N in the list" and the Journal home pattern's buttons, follow whichever Page that is, and are left out when there's none. To get one back, add a new Page and pick it (Catches page, Sessions page, Map page, Gear page or Stats page) in the "Choose a pattern" window; give a Map page the Map page template. Catches and sessions keep their own addresses, `/catches/<name>/` and `/sessions/<date>/`, whatever these pages' addresses are.
 
 **A menu you built by hand,** a Navigation block holding its own links, doesn't change when Pages are added. To add creel's pages to it, edit it in Appearance › Editor › Navigation, or select it in your site's header, then add a Page Link for each page, finding it by its title. Or add a Page List, which lists every published Page.
+
+**Your site's footer is your theme's,** and creel never changes it. Edit it in Appearance › Editor › Patterns › Footer, where you can also take out the theme's own lines, such as "Designed with WordPress", and its icons. To say your journal is made with creel, add the creel credit pattern there from the block inserter's Patterns tab, under Fishing journal: an ordinary line, "Fishing journal made with creel", with creel linking to its page on GitHub, which you can edit.
 
 ### Moving a journal to another site
 

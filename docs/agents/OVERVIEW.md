@@ -133,6 +133,7 @@ blocks/                a folder each (block.json, render.php, some a style.css),
 templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
                        creel-map-page.html (pages)
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
+patterns/creel-credit.php  the creel credit pattern, a footer line
 data/species-list.json the species list, built by bin/species-list/, never by hand
 data/standard-weights.json  size estimates' formulas, by hand from FSA, checked yearly (README)
 src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);

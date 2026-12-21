@@ -60,6 +60,10 @@ _Avoid_: Archive, trip log
 A home page for the angler's site that creel offers to start from: a landscape photo the angler picks, behind the site's title, then the featured catches, the latest four fishing sessions, and links to the Catches, Sessions, Map and Stats pages. Once inserted it's the angler's own page, which creel never changes.
 _Avoid_: Front page template, dashboard
 
+**creel credit**:
+A line for the angler's site footer that creel offers to insert: "Fishing journal made with creel", with creel linking to creel's page on GitHub. creel never adds it by itself, and never edits the theme's footer; once inserted it's the angler's own line.
+_Avoid_: Footer credit, attribution
+
 **Cover**:
 The image that stands for a catch or fishing session wherever it's shown small, such as in lists, map popups and link previews. A catch's cover is its first photo, or its video's poster when it has no photo. A fishing session's cover is the one the angler picks, or else the first photo in its story, or else the cover of its first catch that the public sees and that has one, or else the poster of the first video in its story. A cover never plays.
 _Avoid_: Featured image (clashes with featured catch), thumbnail

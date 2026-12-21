@@ -11,10 +11,11 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * creel's block patterns, which the angler inserts and then edits as their own, and which are also
- * offered as a new page starts: Journal home (patterns/), the blocks of a home page for the
- * journal, and a pattern for each of the Catches, Sessions, Map, Gear and Stats pages, holding
- * what creel makes it with (see Journal_Pages), so the angler can get one back.
+ * creel's block patterns, which the angler inserts and then edits as their own: Journal home
+ * (patterns/), the blocks of a home page for the journal, and a pattern for each of the Catches,
+ * Sessions, Map, Gear and Stats pages, holding what creel makes it with (see Journal_Pages), so the
+ * angler can get one back, all also offered as a new page starts; and creel credit (patterns/), a
+ * line for the site's footer saying the journal is made with creel.
  */
 final class Patterns {
 
@@ -41,6 +42,18 @@ final class Patterns {
 				'viewportWidth' => 1200,
 				// Read only when an editor asks for patterns, so its links are the pages' addresses then.
 				'filePath'      => plugin_dir_path( __DIR__ ) . 'patterns/journal-home.php',
+			)
+		);
+
+		// Only in the inserter: the angler adds it to their footer themselves.
+		register_block_pattern(
+			'creel/creel-credit',
+			array(
+				'title'       => __( 'creel credit', 'creel' ),
+				'description' => __( 'A line for your site\'s footer: "Fishing journal made with creel", with creel linking to creel\'s page on GitHub.', 'creel' ),
+				'categories'  => array( self::CATEGORY ),
+				'keywords'    => array( 'footer', 'credit', 'made with', 'creel' ),
+				'filePath'    => plugin_dir_path( __DIR__ ) . 'patterns/creel-credit.php',
 			)
 		);
 
