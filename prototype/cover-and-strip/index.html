@@ -161,8 +161,10 @@ body.phone .sh-hovernone .cov :is(.ar,.half){display:none}
 .sz-68 .strip .play{left:4px;bottom:4px;padding:3px 5px}
 .sz-68 .strip .play svg{width:9px;height:9px}
 /* Strip · Wraps onto more rows: every square shows, stretched to fill the row, at least two across */
-.st-wrap .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--sq),calc((100cqw - var(--gap)) / 2)),1fr));overflow:visible}
-.st-wrap .strip button{width:100%;height:auto;aspect-ratio:1}
+:is(.st-wrap,.st-wrap3) .strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(var(--sq),calc((100cqw - var(--gap)) / 2)),1fr));overflow:visible}
+:is(.st-wrap,.st-wrap3) .strip button{width:100%;height:auto;aspect-ratio:1}
+.strip li[hidden]{display:none}
+.strip .more{font-size:1.5rem}
 
 /* Current square · Outlined, the rest dimmed (today) */
 .cur-dim .strip button{opacity:.6}
@@ -472,7 +474,7 @@ const PARTS = {
   show: ['Arrows show', { always: 'Always', hover: 'On a computer, while the pointer is over the photo; a phone, always', hovernone: 'On a computer, while the pointer is over the photo; a phone, never (swipe)' }],
   swipe: ['Swipe', { yes: 'Yes: the photos slide', no: 'No: the photos swap in place' }],
   ends: ['At the ends', { stop: 'Stop: no arrow past the first or last', wrap: 'Wrap around: the last goes on to the first' }],
-  strip: ['Strip', { scroll: 'One row, scrolling sideways', wrap: 'Wraps onto more rows, every square showing' }],
+  strip: ['Strip', { scroll: 'One row, scrolling sideways', wrap: 'Wraps onto more rows, every square showing', wrap3: 'Wraps onto at most 3 rows, then "+N" opens the viewer' }],
   size: ['Squares', { 68: '68 px (today)', 136: '136 px (twice)', 204: '204 px (three times)', fill: 'Fill the row: 4 across, 3 on a phone' }],
   current: ['Current square', { dim: 'Outlined, the rest dimmed (today)', outline: 'Outlined, thicker; none dimmed', bar: 'A bar under it' }],
   video: ['While a video plays', { stay: 'Arrows stay', fade: 'Arrows and count fade with its controls' }],
@@ -506,8 +508,8 @@ const VARIANTS = {
   P: {
     name: 'Picked so far',
     hash: 'picked',
-    desc: 'The owner\'s picks so far: the photo\'s edges step back and on (C), stopping at the ends, with squares that fill the row, 4 across and 3 on a phone, wrapping onto more rows (B). Still open: when the edge arrows show, a playing video, how the current square shows, many photos and a story\'s galleries.',
-    parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'wrap', size: 'fill', current: 'outline', video: 'fade', story: 'grid' },
+    desc: 'The owner\'s picks so far: the photo\'s edges step back and on, stopping at the ends. On a computer a big ‹ or › shows while the pointer is over the photo; a phone shows none, and a swipe steps. While a video plays they fade with its controls. Squares fill the row, 4 across and 3 on a phone, wrapping onto at most 3 rows; past that, the last square says "+N" and opens the full-screen viewer there. The current square is outlined, none dimmed. Still open: a story\'s galleries.',
+    parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'wrap3', size: 'fill', current: 'outline', video: 'fade', story: 'grid' },
   },
 };
 const KEYS = Object.keys(VARIANTS);
@@ -524,7 +526,7 @@ function block(items, base, p) {
   if (p.arrows === 'below') under = `<div class="pager"><button type="button" data-step="-1" aria-label="${label(-1)}">${chev(-1)}</button><span class="n2" aria-live="polite">1 / ${n}</span><button type="button" data-step="1" aria-label="${label(1)}">${chev(1)}</button></div>`;
   const count = p.arrows === 'below' ? '' : `<span class="n" aria-live="polite">1 / ${n}</span>`;
   const strip = `<ul class="strip">${items.map((m, i) => `<li${i ? '' : ' class="on"'}><button type="button" data-pick="${i}" aria-current="${i === 0}" aria-label="Show ${esc(m.alt)}">${pic(m)}${badge(m)}</button></li>`).join('')}</ul>`;
-  return `<div class="cov" style="--lr:${frameShape(items[0])}"><div class="trk">${slides}</div>${count}${over}</div>${under}${strip}`;
+  return `<div class="cov" data-base="${base}" style="--lr:${frameShape(items[0])}"><div class="trk">${slides}</div>${count}${over}</div>${under}${strip}`;
 }
 
 const rootClass = p => `pv ar-${p.arrows} sh-${p.show} sw-${p.swipe} st-${p.strip} sz-${p.size} cur-${p.current} vf-${p.video}`;
@@ -659,12 +661,15 @@ function wire(root) {
   const trk = root.querySelector('.trk');
   if (!trk) return;
   root._i = 0;
-  sync(root);
+  limitStrip(root);
+  sync(root, true);
   trk.addEventListener('scroll', () => sync(root), { passive: true });
   new ResizeObserver(() => {
     trk.style.scrollSnapType = 'none';
     trk.scrollLeft = root._i * trk.clientWidth;
     trk.style.scrollSnapType = '';
+    limitStrip(root);
+    sync(root, true);
   }).observe(trk);
   if (parts.swipe === 'yes' && st.screen === 'phone') dragScroll(trk);
 }
@@ -687,15 +692,36 @@ function sync(root, force) {
   root.querySelectorAll('[data-step]').forEach(b => { b.disabled = stop && (+b.dataset.step < 0 ? i === 0 : i === n - 1); });
   root.querySelector('.cov').classList.toggle('on-video', !!trk.children[i].querySelector('video, .making'));
   const strip = root.querySelector('.strip');
+  // Past the last square shown, its "+N" square stands for the photo showing.
+  const at = Math.min(i, (root._limit ?? Infinity) - 1);
   strip.querySelectorAll('li').forEach((li, k) => {
-    li.classList.toggle('on', k === i);
-    li.firstElementChild.setAttribute('aria-current', String(k === i));
+    li.classList.toggle('on', k === at);
+    li.firstElementChild.setAttribute('aria-current', String(k === at));
   });
   if (parts.strip === 'scroll') {
     const li = strip.children[i];
     strip.scrollTo({ left: li.offsetLeft - (strip.clientWidth - li.offsetWidth) / 2, behavior });
   }
   showState();
+}
+
+// Strip · at most 3 rows: past them, the last square shown says "+N" and opens the viewer there.
+function limitStrip(root) {
+  const strip = root.querySelector('.strip'), lis = [...strip.children];
+  lis.forEach(li => {
+    li.hidden = false;
+    li.querySelector('.more')?.remove();
+    delete li.dataset.more;
+  });
+  root._limit = Infinity;
+  if (parts.strip !== 'wrap3') return;
+  const across = getComputedStyle(strip).gridTemplateColumns.split(' ').length, limit = across * 3;
+  if (lis.length <= limit) return;
+  root._limit = limit;
+  lis.slice(limit).forEach(li => { li.hidden = true; });
+  const last = lis[limit - 1];
+  last.dataset.more = '1';
+  last.firstElementChild.insertAdjacentHTML('beforeend', `<span class="more" aria-hidden="true">+${lis.length - limit}</span>`);
 }
 
 function go(root, to) {
@@ -713,6 +739,7 @@ pg.addEventListener('click', e => {
   const open = e.target.closest('[data-open]'), pick = e.target.closest('[data-pick]'), step = e.target.closest('[data-step]');
   const root = e.target.closest('.pv');
   if (step) go(root, root._i + +step.dataset.step);
+  else if (pick && pick.closest('li').dataset.more) openViewer(+root.querySelector('.cov').dataset.base + +pick.dataset.pick, pick);
   else if (pick) go(root, +pick.dataset.pick);
   else if (open) {
     e.preventDefault();
