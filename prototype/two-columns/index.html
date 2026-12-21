@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Two columns prototype</title>
-<meta name="claude:search" content="A throwaway design prototype of a fishing journal's catch page and fishing session page laid out in two columns on a computer: the owner's sketch, photos leading, a reading column with a sidebar, pairs, and a balanced flow, beside today's single column. Try window widths from a big screen to a phone, the columns' width, split and gap, a column that stays in view, where they fold, and awkward catches and sessions (no conditions or gear, a long note, many photos, no story). A mock-up with made-up sample data.">
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's catch page and fishing session page laid out in two columns on a computer: the owner's sketch, photos leading, a reading column with a sidebar, pairs, and a balanced flow, beside today's single column and the owner's picks so far. Try window widths from a big screen to a phone, the columns' width, split and gap, a column that stays in view, where they fold, and awkward catches and sessions (no conditions or gear, a long note, many photos, a short note or no story), and the order blocks take on a phone. A mock-up with made-up sample data.">
 <!--
   PROTOTYPE, throwaway: never merged. Wayfinder ticket #184, "Catch and session pages: how do their
   blocks sit in two columns on a computer?" (map #176, round 3).
 
   Plan: today's one column and five ways (A your sketch, B photos lead, C reading column and
-  sidebar, D pairs, E balanced flow) of placing the catch page's and session page's existing blocks
-  in two columns, switchable from the bar at the bottom (or #today, #a … #e; ← and → cycle). Each
+  sidebar, D pairs, E balanced flow), and the owner's Picked way, of placing the pages' existing blocks
+  in two columns, switchable from the bar at the bottom (or #today, #a … #e, #picked; ← and → cycle). Each
   way is a preset of parts (arrangement, width, split, gap, staying in view, fold, under-both width,
-  empty columns, no story) that the panel sets one by one, so parts can be mixed.
+  empty columns, no story, phone order, what counts as a story) that the panel sets one by one, so parts can be mixed.
 
   Like this map's other prototypes, a standalone page with made-up data (the repo is public), not
   the dev site. The mock site is Ipsum's default style (the dev site's theme: a 640 px column, 1280
@@ -342,6 +342,7 @@ const CATCH_CASES = {
 const SESSION_CASES = {
   story:   { label: 'With a story', story: STORY, catches: 4, cond: true },
   long:    { label: 'A long story', story: LONG_STORY, catches: 4, cond: true },
+  short:   { label: 'A short note, no photos', story: ['Quiet start, then four fish off the north bank weed edge once the wind picked up. Home by ten.'], catches: 4, cond: true },
   nostory: { label: 'No story', story: [], catches: 4, cond: true },
   many:    { label: 'No story, many catches (9)', story: [], catches: 9, cond: true },
   bare:    { label: 'No story or conditions, one catch', story: [], catches: 1, cond: false },
@@ -462,11 +463,26 @@ const ARR = {
     catch: [one('cols', ['title']), flow(['facts', 'notes', 'photos', 'cond', 'map', 'gear']), one('under', ['sess', 'posts', 'like', 'comments'])],
     session: [one('cols', ['title']), flow(['details', 'notes', 'map', 'catches', 'cond']), one('under', ['posts', 'like', 'comments'])],
   },
+  // The owner's picks: B's catch page; a session with a story as C, one without as they drew it
+  picked: {
+    catch: [two(['photos', 'notes', 'map'], ['title', 'facts', 'cond', 'gear', 'sess', 'like']), one('under', ['posts', 'comments'])],
+    session: c => isStory(c)
+      ? [two(['title', 'details', 'notes', 'posts', 'like'], ['map', 'cond', 'catches']), one('under', ['comments'])]
+      : [two(['title', 'details', 'notes', 'catches'], ['cond', 'map']), one('under', ['posts', 'like', 'comments'])],
+  },
 };
+// What counts as a story, for picking the session page's layout
+const words = c => c.story.filter(p => typeof p === 'string').join(' ').split(/\s+/).filter(Boolean).length;
+function isStory(c) {
+  if (!c.story.length) return false;
+  return st.storyis === 'any' || words(c) > 100 || c.story.some(p => typeof p !== 'string');
+}
 
 // ---- Parts, and the ways that preset them ----
 const PARTS = {
-  arr:     { label: 'Arrangement', opts: { today: 'One column (today)', sketch: 'A · Your sketch', photos: 'B · Photos lead', sidebar: 'C · Reading column and sidebar', pairs: 'D · Pairs', flow: 'E · Balanced flow' } },
+  arr:     { label: 'Arrangement', opts: { today: 'One column (today)', sketch: 'A · Your sketch', photos: 'B · Photos lead', sidebar: 'C · Reading column and sidebar', pairs: 'D · Pairs', flow: 'E · Balanced flow', picked: 'Picked: B; a session by what it holds' } },
+  porder:  { label: 'On a phone', opts: { cols: 'Left column, then right (WordPress\'s own)', today: 'Today\'s one-column order (creel\'s CSS)' } },
+  storyis: { label: 'A session has a story when', opts: { any: 'It has any notes', long: 'Its notes are over 100 words or hold photos' } },
   width:   { label: 'Columns together', opts: { 1280: '1280 px (the theme\'s wide width)', 1140: '1140 px', 1060: '1060 px', 960: '960 px' } },
   split:   { label: 'Split', opts: { 50: 'Even halves', 55: '55 : 45', 60: '60 : 40', 45: '45 : 55', 40: '40 : 60', 640: 'Left 640 px (the content width), right the rest' } },
   gap:     { label: 'Gap between', opts: { 32: '32 px', 48: '48 px', 64: '64 px', 80: '80 px' } },
@@ -479,8 +495,8 @@ const PARTS = {
   guides:  { label: 'Columns\' edges', opts: { off: 'Hidden', on: 'Dashed outlines' } },
   screen:  { label: 'First screen\'s end', opts: { on: 'A pink line', off: 'Hidden' } },
 };
-const PRESET = ['arr', 'width', 'split', 'gap', 'stick', 'fold', 'under', 'empty', 'nostory'];
-const BASE = { width: '1280', split: '50', gap: '48', stick: 'off', fold: '782', under: 'content', empty: 'stay', nostory: 'same' };
+const PRESET = ['arr', 'porder', 'storyis', 'width', 'split', 'gap', 'stick', 'fold', 'under', 'empty', 'nostory'];
+const BASE = { porder: 'cols', storyis: 'any', width: '1280', split: '50', gap: '48', stick: 'off', fold: '782', under: 'content', empty: 'stay', nostory: 'same' };
 const VARIANTS = {
   today: { name: 'Today', ...BASE, arr: 'today',
     desc: 'As built: every block in one column at the theme\'s content width (640 px on the dev site), the title first and the comments last.',
@@ -500,6 +516,9 @@ const VARIANTS = {
   e: { name: 'Balanced flow', ...BASE, arr: 'flow',
     desc: 'The blocks keep today\'s order and flow down the left column, then the right, and the two end about level: nothing is placed by hand, and a block with nothing to show leaves no hole. Where the break falls changes from catch to catch.',
     how: 'Not WordPress\'s own: creel would add a "Balanced columns" style to WordPress\'s Group block, which flows the blocks inside it down two columns. The angler picks the order; the browser picks the break.' },
+  picked: { name: 'Picked', ...BASE, arr: 'picked', porder: 'today', storyis: 'long', split: '60', stick: 'on', fold: '1024',
+    desc: 'Your picks so far. The catch page as B: the photos big on the left with the notes and map, the title, facts and the rest on the right, staying in view. A session with a story as C: the title, details and story on the left; the map, Conditions and catches on the right. A session without one as you drew it: the title, details and catches on the left; Conditions and the map on the right. On a phone, both pages take today\'s one-column order.',
+    how: 'Each page layout is WordPress\'s Columns block with a creel style that keeps today\'s order on a phone, keeps the shorter column in view and folds below 1024 px. Screen readers and the Tab key still go left column first. creel ships two session layouts, with and without a story, both editable in the Site Editor, and picks one for each session by what its notes hold.' },
 };
 const KEYS = Object.keys(VARIANTS);
 
@@ -519,7 +538,7 @@ const WINS = {
 const st = { v: 'a', page: 'catch', ccase: 'full', scase: 'story', win: 'fit', shape: 'across', guides: 'off', screen: 'on', ...BASE, arr: 'sketch' };
 function setVariant(k) { st.v = k; for (const p of PRESET) st[p] = VARIANTS[k][p]; }
 const hashV = location.hash.slice(1);
-setVariant(KEYS.includes(hashV) ? hashV : 'a');
+setVariant(KEYS.includes(hashV) ? hashV : 'picked');
 if (P.get('page')) st.page = P.get('page');
 if (P.get('case')) st[st.page === 'catch' ? 'ccase' : 'scase'] = P.get('case');
 if (P.get('win')) st.win = P.get('win');
@@ -539,11 +558,14 @@ function shapeRatio() { return { across: 4 / 3, upright: 0.8, square: 1 }[st.sha
 function sitePage(arr, w) {
   const page = st.page, c = page === 'catch' ? CATCH_CASES[st.ccase] : SESSION_CASES[st.scase];
   const R = blocksFor(page, c, shapeRatio());
-  const secs = ARR[arr][page];
+  let secs = ARR[arr][page];
+  if (typeof secs === 'function') secs = secs(c);
   const has = ks => ks.some(k => R[k]);
   let folded = arr === 'today' || w.w < +st.fold, why = arr === 'today' ? '' : (w.w < +st.fold ? `the window is narrower than ${st.fold} px` : '');
-  if (!folded && page === 'session' && st.nostory === 'one' && !c.story.length) { folded = true; why = 'the session has no story'; }
+  if (!folded && page === 'session' && arr !== 'picked' && st.nostory === 'one' && !c.story.length) { folded = true; why = 'the session has no story'; }
   if (!folded && st.empty === 'one' && secs.some(s => s.k === 'two' && (!has(s.l) || !has(s.r)))) { folded = true; why = 'a column has nothing to show'; }
+  // Folded, creel's CSS can put the blocks back in today's order
+  if (folded && arr !== 'today' && st.porder === 'today') secs = ARR.today[page];
   const blocks = ks => ks.map(k => R[k]).filter(Boolean).join('');
   const fixed = st.split === '640';
   const gl = fixed ? 0 : +st.split, gr = fixed ? 1 : 100 - +st.split;
@@ -561,7 +583,8 @@ function sitePage(arr, w) {
     if (s.k === 'flow') return `<div class="sec flow w-cols">${s.b.map(k => R[k]).filter(Boolean).map(x => `<div class="fi">${x}</div>`).join('')}</div>`;
     return `<div class="sec two w-cols"><div class="col l${fixed ? ' fixed' : ''}" style="--g:${gl}"><div class="in">${blocks(s.l)}</div></div><div class="col r" style="--g:${gr}"><div class="in">${blocks(s.r)}</div></div></div>`;
   }).join('');
-  const order = secs.flatMap(s => s.k === 'one' ? s.b : s.k === 'two' ? [...s.l, ...s.r] : s.b).filter(k => R[k]).map(k => NAMES[k]);
+  const phoneSecs = arr !== 'today' && st.porder === 'today' ? ARR.today[page] : secs;
+  const order = phoneSecs.flatMap(s => s.k === 'one' ? s.b : s.k === 'two' ? [...s.l, ...s.r] : s.b).filter(k => R[k]).map(k => NAMES[k]);
   return { html, folded, why, order };
 }
 function siteHTML(arr, w, cls = '') {
@@ -581,7 +604,7 @@ function draw() {
   frame.style.zoom = zoom;
   const now = siteHTML(st.arr, w, st.guides === 'on' ? ' guides' : '');
   frame.innerHTML = now.site;
-  measure.style.width = w.w + 'px';
+  measure.style.width = (w.w < 600 ? w.w - 20 : w.w) + 'px';
   const today = siteHTML('today', w, ' m');
   measure.innerHTML = today.site;
   stick();
@@ -626,9 +649,9 @@ function showState(now, w) {
 function matching() { return KEYS.find(k => PRESET.every(p => VARIANTS[k][p] === st[p])); }
 function syncControls() {
   const m = matching();
-  document.getElementById('vlabel').textContent = m ? (m === 'today' ? 'Today' : `${m.toUpperCase()} · ${VARIANTS[m].name}`) : 'A mix';
+  document.getElementById('vlabel').textContent = m ? (['today', 'picked'].includes(m) ? VARIANTS[m].name : `${m.toUpperCase()} · ${VARIANTS[m].name}`) : 'A mix';
   const v = VARIANTS[m || st.v];
-  document.getElementById('vname').textContent = m ? (m === 'today' ? 'Today' : `${m.toUpperCase()} · ${v.name}`) : `A mix, starting from ${st.v.toUpperCase()}`;
+  document.getElementById('vname').textContent = m ? (['today', 'picked'].includes(m) ? v.name : `${m.toUpperCase()} · ${v.name}`) : `A mix, starting from ${st.v === 'picked' ? 'Picked' : st.v.toUpperCase()}`;
   const arrKey = Object.keys(VARIANTS).find(k => VARIANTS[k].arr === st.arr);
   document.getElementById('vdesc').textContent = VARIANTS[arrKey].desc;
   document.getElementById('vhow').textContent = VARIANTS[arrKey].how;
@@ -636,7 +659,8 @@ function syncControls() {
     const s = document.getElementById('p-' + p);
     s.value = st[p];
     s.classList.toggle('changed', PRESET.includes(p) && st[p] !== VARIANTS[st.v][p]);
-    s.disabled = (p === 'nostory' && st.page !== 'session') || (st.arr === 'today' && !['arr', 'shape', 'guides', 'screen'].includes(p));
+    s.disabled = (p === 'nostory' && (st.page !== 'session' || st.arr === 'picked')) || (p === 'storyis' && (st.page !== 'session' || st.arr !== 'picked'))
+      || (st.arr === 'today' && !['arr', 'shape', 'guides', 'screen'].includes(p));
   }
   document.getElementById('page').value = st.page;
   const cs = st.page === 'catch' ? CATCH_CASES : SESSION_CASES;
