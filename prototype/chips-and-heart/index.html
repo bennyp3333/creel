@@ -14,7 +14,7 @@
   settings the bar also sets one by one (sess, tone, like), so parts can be mixed. Pages: the Catch
   page (Gear used, Fishing session, Like), the Gear page (a compartment of rows, a Gear card's tiles),
   the Session page (Like), and Every style (each card style × icon style).
-  Other query parameters: page, paid, liked, sicon, title, state, focus, style, icons, theme, width, nonote.
+  Other query parameters: page, shopicon, paid, liked, sicon, title, state, focus, style, icons, theme, width, nonote.
 
   Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the earlier prototypes,
   rather than the dev site: the repo is public. Names, places and shops are made up. Icon drawings are
@@ -63,6 +63,7 @@ main>.meta{margin-top:.5rem}
 [data-icons=colour] .ic .f{fill:var(--c1)}
 [data-icons=colour] .ic .f2{fill:var(--c2)}
 [data-icons=colour] .ic .d{fill:#263238}
+[data-icons=colour] .ic.flat{stroke:var(--c2)}
 
 /* ---- Card styles (blocks/look.css): Tint (default), Outline, Accent ---- */
 #site{--tone:currentColor;--fillc:var(--accent)}
@@ -162,6 +163,16 @@ main>.meta{margin-top:.5rem}
 :is(.chip,.lcard,.like):focus-visible,#site[data-focus=on] :is(.chip,.lcard,.like){outline:2px solid var(--fg);outline-offset:2px}
 
 /* ---- Every style ---- */
+.icons{display:grid;grid-template-columns:minmax(10rem,1fr) repeat(5,minmax(0,1.1fr));gap:.9rem 1rem;align-items:center}
+.icons>.mh{font-size:.78rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;opacity:.7;padding-bottom:.2rem;border-bottom:1px solid var(--line)}
+.icons>.ml{font-size:.95rem;font-weight:600;line-height:1.3}
+.icons>.ml small{display:block;font-weight:400;font-size:.78rem;opacity:.75;margin-top:.15rem}
+.icons>.ml.on::before{content:"● ";color:var(--accent)}
+.icell{display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}
+.icell .chip{white-space:nowrap}
+.icell .big{font-size:2.4rem;line-height:0}
+.icell .shops{margin:0!important;font-size:.78em}
+@container site (width < 900px){.icons{grid-template-columns:1fr 1fr}.icons>.mh{display:none}.icons>.ml{grid-column:1/-1;margin-top:.8rem;border-top:1px solid var(--line);padding-top:.6rem}}
 .sty{display:grid;grid-template-columns:7rem minmax(14rem,1.3fr) 1.7fr .75fr .75fr;gap:1.1rem 1.4rem;align-items:center}
 .sty>.mh{font-size:.78rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;opacity:.7;padding-bottom:.2rem;border-bottom:1px solid var(--line)}
 .sty>.ml{font-size:.85rem;line-height:1.35;opacity:.8}
@@ -199,6 +210,7 @@ main>.meta{margin-top:.5rem}
   <p id="vdesc"></p>
   <p><b>Look for:</b></p>
   <ul>
+    <li><b>Shop icons</b> (Page › Shop icons): other icons for shop chips, in every icon style. Shop icon puts one on every page.</li>
     <li><b>Every style</b> (Page › Every style): each card style with each icon style, the heart not liked and liked.</li>
     <li><b>The liked heart:</b> click a heart to like it. Liked heart › In the icon colour, or Red in every style.</li>
     <li><b>Shop links:</b> "(paid link)" after its chip, or inside it (Paid label). Try the Gear page, whose Gear card has narrow tiles, and Width › Phone.</li>
@@ -215,12 +227,13 @@ main>.meta{margin-top:.5rem}
   <span id="vlabel"></span>
   <button id="next" aria-label="Next variant">→</button>
   <label>Page <select data-k="page">
-    <option value="catch">Catch page</option><option value="gear">Gear page</option><option value="session">Session page</option><option value="styles">Every style</option>
+    <option value="catch">Catch page</option><option value="gear">Gear page</option><option value="session">Session page</option><option value="styles">Every style</option><option value="icons">Shop icons</option>
   </select></label>
   <label>Session link <select data-k="sess"><option value="chip">Chip under the heading</option><option value="head">Chip on the heading's line</option><option value="card">Link card</option></select></label>
   <label>Chips' colour <select data-k="tone"><option value="text">From the text colour, as cards</option><option value="icon">From the icon colour</option></select></label>
   <label>Like button <select data-k="like"><option value="pill">Heart and count inside</option><option value="round">Round heart, count beside</option><option value="split">Heart, "Like" | count</option></select></label>
-  <label>Paid label <select data-k="paid"><option value="out">After the chip</option><option value="in">Inside the chip</option></select></label>
+  <label>Shop icon <select data-k="shopicon" id="shopicon"></select></label>
+  <label>Paid label <select data-k="paid"><option value="in">Inside the chip</option><option value="out">After the chip</option></select></label>
   <label>Liked heart <select data-k="liked"><option value="icon">In the icon colour</option><option value="red">Red in every style</option></select></label>
   <label>Session's icon <select data-k="sicon"><option value="calendar">Calendar</option><option value="rod">Rod</option><option value="none">None</option></select></label>
   <label data-for="title">Session title <select data-k="title"><option value="short">Made: place · date</option><option value="long">Long, given</option></select></label>
@@ -254,10 +267,34 @@ const ICONS = {
   tackle: ['<circle cx="10" cy="3.9" r="1.6"/><path d="M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4"/><path class="f" d="M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z"/><path d="M17.8 9.2V7.4"/>', '#78909c'],
   // New: two links of a chain, the second over the first, on a slant
   chain: ['<g transform="rotate(-45 12 12)"><rect class="f" x="2.6" y="8.6" width="11" height="6.8" rx="3.4"/><rect class="f2" x="10.4" y="8.6" width="11" height="6.8" rx="3.4"/></g>', '#b0bec5', '#78909c'],
+  // Shop icon options: the same chain as open links (a hole in each), in steel, brass or blue
+  rings: ['<g transform="rotate(-45 12 12)"><path class="f" fill-rule="evenodd" d="M6.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM6.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2H6.9a1.1 1.1 0 0 1 0-2.2z"/><path class="f2" fill-rule="evenodd" d="M14.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM14.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2h-2.2a1.1 1.1 0 0 1 0-2.2z"/></g>', '#cfd8dc', '#90a4ae'],
+  ringsgold: ['<g transform="rotate(-45 12 12)"><path class="f" fill-rule="evenodd" d="M6.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM6.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2H6.9a1.1 1.1 0 0 1 0-2.2z"/><path class="f2" fill-rule="evenodd" d="M14.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM14.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2h-2.2a1.1 1.1 0 0 1 0-2.2z"/></g>', '#ffd54f', '#ffb300'],
+  ringsflat: ['<g transform="rotate(-45 12 12)"><path class="f" fill-rule="evenodd" d="M6.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM6.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2H6.9a1.1 1.1 0 0 1 0-2.2z"/><path class="f2" fill-rule="evenodd" d="M14.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM14.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2h-2.2a1.1 1.1 0 0 1 0-2.2z"/></g>', '#bbdefb', '#1e88e5'],
+  ringsblue: ['<g transform="rotate(-45 12 12)"><path class="f" fill-rule="evenodd" d="M6.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM6.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2H6.9a1.1 1.1 0 0 1 0-2.2z"/><path class="f2" fill-rule="evenodd" d="M14.25 8.25h3.5a3.75 3.75 0 0 1 0 7.5h-3.5a3.75 3.75 0 0 1 0-7.5zM14.9 10.9h2.2a1.1 1.1 0 0 1 0 2.2h-2.2a1.1 1.1 0 0 1 0-2.2z"/></g>', '#90caf9', '#42a5f5'],
+  // The filled chain, with no fill in Colour: lines only
+  chainlines: ['<g transform="rotate(-45 12 12)"><rect class="f" x="2.6" y="8.6" width="11" height="6.8" rx="3.4"/><rect class="f2" x="10.4" y="8.6" width="11" height="6.8" rx="3.4"/></g>', 'none', 'none'],
+  // A shopping bag with its handles
+  bag: ['<path class="f" d="M4.8 8.5h14.4l-1.1 11.3a1.6 1.6 0 0 1-1.6 1.4H7.5a1.6 1.6 0 0 1-1.6-1.4z"/><path d="M8.8 11V7.2a3.2 3.2 0 0 1 6.4 0V11"/>', '#ffb74d'],
+  // A price tag with its hole
+  tag: ['<path class="f" d="M3.5 11.6V4.9a1.4 1.4 0 0 1 1.4-1.4h6.7l8.6 8.6a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.2" cy="8.2" r="1.5"/>', '#ffca28'],
+  // An arrow leaving a box: a link to another site
+  external: ['<path class="f" d="M11 5.5H5.6A1.6 1.6 0 0 0 4 7.1v11.3A1.6 1.6 0 0 0 5.6 20h11.3a1.6 1.6 0 0 0 1.6-1.6V13"/><path d="M14.5 3.5h6v6M20.5 3.5l-8.8 8.8"/>', '#bbdefb'],
   // New: a heart
   heart: ['<path class="f" d="M12 20.3 10.9 19.3C6 14.9 3 12.2 3 8.8 3 6.1 5.1 4 7.8 4c1.6 0 3.2.8 4.2 2 1-1.2 2.6-2 4.2-2C18.9 4 21 6.1 21 8.8c0 3.4-3 6.1-7.9 10.5z"/>', '#ef5350'],
 };
-const ic = (n, cls = '') => { const [svg, c1, c2 = c1] = ICONS[n]; return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${svg}</svg>`; };
+const SHOP_ICONS = [
+  ['chain', 'Chain, filled (as picked)', 'Two filled links, steel grey with Colour icons.'],
+  ['rings', 'Chain, open links, steel', 'The same chain with a hole in each link, so it reads as links rather than two pills. Paler steel with Colour icons.'],
+  ['ringsgold', 'Chain, open links, brass', 'Open links in brass and gold with Colour icons.'],
+  ['ringsblue', 'Chain, open links, blue', 'Open links in link blue with Colour icons.'],
+  ['ringsflat', 'Chain, open links, blue, no dark lines', 'Open links drawn in two blues, with no dark outline in Colour, unlike creel\'s other Colour icons.'],
+  ['chainlines', 'Chain, lines only in Colour', 'The filled chain, but Colour icons draw it in their dark lines with no fill. Line and Two-tone as now.'],
+  ['bag', 'Shopping bag', 'Where to buy it, not that it\'s a link: a bag with its handles, orange with Colour icons.'],
+  ['tag', 'Price tag', 'A price tag with its hole, yellow with Colour icons.'],
+  ['external', 'Arrow out of a box', 'The usual mark for a link to another site: shops open in a new tab. Pale blue with Colour icons.'],
+];
+const ic = (n, cls = '') => { const [svg, c1, c2 = c1] = ICONS[n]; if (n === 'ringsflat') cls += ' flat'; return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${svg}</svg>`; };
 
 // ---- Sample journal: made up ----
 const TITLES = { short: 'Cedar Lake · 28 Nov 2026', long: 'Opening morning on the far shore of Little Bear Lake, below the old dam' };
@@ -280,7 +317,7 @@ const TILES = [
 
 // ---- The variants: each a preset of the three parts ----
 const VARIANTS = {
-  Picked: { name: 'Picked', sess: 'card', tone: 'text', like: 'pill', desc: '<b>Picked.</b> So far: C\'s session link card, chips and the Like button mixed from the text colour as cards are (A), and A\'s button with the heart and count inside. The card\'s line gives the times and catches, the date in front only when the session has a title of its own (Session title › Long). In Accent the card\'s title turns the accent colour. A liked heart takes the icon colour (Colour icons: red); not yet liked, Colour\'s heart is pale pink. <b>Still open:</b> Paid label, outside the chip or inside it.' },
+  Picked: { name: 'Picked', sess: 'card', tone: 'text', like: 'pill', desc: '<b>Picked.</b> So far: C\'s session link card, chips and the Like button mixed from the text colour as cards are (A), and A\'s button with the heart and count inside. The card\'s line gives the times and catches, the date in front only when the session has a title of its own (Session title › Long). In Accent the card\'s title turns the accent colour. A liked heart takes the icon colour (Colour icons: red); not yet liked, Colour\'s heart is pale pink. "(paid link)" goes inside its chip. <b>Still open:</b> the shop icon (Page › Shop icons).' },
   A: { name: 'Chips like Load more', sess: 'chip', tone: 'text', like: 'pill', desc: '<b>A, chips like Load more.</b> Every chip and the Like button takes its block\'s card style the way Load more does, mixed from the text colour: Tint a faint tint, Outline a hairline, Accent filled with the accent colour. The session link is a chip under its heading. The heart and its count share one rounded button.' },
   B: { name: 'Icon-colour chips', sess: 'head', tone: 'icon', like: 'round', desc: '<b>B, icon-colour chips.</b> The same card styles, but tinted with the icon colour (the theme\'s accent, unless Settings › creel picks another) instead of the text colour, so a chip reads as a link at a glance. The session link sits on the heading\'s line, at its end. The heart is a round button of its own, its count beside it.' },
   C: { name: 'Session link card', sess: 'card', tone: 'text', like: 'split', desc: '<b>C, session link card.</b> The session link is a small card of its own: the icon, the session\'s title, its times and catches under it (the date too for a title of its own), and a › at its end, all one link. Shop links are chips as in A. The Like button says "Like" (or "Liked") beside the heart, its count after a divider.' },
@@ -292,7 +329,7 @@ const PARTS = ['sess', 'tone', 'like'];
 function shopLinks(list) {
   if (!list || !list.length) return '';
   const inside = st.paid === 'in';
-  return `<ul class="shops">${list.map(([name, paid]) => `<li><a class="chip shop" href="#">${ic('chain')}<span>${name}${paid && inside ? ' <span class="paid">(paid link)</span>' : ''}</span></a>${paid && !inside ? '<span class="paid">(paid link)</span>' : ''}</li>`).join('')}</ul>`;
+  return `<ul class="shops">${list.map(([name, paid]) => `<li><a class="chip shop" href="#">${ic(st.shopicon)}<span>${name}${paid && inside ? ' <span class="paid">(paid link)</span>' : ''}</span></a>${paid && !inside ? '<span class="paid">(paid link)</span>' : ''}</li>`).join('')}</ul>`;
 }
 const about = g => `<div class="about"><span class="part">${g.part}</span><span class="name">${g.name}</span>${g.count ? `<p class="note">${g.count}</p>` : ''}${g.note ? `<p class="note">${g.note}</p>` : ''}${g.fold ? `<details class="fold"><summary>${g.fold}</summary></details>` : ''}${shopLinks(g.shops)}</div>`;
 const row = g => `<li><span class="pic">${ic(g.kind)}</span>${about(g)}</li>`;
@@ -340,6 +377,16 @@ const PAGES = {
       <p>Out before the wind came up. The first hour was quiet, then they found the drop-off along the point and it stayed steady until the sun was high.</p>
       <div class="ph">A photo in the story</div><div class="ph short">Catches: the session's Catch list</div>${likeBlock()}${comments}`;
   } },
+  icons: { name: 'Shop icons', draw() {
+    const chip = `<a class="chip shop" href="#">@<span>Tackle Barn <span class="paid">(paid link)</span></span></a>`;
+    const DARK = 'background:#000;color:#fafafa;--base:#000;--fg:#fafafa;--accent:#fe4c57;--creel-icon:#fe4c57;--fillc:#fe4c57;padding:.6rem .7rem;border-radius:10px';
+    const cols = [['Line', 'tint', 'line', ''], ['Two-tone', 'tint', 'duo', ''], ['Colour', 'tint', 'colour', ''], ['Colour, Accent', 'accent', 'colour', ''], ['Colour, dark theme', 'tint', 'colour', DARK]];
+    const rows = SHOP_ICONS.map(([k, name, desc]) => `<div class="ml${k === st.shopicon ? ' on' : ''}">${name}<small>${desc}</small></div>` +
+      cols.map(([, s, i, dark]) => `<div class="icell" data-style="${s}" data-icons="${i}"${dark ? ` style="${dark}"` : ''}><span class="big">${ic(k)}</span><span class="shops">${chip.replace('@', ic(k))}</span></div>`).join('')).join('');
+    return `<h1 class="ttl wide">Shop icons</h1>
+      <p class="meta wide">Each icon a shop chip could carry, big and on a chip, in each icon style, in Accent and on a dark theme (Evening's colours). Shop icon in the bar puts one on every page; the picked one is marked.</p>
+      <div class="icons wide"><div></div>${cols.map(c => `<div class="mh">${c[0]}</div>`).join('')}${rows}</div>`;
+  } },
   styles: { name: 'Every style', draw() {
     const S = [['tint', 'Tint'], ['outline', 'Outline'], ['accent', 'Accent']], I = [['line', 'Line'], ['duo', 'Two-tone'], ['colour', 'Colour']];
     const mini = s => gearCard('Gear used', [USED[2]], s, '', true);
@@ -352,7 +399,7 @@ const PAGES = {
 };
 
 // ---- State, bar and drawing ----
-const st = { variant: 'Picked', page: 'catch', sess: 'card', tone: 'text', like: 'pill', paid: 'out', liked: 'icon', sicon: 'calendar', title: 'short', state: 'no', focus: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
+const st = { variant: 'Picked', page: 'catch', sess: 'card', tone: 'text', like: 'pill', paid: 'in', shopicon: 'chain', liked: 'icon', sicon: 'calendar', title: 'short', state: 'no', focus: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
 const q = new URLSearchParams(location.search);
 if (VARIANTS[q.get('variant')]) Object.assign(st, { variant: q.get('variant') }, pick(VARIANTS[q.get('variant')]));
 for (const k of Object.keys(st)) if (q.has(k) && k !== 'variant') st[k] = q.get(k);
@@ -362,7 +409,7 @@ function matching() { return KEYS.find(k => PARTS.every(p => VARIANTS[k][p] === 
 function label() { const m = matching(); return m ? (m === 'Picked' ? 'Picked' : `${m}, ${VARIANTS[m].name}`) : 'A mix'; }
 
 function draw() {
-  const t = THEMES[st.theme], p = PAGES[st.page], site = $('#site'), mix = st.page === 'styles';
+  const t = THEMES[st.theme], p = PAGES[st.page], site = $('#site'), mix = ['styles', 'icons'].includes(st.page);
   site.style.setProperty('--base', t.base); site.style.setProperty('--fg', t.contrast); site.style.setProperty('--accent', t.a1);
   site.style.setProperty('--bfont', FONTS[t.font]); site.style.setProperty('--hfont', FONTS[t.font]);
   site.style.setProperty('--creel-icon', t.a1);
@@ -375,7 +422,7 @@ function draw() {
   const show = { style: !mix, icons: !mix, width: !mix, state: st.page === 'catch' || st.page === 'session' };
   for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
   $('#vdesc').innerHTML = m ? VARIANTS[m].desc : '<b>A mix</b> of the variants\' parts: ' + PARTS.map(k => $(`#bar select[data-k=${k}]`).selectedOptions[0].text.toLowerCase()).join('; ') + '.';
-  $('#state').textContent = `${label()} · ${p.name} · session link: ${st.sess} · chips' colour: ${st.tone} · like: ${st.like} · paid label: ${st.paid} · liked heart: ${st.liked} · session icon: ${st.sicon} · title: ${st.title}` + (show.state ? ` · liked: ${st.state}` : '') + ` · focus: ${st.focus}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons} · ${st.width}`) + ` · theme ${st.theme}`;
+  $('#state').textContent = `${label()} · ${p.name} · session link: ${st.sess} · chips' colour: ${st.tone} · like: ${st.like} · shop icon: ${st.shopicon} · paid label: ${st.paid} · liked heart: ${st.liked} · session icon: ${st.sicon} · title: ${st.title}` + (show.state ? ` · liked: ${st.state}` : '') + ` · focus: ${st.focus}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons} · ${st.width}`) + ` · theme ${st.theme}`;
   try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
   document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
 }
@@ -383,6 +430,7 @@ const step = n => { const v = KEYS[(KEYS.indexOf(matching() || st.variant) + n +
 $('#prev').onclick = () => step(-1);
 $('#next').onclick = () => step(1);
 for (const s of document.querySelectorAll('#bar select[data-k]')) s.onchange = () => { st[s.dataset.k] = s.value; draw(); };
+$('#shopicon').innerHTML = SHOP_ICONS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
 $('#notebtn').onclick = e => { const n = $('#note'); n.hidden = !n.hidden; e.currentTarget.setAttribute('aria-expanded', String(!n.hidden)); };
 // A heart likes and unlikes, as on the site: the count goes up one, and back
 $('#page').addEventListener('click', e => {
