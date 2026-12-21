@@ -134,6 +134,11 @@ main>.meta{margin-top:.5rem}
 .vPicked .fact dt .ic{grid-row:1/3;font-size:1.75rem}
 .vPicked .fact dt span{grid-column:2;font-size:.8rem;line-height:1.3;opacity:.72}
 .vPicked .fact dd{grid-column:2;font-weight:600;font-size:1.1rem;line-height:1.35}
+/* Columns on a PC: the two groups side by side, a column's tiles sharing its height; bands on a phone */
+.tcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.tcol{display:flex;flex-direction:column}
+@container (min-width:30rem){.bandsView{display:none}}
+@container not (min-width:30rem){.colsView{display:none}}
 /* On a phone: C's small icon beside the label, the value under both; or one tile a row */
 @container not (min-width:30rem){
   [data-phone=small] .vPicked .fact{display:flex;flex-direction:column;align-items:stretch;gap:.25rem}
@@ -204,6 +209,7 @@ main>.meta{margin-top:.5rem}
   <label data-for="scase">Session <select data-k="scase" id="scase"></select></label>
   <label>Session's 4th <select data-k="fourth"><option value="count">Catches</option><option value="spp">Catches and species</option><option value="dur">Time fished</option></select></label>
   <label data-for="phone">On a phone <select data-k="phone"><option value="small">Small icon, as in C</option><option value="row">One tile a row</option><option value="same">As on a PC</option></select></label>
+  <label data-for="pccols">Columns on a PC <select data-k="pccols"><option value="six">With 6 facts</option><option value="four">With 4 facts or more</option><option value="never">Never: bands</option></select></label>
   <label data-for="few">Short bands <select data-k="few"><option value="two">Keep two bands</option><option value="one">One band, for 3 or fewer</option></select></label>
   <label>Long names <select data-k="long"><option value="cut">Shrink to 70%, then cut…</option><option value="shrinkwrap">Shrink to 70%, then wrap</option><option value="any">Shrink as far as it takes</option><option value="wrap">Wrap, as now</option></select></label>
   <label data-for="style">Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
@@ -299,7 +305,7 @@ function sessionCols(s) {
 
 // ---- The variants ----
 const VARIANTS = {
-  Picked: { name: 'Picked', desc: '<b>Picked.</b> The owner\'s pick: C\'s tiles, with B\'s facts in them. Two bands of tiles across the card, the fish then when and where, a band\'s tiles sharing its width; in each tile a bigger icon beside the label, small, over the value. On a phone, half a tile leaves the value little room beside the big icon: try <b>On a phone</b>. A band of one tile spans the card: try <b>Short bands</b> on "The fewest" and the sessions with no time or no location.' },
+  Picked: { name: 'Picked', desc: '<b>Picked.</b> The owner\'s pick: C\'s tiles, with B\'s facts in them (a bigger icon beside the label, small, over the value). Two bands of tiles across the card, the fish then when and where, a band\'s tiles sharing its width. With 3 facts or fewer, they share one band. On a phone the icon goes small, beside the label, as in C. <b>Columns on a PC:</b> with 6 facts (or 4 or more), the two groups stand side by side as columns on a PC instead, a column\'s tiles sharing its height; on a phone they\'re still bands.' },
   A: { name: 'Rows in two columns', desc: '<b>A, rows in two columns.</b> Today\'s rows (icon, label, and the value at the far end), filled down the columns instead of across. A shorter column ends a row early. Below about 480 pixels wide (a phone, a sidebar) it\'s one column, the left one\'s facts first.' },
   B: { name: 'Label over value', desc: '<b>B, label over value.</b> Each fact\'s label small, its value under it and bigger, beside a bigger icon, all to the left. The same columns as A. A value gets its column\'s whole width, so long names shrink less; the card is taller.' },
   C: { name: 'Tiles', desc: '<b>C, tiles.</b> No columns: two bands of tiles across the card, the first group then the second (the fish, then when and where). A band\'s tiles share its width, so a band of two has wider tiles and there\'s never a gap. On a phone a band of three wraps, its third tile across the card.' },
@@ -311,10 +317,14 @@ const fact = f => `<div class="fact"><dt>${ic(f.i)}<span${st.variant === 'D' ? '
 const RIB = `<span class="pb-hang" aria-hidden="true"><span class="rib">${ic('trophy')}</span></span>`;
 function card(kind, d) {
   const [L, R] = kind === 'catch' ? catchCols(d) : sessionCols(d);
+  const tiles = ['C', 'Picked'].includes(st.variant), n = L.length + R.length;
   let groups = [L, R].filter(g => g.length);
-  if (['C', 'Picked'].includes(st.variant) && st.few === 'one' && L.length + R.length <= 3) groups = [[...L, ...R]];
-  const body = ['C', 'Picked'].includes(st.variant)
-    ? `<dl class="fx v${st.variant}">${groups.map(g => `<div class="band">${g.map(fact).join('')}</div>`).join('')}</dl>`
+  if (tiles && st.few === 'one' && n <= 3) groups = [[...L, ...R]];
+  // Picked on a PC: two columns of tiles, with 6 facts or with 4 or more (the prototype draws both and shows one by width)
+  const colsOnPc = st.variant === 'Picked' && groups.length === 2 && (st.pccols === 'six' ? n === 6 : st.pccols === 'four' && n >= 4);
+  const body = tiles
+    ? `<dl class="fx v${st.variant}${colsOnPc ? ' bandsView' : ''}">${groups.map(g => `<div class="band">${g.map(fact).join('')}</div>`).join('')}</dl>` +
+      (colsOnPc ? `<dl class="fx vPicked tcols colsView">${groups.map(g => `<div class="tcol">${g.map(fact).join('')}</div>`).join('')}</dl>` : '')
     : `<dl class="fx cols v${st.variant}">${groups.map(g => `<div class="col">${g.map(fact).join('')}</div>`).join('')}</dl>`;
   const head = kind === 'catch' ? `<div class="fh">${ic('fish')}<div><span class="sp">${link(d.sp)}</span>${d.pb ? '<span class="pbw">Personal best</span>' : ''}</div></div>` : '';
   return `<div class="blk"><div class="card ${head ? '' : 'nohead'} ${d.pb ? 'has-rib' : ''}">${head}${body}${d.pb ? RIB : ''}</div></div>`;
@@ -372,7 +382,7 @@ function fitAll() {
 }
 
 // ---- State, bar and drawing ----
-const st = { variant: 'Picked', page: 'cases', ccase: 'all', scase: 'all', fourth: 'count', long: 'cut', phone: 'small', few: 'two', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
+const st = { variant: 'Picked', page: 'cases', ccase: 'all', scase: 'all', fourth: 'count', long: 'cut', phone: 'small', few: 'one', pccols: 'six', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
 const q = new URLSearchParams(location.search);
 for (const k of Object.keys(st)) if (q.has(k)) st[k] = q.get(k);
 if (!VARIANTS[st.variant]) st.variant = 'Picked';
@@ -394,11 +404,11 @@ function draw() {
   // bar
   $('#vlabel').textContent = st.variant === 'Picked' ? 'Picked' : `${st.variant} (${VARIANTS[st.variant].name})`;
   for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
-  const show = { phone: st.variant === 'Picked', few: ['C', 'Picked'].includes(st.variant), ccase: st.page === 'catch', scase: st.page === 'session', style: !mix, icons: !mix, width: !mix };
+  const show = { pccols: st.variant === 'Picked', phone: st.variant === 'Picked', few: ['C', 'Picked'].includes(st.variant), ccase: st.page === 'catch', scase: st.page === 'session', style: !mix, icons: !mix, width: !mix };
   for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
   $('#vdesc').innerHTML = VARIANTS[st.variant].desc;
   $('#state').innerHTML = `variant ${st.variant} (${VARIANTS[st.variant].name}) · ${p.name}` + (show.ccase ? ` · ${CATCHES[st.ccase].cap}` : '') + (show.scase ? ` · ${SESSIONS[st.scase].cap}` : '') +
-    ` · session's 4th: ${{ count: 'catches', spp: 'catches and species', dur: 'time fished' }[st.fourth]}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons}`) + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + (show.phone ? ` · on a phone: ${st.phone}` : '') + (show.few ? ` · short bands: ${st.few}` : '') + ' · <span id="fitstate"></span>';
+    ` · session's 4th: ${{ count: 'catches', spp: 'catches and species', dur: 'time fished' }[st.fourth]}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons}`) + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + (show.pccols ? ` · columns on a PC: ${st.pccols}` : '') + (show.phone ? ` · on a phone: ${st.phone}` : '') + (show.few ? ` · short bands: ${st.few}` : '') + ' · <span id="fitstate"></span>';
   try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
   document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
   fitAll();
