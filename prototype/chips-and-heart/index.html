@@ -9,12 +9,12 @@
   PROTOTYPE, throwaway: never merged. Wayfinder ticket #178, "Chips and the heart: how do the session
   link, shop links and Like button look in each style?" (map #176).
 
-  Plan: three variants (A chips like Load more, B icon-colour chips, C session link card), switchable
-  from the bar at the bottom (or ?variant=A|B|C, with ← and →). Each variant is a preset of three
+  Plan: three variants (A chips like Load more, B icon-colour chips, C session link card), plus Picked,
+  the owner's mix, switchable from the bar at the bottom (or ?variant=Picked|A|B|C, with ← and →). Each variant is a preset of three
   settings the bar also sets one by one (sess, tone, like), so parts can be mixed. Pages: the Catch
   page (Gear used, Fishing session, Like), the Gear page (a compartment of rows, a Gear card's tiles),
   the Session page (Like), and Every style (each card style × icon style).
-  Other query parameters: page, liked, sicon, title, state, focus, style, icons, theme, width, nonote.
+  Other query parameters: page, paid, liked, sicon, title, state, focus, style, icons, theme, width, nonote.
 
   Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the earlier prototypes,
   rather than the dev site: the repo is public. Names, places and shops are made up. Icon drawings are
@@ -114,6 +114,7 @@ main>.meta{margin-top:.5rem}
 .shops{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem;margin:.55rem 0 0!important;padding:0;list-style:none;font-size:.85em}
 .shops>li{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.2em .45em}
 .paid{font-size:.88em;opacity:.75}
+.chip .paid{font-size:.85em;opacity:.72;white-space:nowrap}
 
 /* The session link's three shapes */
 .sl{margin:0}
@@ -194,13 +195,13 @@ main>.meta{margin-top:.5rem}
 
 <aside id="note" aria-label="About this prototype">
   <h2>Chips and the heart</h2>
-  <p>How should the link to a catch's fishing session, the gear's shop links and the Like button look, in each card style and icon style? Flip between the variants with ← and →, or mix their parts with the bar's Session link, Chips' colour and Like button.</p>
+  <p>How should the link to a catch's fishing session, the gear's shop links and the Like button look, in each card style and icon style? Flip between Picked and the variants with ← and →, or mix their parts with the bar's Session link, Chips' colour and Like button.</p>
   <p id="vdesc"></p>
   <p><b>Look for:</b></p>
   <ul>
     <li><b>Every style</b> (Page › Every style): each card style with each icon style, the heart not liked and liked.</li>
     <li><b>The liked heart:</b> click a heart to like it. Liked heart › In the icon colour, or Red in every style.</li>
-    <li><b>Shop links:</b> "(paid link)" stays plain text, after its chip. Try the Gear page, whose Gear card has narrow tiles.</li>
+    <li><b>Shop links:</b> "(paid link)" after its chip, or inside it (Paid label). Try the Gear page, whose Gear card has narrow tiles, and Width › Phone.</li>
     <li><b>Accent:</b> chips and the Like button fill with the accent colour, as Load more does.</li>
     <li><b>A long session title</b> (Session title › Long) on Width › Phone.</li>
     <li><b>Keyboard focus:</b> Focus › Shown draws each one's focus outline; Tab works too.</li>
@@ -219,6 +220,7 @@ main>.meta{margin-top:.5rem}
   <label>Session link <select data-k="sess"><option value="chip">Chip under the heading</option><option value="head">Chip on the heading's line</option><option value="card">Link card</option></select></label>
   <label>Chips' colour <select data-k="tone"><option value="text">From the text colour, as cards</option><option value="icon">From the icon colour</option></select></label>
   <label>Like button <select data-k="like"><option value="pill">Heart and count inside</option><option value="round">Round heart, count beside</option><option value="split">Heart, "Like" | count</option></select></label>
+  <label>Paid label <select data-k="paid"><option value="out">After the chip</option><option value="in">Inside the chip</option></select></label>
   <label>Liked heart <select data-k="liked"><option value="icon">In the icon colour</option><option value="red">Red in every style</option></select></label>
   <label>Session's icon <select data-k="sicon"><option value="calendar">Calendar</option><option value="rod">Rod</option><option value="none">None</option></select></label>
   <label data-for="title">Session title <select data-k="title"><option value="short">Made: place · date</option><option value="long">Long, given</option></select></label>
@@ -259,7 +261,8 @@ const ic = (n, cls = '') => { const [svg, c1, c2 = c1] = ICONS[n]; return `<svg 
 
 // ---- Sample journal: made up ----
 const TITLES = { short: 'Cedar Lake · 28 Nov 2026', long: 'Opening morning on the far shore of Little Bear Lake, below the old dam' };
-const SESSION_META = 'Sat 28 Nov 2026 · 6:10 to 11:40 am · 5 catches';
+// The card's line: times and catches, with the date in front only when the title was given (a made title has it)
+const SESSION_META = { short: '6:10 to 11:40 am · 5 catches', long: 'Sat 28 Nov 2026 · 6:10 to 11:40 am · 5 catches' };
 const USED = [
   { kind: 'combo', part: 'Combo', name: 'Jigging combo', note: 'Light enough for a slow lift and drop all morning.', fold: 'Rod, reel, main line and leader', shops: [['Northwoods Outfitters', 1]] },
   { kind: 'bait', part: 'Bait', name: 'Fathead minnow', shops: [] },
@@ -277,9 +280,10 @@ const TILES = [
 
 // ---- The variants: each a preset of the three parts ----
 const VARIANTS = {
+  Picked: { name: 'Picked', sess: 'card', tone: 'text', like: 'pill', desc: '<b>Picked.</b> So far: C\'s session link card, chips and the Like button mixed from the text colour as cards are (A), and A\'s button with the heart and count inside. The card\'s line gives the times and catches, the date in front only when the session has a title of its own (Session title › Long). In Accent the card\'s title turns the accent colour. A liked heart takes the icon colour (Colour icons: red); not yet liked, Colour\'s heart is pale pink. <b>Still open:</b> Paid label, outside the chip or inside it.' },
   A: { name: 'Chips like Load more', sess: 'chip', tone: 'text', like: 'pill', desc: '<b>A, chips like Load more.</b> Every chip and the Like button takes its block\'s card style the way Load more does, mixed from the text colour: Tint a faint tint, Outline a hairline, Accent filled with the accent colour. The session link is a chip under its heading. The heart and its count share one rounded button.' },
   B: { name: 'Icon-colour chips', sess: 'head', tone: 'icon', like: 'round', desc: '<b>B, icon-colour chips.</b> The same card styles, but tinted with the icon colour (the theme\'s accent, unless Settings › creel picks another) instead of the text colour, so a chip reads as a link at a glance. The session link sits on the heading\'s line, at its end. The heart is a round button of its own, its count beside it.' },
-  C: { name: 'Session link card', sess: 'card', tone: 'text', like: 'split', desc: '<b>C, session link card.</b> The session link is a small card of its own: the icon, the session\'s title, its date, times and catches under it, and a › at its end, all one link. Shop links are chips as in A. The Like button says "Like" (or "Liked") beside the heart, its count after a divider.' },
+  C: { name: 'Session link card', sess: 'card', tone: 'text', like: 'split', desc: '<b>C, session link card.</b> The session link is a small card of its own: the icon, the session\'s title, its times and catches under it (the date too for a title of its own), and a › at its end, all one link. Shop links are chips as in A. The Like button says "Like" (or "Liked") beside the heart, its count after a divider.' },
 };
 const KEYS = Object.keys(VARIANTS);
 const PARTS = ['sess', 'tone', 'like'];
@@ -287,7 +291,8 @@ const PARTS = ['sess', 'tone', 'like'];
 // ---- Pieces ----
 function shopLinks(list) {
   if (!list || !list.length) return '';
-  return `<ul class="shops">${list.map(([name, paid]) => `<li><a class="chip shop" href="#">${ic('chain')}<span>${name}</span></a>${paid ? '<span class="paid">(paid link)</span>' : ''}</li>`).join('')}</ul>`;
+  const inside = st.paid === 'in';
+  return `<ul class="shops">${list.map(([name, paid]) => `<li><a class="chip shop" href="#">${ic('chain')}<span>${name}${paid && inside ? ' <span class="paid">(paid link)</span>' : ''}</span></a>${paid && !inside ? '<span class="paid">(paid link)</span>' : ''}</li>`).join('')}</ul>`;
 }
 const about = g => `<div class="about"><span class="part">${g.part}</span><span class="name">${g.name}</span>${g.count ? `<p class="note">${g.count}</p>` : ''}${g.note ? `<p class="note">${g.note}</p>` : ''}${g.fold ? `<details class="fold"><summary>${g.fold}</summary></details>` : ''}${shopLinks(g.shops)}</div>`;
 const row = g => `<li><span class="pic">${ic(g.kind)}</span>${about(g)}</li>`;
@@ -299,7 +304,7 @@ function gearCard(title, items, style, icon = '', mini = false) {
 }
 function sessionLink() {
   const t = TITLES[st.title];
-  if (st.sess === 'card') return `<a class="lcard" href="#"><span class="lic">${ic(st.sicon === 'none' ? 'calendar' : st.sicon)}</span><span class="lt"><b>${t}</b><small>${SESSION_META}</small></span><span class="chev" aria-hidden="true">›</span></a>`;
+  if (st.sess === 'card') return `<a class="lcard" href="#"><span class="lic">${ic(st.sicon === 'none' ? 'calendar' : st.sicon)}</span><span class="lt"><b>${t}</b><small>${SESSION_META[st.title]}</small></span><span class="chev" aria-hidden="true">›</span></a>`;
   return `<a class="chip sess" href="#">${st.sicon === 'none' ? '' : ic(st.sicon)}<span>${t}</span></a>`;
 }
 function sessionBlock() {
@@ -347,14 +352,14 @@ const PAGES = {
 };
 
 // ---- State, bar and drawing ----
-const st = { variant: 'A', page: 'catch', sess: 'chip', tone: 'text', like: 'pill', liked: 'icon', sicon: 'calendar', title: 'short', state: 'no', focus: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
+const st = { variant: 'Picked', page: 'catch', sess: 'card', tone: 'text', like: 'pill', paid: 'out', liked: 'icon', sicon: 'calendar', title: 'short', state: 'no', focus: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
 const q = new URLSearchParams(location.search);
 if (VARIANTS[q.get('variant')]) Object.assign(st, { variant: q.get('variant') }, pick(VARIANTS[q.get('variant')]));
 for (const k of Object.keys(st)) if (q.has(k) && k !== 'variant') st[k] = q.get(k);
 if (!PAGES[st.page]) st.page = 'catch';
 function pick(v) { return Object.fromEntries(PARTS.map(k => [k, v[k]])); }
 function matching() { return KEYS.find(k => PARTS.every(p => VARIANTS[k][p] === st[p])); }
-function label() { const m = matching(); return m ? `${m}, ${VARIANTS[m].name}` : 'A mix'; }
+function label() { const m = matching(); return m ? (m === 'Picked' ? 'Picked' : `${m}, ${VARIANTS[m].name}`) : 'A mix'; }
 
 function draw() {
   const t = THEMES[st.theme], p = PAGES[st.page], site = $('#site'), mix = st.page === 'styles';
@@ -370,7 +375,7 @@ function draw() {
   const show = { style: !mix, icons: !mix, width: !mix, state: st.page === 'catch' || st.page === 'session' };
   for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
   $('#vdesc').innerHTML = m ? VARIANTS[m].desc : '<b>A mix</b> of the variants\' parts: ' + PARTS.map(k => $(`#bar select[data-k=${k}]`).selectedOptions[0].text.toLowerCase()).join('; ') + '.';
-  $('#state').textContent = `${label()} · ${p.name} · session link: ${st.sess} · chips' colour: ${st.tone} · like: ${st.like} · liked heart: ${st.liked} · session icon: ${st.sicon} · title: ${st.title}` + (show.state ? ` · liked: ${st.state}` : '') + ` · focus: ${st.focus}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons} · ${st.width}`) + ` · theme ${st.theme}`;
+  $('#state').textContent = `${label()} · ${p.name} · session link: ${st.sess} · chips' colour: ${st.tone} · like: ${st.like} · paid label: ${st.paid} · liked heart: ${st.liked} · session icon: ${st.sicon} · title: ${st.title}` + (show.state ? ` · liked: ${st.state}` : '') + ` · focus: ${st.focus}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons} · ${st.width}`) + ` · theme ${st.theme}`;
   try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
   document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
 }
