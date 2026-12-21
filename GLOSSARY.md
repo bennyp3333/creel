@@ -134,6 +134,10 @@ _Avoid_: Description, caption, comments (those are readers')
 A fishing session's notes: the angler's telling of that day, written with formatting, with its photos and videos placed in it. A catch's photo or video placed in the story still belongs to the catch, and drops out of the story only if it or its catch is deleted for good. A catch's notes stay plain text.
 _Avoid_: Report, write-up (a piece that goes beyond one day is a post)
 
+**Long story**:
+A story over about 100 words, or with a photo or video placed in it. Its fishing session's page sets it beside the map, conditions and catches; a shorter story sits under the session's details instead, with the catches under it.
+_Avoid_: Full story, real story (every session's notes are its story)
+
 **Private note**:
 What the angler writes about a catch or fishing session for themselves alone, such as the exact spot. Readers never see it.
 _Avoid_: Hidden notes, secret notes, internal notes
@@ -299,6 +303,10 @@ The days on which the angler had a published fishing session or a published catc
 _Avoid_: Trips, outings, sessions (a day can hold several)
 
 ### Look
+
+**Page layout**:
+How one kind of page of the angler's site places its blocks (a catch's, a fishing session's, a species', a location's, the Map page), which the angler changes in the Site Editor. creel brings one for each, and a second for a fishing session with a long story. On a computer a catch's and a fishing session's pages set their blocks in two columns, the shorter staying in view; on a narrower screen, or when a column has nothing to show, the blocks go back to one column in the order they've always had.
+_Avoid_: Template (WordPress's word for it), theme
 
 **Card style**:
 How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour, or, where there's none, what each item is in that colour: on a Gear card's tiles each piece's type or kind, in a Catch list's List rows each catch's title). A Catch list's filters and a Catch list's or Session list's Load more take it too, Accent filling Load more with the accent colour. It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
