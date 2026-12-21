@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel Stats graph prototype</title>
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #180, "Stats page: how does a catches-per-month
+  bar graph look?" (map #176).
+
+  Plan: three layouts of a catches-per-month bar graph on the Stats page, switchable from the bar at
+  the bottom (or ?variant=A|B|C; ← and → cycle):
+    A  columns in a card of its own, between the totals card and the species table;
+    B  rows, like the species table: each month's count beside a bar;
+    C  small columns inside the totals card, under the four totals.
+  Every layout follows the toggles for All time (each month summed / every month in a line / a row per
+  year), counts on the bars, empty months, "today" (to show months still to come), a post with a fixed
+  year, phone width, card style, icons, bar colour and theme.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the earlier prototypes, in
+  the look of the real Stats block (blocks/stats/style.css): its totals card, year drop-down and
+  species table. The species are real; every catch and count is made up. Species photos are left out.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;overflow-x:clip}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{--pad:32px;margin:0 auto;max-width:var(--frame,none);background:var(--wp--preset--color--base);color:var(--wp--preset--color--contrast);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:16rem}
+#site[data-width=phone]{--frame:390px;--pad:16px;box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#site a{color:inherit;text-decoration:underline;text-underline-offset:.15em}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;max-width:1280px;margin:0 auto;padding:1.25rem var(--pad)}
+.hdr b{font-weight:500}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;font-size:1rem}
+#site .hdr a{text-decoration:none}
+#site .hdr a[aria-current]{text-decoration:underline}
+main{padding:0 var(--pad);margin-top:2.5rem}
+main>*{max-width:640px;margin:0 auto}
+main>*+*{margin-top:1.6rem}
+main h1{font-family:var(--hfont);font-weight:500;font-size:2.4rem;line-height:1.1}
+#site[data-width=phone] main h1{font-size:1.9rem}
+main>p{margin-bottom:0}
+.ftr{max-width:1280px;margin:4rem auto 0;padding:1.25rem var(--pad) 0;font-size:.85rem;opacity:.7}
+
+/* ---- What a creel block brings ---- */
+.blk{container-type:inline-size;--line:color-mix(in srgb,currentColor 14%,transparent);--line2:color-mix(in srgb,currentColor 26%,transparent);--tint:color-mix(in srgb,currentColor 6%,transparent);--well:color-mix(in srgb,currentColor 7%,transparent);font-variant-numeric:tabular-nums}
+.blk p,.blk h2,.blk dl,.blk dd{margin:0}
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.ic .d{fill:currentColor;stroke:none}
+:is([data-icons=line],[data-icons=duo]) .blk .ic{color:var(--icon)}
+[data-icons=duo] .blk .ic :is(.f,.f2){fill:color-mix(in srgb,var(--icon) 24%,transparent)}
+[data-icons=colour] .blk .ic{stroke:#263238;stroke-width:1.4}
+[data-icons=colour] .blk .ic .f{fill:var(--c1)}
+[data-icons=colour] .blk .ic .f2{fill:var(--c2)}
+[data-icons=colour] .blk .ic .d{fill:#263238}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Card styles: Tint (default), Outline, Accent (its header filled with the theme's accent colour) */
+.card{border-radius:16px;overflow:hidden}
+.card+.card{margin-top:1.5rem}
+[data-style=tint] .card{background:var(--tint)}
+[data-style=outline] .card,[data-style=accent] .card{border:1px solid var(--line)}
+[data-style=accent] .card .ch{background:var(--accent);color:var(--wp--preset--color--base);border-bottom-color:transparent!important}
+[data-style=accent] .card .ch .ic{--icon:currentColor}
+
+/* ---- The totals card (as blocks/stats/style.css) ---- */
+.yh{display:flex;align-items:center;gap:.6rem;margin:0;padding:.85rem 1.1rem;border-bottom:1px solid var(--line);font-family:var(--hfont);font-weight:500;font-size:1.3rem;line-height:1.2}
+.yh .ic{font-size:1.4rem}
+.yh label{position:relative;display:flex;align-items:center;gap:.6rem}
+.yh label::after{content:"";position:absolute;top:50%;right:.9rem;width:.35em;height:.35em;border-right:2px solid;border-bottom:2px solid;opacity:.6;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.yh select{margin:0;padding:.15rem 2.1rem .15rem .7rem;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:999px;background:transparent;color:inherit;font:inherit;cursor:pointer;appearance:none}
+[data-style=accent] .yh select{border-color:color-mix(in srgb,currentColor 45%,transparent)}
+.yh option{background:Canvas;color:CanvasText}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.figs>div{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:.35rem;padding:.9rem 1.1rem 1rem}
+.figs>div+div{border-left:1px solid var(--line)}
+.figs dt{display:flex;align-items:center;gap:.4rem;font-size:.85rem;line-height:1.25}
+.figs dt span{opacity:.75}
+.figs dt .ic{font-size:1.15rem}
+.figs dd{font-family:var(--hfont);font-size:2rem;font-weight:500;line-height:1}
+@container (max-width:30rem){.figs{grid-template-columns:1fr 1fr}.figs>div:nth-child(3){border-left:0}.figs>div:nth-child(n+3){border-top:1px solid var(--line)}}
+.newl{display:flex;align-items:center;gap:.5rem;padding:.7rem 1.1rem;border-top:1px solid var(--line);font-weight:600}
+.newl .ic{font-size:1.25rem}
+
+/* ---- The species table (as blocks/stats/style.css) ---- */
+.tbl{width:100%;border-collapse:collapse;font-size:inherit}
+.tbl :is(th,td){padding:.6rem 1.1rem;text-align:right;vertical-align:middle;white-space:nowrap}
+.tbl :is(th,td):first-child{text-align:left;white-space:normal}
+.tbl thead tr{border-bottom:1px solid var(--line)}
+.tbl th{padding-block:.7rem;color:color-mix(in srgb,currentColor 75%,transparent);font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase}
+[data-style=accent] .tbl thead tr{background:var(--accent);color:var(--wp--preset--color--base);border-bottom-color:transparent}
+[data-style=accent] .tbl th{color:inherit}
+.tbl th .ic{margin-right:.35em;font-size:1.35em;vertical-align:-.3em}
+[data-style=accent] .tbl th .ic{--icon:currentColor}
+.tbl tbody tr+tr{border-top:1px solid var(--line)}
+.spl{display:flex;align-items:center;gap:.75rem}
+.pic{display:grid;flex:none;place-items:center;width:2.5rem;height:2.5rem;border-radius:8px;background:var(--well)}
+.pic .ic{font-size:1.2rem}
+.nm{display:block;font-weight:600;line-height:1.25}
+.newk{display:block;color:var(--accent);font-size:.68rem;font-weight:700;letter-spacing:.07em;line-height:1.5;text-transform:uppercase}
+.tbl .cc{width:9rem;text-align:left}
+.cw{display:flex;align-items:center;gap:.6rem}
+.cn{min-width:1.6em;font-weight:600;text-align:right}
+.trk{flex:1;height:.35rem;overflow:hidden;border-radius:1rem;background:var(--line)}
+.trk>i{display:block;min-width:.35rem;height:100%;border-radius:inherit;background:var(--bar)}
+.tbl .best .ic{margin-left:.35em;font-size:1.15em;vertical-align:-.2em}
+@container (max-width:30rem){
+  .tbl{font-size:.95em}
+  .tbl :is(th,td){padding-inline:.6rem}
+  .tbl :is(th,td):first-child{padding-left:.9rem}
+  .tbl :is(th,td):last-child{padding-right:.9rem}
+  .spl{gap:.55rem}
+  .pic{width:2rem;height:2rem;border-radius:7px}
+  .sp-t .cc{width:auto;text-align:right}
+  .sp-t .cw{justify-content:flex-end}
+  .sp-t .trk{display:none}
+}
+
+/* ==== The graph: shared by A and C (and A's and C's rows per year) ==== */
+.plot{--axis:0px;--room:1.25rem;position:relative}
+.plot.ticks{--axis:1.9rem}
+.pa{position:relative;height:var(--ph,8rem);border-bottom:1px solid var(--line2)}
+.tk{position:absolute;font-style:normal;left:0;right:0;height:0;border-top:1px solid var(--line);bottom:calc(var(--k) * (100% - var(--room)))}
+.tk span{position:absolute;left:0;bottom:3px;font-size:.7rem;line-height:1;opacity:.62}
+.bars{position:absolute;inset:var(--room) 0 0 var(--axis);display:flex;gap:2px}
+.sl{flex:1 1 0;position:relative;display:flex;align-items:flex-end;justify-content:center;outline:none}
+.sl[data-tip]{cursor:default}
+.sl .b{position:relative;display:block;width:min(24px,100%);height:var(--h);min-height:2px;border-radius:4px 4px 0 0;background:var(--bar)}
+.sl.thin .b{border-radius:2px 2px 0 0}
+.sl .b.z{height:2px;min-height:0;border-radius:1px;background:var(--line2)}
+.sl .v{position:absolute;left:50%;bottom:calc(var(--h) + 3px);transform:translateX(-50%);font-size:.75rem;font-weight:600;line-height:1;white-space:nowrap}
+.sl.thin .v{font-size:.62rem}
+.sl[data-tip]:hover .b:not(.z),.sl:focus-visible .b:not(.z){filter:brightness(1.18) saturate(1.1)}
+.sl[data-tip]:hover::before,.sl:focus-visible::before{content:"";position:absolute;inset:0 -1px;border-radius:6px;background:color-mix(in srgb,currentColor 6%,transparent)}
+.sl:focus-visible::before{outline:2px solid currentColor;outline-offset:-1px}
+.ml{display:flex;gap:2px;padding-left:var(--axis);margin-top:.35rem;font-size:.75rem;line-height:1.2}
+.ml>span{flex:1 1 0;text-align:center;opacity:.72;white-space:nowrap}
+.ml>span.fu{opacity:.32}
+.ml .l1{display:none}
+@container (max-width:30rem){.ml .l3{display:none}.ml .l1{display:inline}.plot.ticks{--axis:1.6rem}}
+.ml.yrs>span{text-align:left;overflow:visible}
+.pyrs{display:grid;gap:.55rem}
+.pyr{display:grid;grid-template-columns:2.9rem 1fr;align-items:end;column-gap:.4rem}
+.pyr .yl{font-size:.8rem;line-height:1.1;opacity:.75;padding-bottom:.1rem}
+
+/* ---- A: columns in a card of its own ---- */
+.gh{display:flex;align-items:center;gap:.5rem;padding:.7rem 1.1rem;border-bottom:1px solid var(--line);color:color-mix(in srgb,currentColor 75%,transparent);font-size:.75rem;font-weight:600;letter-spacing:.06em;line-height:1.4;text-transform:uppercase}
+.gh .ic{font-size:1.35em}
+.gh .sub{font-weight:500;letter-spacing:.03em;text-transform:none;opacity:.85}
+[data-style=accent] .gh{color:var(--wp--preset--color--base)}
+.gbody{padding:1rem 1.1rem .85rem}
+@container (max-width:30rem){.gbody{padding:.9rem .9rem .75rem}}
+
+/* ---- B: rows, like the species table ---- */
+.mt td,.mt th{padding-block:.42rem}
+.mt thead th{padding-block:.7rem}
+.mt .mn{width:9rem}
+.mt .mn .l1{display:none}
+.mt tr.fu td{opacity:.35}
+.mt .cn.zero{opacity:.45}
+.mt .trk{height:.5rem}
+.mt .trk.none{background:none}
+.mt tr.yr th{padding-block:.55rem .3rem;text-align:left;color:inherit;font-family:var(--hfont);font-size:1rem;font-weight:500;letter-spacing:0;text-transform:none;background:var(--tint)}
+.mt tbody tr.yr+tr{border-top:0}
+.mt .cc{width:auto}
+@container (max-width:30rem){.mt .mn{width:6.5rem}}
+
+/* ---- C: small columns inside the totals card ---- */
+.tband{padding:.8rem 1.1rem .9rem;border-top:1px solid var(--line)}
+.tbh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.25rem 1rem;margin-bottom:.35rem;font-size:.85rem;line-height:1.25}
+.tbh .lbl{display:flex;align-items:center;gap:.4rem}
+.tbh .lbl span{opacity:.75}
+.tbh .lbl .ic{font-size:1.15rem}
+.tbh .bst{font-weight:600}
+.tbh .bst span{font-weight:400;opacity:.75}
+@container (max-width:30rem){.tband{padding:.75rem .9rem .8rem}}
+
+/* The bar's tooltip: one for the page, on hover and on keyboard focus. */
+#tip{position:absolute;z-index:40;transform:translate(-50%,-100%);pointer-events:none;display:none;padding:.4rem .65rem;border-radius:8px;background:var(--wp--preset--color--base);color:var(--wp--preset--color--contrast);box-shadow:0 0 0 1px color-mix(in srgb,var(--wp--preset--color--contrast) 18%,transparent),0 6px 18px rgb(0 0 0/.18);font:500 .8rem/1.3 var(--bfont);white-space:nowrap;text-align:center}
+#tip b{display:block;font-size:.95rem;font-weight:700}
+#tip span{opacity:.75}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+#bar button,#bar select{font:inherit;font-size:15px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:34px;padding:0 12px;cursor:pointer}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#bar label[hidden]{display:none}
+#bar .seg{display:inline-flex;background:#2b2b2b;border-radius:999px;padding:2px}
+#bar .seg button{min-height:30px;background:none}
+#bar .seg button[aria-pressed=true]{background:#fff;color:#111}
+#vlabel{min-width:15em;text-align:center;font-weight:600}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:49;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+#note[hidden]{display:none}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff;border-radius:6px;padding:6px 8px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div id="site" data-width="pc">
+  <header class="hdr"><b>My fishing journal</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a><a href="#" id="nav-stats">Stats</a></nav></header>
+  <main id="page"></main>
+  <footer class="ftr">Sample catches and numbers, made up for this prototype.</footer>
+</div>
+<div id="tip" role="tooltip"></div>
+
+<aside id="note">
+  <h2>Prototype: a catches-per-month bar graph</h2>
+  <p>Where and how should the Stats page show catches per month? Flip between the three layouts with ← and →.</p>
+  <p id="vdesc"></p>
+  <ul>
+    <li><b>Pick a year</b> with the drop-down at the top of the totals card. It sets the graph too. <b>All time</b> has three ways to try (bottom bar).</li>
+    <li><b>Point at or tab to a bar</b> for its month and count. Bars link nowhere: the Catches page has no month filter.</li>
+    <li><b>Today</b>: switch to 15 June 2026 to see 2026's months still to come.</li>
+    <li><b>Page</b>: "Post" shows the block with a fixed year, as in a season recap.</li>
+    <li><b>Journal</b>: "First months" is a journal started this autumn (or this spring, with Today on 15 June).</li>
+    <li>Mix and match freely: "A's card with C's best-month line" is a fine answer.</li>
+  </ul>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button type="button" id="prev" aria-label="Previous layout">←</button><span id="vlabel" aria-live="polite"></span><button type="button" id="next" aria-label="Next layout">→</button>
+  <label>Page <select data-k="page"><option value="stats">Stats page</option><option value="post">Post (fixed year)</option></select></label>
+  <label id="all-l">All time <select data-k="all"><option value="sum">Each month, years summed</option><option value="line">Every month, in a line</option><option value="rows">A row per year</option></select></label>
+  <label>Counts <select data-k="counts"><option value="best">Best month only</option><option value="every">On every bar</option><option value="none">None (point at a bar)</option></select></label>
+  <label>Empty months <select data-k="empty"><option value="stub">A stub</option><option value="none">Nothing</option></select></label>
+  <label>Today <select data-k="today"><option value="dec">20 Dec 2026</option><option value="jun">15 Jun 2026</option></select></label>
+  <span class="seg" id="width" role="group" aria-label="Width"><button type="button" data-w="pc">PC</button><button type="button" data-w="phone">Phone</button></span>
+  <label>Journal <select data-k="journal"><option value="lot">4 years, 18 species</option><option value="little">First months, 3 species</option></select></label>
+  <label>Bars <select data-k="bars"><option value="accent">Theme accent (as now)</option><option value="icon">Icon colour</option></select></label>
+  <label>Icon colour <select data-k="iconc"><option value="accent">Theme accent (default)</option><option value="green">Green, picked</option></select></label>
+  <label>Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
+  <label>Icons <select data-k="icons"><option value="duo">Two-tone</option><option value="line">Line</option><option value="colour">Colour</option></select></label>
+  <label>Theme <select data-k="theme" id="theme"></select></label>
+  <button type="button" id="help" aria-controls="note" aria-expanded="true" title="About this prototype">?</button>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+const FONTS = { Inter: '"Inter", system-ui, sans-serif', Besley: '"Besley", Georgia, serif' };
+// Ipsum's palette and two of its own style variations.
+const THEMES = {
+  ipsum:   { name: 'Ipsum (the dev site)', base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { name: 'Ipsum: Sunrise + Besley', base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { name: 'Ipsum: Evening (dark)', base: '#000000', contrast: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+const GREEN = '#1f9a63';
+
+// creel's own icons (includes/class-icons.php), and "chart", new here.
+const ICONS = {
+  fish: '<path class="f" d="M2.5 12c2.2-3.5 5.5-5.4 9-5.4 3.2 0 5.6 1.9 6.9 5.4-1.3 3.5-3.7 5.4-6.9 5.4-3.5 0-6.8-1.9-9-5.4z"/><path class="f2" d="M18.4 12 22 8.4l-1.2 3.6 1.2 3.6z"/><path class="f2" d="M9.4 6.9 11.4 4c1.5.4 2.6 1.4 3.3 2.9"/><path d="M8.8 9.3c.8 1.8.8 3.6 0 5.4"/><circle class="d" cx="5.9" cy="11.2" r="1.1"/>',
+  species: '<path class="f" d="M2 8c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L15.5 5.5v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8C5.9 11.8 3.6 10.5 2 8z"/><path class="f2" d="M8.5 16.5c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L22 14v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8-2.5 0-4.8-1.3-6.4-3.8z"/><circle class="d" cx="4.9" cy="7.5" r=".85"/><circle class="d" cx="11.4" cy="16" r=".85"/>',
+  dawn: '<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 8V3M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>',
+  calendar: '<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>',
+  new: '<path class="f" d="M11 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z"/><path class="f2" d="M18.5 14.5c.3 2 1.2 3 3 3.2-1.8.3-2.7 1.2-3 3.2-.3-2-1.2-3-3-3.2 1.8-.3 2.7-1.2 3-3.2z"/>',
+  trophy: '<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>',
+  chart: '<rect class="f" x="4.5" y="12.5" width="4" height="7.5" rx="1"/><rect class="f2" x="10" y="5" width="4" height="15" rx="1"/><rect class="f" x="15.5" y="9" width="4" height="11" rx="1"/><path d="M2.5 20.5h19"/>',
+};
+const ICOL = { fish: ['#4fb3bf', '#2f8f9b'], species: ['#4fb3bf', '#ffa726'], dawn: ['#ffb74d'], calendar: ['#ffffff', '#ef5350'], new: ['#ffca28', '#ffe082'], trophy: ['#ffca28', '#8d6e63'], chart: ['#64b5f6', '#1e88e5'] };
+const ic = n => { const [c1, c2 = c1] = ICOL[n]; return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${ICONS[n]}</svg>`; };
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const M3 = MONTHS.map(m => m.slice(0, 3));
+const M1 = MONTHS.map(m => m[0]);
+
+// ---- Sample journal: real species, made-up catches, each month weighted by the species' season. ----
+const SEASON = {
+  bass:  [0, 0, 0, .2, 1, 1, 1, .9, .7, .3, 0, 0],
+  trout: [0, 0, .3, 1, 1, .7, .3, .2, .6, .8, .3, 0],
+  perch: [.8, .9, .3, .4, .5, .4, .3, .3, .5, .6, .2, .3],
+  pan:   [.2, .3, 0, .4, 1, 1, .8, .7, .4, .2, 0, 0],
+  esox:  [0, 0, 0, .6, 1, .6, .4, .4, .7, 1, .5, 0],
+  steel: [0, .3, 1, 1, .2, 0, 0, 0, .3, .9, 1, .4],
+  warm:  [0, 0, 0, .2, .8, 1, 1, 1, .6, .2, 0, 0],
+};
+const YEARS = [2023, 2024, 2025, 2026];
+// name, catches in 2023..2026, season, typical length (in)
+const SPECIES = [
+  ['Smallmouth bass', [14, 18, 16, 21], 'bass', 15], ['Rainbow trout', [10, 12, 9, 11], 'trout', 16], ['Yellow perch', [9, 7, 11, 8], 'perch', 9],
+  ['Largemouth bass', [6, 9, 7, 10], 'bass', 15], ['Bluegill', [8, 6, 5, 7], 'pan', 7], ['Brown trout', [5, 4, 6, 6], 'trout', 15],
+  ['Walleye', [3, 5, 4, 6], 'esox', 18], ['Northern pike', [2, 3, 4, 3], 'esox', 25], ['Rock bass', [4, 2, 3, 2], 'bass', 8],
+  ['Black crappie', [0, 3, 2, 4], 'pan', 10], ['Common carp', [0, 1, 3, 2], 'warm', 27], ['Steelhead', [0, 0, 2, 3], 'steel', 27],
+  ['Brook trout', [2, 0, 1, 1], 'trout', 10], ['Channel catfish', [0, 0, 3, 1], 'warm', 22], ['Lake trout', [0, 0, 0, 2], 'trout', 26],
+  ['Freshwater drum', [0, 0, 0, 1], 'warm', 18], ['Muskellunge', [0, 0, 0, 1], 'esox', 41], ['Pumpkinseed', [1, 0, 0, 0], 'pan', 6.5],
+];
+const TODAY = { dec: { y: 2026, m: 12, d: 20 }, jun: { y: 2026, m: 6, d: 15 } };
+
+const rng = seed => () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const pick = (w, rnd) => { let r = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < 12; i++) { r -= w[i]; if (r < 0) return i + 1; } return 6; };
+
+function journal(kind, today) {
+  const rnd = rng(kind === 'lot' ? 7 : 3);
+  let catches = [];
+  if (kind === 'lot') {
+    for (const [sp, counts, season, len] of SPECIES) counts.forEach((n, i) => {
+      for (let k = 0; k < n; k++) catches.push({ sp, y: YEARS[i], m: pick(SEASON[season], rnd), d: 1 + Math.floor(rnd() * 28), len: len * (.75 + rnd() * .55) });
+    });
+  } else {
+    // A journal started in September (or, with today in June, in April): 7 catches of 3 species.
+    const ms = today.m === 12 ? [9, 10, 11] : [4, 5, 6];
+    [['Rainbow trout', 0], ['Rainbow trout', 0], ['Rainbow trout', 1], ['Smallmouth bass', 1], ['Rainbow trout', 1], ['Smallmouth bass', 2], ['Bluegill', 2]]
+      .forEach(([sp, i]) => catches.push({ sp, y: 2026, m: ms[i], d: 1 + Math.floor(rnd() * 14), len: SPECIES.find(s => s[0] === sp)[3] * (.75 + rnd() * .4) }));
+  }
+  catches = catches.filter(c => c.y < today.y || (c.y === today.y && (c.m < today.m || (c.m === today.m && c.d <= today.d))));
+  const years = [...new Set(catches.map(c => c.y))].sort((a, b) => b - a);
+  const first = new Map();
+  for (const c of catches) if (!first.has(c.sp) || c.y < first.get(c.sp)) first.set(c.sp, c.y);
+  const pb = new Map();
+  for (const c of catches) if (!pb.has(c.sp) || c.len > pb.get(c.sp)) pb.set(c.sp, c.len);
+  return { kind, catches, years, first, pb, today };
+}
+
+const of = (J, y) => y ? J.catches.filter(c => c.y === y) : J.catches;
+const byMonth = cs => { const a = Array(12).fill(0); cs.forEach(c => a[c.m - 1]++); return a; };
+
+function totals(J, y) {
+  const cs = of(J, y);
+  const days = new Set(cs.map(c => `${c.y}-${c.m}-${c.d}`)).size + (J.kind === 'lot' ? 3 * (y ? 1 : J.years.length) : 0);
+  return { catches: cs.length, species: new Set(cs.map(c => c.sp)).size, sessions: days + Math.round(days * .1), days, newSp: y ? [...J.first.values()].filter(fy => fy === y).length : 0 };
+}
+
+const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+const size = len => `${(Math.round(len * 4) / 4).toFixed(2).replace(/\.?0+$/, '')} in`;
+
+// ---- State, kept in the address ----
+const VARIANTS = {
+  A: ['A', 'Columns, a card of its own', 'Columns in a card of their own, between the totals and the species table. Its header names it, as the species table\'s does.'],
+  B: ['B', 'Rows, like the species table', 'A card of rows, one a month: its count beside a bar, as the species table shows each species. Tall: twelve rows.'],
+  C: ['C', 'Small columns in the totals card', 'No card of its own: small columns under the four totals, inside the card the year drop-down heads, with the best month named above them.'],
+};
+const KEYS = Object.keys(VARIANTS);
+const DEF = { variant: 'A', page: 'stats', year: '', all: 'sum', counts: 'best', empty: 'stub', today: 'dec', width: 'pc', journal: 'lot', bars: 'accent', iconc: 'accent', style: 'tint', icons: 'duo', theme: 'ipsum' };
+const S = { ...DEF };
+const q = new URLSearchParams(location.search);
+for (const k in DEF) if (q.has(k)) S[k] = q.get(k);
+if (!VARIANTS[S.variant]) S.variant = 'A';
+
+if (q.get('note') === '0') { $('#note').hidden = true; $('#help').setAttribute('aria-expanded', 'false'); }
+for (const [k, t] of Object.entries(THEMES)) $('#theme').insertAdjacentHTML('beforeend', `<option value="${k}">${esc(t.name)}</option>`);
+
+// ---- The graph's pieces ----
+function niceTicks(max) {
+  if (max <= 0) return { top: 1, ticks: [] };
+  const step = [1, 2, 5, 10, 20, 25, 50, 100].find(s => Math.ceil(max / s) <= 3) || 200;
+  const top = Math.ceil(max / step) * step;
+  const ticks = []; for (let t = step; t <= top; t += step) ticks.push(t);
+  return { top, ticks };
+}
+
+// One row of columns. slots: [{ n, tip, future, l3, l1, yr }]
+function columns(slots, o) {
+  const max = o.max ?? Math.max(0, ...slots.map(s => s.n));
+  const withTicks = o.ticks && S.counts !== 'every';
+  const { top, ticks } = withTicks ? niceTicks(max) : { top: Math.max(1, max), ticks: [] };
+  const best = slots.reduce((b, s, i) => (s.n > (slots[b]?.n ?? -1) ? i : b), 0);
+  const thin = slots.length > 24;
+  const bars = slots.map((s, i) => {
+    const h = (100 * s.n / top).toFixed(2) + '%';
+    const mark = s.n ? '<span class="b"></span>' : (S.empty === 'stub' && !s.future ? '<span class="b z"></span>' : '');
+    const label = s.n && ((S.counts === 'every') || (S.counts === 'best' && o.bestLabel !== false && i === best)) ? `<span class="v">${s.n}</span>` : '';
+    const tip = s.future ? '' : ` tabindex="0" data-tip="${esc((s.n ? n(s.n, 'catch', 'catches') : 'No catches') + '|' + s.tip)}"`;
+    return `<div class="sl${thin ? ' thin' : ''}${s.future ? ' fu' : ''}" style="--h:${h}"${tip}>${mark}${label}</div>`;
+  }).join('');
+  const grid = ticks.map(t => `<i class="tk" style="--k:${t / top}"><span>${t}</span></i>`).join('');
+  return `<div class="plot${withTicks && ticks.length ? ' ticks' : ''}" style="--ph:${o.h}"><div class="pa">${grid}<div class="bars">${bars}</div></div>${o.labels === false ? '' : monthLabels(slots, o)}</div>`;
+}
+
+function monthLabels(slots, o) {
+  if (o.labels === 'years') return `<div class="ml yrs" aria-hidden="true">${slots.map((s, i) => `<span>${s.yr && (s.m === 1 || i === 0) ? s.yr : ''}</span>`).join('')}</div>`;
+  return `<div class="ml" aria-hidden="true">${slots.map(s => `<span class="${s.future ? 'fu' : ''}"><span class="l3">${s.l3}</span><span class="l1">${s.l1}</span></span>`).join('')}</div>`;
+}
+
+// What the graph shows for the year in view: twelve months, or for all time one of three ways.
+function graphData(J, y) {
+  const t = J.today;
+  const monthSlots = (counts, yr) => counts.map((k, i) => ({ n: k, m: i + 1, l3: M3[i], l1: M1[i], future: yr === t.y && i + 1 > t.m, tip: yr ? `${MONTHS[i]} ${yr}` : `${MONTHS[i]}, ${span(J)}` }));
+  if (y) return { kind: 'year', slots: monthSlots(byMonth(of(J, y)), y) };
+  if (!J.catches.length) return { kind: 'year', slots: monthSlots(Array(12).fill(0), t.y) };
+  if (S.all === 'sum') return { kind: 'sum', slots: monthSlots(byMonth(J.catches), 0) };
+  if (S.all === 'rows') {
+    const rows = J.years.map(yr => ({ yr, slots: monthSlots(byMonth(of(J, yr)), yr) }));
+    return { kind: 'rows', rows, max: Math.max(...rows.flatMap(r => r.slots.map(s => s.n))) };
+  }
+  // Every month the journal covers, from its first catch's month to this one.
+  const firstY = Math.min(...J.years), firstM = Math.min(...of(J, firstY).map(c => c.m));
+  const slots = [];
+  for (let yr = firstY, m = firstM; yr < t.y || (yr === t.y && m <= t.m); m === 12 ? (yr++, m = 1) : m++) {
+    slots.push({ n: J.catches.filter(c => c.y === yr && c.m === m).length, m, yr, l3: M3[m - 1], l1: M1[m - 1], tip: `${MONTHS[m - 1]} ${yr}` });
+  }
+  return { kind: 'line', slots };
+}
+const span = J => { const ys = J.years; return ys.length > 1 ? `${Math.min(...ys)}–${Math.max(...ys)}` : `${ys[0]}`; };
+
+function graphTitle(g) {
+  return { year: '', sum: `all years together`, line: 'every month', rows: 'each year' }[g.kind];
+}
+
+function bestOf(g) {
+  const all = g.kind === 'rows' ? g.rows.flatMap(r => r.slots.map(s => ({ ...s, yr: r.yr }))) : g.slots;
+  const b = all.reduce((a, s) => (s.n > (a?.n ?? 0) ? s : a), null);
+  if (!b) return '';
+  const when = g.kind === 'sum' ? MONTHS[b.m - 1] : g.kind === 'year' ? MONTHS[b.m - 1] : `${MONTHS[b.m - 1]} ${b.yr}`;
+  return `Best month: ${when} <span>· ${n(b.n, 'catch', 'catches')}</span>`;
+}
+
+// The columns for A and C: one row, or a row per year.
+function graphColumns(g, h, o = {}) {
+  if (g.kind === 'rows') {
+    const hh = `calc(${h} * .5)`;
+    const rows = g.rows.map((r, i) => `<div class="pyr"><span class="yl">${r.yr}</span>${columns(r.slots, { h: hh, max: g.max, labels: false, ticks: false, bestLabel: o.bestLabel })}</div>`).join('');
+    const last = g.rows[g.rows.length - 1].slots;
+    return `<div class="pyrs">${rows}<div class="pyr"><span></span>${monthLabels(last, {})}</div></div>`;
+  }
+  return columns(g.slots, { h, ticks: o.ticks !== false, labels: g.kind === 'line' ? 'years' : true, bestLabel: o.bestLabel });
+}
+
+// ---- A: columns in a card of its own ----
+function graphA(J, y) {
+  const g = graphData(J, y);
+  const sub = graphTitle(g);
+  return `<div class="card ga"><div class="gh ch">${ic('chart')}<span>Catches by month</span>${sub ? `<span class="sub">· ${sub}</span>` : ''}</div>
+    <div class="gbody">${graphColumns(g, S.width === 'phone' ? '7rem' : '8.5rem')}</div></div>`;
+}
+
+// ---- B: rows, like the species table ----
+function graphB(J, y) {
+  const g = graphData(J, y);
+  const row = s => {
+    const w = (100 * s.n / max).toFixed(1);
+    const trk = s.future ? '' : s.n ? `<span class="trk"><i style="width:${w}%"></i></span>` : `<span class="trk${S.empty === 'stub' ? '' : ' none'}"></span>`;
+    const name = g.kind === 'line' || g.kind === 'rows' ? `<span class="l3">${MONTHS[s.m - 1]}</span>` : `<span class="l3">${MONTHS[s.m - 1]}</span>`;
+    return `<tr class="${s.future ? 'fu' : ''}"><td class="mn">${name}</td><td class="cc"><span class="cw"><span class="cn${s.n ? '' : ' zero'}">${s.future ? '' : s.n}</span>${trk}</span></td></tr>`;
+  };
+  let body, max;
+  if (g.kind === 'line' || g.kind === 'rows') {
+    // Year by year, the newest first; with "every month", only the months the journal covers.
+    const groups = g.kind === 'rows' ? g.rows : J.years.map(yr => ({ yr, slots: g.slots.filter(s => s.yr === yr) }));
+    max = Math.max(1, ...groups.flatMap(r => r.slots.map(s => s.n)));
+    body = groups.map(r => `<tr class="yr"><th colspan="2">${r.yr}</th></tr>` + r.slots.map(row).join('')).join('');
+  } else {
+    max = Math.max(1, ...g.slots.map(s => s.n));
+    body = g.slots.map(row).join('');
+  }
+  const sub = graphTitle(g);
+  return `<div class="card"><table class="tbl mt"><thead><tr class="ch"><th scope="col">${ic('chart')} Month${sub ? `<span style="text-transform:none;letter-spacing:.02em;font-weight:500"> · ${sub}</span>` : ''}</th><th scope="col" class="cc" style="text-align:left">Caught</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// ---- C: inside the totals card, under the four totals ----
+function graphC(J, y) {
+  const g = graphData(J, y);
+  const sub = graphTitle(g);
+  return `<div class="tband"><div class="tbh"><span class="lbl">${ic('chart')}<span>Catches by month${sub ? ` · ${sub}` : ''}</span></span>${S.counts === 'none' ? '' : `<span class="bst">${bestOf(g)}</span>`}</div>
+    ${graphColumns(g, S.width === 'phone' ? '4.5rem' : '5rem', { bestLabel: false, ticks: false })}</div>`;
+}
+
+// ---- The Stats block ----
+function statsBlock(J, fixed) {
+  const y = fixed || (J.years.includes(+S.year) ? +S.year : 0);
+  const t = totals(J, y);
+  const head = fixed
+    ? `<h2 class="yh ch">${ic('calendar')}<span>${fixed}</span></h2>`
+    : `<div class="yh ch"><label>${ic('calendar')}<span class="sr">Year</span><select id="year"><option value="">All time</option>${J.years.map(yr => `<option value="${yr}"${yr === y ? ' selected' : ''}>${yr}</option>`).join('')}</select></label></div>`;
+  const figs = [['fish', 'catch', 'catches', t.catches], ['species', 'species', 'species', t.species], ['dawn', 'fishing session', 'fishing sessions', t.sessions], ['calendar', 'day fished', 'days fished', t.days]]
+    .map(([i, one, many, k]) => `<div><dt>${ic(i)}<span>${k === 1 ? one : many}</span></dt><dd>${k}</dd></div>`).join('');
+  const newl = y && t.newSp ? `<p class="newl">${ic('new')}<span>${t.newSp} new species</span></p>` : '';
+  const totalsCard = `<div class="card">${head}<dl class="figs">${figs}</dl>${S.variant === 'C' ? graphC(J, y) : ''}${newl}</div>`;
+  const graph = S.variant === 'A' ? graphA(J, y) : S.variant === 'B' ? graphB(J, y) : '';
+  return `<div class="blk">${totalsCard}${graph}${speciesTable(J, y)}</div>`;
+}
+
+function speciesTable(J, y) {
+  const rows = new Map();
+  for (const c of of(J, y)) { const r = rows.get(c.sp) || { sp: c.sp, k: 0, best: 0 }; r.k++; r.best = Math.max(r.best, c.len); rows.set(c.sp, r); }
+  const list = [...rows.values()].sort((a, b) => b.k - a.k || a.sp.localeCompare(b.sp));
+  if (!list.length) return '';
+  const most = list[0].k;
+  const body = list.map(r => `<tr><td><span class="spl"><span class="pic">${ic('fish')}</span><span><span class="nm">${esc(r.sp)}</span>${y && J.first.get(r.sp) === y ? '<span class="newk">New</span>' : ''}</span></span></td>
+    <td class="cc"><span class="cw"><span class="cn">${r.k}</span><span class="trk"><i style="width:${(100 * r.k / most).toFixed(1)}%"></i></span></span></td>
+    <td class="best">${size(r.best)}${y && r.best === J.pb.get(r.sp) ? ic('trophy') : ''}</td></tr>`).join('');
+  return `<div class="card sp-t"><table class="tbl"><thead><tr class="ch"><th scope="col">Species</th><th scope="col" class="cc">Caught</th><th scope="col">${y ? '' : ic('trophy')}Best</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+// ---- The page ----
+function render() {
+  const T = THEMES[S.theme] || THEMES.ipsum;
+  const root = document.documentElement.style;
+  root.setProperty('--wp--preset--color--base', T.base);
+  root.setProperty('--wp--preset--color--contrast', T.contrast);
+  root.setProperty('--accent', T.a1);
+  root.setProperty('--icon', S.iconc === 'green' ? GREEN : T.a1);
+  root.setProperty('--bar', S.bars === 'icon' ? (S.iconc === 'green' ? GREEN : T.a1) : T.a1);
+  root.setProperty('--bfont', FONTS[T.font]);
+  root.setProperty('--hfont', FONTS[T.font]);
+  document.body.style.background = S.theme === 'evening' ? '#3a3d42' : '#cfd3d7';
+
+  const site = $('#site');
+  Object.assign(site.dataset, { width: S.width, style: S.style, icons: S.icons });
+  const J = journal(S.journal, TODAY[S.today]);
+  const fixed = S.journal === 'little' ? 2026 : 2025;
+  $('#nav-stats').toggleAttribute('aria-current', S.page === 'stats');
+  $('#page').innerHTML = S.page === 'stats'
+    ? `<h1>Stats</h1>${statsBlock(J, 0)}`
+    : `<h1>${fixed} season recap</h1><p>What a year. The smallmouth turned up early below the dam, and the fall run came good in the last two weeks of October.</p>${statsBlock(J, fixed)}<p>Next year: more evenings on the lake, and finally a muskie.</p>`;
+  const sel = $('#year');
+  if (sel) sel.addEventListener('change', () => { S.year = sel.value; sync(); });
+
+  const [key, name, desc] = VARIANTS[S.variant];
+  $('#vlabel').textContent = `${key} · ${name}`;
+  $('#vdesc').innerHTML = `<b>${key}: ${esc(name)}.</b> ${esc(desc)}`;
+  for (const el of document.querySelectorAll('#bar select[data-k]')) el.value = S[el.dataset.k];
+  for (const b of document.querySelectorAll('#width button')) b.setAttribute('aria-pressed', String(b.dataset.w === S.width));
+  const y = J.years.includes(+S.year) ? +S.year : 0;
+  $('#all-l').style.opacity = S.page === 'stats' && !y ? '1' : '.45';
+  $('#state').textContent = `variant=${S.variant} page=${S.page} year=${S.page === 'post' ? fixed + ' (fixed)' : (y || 'all time')} all=${S.all} counts=${S.counts} empty=${S.empty} today=${S.today} width=${S.width} journal=${S.journal} bars=${S.bars} iconColour=${S.iconc} cardStyle=${S.style} icons=${S.icons} theme=${S.theme}`;
+  hideTip();
+  requestAnimationFrame(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'));
+}
+
+function sync() {
+  const p = new URLSearchParams();
+  for (const k in DEF) if (S[k] !== DEF[k] || k === 'variant') p.set(k, S[k]);
+  history.replaceState(null, '', '?' + p);
+  render();
+}
+
+// ---- The tooltip: the value first, then the month ----
+const tip = $('#tip');
+function showTip(sl) {
+  const [v, l] = sl.dataset.tip.split('|');
+  const b = document.createElement('b'); b.textContent = v;
+  const s = document.createElement('span'); s.textContent = l;
+  tip.replaceChildren(b, s);
+  const r = sl.getBoundingClientRect(), mark = sl.querySelector('.b'), label = sl.querySelector('.v');
+  const top = Math.min(label ? label.getBoundingClientRect().top : Infinity, mark ? mark.getBoundingClientRect().top : r.bottom);
+  tip.style.display = 'block';
+  const half = tip.offsetWidth / 2, x = Math.max(half + 6, Math.min(innerWidth - half - 6, r.left + r.width / 2));
+  tip.style.left = x + scrollX + 'px';
+  tip.style.top = top - 6 + scrollY + 'px';
+}
+function hideTip() { tip.style.display = 'none'; }
+document.addEventListener('pointerover', e => { const sl = e.target.closest?.('.sl[data-tip]'); if (sl) showTip(sl); });
+document.addEventListener('pointerout', e => { const sl = e.target.closest?.('.sl[data-tip]'); if (sl && !sl.contains(e.relatedTarget)) hideTip(); });
+document.addEventListener('focusin', e => { const sl = e.target.closest?.('.sl[data-tip]'); if (sl) showTip(sl); });
+document.addEventListener('focusout', e => { if (e.target.closest?.('.sl[data-tip]')) hideTip(); });
+
+// ---- The prototype's controls ----
+const step = d => { S.variant = KEYS[(KEYS.indexOf(S.variant) + d + KEYS.length) % KEYS.length]; sync(); };
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+for (const el of document.querySelectorAll('#bar select[data-k]')) el.addEventListener('change', () => { S[el.dataset.k] = el.value; sync(); });
+for (const b of document.querySelectorAll('#width button')) b.onclick = () => { S.width = b.dataset.w; sync(); };
+$('#help').onclick = () => { const nt = $('#note'); nt.hidden = !nt.hidden; $('#help').setAttribute('aria-expanded', String(!nt.hidden)); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select, [contenteditable]') || e.altKey || e.ctrlKey || e.metaKey) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+sync();
+}
+</script>
+</body>
+</html>
