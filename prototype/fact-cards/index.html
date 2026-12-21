@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel fact cards prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal's two fact cards, Catch facts and Session details: four layouts (rows in two columns, label over value, tiles, icons only) tried on every awkward case (no size, no time, a hidden location, a long location name, a session with no catches), in each card style and icon style. A mock-up with made-up sample data.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #177, "Fact cards: how should Catch facts and
+  Session details order and lay out their items?" (map #176).
+
+  Plan: four variants of the two fact cards (A rows in two columns, B label over value, C tiles,
+  D icons only), switchable from the bar at the bottom (or ?variant=A|B|C|D&page=…&ccase=…&scase=…
+  &style=…&icons=…&long=…&fourth=…&theme=…&width=…; ← and → cycle). "Every case" shows the variant
+  on each awkward catch and session at once; the Catch and Session pages put one on its page;
+  "Every style" shows it in each card style and icon style.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the earlier prototypes
+  (#90, #117, #121), rather than the dev site: the repo is public. Names and places are made up.
+  Icon drawings are creel's own (includes/class-icons.php), but for the hourglass, which is new.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;overflow-x:clip}
+[hidden]{display:none!important}
+.sro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{--pad:max(16px,4cqi);margin:0 auto;max-width:var(--frame,none);background:var(--base);color:var(--fg);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:22rem;container:site/inline-size;--line:color-mix(in srgb,currentColor 14%,transparent)}
+#site[data-width=phone]{--frame:390px;box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#site a{color:inherit}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;padding:1.6rem var(--pad)}
+.hdr b{font-weight:500;font-size:1rem;text-decoration:underline;text-underline-offset:.2em}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.4rem;font-size:.95rem}
+#site .hdr nav a{text-decoration:none}
+main{padding:0 var(--pad)}
+main>*{max-width:640px;margin-left:auto;margin-right:auto}
+main>.wide{max-width:1400px}
+main>*+*{margin-top:1.5rem}
+.ttl{font-family:var(--hfont);font-weight:500;font-size:clamp(1.7rem,4.5cqi,2.3rem);line-height:1.15;margin-bottom:0}
+main>.ttl{margin-top:2.25rem}
+.bh{font-family:var(--hfont);font-weight:500;font-size:1.45rem;line-height:1.2;margin-bottom:0}
+main>.bh{margin-top:2.75rem}
+main p{margin-bottom:0}
+.meta{font-size:.95rem;opacity:.8}
+main>.meta{margin-top:.5rem}
+.ph{display:grid;place-items:center;aspect-ratio:3/2;border-radius:4px;background:color-mix(in srgb,currentColor 9%,transparent);font-size:.9rem;opacity:.7}
+.ftr{max-width:1280px;margin:4rem auto 0;padding:1.25rem var(--pad) 0;font-size:.85rem;opacity:.7}
+.est{opacity:.62}
+
+/* ---- Icons: the three icon styles #90 settled. --creel-icon is the icon colour from Settings › creel ---- */
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible;vertical-align:-.14em}
+.ic .d{fill:currentColor;stroke:none}
+:is([data-icons=line],[data-icons=duo]) .ic{color:var(--creel-icon)}
+[data-icons=duo] .ic :is(.f,.f2){fill:color-mix(in srgb,currentColor 24%,transparent)}
+[data-icons=colour] .ic{stroke:#263238;stroke-width:1.4}
+[data-icons=colour] .ic .f{fill:var(--c1)}
+[data-icons=colour] .ic .f2{fill:var(--c2)}
+[data-icons=colour] .ic .d{fill:#263238}
+
+/* ---- Card styles (blocks/look.css): Tint (default), Outline, Accent (Tint, its header in the accent colour) ---- */
+.blk{container-type:inline-size}
+.card{position:relative;overflow:hidden;border-radius:16px}
+:is([data-style=tint],[data-style=accent]) .card{background:color-mix(in srgb,currentColor 6%,transparent)}
+[data-style=outline] .card{border:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+
+/* The header: Catch facts' species, as now */
+.fh{display:flex;align-items:center;gap:.9rem;padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
+.fh>.ic{font-size:2rem}
+.fh .sp{font-family:var(--hfont);font-weight:500;font-size:1.4rem;line-height:1.2}
+.has-rib .fh{padding-right:4.1rem}
+.pbw{margin-left:.6rem;font-size:.8rem;font-weight:600;white-space:nowrap;vertical-align:.3em}
+[data-style=accent] .fh{background:var(--accent);color:var(--base);border-bottom-color:transparent;--creel-icon:var(--base)}
+/* The personal best's ribbon, hanging from the card's top edge */
+.pb-hang{position:absolute;top:0;right:1.2rem;line-height:0;filter:drop-shadow(0 1px 1.5px rgb(0 0 0/.3))}
+.rib{display:inline-grid;justify-items:center;align-content:start;width:2.3rem;height:3.15rem;padding-top:.5rem;background:var(--creel-icon);clip-path:polygon(0 0,100% 0,100% 100%,50% 76%,0 100%)}
+.rib .ic{font-size:1.3rem;vertical-align:0}
+[data-icons] .rib .ic{color:var(--base)}
+[data-icons=duo] .rib .ic :is(.f,.f2){fill:color-mix(in srgb,currentColor 34%,transparent)}
+[data-icons=colour] .rib{background:#1e63c4}
+[data-style=accent] .rib{background:var(--base)}
+[data-style=accent] .rib .ic{color:var(--accent)}
+/* Accent with no header: what each fact is turns the accent colour (as in List rows) */
+[data-style=accent] .nohead .fact dt span:not(.sro){color:var(--accent);opacity:1;font-weight:600}
+
+/* ---- The facts: shared ---- */
+.fx{margin:0;padding:.2rem 1.2rem .45rem}
+.nohead .fx{padding-top:.45rem}
+.fx dd{margin:0}
+.fx .ic{font-size:1.25rem}
+.fit{display:block;white-space:nowrap;overflow:hidden}
+.fit.cut{text-overflow:ellipsis}
+.fit.wrap{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+/* Two columns, filled down (A, B, D); one column below 30rem, as now */
+.cols{display:grid;grid-template-columns:minmax(0,1fr)}
+@container (min-width:30rem){.cols{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:2rem}}
+.col{display:flex;flex-direction:column}
+.col .fact+.fact{border-top:1px solid var(--line)}
+@container not (min-width:30rem){.col+.col{border-top:1px solid var(--line)}}
+
+/* A: rows, the value at the far end */
+.vA .fact,.vD .fact{display:flex;align-items:center;gap:.75rem;padding:.65rem 0}
+.vA .fact dt{flex:none;display:flex;align-items:center;gap:.65rem;font-size:.92rem}
+.vA .fact dt span{opacity:.72}
+.vA .fact dd{flex:1 1 0;font-weight:600;text-align:right}
+
+/* B: the label over the value, beside a bigger icon */
+.vB .fact{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.85rem;align-items:center;padding:.6rem 0}
+.vB .fact dt{display:contents}
+.vB .fact dt .ic{grid-row:1/3;font-size:1.75rem}
+.vB .fact dt span{grid-column:2;font-size:.8rem;line-height:1.3;opacity:.72}
+.vB .fact dd{grid-column:2;font-weight:600;font-size:1.1rem;line-height:1.35}
+
+/* C: tiles in bands; a band's tiles share its width */
+.fx.vC{padding:0}
+.vC .band{display:flex;flex-wrap:wrap}
+.vC .fact{flex:1 1 0;display:flex;flex-direction:column;gap:.25rem;padding:.8rem 1.2rem .9rem;box-shadow:-1px -1px 0 var(--line)}
+@container not (min-width:30rem){.vC .fact{flex:1 1 40%}}
+.vC .fact dt{display:flex;align-items:center;gap:.5rem;font-size:.8rem}
+.vC .fact dt span{opacity:.72}
+.vC .fact .ic{font-size:1.15rem}
+.vC .fact dd{font-weight:600;font-size:1.15rem;line-height:1.3}
+
+/* D: the icon alone says what each fact is */
+.vD .fact dt{flex:none;display:flex}
+.vD .fact dd{flex:1 1 0;font-weight:500}
+
+/* ---- Every case, every style ---- */
+.cells{display:grid;grid-template-columns:repeat(auto-fill,var(--cellw));gap:1.75rem;justify-content:center}
+.cell{margin:0}
+.cell figcaption{font-size:.85rem;line-height:1.35;margin-bottom:.5rem}
+.cell figcaption small{opacity:.65;margin-left:.4em}
+.sty{display:grid;grid-template-columns:7.5rem repeat(2,minmax(0,640px));gap:1.4rem 1.5rem;justify-content:center;align-items:start}
+.sty>.mh{font-size:.78rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;opacity:.7;padding-bottom:.2rem;border-bottom:1px solid var(--line)}
+.sty>.ml{font-size:.85rem;line-height:1.35;opacity:.8;padding-top:.6rem}
+.sty>.ml small{display:block;opacity:.75;font-size:.9em}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+#bar button,#bar select{font:inherit;font-size:15px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:34px;padding:0 12px;cursor:pointer}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#vlabel{min-width:12em;text-align:center;font-weight:600}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:49;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff3b8;border-radius:6px;padding:6px 8px}
+</style>
+</head>
+<body>
+<div id="site" data-width="pc">
+  <header class="hdr"><b>creel</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a><a href="#">Stats</a></nav></header>
+  <main id="page"></main>
+  <footer class="ftr">Designed with WordPress</footer>
+</div>
+
+<aside id="note" aria-label="About this prototype">
+  <h2>Fact cards</h2>
+  <p>How should Catch facts and Session details order and lay out their facts? Flip between the variants with ← and →. Every variant uses your order: with a size, the fish down the left (Length, Weight, Kept or released) and when and where down the right (Date, Time, Location); with none, Date and Time on the left, Location and Kept or released on the right. Session details is a card too: Date and Time on the left, Location and a fourth fact on the right.</p>
+  <p id="vdesc"></p>
+  <p><b>Look for:</b></p>
+  <ul>
+    <li><b>Uneven cases</b> on "Every case": no time, a Hidden location, a length with no estimate, Kept or released not recorded. Does a column ending a row early look all right?</li>
+    <li><b>Long names:</b> "A long location", on Width › PC and Phone. Try each Long names setting.</li>
+    <li><b>The session's fourth fact:</b> Catches, Catches and species, or Time fished (a new hourglass icon; it drops out with no times).</li>
+    <li><b>Start and end the same:</b> the session shows one time, "10:34 am", not "10:34 am to 10:34 am".</li>
+    <li><b>Accent:</b> Session details has no header to fill, so its labels take the accent colour instead (in D there are none).</li>
+    <li><b>Dark theme:</b> Theme › Evening.</li>
+  </ul>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="vlabel"></span>
+  <button id="next" aria-label="Next variant">→</button>
+  <label>Page <select data-k="page">
+    <option value="cases">Every case</option><option value="catch">Catch page</option><option value="session">Session page</option><option value="styles">Every style</option>
+  </select></label>
+  <label data-for="ccase">Catch <select data-k="ccase" id="ccase"></select></label>
+  <label data-for="scase">Session <select data-k="scase" id="scase"></select></label>
+  <label>Session's 4th <select data-k="fourth"><option value="count">Catches</option><option value="spp">Catches and species</option><option value="dur">Time fished</option></select></label>
+  <label>Long names <select data-k="long"><option value="cut">Shrink to 70%, then cut…</option><option value="shrinkwrap">Shrink to 70%, then wrap</option><option value="any">Shrink as far as it takes</option><option value="wrap">Wrap, as now</option></select></label>
+  <label data-for="style">Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
+  <label data-for="icons">Icons <select data-k="icons"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour</option></select></label>
+  <label>Theme <select data-k="theme"><option value="ipsum">Ipsum</option><option value="sunrise">Sunrise</option><option value="evening">Evening (dark)</option></select></label>
+  <label data-for="width">Width <select data-k="width"><option value="pc">PC</option><option value="phone">Phone</option></select></label>
+  <button id="notebtn" aria-expanded="true">Notes</button>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const FONTS = { Inter: '"Inter", system-ui, sans-serif', Besley: '"Besley", Georgia, serif' };
+const THEMES = {
+  ipsum:   { base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { base: '#000000', contrast: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+
+// ---- Icons: creel's drawings (includes/class-icons.php), with Colour's fills; the hourglass is new ----
+const ICONS = {
+  fish: ['<path class="f" d="M2.5 12c2.2-3.5 5.5-5.4 9-5.4 3.2 0 5.6 1.9 6.9 5.4-1.3 3.5-3.7 5.4-6.9 5.4-3.5 0-6.8-1.9-9-5.4z"/><path class="f2" d="M18.4 12 22 8.4l-1.2 3.6 1.2 3.6z"/><path class="f2" d="M9.4 6.9 11.4 4c1.5.4 2.6 1.4 3.3 2.9"/><path d="M8.8 9.3c.8 1.8.8 3.6 0 5.4"/><circle class="d" cx="5.9" cy="11.2" r="1.1"/>', '#4fb3bf', '#2f8f9b'],
+  ruler: ['<rect class="f" x="2" y="8" width="20" height="8" rx="1.6"/><path d="M6 8v3.2M10 8v4.6M14 8v3.2M18 8v4.6"/>', '#f6c344'],
+  weight: ['<circle cx="12" cy="3.2" r="1.4"/><path d="M12 4.6v2"/><circle class="f" cx="12" cy="12" r="5.4"/><path d="M12 7.6v1.1M7.6 12h1.1M16.4 12h-1.1M12 12l2.3-2.3"/><circle class="d" cx="12" cy="12" r=".9"/><path d="M12 17.4v1.8a1.7 1.7 0 1 1-1.7 1.7"/>', '#cfd8dc'],
+  released: ['<path class="f2" d="M9.2 16.5c0-3.4 1.1-6.3 2.8-8.3 1.7 2 2.8 4.9 2.8 8.3z"/><path class="f2" d="M12 8.2 8.5 3.8c1.5-.4 2.8.2 3.5 1.2.7-1 2-1.6 3.5-1.2z"/><path class="f" d="M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0v3a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 19.5z"/><path d="M6.6 12.8 5 11.6M17.4 12.8l1.6-1.2"/>', '#90caf9', '#4fb3bf'],
+  kept: ['<path class="f" d="M4.6 10.5h14.8l-1.5 8.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8z"/><rect class="f2" x="3.5" y="7.5" width="17" height="3" rx="1.2"/><path d="M8.5 7.5V6a3.5 3.5 0 0 1 7 0v1.5M6.1 14.6h11.8M10 10.5V21M14 10.5V21"/>', '#d4a373', '#8d6e63'],
+  calendar: ['<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>', '#ffffff', '#ef5350'],
+  clock: ['<circle class="f" cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>', '#bfe3fb'],
+  pin: ['<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>', '#ef5350'],
+  trophy: ['<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>', '#ffca28', '#8d6e63'],
+  hourglass: ['<path d="M5.5 2.8h13M5.5 21.2h13"/><path class="f" d="M7 2.8v2.7c0 2.4 2 4.4 5 6.5 3-2.1 5-4.1 5-6.5V2.8z"/><path class="f2" d="M7 21.2v-2.7c0-2.4 2-4.4 5-6.5 3 2.1 5 4.1 5 6.5v2.7z"/>', '#ffe0b2', '#ffb74d'],
+};
+const ic = n => { const [svg, c1, c2 = c1] = ICONS[n]; return `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${svg}</svg>`; };
+
+// ---- Sample journal: made up. est: which figure is the size estimate ----
+const CATCHES = {
+  all:    { cap: 'Everything, a personal best', sp: 'Walleye', pb: 1, len: '24.5 in', wt: '5 lb 10 oz', kr: 'released', date: '2026-11-28', time: '10:34 am', loc: 'Cedar Lake' },
+  estw:   { cap: 'Weight estimated', sp: 'Smallmouth Bass', len: '17 in', wt: '~2 lb 9 oz', est: 'w', kr: 'released', date: '2026-08-15', time: '6:52 pm', loc: 'Little Bear Creek' },
+  noest:  { cap: 'A length, no estimate (no formula)', sp: 'Rock Bass', len: '8.5 in', kr: 'kept', date: '2026-07-04', time: '11:20 am', loc: 'Mill Pond' },
+  nosize: { cap: 'No size', sp: 'Yellow Perch', kr: 'kept', date: '2026-02-21', time: '1:05 pm', loc: 'Harbor breakwall' },
+  notime: { cap: 'No time', sp: 'Brown Trout', len: '18 in', wt: '~2 lb 4 oz', est: 'w', kr: 'released', date: '2026-04-11', loc: 'Cedar Creek' },
+  hidden: { cap: 'Location Hidden', sp: 'Northern Pike', len: '31 in', wt: '8 lb 8 oz', kr: 'released', date: '2026-05-02', time: '7:42 am' },
+  long:   { cap: 'A long location', sp: 'Rainbow Trout', len: '23 in', wt: '~4 lb 6 oz', est: 'w', kr: 'released', date: '2026-04-04', time: '8:15 am', loc: 'North Fork of the Whitewater River at Miller\'s Bend' },
+  nokr:   { cap: 'Kept or released not recorded', sp: 'Bluegill', len: '8 in', wt: '~6 oz', est: 'w', date: '2026-06-13', time: '5:30 pm', loc: 'Mill Pond' },
+  fewest: { cap: 'The fewest: no size or time, Hidden', sp: 'Yellow Perch', kr: 'released', date: '2025-12-30' },
+};
+const SESSIONS = {
+  all:    { cap: 'Everything', title: 'Cedar Lake at first light', date: '2026-11-28', start: '6:10 am', end: '9:45 am', mins: 215, loc: 'Cedar Lake', n: 5, spp: 'Walleye, Yellow Perch' },
+  same:   { cap: 'Start and end the same (one catch)', title: 'One quick smallmouth', date: '2026-11-28', start: '10:34 am', end: '10:34 am', mins: 0, loc: 'Little Bear Creek', n: 1, spp: 'Smallmouth Bass' },
+  none:   { cap: 'No catches', title: 'Skunked on Cedar Creek', date: '2026-10-17', start: '4:00 pm', end: '7:30 pm', mins: 210, loc: 'Cedar Creek', n: 0 },
+  hidden: { cap: 'Location Hidden (or none)', title: 'Pike in the back bay', date: '2026-05-02', start: '6:30 am', end: '11:00 am', mins: 270, n: 3, spp: 'Northern Pike' },
+  start:  { cap: 'Only a start time', title: 'Bluegill with the kids', date: '2026-06-20', start: '6:00 pm', loc: 'Mill Pond', n: 2, spp: 'Bluegill' },
+  notime: { cap: 'No time', title: 'From old photos', date: '2026-03-14', loc: 'Mill Pond', n: 2, spp: 'Brown Trout' },
+  night:  { cap: 'Past midnight', title: 'Catfish under the lights', date: '2026-07-18', start: '10:30 pm', end: '2:15 am', next: 1, mins: 225, loc: 'Cedar Lake', n: 4, spp: 'Channel Catfish, Walleye' },
+  long:   { cap: 'A long location', title: 'Opening day on the North Fork', date: '2026-04-04', start: '7:00 am', end: '12:30 pm', mins: 330, loc: 'North Fork of the Whitewater River at Miller\'s Bend', n: 6, spp: 'Rainbow Trout, Brown Trout, Smallmouth Bass' },
+};
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const longDate = d => { const [y, m, day] = d.split('-').map(Number); return `${MONTHS[m - 1]} ${day}, ${y}`; };
+const dur = m => `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+const nCatches = n => `${n} catch${n === 1 ? '' : 'es'}`;
+const link = t => `<a href="#">${t}</a>`;
+
+// ---- The facts, in the owner's order. Each: icon, label, value, and the value said alone (D) ----
+function catchCols(c) {
+  const fish = [], when = [];
+  if (c.len) fish.push({ i: 'ruler', l: 'Length', v: c.est === 'l' ? `<span class="est">${c.len}</span>` : c.len });
+  if (c.wt) fish.push({ i: 'weight', l: 'Weight', v: c.est === 'w' ? `<span class="est">${c.wt}</span>` : c.wt });
+  const kr = c.kr && { i: c.kr, l: 'Kept or released', v: c.kr === 'kept' ? 'Kept' : 'Released' };
+  when.push({ i: 'calendar', l: 'Date', v: longDate(c.date) });
+  if (c.time) when.push({ i: 'clock', l: 'Time', v: c.time });
+  const loc = c.loc && { i: 'pin', l: 'Location', v: link(c.loc) };
+  // With a size: the fish | when and where. Without: Date, Time | Location, Kept or released.
+  if (fish.length) return [[...fish, kr].filter(Boolean), [...when, loc].filter(Boolean)];
+  return [when, [loc, kr].filter(Boolean)];
+}
+function timeLabel(s) {
+  if (s.start && s.end) return s.start === s.end ? s.start : `${s.start} to ${s.end}${s.next ? ' the next day' : ''}`;
+  return s.start ? `from ${s.start}` : s.end ? `until ${s.end}` : '';
+}
+function fourth(s) {
+  if (st.fourth === 'count') return { i: 'fish', l: 'Catches', v: s.n ? String(s.n) : 'None', alone: s.n ? nCatches(s.n) : 'No catches' };
+  if (st.fourth === 'spp') return { i: 'fish', l: 'Catches', v: s.n ? `${s.n} · ${s.spp}` : 'None', alone: s.n ? `${nCatches(s.n)} · ${s.spp}` : 'No catches' };
+  return s.mins ? { i: 'hourglass', l: 'Time fished', v: dur(s.mins), alone: `${dur(s.mins)} fished` } : null;
+}
+function sessionCols(s) {
+  const t = timeLabel(s);
+  return [
+    [{ i: 'calendar', l: 'Date', v: longDate(s.date) }, t && { i: 'clock', l: 'Time', v: t }].filter(Boolean),
+    [s.loc && { i: 'pin', l: 'Location', v: link(s.loc) }, fourth(s)].filter(Boolean),
+  ];
+}
+
+// ---- The variants ----
+const VARIANTS = {
+  A: { name: 'Rows in two columns', desc: '<b>A, rows in two columns.</b> Today\'s rows (icon, label, and the value at the far end), filled down the columns instead of across. A shorter column ends a row early. Below about 480 pixels wide (a phone, a sidebar) it\'s one column, the left one\'s facts first.' },
+  B: { name: 'Label over value', desc: '<b>B, label over value.</b> Each fact\'s label small, its value under it and bigger, beside a bigger icon, all to the left. The same columns as A. A value gets its column\'s whole width, so long names shrink less; the card is taller.' },
+  C: { name: 'Tiles', desc: '<b>C, tiles.</b> No columns: two bands of tiles across the card, the first group then the second (the fish, then when and where). A band\'s tiles share its width, so a band of two has wider tiles and there\'s never a gap. On a phone a band of three wraps, its third tile across the card.' },
+  D: { name: 'Icons only', desc: '<b>D, icons only.</b> As A, but the icon alone says what each fact is, and the value sits right beside it (screen readers still hear "Length" and the rest). The most room for long names, and the plainest card; "5 catches" says the count in words.' },
+};
+const KEYS = Object.keys(VARIANTS);
+
+const fact = f => `<div class="fact"><dt>${ic(f.i)}<span${st.variant === 'D' ? ' class="sro"' : ''}>${f.l}</span></dt><dd><span class="fit">${st.variant === 'D' && f.alone ? f.alone : f.v}</span></dd></div>`;
+const RIB = `<span class="pb-hang" aria-hidden="true"><span class="rib">${ic('trophy')}</span></span>`;
+function card(kind, d) {
+  const [L, R] = kind === 'catch' ? catchCols(d) : sessionCols(d);
+  const groups = [L, R].filter(g => g.length);
+  const body = st.variant === 'C'
+    ? `<dl class="fx vC">${groups.map(g => `<div class="band">${g.map(fact).join('')}</div>`).join('')}</dl>`
+    : `<dl class="fx cols v${st.variant}">${groups.map(g => `<div class="col">${g.map(fact).join('')}</div>`).join('')}</dl>`;
+  const head = kind === 'catch' ? `<div class="fh">${ic('fish')}<div><span class="sp">${link(d.sp)}</span>${d.pb ? '<span class="pbw">Personal best</span>' : ''}</div></div>` : '';
+  return `<div class="blk"><div class="card ${head ? '' : 'nohead'} ${d.pb ? 'has-rib' : ''}">${head}${body}${d.pb ? RIB : ''}</div></div>`;
+}
+const split = (kind, d) => (kind === 'catch' ? catchCols(d) : sessionCols(d)).map(g => g.length).filter(Boolean).join(' + ');
+const madeTitle = c => c.len ? `${c.sp} · ${c.len.replace('~', '')}` : c.wt ? `${c.sp} · ${c.wt.replace('~', '')}` : c.sp;
+
+// ---- Pages ----
+const PAGES = {
+  cases: { name: 'Every case', draw() {
+    const cells = (kind, all) => `<div class="cells wide" style="--cellw:${st.width === 'phone' ? '358px' : '640px'}">${Object.values(all).map(d => `<figure class="cell"><figcaption>${d.cap}<small>${split(kind, d)}</small></figcaption>${card(kind, d)}</figure>`).join('')}</div>`;
+    return `<h1 class="ttl wide">Fact cards, every case</h1>
+      <p class="meta wide">${st.variant}, ${VARIANTS[st.variant].name}, ${st.width === 'phone' ? 'as wide as on a phone' : 'as wide as on a PC'}. The small numbers count each column's facts (each band's, in C).</p>
+      <h2 class="bh wide">Catch facts</h2>${cells('catch', CATCHES)}
+      <h2 class="bh wide">Session details</h2>${cells('session', SESSIONS)}`;
+  } },
+  catch: { name: 'Catch page', draw() {
+    const c = CATCHES[st.ccase];
+    return `<h1 class="ttl">${madeTitle(c)}</h1>${card('catch', c)}
+      <p>Came up on the second drift past the weed edge, in about twelve feet of water, and went straight back after a quick photo.</p>
+      <div class="ph">Photos &amp; videos</div>`;
+  } },
+  session: { name: 'Session page', draw() {
+    const s = SESSIONS[st.scase];
+    return `<h1 class="ttl">${s.title}</h1>${card('session', s)}
+      <p>Out before the wind came up. The first hour was quiet, then they found the drop-off along the point and it stayed steady until the sun was high.</p>
+      <div class="ph">A photo in the story</div>
+      <h2 class="bh">Catches</h2><p class="meta">The session's Catch list.</p>`;
+  } },
+  styles: { name: 'Every style', draw() {
+    const S = [['tint', 'Tint'], ['outline', 'Outline'], ['accent', 'Accent']], I = [['line', 'Line'], ['duo', 'Two-tone'], ['colour', 'Colour']];
+    const rows = S.flatMap(([s, sn]) => I.map(([i, iname]) => `<div class="ml">${sn}<small>${iname} icons</small></div>` +
+      `<div data-style="${s}" data-icons="${i}">${card('catch', CATCHES.all)}</div><div data-style="${s}" data-icons="${i}">${card('session', SESSIONS.all)}</div>`)).join('');
+    return `<h1 class="ttl wide">Fact cards, every style</h1>
+      <p class="meta wide">${st.variant}, ${VARIANTS[st.variant].name}: each card style with each icon style.</p>
+      <div class="sty wide"><div></div><div class="mh">Catch facts</div><div class="mh">Session details</div>${rows}</div>`;
+  } },
+};
+
+// ---- Long names: shrink a value until it fits, down to a floor, then cut it or wrap it ----
+function fitAll() {
+  const floor = st.long === 'any' ? 35 : 70;
+  let shrunk = 0, cut = 0, wrapped = 0;
+  for (const el of document.querySelectorAll('.fit')) {
+    el.style.fontSize = ''; el.classList.remove('cut', 'wrap'); el.removeAttribute('title');
+    if (st.long === 'wrap') { el.classList.add('wrap'); continue; }
+    let s = 100;
+    while (el.scrollWidth > el.clientWidth + 1 && s > floor) { s -= 2; el.style.fontSize = s + '%'; }
+    if (s < 100) shrunk++;
+    if (el.scrollWidth > el.clientWidth + 1) {
+      if (st.long === 'shrinkwrap') { el.classList.add('wrap'); wrapped++; } else { el.classList.add('cut'); el.title = el.textContent; cut++; }
+    }
+  }
+  $('#fitstate').textContent = st.long === 'wrap' ? 'long names wrap' : `${shrunk} value${shrunk === 1 ? '' : 's'} shrunk` + (cut ? `, ${cut} cut` : '') + (wrapped ? `, ${wrapped} wrapped` : '');
+}
+
+// ---- State, bar and drawing ----
+const st = { variant: 'A', page: 'cases', ccase: 'all', scase: 'all', fourth: 'count', long: 'cut', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
+const q = new URLSearchParams(location.search);
+for (const k of Object.keys(st)) if (q.has(k)) st[k] = q.get(k);
+if (!VARIANTS[st.variant]) st.variant = 'A';
+if (!PAGES[st.page]) st.page = 'cases';
+if (!CATCHES[st.ccase]) st.ccase = 'all';
+if (!SESSIONS[st.scase]) st.scase = 'all';
+$('#ccase').innerHTML = Object.entries(CATCHES).map(([k, c]) => `<option value="${k}">${c.cap}</option>`).join('');
+$('#scase').innerHTML = Object.entries(SESSIONS).map(([k, s]) => `<option value="${k}">${s.cap}</option>`).join('');
+
+function draw() {
+  const t = THEMES[st.theme], p = PAGES[st.page], site = $('#site');
+  site.style.setProperty('--base', t.base); site.style.setProperty('--fg', t.contrast); site.style.setProperty('--accent', t.a1);
+  site.style.setProperty('--bfont', FONTS[t.font]); site.style.setProperty('--hfont', FONTS[t.font]);
+  site.style.setProperty('--creel-icon', t.a1);
+  const mix = st.page === 'styles', onPage = ['catch', 'session'].includes(st.page);
+  Object.assign(site.dataset, { width: onPage ? st.width : 'pc', icons: mix ? 'mix' : st.icons, style: mix ? 'mix' : st.style });
+  $('#page').innerHTML = p.draw();
+  document.body.style.background = st.theme === 'evening' ? '#2a2a2a' : '#cfd3d7';
+  // bar
+  $('#vlabel').textContent = `${st.variant} (${VARIANTS[st.variant].name})`;
+  for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
+  const show = { ccase: st.page === 'catch', scase: st.page === 'session', style: !mix, icons: !mix, width: !mix };
+  for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
+  $('#vdesc').innerHTML = VARIANTS[st.variant].desc;
+  $('#state').innerHTML = `variant ${st.variant} (${VARIANTS[st.variant].name}) · ${p.name}` + (show.ccase ? ` · ${CATCHES[st.ccase].cap}` : '') + (show.scase ? ` · ${SESSIONS[st.scase].cap}` : '') +
+    ` · session's 4th: ${{ count: 'catches', spp: 'catches and species', dur: 'time fished' }[st.fourth]}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons}`) + ` · theme ${st.theme}` + (show.width ? ` · ${st.width}` : '') + ' · <span id="fitstate"></span>';
+  try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
+  document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
+  fitAll();
+}
+const step = n => { st.variant = KEYS[(KEYS.indexOf(st.variant) + n + KEYS.length) % KEYS.length]; draw(); };
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+for (const s of document.querySelectorAll('#bar select[data-k]')) s.onchange = () => { st[s.dataset.k] = s.value; draw(); };
+$('#notebtn').onclick = e => { const n = $('#note'); n.hidden = !n.hidden; e.currentTarget.setAttribute('aria-expanded', String(!n.hidden)); };
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+if (innerWidth < 700 || q.has('nonote')) { $('#note').hidden = true; $('#notebtn').setAttribute('aria-expanded', 'false'); }
+addEventListener('resize', () => { document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'); fitAll(); });
+if (document.fonts) document.fonts.ready.then(fitAll);
+draw();
+</script>
+</body>
+</html>
