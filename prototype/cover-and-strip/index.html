@@ -506,10 +506,10 @@ const VARIANTS = {
     parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'scroll', size: '204', current: 'outline', video: 'fade', story: 'grid' },
   },
   P: {
-    name: 'Picked so far',
+    name: 'Picked',
     hash: 'picked',
-    desc: 'The owner\'s picks so far: the photo\'s edges step back and on, stopping at the ends. On a computer a big ‹ or › shows while the pointer is over the photo; a phone shows none, and a swipe steps. While a video plays they fade with its controls. Squares fill the row, 4 across and 3 on a phone, wrapping onto at most 3 rows; past that, the last square says "+N" and opens the full-screen viewer there. The current square is outlined, none dimmed. Still open: a story\'s galleries.',
-    parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'wrap3', size: 'fill', current: 'outline', video: 'fade', story: 'grid' },
+    desc: 'The owner\'s picks: the photo\'s edges step back and on, stopping at the ends. On a computer a big ‹ or › shows while the pointer is over the photo; a phone shows none, and a swipe steps. While a video plays they fade with its controls. Squares fill the row, 4 across and 3 on a phone, wrapping onto at most 3 rows; past that, the last square says "+N" and opens the full-screen viewer there, and is outlined while a photo it stands for shows. The current square is outlined, none dimmed. A story\'s galleries take the same look.',
+    parts: { arrows: 'halves', show: 'hovernone', swipe: 'yes', ends: 'stop', strip: 'wrap3', size: 'fill', current: 'outline', video: 'fade', story: 'strip' },
   },
 };
 const KEYS = Object.keys(VARIANTS);
