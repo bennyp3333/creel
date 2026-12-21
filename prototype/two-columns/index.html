@@ -465,9 +465,9 @@ const ARR = {
   },
   // The owner's picks: B's catch page; a session with a story as C, one without as they drew it
   picked: {
-    catch: [two(['photos', 'notes', 'map'], ['title', 'facts', 'cond', 'gear', 'sess', 'like']), one('under', ['posts', 'comments'])],
+    catch: [two(['photos', 'notes', 'map'], ['title', 'facts', 'cond', 'gear', 'sess']), one('under', ['posts', 'like', 'comments'])],
     session: c => isStory(c)
-      ? [two(['title', 'details', 'notes', 'posts', 'like'], ['map', 'cond', 'catches']), one('under', ['comments'])]
+      ? [two(['title', 'details', 'notes'], ['map', 'cond', 'catches']), one('under', ['posts', 'like', 'comments'])]
       : [two(['title', 'details', 'notes', 'catches'], ['cond', 'map']), one('under', ['posts', 'like', 'comments'])],
   },
 };
@@ -516,9 +516,9 @@ const VARIANTS = {
   e: { name: 'Balanced flow', ...BASE, arr: 'flow',
     desc: 'The blocks keep today\'s order and flow down the left column, then the right, and the two end about level: nothing is placed by hand, and a block with nothing to show leaves no hole. Where the break falls changes from catch to catch.',
     how: 'Not WordPress\'s own: creel would add a "Balanced columns" style to WordPress\'s Group block, which flows the blocks inside it down two columns. The angler picks the order; the browser picks the break.' },
-  picked: { name: 'Picked', ...BASE, arr: 'picked', porder: 'today', storyis: 'long', split: '60', stick: 'on', fold: '1024',
-    desc: 'Your picks so far. The catch page as B: the photos big on the left with the notes and map, the title, facts and the rest on the right, staying in view. A session with a story as C: the title, details and story on the left; the map, Conditions and catches on the right. A session without one as you drew it: the title, details and catches on the left; Conditions and the map on the right. On a phone, both pages take today\'s one-column order.',
-    how: 'Each page layout is WordPress\'s Columns block with a creel style that keeps today\'s order on a phone, keeps the shorter column in view and folds below 1024 px. Screen readers and the Tab key still go left column first. creel ships two session layouts, with and without a story, both editable in the Site Editor, and picks one for each session by what its notes hold.' },
+  picked: { name: 'Picked', ...BASE, arr: 'picked', porder: 'today', storyis: 'long', split: '50', stick: 'on', fold: '1024', empty: 'one',
+    desc: 'Your picks, in even halves. The catch page as B: the photos with the notes and map on the left; the title, facts, Conditions, Gear used and Fishing session on the right. A session with a long story (over about 100 words, or with photos) as C: the title, details and story on the left; the map, Conditions and catches on the right. Any other session as you drew it: the title, details, a short note and the catches on the left; Conditions and the map on the right. Posts, Like and the comments under both. The shorter column stays in view. Below 1024 px, or when a column has nothing to show, one column in today\'s order.',
+    how: 'Each page layout is WordPress\'s Columns block with a creel style that keeps today\'s order in one column, keeps the shorter column in view and folds below 1024 px. Screen readers and the Tab key still go left column first. creel ships two session layouts, "Fishing session" and "Fishing session with a long story", both editable in the Site Editor, and picks one for each session by its story.' },
 };
 const KEYS = Object.keys(VARIANTS);
 
