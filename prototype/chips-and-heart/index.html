@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel chips and heart prototype</title>
+<meta name="claude:search" content="A throwaway design prototype for a fishing journal plugin: the link to a catch's fishing session and the gear's shop links drawn as chips (rounded tinted boxes), and the Like button's heart drawn as an icon, in each card style (Tint, Outline, Accent) and icon style (Line, Two-tone, Colour). A mock-up with made-up sample data.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #178, "Chips and the heart: how do the session
+  link, shop links and Like button look in each style?" (map #176).
+
+  Plan: three variants (A chips like Load more, B icon-colour chips, C session link card), switchable
+  from the bar at the bottom (or ?variant=A|B|C, with ← and →). Each variant is a preset of three
+  settings the bar also sets one by one (sess, tone, like), so parts can be mixed. Pages: the Catch
+  page (Gear used, Fishing session, Like), the Gear page (a compartment of rows, a Gear card's tiles),
+  the Session page (Like), and Every style (each card style × icon style).
+  Other query parameters: page, liked, sicon, title, state, focus, style, icons, theme, width, nonote.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum), as for the earlier prototypes,
+  rather than the dev site: the repo is public. Names, places and shops are made up. Icon drawings are
+  creel's own (includes/class-icons.php), but for the chain link and the heart, which are new.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;overflow-x:clip}
+[hidden]{display:none!important}
+.sro{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* ---- The mock site: what the theme draws ---- */
+#site{--pad:max(16px,4cqi);margin:0 auto;max-width:var(--frame,none);background:var(--base);color:var(--fg);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;min-height:100vh;padding-bottom:22rem;container:site/inline-size;--line:color-mix(in srgb,currentColor 14%,transparent)}
+#site[data-width=phone]{--frame:390px;box-shadow:0 0 0 1px rgb(0 0 0/.1),0 12px 40px rgb(0 0 0/.15)}
+#site a{color:inherit}
+.hdr{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;align-items:center;justify-content:space-between;padding:1.6rem var(--pad)}
+.hdr b{font-weight:500;font-size:1rem;text-decoration:underline;text-underline-offset:.2em}
+.hdr nav{display:flex;flex-wrap:wrap;gap:.25rem 1.4rem;font-size:.95rem}
+#site .hdr nav a{text-decoration:none}
+main{padding:0 var(--pad)}
+main>*{max-width:640px;margin-left:auto;margin-right:auto}
+main>.wide{max-width:1400px}
+main>*+*{margin-top:1.75rem}
+.ttl{font-family:var(--hfont);font-weight:500;font-size:clamp(1.7rem,4.5cqi,2.3rem);line-height:1.15;margin-bottom:0}
+main>.ttl{margin-top:2.25rem}
+.bh{font-family:var(--hfont);font-weight:500;font-size:1.45rem;line-height:1.2;margin:0}
+.sh{font-family:var(--hfont);font-weight:500;font-size:1.15rem;line-height:1.25;margin:1.4rem 0 .7rem}
+main>.bh{margin-top:2.75rem}
+main p{margin-bottom:0}
+.meta{font-size:.95rem;opacity:.8}
+main>.meta{margin-top:.5rem}
+.ph{display:grid;place-items:center;aspect-ratio:3/2;border-radius:4px;background:color-mix(in srgb,currentColor 9%,transparent);font-size:.9rem;opacity:.7}
+.ph.short{aspect-ratio:auto;padding:1.4rem}
+.ftr{max-width:1280px;margin:4rem auto 0;padding:1.25rem var(--pad) 0;font-size:.85rem;opacity:.7}
+
+/* ---- Icons: the three icon styles. --creel-icon is the icon colour from Settings › creel ---- */
+.ic{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;overflow:visible;vertical-align:-.14em}
+.ic .d{fill:currentColor;stroke:none}
+:is([data-icons=line],[data-icons=duo]) .ic{color:var(--creel-icon)}
+[data-icons=duo] .ic :is(.f,.f2){fill:color-mix(in srgb,currentColor 24%,transparent)}
+[data-icons=colour] .ic{stroke:#263238;stroke-width:1.4}
+[data-icons=colour] .ic .f{fill:var(--c1)}
+[data-icons=colour] .ic .f2{fill:var(--c2)}
+[data-icons=colour] .ic .d{fill:#263238}
+
+/* ---- Card styles (blocks/look.css): Tint (default), Outline, Accent ---- */
+#site{--tone:currentColor;--fillc:var(--accent)}
+#site[data-tone=icon]{--tone:var(--creel-icon);--fillc:var(--creel-icon)}
+.card{position:relative;overflow:hidden;border-radius:16px;container-type:inline-size}
+:is([data-style=tint],[data-style=accent]) .card{background:color-mix(in srgb,currentColor 6%,transparent)}
+[data-style=outline] .card{border:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.card>.ch{margin:0;padding:.8rem 1.25rem;font-family:var(--hfont);font-weight:500;font-size:1.25rem;line-height:1.25;display:flex;align-items:center;gap:.6rem}
+[data-style=accent] .card>.ch{background:var(--accent);color:var(--base)}
+[data-style=accent] .card>.ch .ic{color:var(--base)}
+.blk>.bh{margin-bottom:.8rem}
+
+/* ---- Gear rows and tiles (Gear_Html, blocks/look.css) ---- */
+.gear,.parts{margin:0;padding:0;list-style:none}
+.gear>li{display:flex;align-items:flex-start;gap:.95rem;padding:.95rem 1.25rem}
+.gear>li+li,.card>.disc{border-top:1px solid var(--line)}
+.pic{display:grid;flex:none;place-items:center;width:4.25rem;height:4.25rem;border-radius:12px;background:color-mix(in srgb,currentColor 6%,transparent)}
+.pic .ic{font-size:1.7rem}
+.about{flex:1 1 auto;overflow-wrap:anywhere}
+.about>*{margin:0}
+.part{display:block;font-size:.78em;opacity:.72}
+.name{display:block;font-weight:600;line-height:1.3}
+.note{margin-top:.15rem!important;font-size:.9em;opacity:.8}
+.fold{margin-top:.4rem!important}
+.fold summary{width:fit-content;padding:.25rem 0 .25rem 1rem;border-left:2px solid var(--line);font-size:.85em;cursor:pointer;list-style:none}
+.fold summary::after{content:" ▾";opacity:.6}
+.card>.disc{margin:0;padding:.75rem 1.25rem;font-size:.85em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(11.5rem,1fr));gap:1rem;margin:0;padding:0;list-style:none}
+.tiles>li{display:flex;flex-direction:column;border-radius:16px;overflow:hidden}
+:is([data-style=tint],[data-style=accent]) .tiles>li{background:color-mix(in srgb,currentColor 6%,transparent)}
+[data-style=outline] .tiles>li{border:1px solid color-mix(in srgb,currentColor 22%,transparent)}
+.tiles .pic{width:100%;height:auto;aspect-ratio:4/3;border-radius:0}
+.tiles .pic .ic{font-size:2.4rem}
+.tiles .about{padding:.8rem 1rem 1rem}
+[data-style=accent] .tiles .part{color:var(--accent);opacity:1;font-weight:600}
+
+/* ---- Chips: the session link and shop links ---- */
+.chip{display:inline-flex;align-items:center;gap:.45em;max-width:100%;padding:.32em .9em;border:1px solid transparent;border-radius:1.1em;background:color-mix(in srgb,var(--tone) var(--tint,7%),transparent);color:inherit;text-decoration:none!important;line-height:1.3;vertical-align:middle}
+.card .chip,.tiles .chip{--tint:9%}
+.chip:hover{background:color-mix(in srgb,var(--tone) calc(var(--tint,7%) + 6%),transparent)}
+[data-style=outline] .chip{background:transparent;border-color:color-mix(in srgb,var(--tone) 35%,transparent)}
+[data-style=outline] .chip:hover{background:color-mix(in srgb,var(--tone) 8%,transparent)}
+[data-style=accent] .chip{background:var(--fillc);color:var(--base)!important}
+[data-style=accent] .chip:hover{background:linear-gradient(color-mix(in srgb,var(--fg) 15%,transparent) 0 0) var(--fillc)}
+[data-style=accent] :is(.chip,.like) .ic{color:var(--base)}
+.chip>span{overflow-wrap:anywhere}
+.chip.sess .ic{font-size:1.15em}
+.chip.shop .ic{font-size:1.2em}
+.shops{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .7rem;margin:.55rem 0 0!important;padding:0;list-style:none;font-size:.85em}
+.shops>li{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.2em .45em}
+.paid{font-size:.88em;opacity:.75}
+
+/* The session link's three shapes */
+.sl{margin:0}
+.headrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.6rem 1rem}
+.headrow .chip{font-size:.92em}
+.lcard{display:flex;align-items:center;gap:.9rem;padding:.8rem 1.1rem;border:1px solid transparent;border-radius:16px;background:color-mix(in srgb,var(--tone) 6%,transparent);color:inherit;text-decoration:none!important}
+.lcard:hover{background:color-mix(in srgb,var(--tone) 11%,transparent)}
+[data-style=outline] .lcard{background:transparent;border-color:color-mix(in srgb,var(--tone) 22%,transparent)}
+.lcard .lic{display:grid;place-items:center;flex:none;font-size:1.9rem}
+.lcard .lt{flex:1 1 auto}
+.lcard b{display:block;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.lcard small{display:block;font-size:.82rem;opacity:.75;margin-top:.1rem}
+.lcard .chev{flex:none;font-size:1.7rem;line-height:1;opacity:.55}
+[data-style=accent] .lcard b{color:var(--accent)}
+.others{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
+.oc span{display:block;font-size:.8rem;margin-top:.3rem;opacity:.85}
+.ph.sq{aspect-ratio:1}
+
+/* ---- The Like button ---- */
+.likeb{display:flex;align-items:center;gap:.6rem}
+.like{display:inline-flex;align-items:center;gap:.45em;min-height:2.6em;padding:.35em 1.05em;border:1px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--tone) 7%,transparent);color:inherit;font:inherit;line-height:1.2;cursor:pointer}
+.like:hover{background:color-mix(in srgb,var(--tone) 13%,transparent)}
+[data-style=outline] .like{background:transparent;border-color:color-mix(in srgb,var(--tone) 35%,transparent)}
+[data-style=outline] .like:hover{background:color-mix(in srgb,var(--tone) 8%,transparent)}
+[data-style=accent] .like{background:var(--fillc);color:var(--base)}
+[data-style=accent] .like:hover{background:linear-gradient(color-mix(in srgb,var(--fg) 15%,transparent) 0 0) var(--fillc)}
+.like .heart{font-size:1.3em}
+.like .n{font-weight:600;font-variant-numeric:tabular-nums}
+.likeb.round .like{width:2.9em;height:2.9em;padding:0;justify-content:center}
+.likeb.round .like .heart{font-size:1.4em}
+.likeb.round>.n{font-weight:600;font-variant-numeric:tabular-nums}
+.like.split .n{padding-left:.75em;margin-left:.3em;border-left:1px solid color-mix(in srgb,currentColor 30%,transparent)}
+.like.split .w{font-size:.95em}
+/* The heart: unliked an outline (Two-tone's tint kept), liked filled */
+[data-icons=colour] .like[aria-pressed=false] .heart .f{fill:#ffe1e1}
+:is([data-icons=line],[data-icons=duo]) .like[aria-pressed=true] .heart .f{fill:currentColor}
+#site[data-liked=red] .like[aria-pressed=true] .heart{color:#e0383e}
+/* On Accent's fill the heart takes the page's colour, whatever its liked colour (Colour keeps its own) */
+#site[data-liked] [data-style=accent] .like[aria-pressed] .heart,#site[data-liked][data-style=accent] .like[aria-pressed] .heart{color:var(--base)}
+[data-style=accent] .like.split .n{border-left-color:color-mix(in srgb,var(--base) 45%,transparent)}
+.like.pop .heart{animation:pop .32s ease-out}
+@keyframes pop{40%{transform:scale(1.35)}100%{transform:scale(1)}}
+
+/* ---- Keyboard focus: the text colour's outline, so it shows on the page in every style ---- */
+:is(.chip,.lcard,.like):focus-visible,#site[data-focus=on] :is(.chip,.lcard,.like){outline:2px solid var(--fg);outline-offset:2px}
+
+/* ---- Every style ---- */
+.sty{display:grid;grid-template-columns:7rem minmax(14rem,1.3fr) 1.7fr .75fr .75fr;gap:1.1rem 1.4rem;align-items:center}
+.sty>.mh{font-size:.78rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;opacity:.7;padding-bottom:.2rem;border-bottom:1px solid var(--line)}
+.sty>.ml{font-size:.85rem;line-height:1.35;opacity:.8}
+.sty>.ml small{display:block;opacity:.75;font-size:.9em}
+.sty .gear>li{padding:.7rem .9rem}
+.sty .pic{width:2.6rem;height:2.6rem;border-radius:9px}
+.sty .pic .ic{font-size:1.2rem}
+.sty .card>.ch{font-size:1rem;padding:.5rem .9rem}
+@container site (width < 900px){.sty{grid-template-columns:1fr 1fr}.sty>.mh{display:none}.sty>.ml{grid-column:1/-1;margin-top:.8rem;border-top:1px solid var(--line);padding-top:.6rem}}
+
+/* ---- The prototype's own controls: not part of the design ---- */
+#bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:50;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;width:max-content;max-width:calc(100vw - 16px);background:#111;color:#fff;border-radius:22px;padding:8px 12px;font:14px/1.2 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.35)}
+#bar button,#bar select{font:inherit;font-size:15px;color:#fff;background:#2b2b2b;border:0;border-radius:999px;min-height:34px;padding:0 12px;cursor:pointer}
+#bar label{display:inline-flex;align-items:center;gap:6px;color:#bbb}
+#vlabel{min-width:12em;text-align:center;font-weight:600}
+#bar :focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+#note{position:fixed;right:12px;bottom:calc(var(--barh,60px) + 22px);z-index:49;width:min(400px,calc(100vw - 24px));max-height:calc(100vh - var(--barh,60px) - 44px);overflow:auto;background:#fff8d6;color:#2a2410;border:1px solid #e8d27a;border-radius:12px;padding:12px 16px;font:14px/1.45 system-ui,sans-serif;box-shadow:0 6px 24px rgb(0 0 0/.18)}
+#note h2{font-size:15px;margin:0 0 4px}
+#note p{margin:6px 0}
+#note ul{margin:6px 0;padding-left:18px}
+#note li{margin:3px 0}
+#state{font:12px/1.45 ui-monospace,Consolas,monospace;background:#fff3b8;border-radius:6px;padding:6px 8px}
+</style>
+</head>
+<body>
+<div id="site" data-width="pc">
+  <header class="hdr"><b>creel</b><nav><a href="#">Catches</a><a href="#">Sessions</a><a href="#">Map</a><a href="#">Gear</a><a href="#">Stats</a></nav></header>
+  <main id="page"></main>
+  <footer class="ftr">Designed with WordPress</footer>
+</div>
+
+<aside id="note" aria-label="About this prototype">
+  <h2>Chips and the heart</h2>
+  <p>How should the link to a catch's fishing session, the gear's shop links and the Like button look, in each card style and icon style? Flip between the variants with ← and →, or mix their parts with the bar's Session link, Chips' colour and Like button.</p>
+  <p id="vdesc"></p>
+  <p><b>Look for:</b></p>
+  <ul>
+    <li><b>Every style</b> (Page › Every style): each card style with each icon style, the heart not liked and liked.</li>
+    <li><b>The liked heart:</b> click a heart to like it. Liked heart › In the icon colour, or Red in every style.</li>
+    <li><b>Shop links:</b> "(paid link)" stays plain text, after its chip. Try the Gear page, whose Gear card has narrow tiles.</li>
+    <li><b>Accent:</b> chips and the Like button fill with the accent colour, as Load more does.</li>
+    <li><b>A long session title</b> (Session title › Long) on Width › Phone.</li>
+    <li><b>Keyboard focus:</b> Focus › Shown draws each one's focus outline; Tab works too.</li>
+    <li><b>Dark theme:</b> Theme › Evening.</li>
+  </ul>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="vlabel"></span>
+  <button id="next" aria-label="Next variant">→</button>
+  <label>Page <select data-k="page">
+    <option value="catch">Catch page</option><option value="gear">Gear page</option><option value="session">Session page</option><option value="styles">Every style</option>
+  </select></label>
+  <label>Session link <select data-k="sess"><option value="chip">Chip under the heading</option><option value="head">Chip on the heading's line</option><option value="card">Link card</option></select></label>
+  <label>Chips' colour <select data-k="tone"><option value="text">From the text colour, as cards</option><option value="icon">From the icon colour</option></select></label>
+  <label>Like button <select data-k="like"><option value="pill">Heart and count inside</option><option value="round">Round heart, count beside</option><option value="split">Heart, "Like" | count</option></select></label>
+  <label>Liked heart <select data-k="liked"><option value="icon">In the icon colour</option><option value="red">Red in every style</option></select></label>
+  <label>Session's icon <select data-k="sicon"><option value="calendar">Calendar</option><option value="rod">Rod</option><option value="none">None</option></select></label>
+  <label data-for="title">Session title <select data-k="title"><option value="short">Made: place · date</option><option value="long">Long, given</option></select></label>
+  <label data-for="state">Liked <select data-k="state"><option value="no">Not yet</option><option value="yes">Yes</option></select></label>
+  <label>Focus <select data-k="focus"><option value="off">Hidden</option><option value="on">Shown</option></select></label>
+  <label data-for="style">Card style <select data-k="style"><option value="tint">Tint</option><option value="outline">Outline</option><option value="accent">Accent</option></select></label>
+  <label data-for="icons">Icons <select data-k="icons"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour</option></select></label>
+  <label>Theme <select data-k="theme"><option value="ipsum">Ipsum</option><option value="sunrise">Sunrise</option><option value="evening">Evening (dark)</option></select></label>
+  <label data-for="width">Width <select data-k="width"><option value="pc">PC</option><option value="phone">Phone</option></select></label>
+  <button id="notebtn" aria-expanded="true">Notes</button>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const FONTS = { Inter: '"Inter", system-ui, sans-serif', Besley: '"Besley", Georgia, serif' };
+const THEMES = {
+  ipsum:   { base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', font: 'Inter' },
+  sunrise: { base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', font: 'Besley' },
+  evening: { base: '#000000', contrast: '#fafafa', a1: '#fe4c57', font: 'Inter' },
+};
+
+// ---- Icons: creel's drawings (includes/class-icons.php), with Colour's fills; the chain link and heart are new ----
+const ICONS = {
+  calendar: ['<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>', '#ffffff', '#ef5350'],
+  combo: ['<path class="f2" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4M10.6 13.4l1.4 1.4"/><circle class="f" cx="14" cy="16.8" r="2.9"/><circle class="d" cx="14" cy="16.8" r=".9"/>', '#b0bec5', '#8d6e63'],
+  rod: ['<path class="f" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4c.9 4.6.7 8.7-.4 12.4v1.4a1.5 1.5 0 0 1-3 0"/>', '#8d6e63'],
+  reel: ['<path d="M6.5 3.5h8M10.5 3.5v3.3"/><circle class="f" cx="10.5" cy="13" r="6.2"/><circle class="f2" cx="10.5" cy="13" r="2.2"/><path d="M12.7 13H20v3"/><circle class="d" cx="20" cy="17.3" r="1.3"/>', '#b0bec5', '#78909c'],
+  line: ['<path class="f2" d="M5.8 6.5h8.4v11H5.8z"/><rect class="f" x="4" y="3.5" width="12" height="3" rx="1.2"/><rect class="f" x="4" y="17.5" width="12" height="3" rx="1.2"/><path d="M14.2 9c3.3 0 5.8 1.7 5.8 5v6.5"/>', '#66bb6a', '#c5e1a5'],
+  bait: ['<path class="f" d="M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z"/><path class="f2" d="m16.5 8.9 3.6-1.5-1.1 3.3z"/><path d="M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0"/><circle class="d" cx="12.9" cy="10.2" r=".9"/>', '#ffa726', '#ef6c00'],
+  tackle: ['<circle cx="10" cy="3.9" r="1.6"/><path d="M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4"/><path class="f" d="M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z"/><path d="M17.8 9.2V7.4"/>', '#78909c'],
+  // New: two links of a chain, the second over the first, on a slant
+  chain: ['<g transform="rotate(-45 12 12)"><rect class="f" x="2.6" y="8.6" width="11" height="6.8" rx="3.4"/><rect class="f2" x="10.4" y="8.6" width="11" height="6.8" rx="3.4"/></g>', '#b0bec5', '#78909c'],
+  // New: a heart
+  heart: ['<path class="f" d="M12 20.3 10.9 19.3C6 14.9 3 12.2 3 8.8 3 6.1 5.1 4 7.8 4c1.6 0 3.2.8 4.2 2 1-1.2 2.6-2 4.2-2C18.9 4 21 6.1 21 8.8c0 3.4-3 6.1-7.9 10.5z"/>', '#ef5350'],
+};
+const ic = (n, cls = '') => { const [svg, c1, c2 = c1] = ICONS[n]; return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${svg}</svg>`; };
+
+// ---- Sample journal: made up ----
+const TITLES = { short: 'Cedar Lake · 28 Nov 2026', long: 'Opening morning on the far shore of Little Bear Lake, below the old dam' };
+const SESSION_META = 'Sat 28 Nov 2026 · 6:10 to 11:40 am · 5 catches';
+const USED = [
+  { kind: 'combo', part: 'Combo', name: 'Jigging combo', note: 'Light enough for a slow lift and drop all morning.', fold: 'Rod, reel, main line and leader', shops: [['Northwoods Outfitters', 1]] },
+  { kind: 'bait', part: 'Bait', name: 'Fathead minnow', shops: [] },
+  { kind: 'tackle', part: 'Terminal tackle', name: '1/4 oz round jig head, glow', shops: [['Tackle Barn', 1], ['Lakeside Bait & Tackle', 0]] },
+];
+const RODS = [
+  { kind: 'rod', part: 'Spinning rod', name: 'Ridgeline 6\'3" medium-light', note: 'Fast tip, plenty of backbone.', count: '31 catches', shops: [['Northwoods Outfitters', 1], ['Tackle Barn', 1]] },
+  { kind: 'rod', part: 'Casting rod', name: 'Ridgeline 7\' medium-heavy', count: '12 catches', shops: [['Lakeside Bait & Tackle', 0]] },
+];
+const TILES = [
+  { kind: 'reel', part: 'Spinning reel', name: 'Fieldmark 2500', shops: [['Northwoods Outfitters', 1]] },
+  { kind: 'line', part: 'Braid', name: 'Riverline 10 lb', shops: [['Tackle Barn', 1], ['Lakeside Bait & Tackle', 0]] },
+  { kind: 'bait', part: 'Soft plastic', name: 'Paddle tail 3", smelt', shops: [] },
+];
+
+// ---- The variants: each a preset of the three parts ----
+const VARIANTS = {
+  A: { name: 'Chips like Load more', sess: 'chip', tone: 'text', like: 'pill', desc: '<b>A, chips like Load more.</b> Every chip and the Like button takes its block\'s card style the way Load more does, mixed from the text colour: Tint a faint tint, Outline a hairline, Accent filled with the accent colour. The session link is a chip under its heading. The heart and its count share one rounded button.' },
+  B: { name: 'Icon-colour chips', sess: 'head', tone: 'icon', like: 'round', desc: '<b>B, icon-colour chips.</b> The same card styles, but tinted with the icon colour (the theme\'s accent, unless Settings › creel picks another) instead of the text colour, so a chip reads as a link at a glance. The session link sits on the heading\'s line, at its end. The heart is a round button of its own, its count beside it.' },
+  C: { name: 'Session link card', sess: 'card', tone: 'text', like: 'split', desc: '<b>C, session link card.</b> The session link is a small card of its own: the icon, the session\'s title, its date, times and catches under it, and a › at its end, all one link. Shop links are chips as in A. The Like button says "Like" (or "Liked") beside the heart, its count after a divider.' },
+};
+const KEYS = Object.keys(VARIANTS);
+const PARTS = ['sess', 'tone', 'like'];
+
+// ---- Pieces ----
+function shopLinks(list) {
+  if (!list || !list.length) return '';
+  return `<ul class="shops">${list.map(([name, paid]) => `<li><a class="chip shop" href="#">${ic('chain')}<span>${name}</span></a>${paid ? '<span class="paid">(paid link)</span>' : ''}</li>`).join('')}</ul>`;
+}
+const about = g => `<div class="about"><span class="part">${g.part}</span><span class="name">${g.name}</span>${g.count ? `<p class="note">${g.count}</p>` : ''}${g.note ? `<p class="note">${g.note}</p>` : ''}${g.fold ? `<details class="fold"><summary>${g.fold}</summary></details>` : ''}${shopLinks(g.shops)}</div>`;
+const row = g => `<li><span class="pic">${ic(g.kind)}</span>${about(g)}</li>`;
+const hasPaid = list => list.some(g => (g.shops || []).some(s => s[1]));
+function gearCard(title, items, style, icon = '', mini = false) {
+  const inCard = style === 'accent';
+  const head = inCard ? `<h2 class="ch">${icon}${title}</h2>` : mini ? '' : `<h2 class="bh">${title}</h2>`;
+  return `<section class="blk">${inCard ? '' : head}<div class="card">${inCard ? head : ''}<ul class="gear">${items.map(row).join('')}</ul>${hasPaid(items) && !mini ? '<p class="disc">Some of these are paid links: I may earn from purchases made through them.</p>' : ''}</div></section>`;
+}
+function sessionLink() {
+  const t = TITLES[st.title];
+  if (st.sess === 'card') return `<a class="lcard" href="#"><span class="lic">${ic(st.sicon === 'none' ? 'calendar' : st.sicon)}</span><span class="lt"><b>${t}</b><small>${SESSION_META}</small></span><span class="chev" aria-hidden="true">›</span></a>`;
+  return `<a class="chip sess" href="#">${st.sicon === 'none' ? '' : ic(st.sicon)}<span>${t}</span></a>`;
+}
+function sessionBlock() {
+  const head = '<h2 class="bh">Fishing session</h2>';
+  const top = st.sess === 'head' ? `<div class="headrow">${head}${sessionLink()}</div>` : `${head}<p class="sl" style="margin-top:.8rem">${sessionLink()}</p>`;
+  const others = ['Walleye · 21 in', 'Yellow Perch · 11 in', 'Walleye · 18.5 in'].map(c => `<div class="oc"><div class="ph sq">Photo</div><span>${c}</span></div>`).join('');
+  return `<section class="blk">${top}<h3 class="sh">Other catches in this session</h3><div class="others">${others}</div></section>`;
+}
+function likeButton(liked) {
+  const n = liked ? 13 : 12, p = `aria-pressed="${liked}" data-n="12"`, heart = ic('heart', 'heart');
+  if (st.like === 'round') return `<div class="likeb round"><button type="button" class="like" ${p} aria-label="Like">${heart}</button><span class="n">${n}</span></div>`;
+  if (st.like === 'split') return `<div class="likeb"><button type="button" class="like split" ${p}>${heart}<span class="w">${liked ? 'Liked' : 'Like'}</span><span class="n">${n}</span></button></div>`;
+  return `<div class="likeb"><button type="button" class="like" ${p}>${heart}<span class="sro">Like</span><span class="n">${n}</span></button></div>`;
+}
+const likeBlock = () => `<section class="blk">${likeButton(st.state === 'yes')}</section>`;
+const comments = '<section class="blk"><h2 class="bh">Comments</h2><p class="meta" style="margin-top:.6rem">The theme\'s comments, as now.</p></section>';
+
+// ---- Pages ----
+const PAGES = {
+  catch: { name: 'Catch page', draw() {
+    return `<h1 class="ttl">Walleye · 24.5 in</h1><div class="ph short">Catch facts</div>
+      <p>Came up on the second drift past the weed edge, in about twelve feet of water, and went straight back after a quick photo.</p>
+      <div class="ph">Photos &amp; videos</div><div class="ph short">Conditions, then the Map</div>
+      ${gearCard('Gear used', USED, st.style)}${sessionBlock()}${likeBlock()}${comments}`;
+  } },
+  gear: { name: 'Gear page', draw() {
+    return `<h1 class="ttl">Gear</h1><p class="meta">A compartment of the Gear page, then a Gear card's tiles as a post shows them.</p>
+      ${gearCard('Rods', RODS, st.style, ic('rod'))}
+      <section class="blk"><h2 class="bh" style="margin-bottom:.8rem">A Gear card in a post</h2><ul class="tiles">${TILES.map(g => `<li><span class="pic">${ic(g.kind)}</span>${about(g)}</li>`).join('')}</ul></section>`;
+  } },
+  session: { name: 'Session page', draw() {
+    return `<h1 class="ttl">${TITLES[st.title]}</h1><div class="ph short">Session details</div>
+      <p>Out before the wind came up. The first hour was quiet, then they found the drop-off along the point and it stayed steady until the sun was high.</p>
+      <div class="ph">A photo in the story</div><div class="ph short">Catches: the session's Catch list</div>${likeBlock()}${comments}`;
+  } },
+  styles: { name: 'Every style', draw() {
+    const S = [['tint', 'Tint'], ['outline', 'Outline'], ['accent', 'Accent']], I = [['line', 'Line'], ['duo', 'Two-tone'], ['colour', 'Colour']];
+    const mini = s => gearCard('Gear used', [USED[2]], s, '', true);
+    const rows = S.flatMap(([s, sn]) => I.map(([i, iname]) => `<div class="ml">${sn}<small>${iname} icons</small></div>` +
+      [st.sess === 'card' ? sessionLink() : `<p class="sl">${sessionLink()}</p>`, mini(s), likeButton(false), likeButton(true)].map(h => `<div data-style="${s}" data-icons="${i}">${h}</div>`).join(''))).join('');
+    return `<h1 class="ttl wide">Chips and the heart, every style</h1>
+      <p class="meta wide">${label()}: each card style with each icon style. The Fishing session and Like blocks would take a Card style setting of their own; shop links take their gear block's.</p>
+      <div class="sty wide"><div></div><div class="mh">Session link</div><div class="mh">Shop links</div><div class="mh">Like</div><div class="mh">Liked</div>${rows}</div>`;
+  } },
+};
+
+// ---- State, bar and drawing ----
+const st = { variant: 'A', page: 'catch', sess: 'chip', tone: 'text', like: 'pill', liked: 'icon', sicon: 'calendar', title: 'short', state: 'no', focus: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
+const q = new URLSearchParams(location.search);
+if (VARIANTS[q.get('variant')]) Object.assign(st, { variant: q.get('variant') }, pick(VARIANTS[q.get('variant')]));
+for (const k of Object.keys(st)) if (q.has(k) && k !== 'variant') st[k] = q.get(k);
+if (!PAGES[st.page]) st.page = 'catch';
+function pick(v) { return Object.fromEntries(PARTS.map(k => [k, v[k]])); }
+function matching() { return KEYS.find(k => PARTS.every(p => VARIANTS[k][p] === st[p])); }
+function label() { const m = matching(); return m ? `${m}, ${VARIANTS[m].name}` : 'A mix'; }
+
+function draw() {
+  const t = THEMES[st.theme], p = PAGES[st.page], site = $('#site'), mix = st.page === 'styles';
+  site.style.setProperty('--base', t.base); site.style.setProperty('--fg', t.contrast); site.style.setProperty('--accent', t.a1);
+  site.style.setProperty('--bfont', FONTS[t.font]); site.style.setProperty('--hfont', FONTS[t.font]);
+  site.style.setProperty('--creel-icon', t.a1);
+  Object.assign(site.dataset, { width: mix ? 'pc' : st.width, icons: mix ? 'mix' : st.icons, style: mix ? 'mix' : st.style, tone: st.tone, liked: st.liked, focus: st.focus });
+  $('#page').innerHTML = p.draw();
+  document.body.style.background = st.theme === 'evening' ? '#2a2a2a' : '#cfd3d7';
+  const m = matching(); if (m) st.variant = m;
+  $('#vlabel').textContent = label();
+  for (const s of document.querySelectorAll('#bar select[data-k]')) s.value = st[s.dataset.k];
+  const show = { style: !mix, icons: !mix, width: !mix, state: st.page === 'catch' || st.page === 'session' };
+  for (const [k, v] of Object.entries(show)) $(`#bar [data-for=${k}]`).hidden = !v;
+  $('#vdesc').innerHTML = m ? VARIANTS[m].desc : '<b>A mix</b> of the variants\' parts: ' + PARTS.map(k => $(`#bar select[data-k=${k}]`).selectedOptions[0].text.toLowerCase()).join('; ') + '.';
+  $('#state').textContent = `${label()} · ${p.name} · session link: ${st.sess} · chips' colour: ${st.tone} · like: ${st.like} · liked heart: ${st.liked} · session icon: ${st.sicon} · title: ${st.title}` + (show.state ? ` · liked: ${st.state}` : '') + ` · focus: ${st.focus}` + (mix ? ' · every style' : ` · card style ${st.style} · icons ${st.icons} · ${st.width}`) + ` · theme ${st.theme}`;
+  try { history.replaceState(null, '', '?' + new URLSearchParams(st)); } catch (e) { /* the artifact viewer's frame may refuse it */ }
+  document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px');
+}
+const step = n => { const v = KEYS[(KEYS.indexOf(matching() || st.variant) + n + KEYS.length) % KEYS.length]; Object.assign(st, { variant: v }, pick(VARIANTS[v])); draw(); };
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+for (const s of document.querySelectorAll('#bar select[data-k]')) s.onchange = () => { st[s.dataset.k] = s.value; draw(); };
+$('#notebtn').onclick = e => { const n = $('#note'); n.hidden = !n.hidden; e.currentTarget.setAttribute('aria-expanded', String(!n.hidden)); };
+// A heart likes and unlikes, as on the site: the count goes up one, and back
+$('#page').addEventListener('click', e => {
+  const b = e.target.closest('.like'); const a = e.target.closest('a');
+  if (a) e.preventDefault();
+  if (!b) return;
+  const liked = b.getAttribute('aria-pressed') !== 'true', n = Number(b.dataset.n) + (liked ? 1 : 0);
+  b.setAttribute('aria-pressed', String(liked));
+  (b.querySelector('.n') || b.closest('.likeb').querySelector('.n')).textContent = n;
+  const w = b.querySelector('.w'); if (w) w.textContent = liked ? 'Liked' : 'Like';
+  b.classList.remove('pop'); void b.offsetWidth; if (liked) b.classList.add('pop');
+});
+addEventListener('keydown', e => {
+  if (e.target.closest('input,textarea,select,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+if (innerWidth < 700 || q.has('nonote')) { $('#note').hidden = true; $('#notebtn').setAttribute('aria-expanded', 'false'); }
+addEventListener('resize', () => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'));
+draw();
+</script>
+</body>
+</html>
