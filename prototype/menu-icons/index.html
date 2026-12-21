@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel Menu icons prototype</title>
+<meta name="claude:search" content="A throwaway design prototype of a fishing journal plugin's icons in front of a WordPress site's navigation menu items: three ways an item gets its icon (automatic for the plugin's pages with a settings switch, picked per item in the Site Editor, or both), with switches for icon style, colour, size, gap, the current page, the drawings, the phone menu and the theme.">
+
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #183, "Menu icons: how do creel's icons look in
+  front of the navigation menu's items, and how are they picked?" (map #176).
+
+  Plan: three ways a menu item gets one of creel's icons, switchable from the bar at the bottom (or
+  ?variant=A|B|C; ← and → cycle):
+    A  automatic: a Menu icons switch in Settings › creel › Look puts creel's icons in front of the
+       Catches, Sessions, Map, Gear and Stats pages wherever a menu links to them;
+    B  picked per item: an Icon setting on each menu link in the Site Editor;
+    C  both: automatic, and the Icon setting changes or removes one, or gives another item one.
+  Each shows the dev site's header on a PC and its phone menu (Ipsum's own overlay), and below them
+  where the angler sets it up (a mock of Settings › creel and of the Site Editor's sidebar; both
+  work). The toggles cover icon style, colour, size, gap, icons above the word, the current page,
+  the drawings for Sessions, Stats, Gear, Home and other pages, the phone menu, and the theme.
+
+  Assumption: a standalone page mocking the dev site's theme (Ipsum, Sunrise colours) as the earlier
+  prototypes do, its header and overlay measured from the dev site. creel's drawings are the real
+  ones (includes/class-icons.php); the house, the page and the bar graph ("chart", from the Stats
+  graph prototype) are new. No photos.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Besley:wght@400;500&family=Inter:wght@400;500;600&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:#cfd3d7;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#1e1e1e;padding:24px 24px 15rem}
+h2.sec{font:600 12px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#50575e;margin:28px 0 10px}
+h2.sec:first-child{margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start}
+.cap{font:12px/1.3 system-ui,sans-serif;color:#50575e;margin:6px 2px 0}
+
+/* ---- The mock site: what the theme (Ipsum) draws ---- */
+.site{background:var(--base);color:var(--contrast);font-family:var(--bfont);font-size:1.125rem;line-height:1.6;box-shadow:0 0 0 1px rgb(0 0 0/.08),0 10px 30px rgb(0 0 0/.12);overflow:hidden;position:relative}
+.site.pc{width:min(1200px,100%);min-height:330px}
+.site.phone{width:390px;height:330px}
+.site.phone.open{height:640px}
+.site a{color:inherit}
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.6rem 2rem}
+.phone .hdr{padding:.75rem 1rem}
+.title{font:700 .875rem/1.2 Manrope,sans-serif;letter-spacing:.01rem}
+.title a{text-decoration:underline;text-underline-offset:.15em;text-decoration-thickness:1px}
+.burger{width:24px;height:24px;display:grid;place-items:center}
+.burger svg{width:24px;height:24px;fill:currentColor}
+.page{padding:1.75rem 2rem 2rem;max-width:720px;margin:0 auto}
+.phone .page{padding:1.25rem 1rem}
+.page h1{font-family:var(--hfont);font-weight:400;font-size:2.4rem;line-height:1.1;margin:0 0 1.2rem}
+.phone .page h1{font-size:1.9rem}
+.ghosts{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.phone .ghosts{grid-template-columns:1fr 1fr}
+.ghost{height:110px;border-radius:10px;background:color-mix(in srgb,currentColor 7%,transparent)}
+.ghost i{display:block;height:8px;width:60%;margin:84px 0 0 12px;border-radius:4px;background:color-mix(in srgb,currentColor 14%,transparent)}
+
+/* The menu: Ipsum's Navigation block. Manrope 500, small, right; links underline on hover. */
+.nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;column-gap:2em;row-gap:0}
+.nav{font:500 .875rem/1.6 Manrope,sans-serif}
+.nav a{text-decoration:none;display:inline-flex;align-items:center;gap:var(--gap);padding:.25em 0}
+.nav a:hover .lbl{text-decoration:underline}
+.nav.above a{flex-direction:column;gap:calc(var(--gap) * .5)}
+.nav.above .ic{width:calc(var(--isize) * 1.25);height:calc(var(--isize) * 1.25)}
+.nav .lbl{text-underline-offset:.3em;text-decoration-thickness:1px}
+.nav [aria-current] .lbl{text-decoration:var(--cur-under,none)}
+.nav.dim li:not(.cur) .ic{opacity:.45}
+
+/* Ipsum's own overlay (parts/navigation-overlay.html): accent-3 behind, base text, site title,
+   then the menu in the body font, xx-large, upper case, centred. */
+.ov{position:absolute;inset:0;background:var(--a3);color:var(--base);display:flex;flex-direction:column;align-items:center;padding:1rem}
+.ov .x{align-self:flex-end;width:24px;height:24px}
+.ov .x svg{width:24px;height:24px;fill:currentColor}
+.ov .title{font-size:1.4375rem;margin:4.5rem 0 2.2rem}
+.ov .nav{font:400 1.75rem/1.45 var(--bfont);text-transform:uppercase}
+.ov .nav ul{flex-direction:column;align-items:center}
+.ov .nav a{padding:0}
+
+/* ---- creel's icons, as blocks/look.css draws them ---- */
+.ic{flex:none;width:var(--isize);height:var(--isize);overflow:visible;color:var(--ic-colour,currentColor);fill:none;stroke:var(--ic-ink,currentColor);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.ic .f{fill:var(--ic-fill,var(--c1))}
+.ic .f2{fill:var(--ic-fill,var(--c2))}
+.ic .d{fill:var(--ic-ink,currentColor);stroke:none}
+.st-line{--ic-fill:none;--ic-ink:initial}
+.st-duo{--ic-fill:color-mix(in srgb,currentColor 24%,transparent);--ic-ink:initial}
+.st-colour{--ic-fill:initial;--ic-ink:#263238}
+.ink-text{--ic-ink:currentColor;--ic-colour:currentColor}
+/* A blank the icon's size, so labels without one still line up (a vertical menu). */
+.ic-blank{flex:none;width:var(--isize);height:var(--isize)}
+
+/* ---- wp-admin mocks ---- */
+.wpa,.wpe{background:#fff;color:#1e1e1e;font:13px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;box-shadow:0 0 0 1px rgb(0 0 0/.08),0 10px 30px rgb(0 0 0/.1)}
+.wpa{width:min(760px,100%);background:#f0f0f1;padding:18px 22px 22px}
+.wpa h1{font-size:23px;font-weight:400;margin:0 0 12px}
+.wpa h2{font-size:1.3em;margin:18px 0 6px}
+.wpa p{margin:0 0 10px}
+.wpa table{border-collapse:collapse;width:100%}
+.wpa th{width:190px;text-align:left;vertical-align:top;padding:16px 10px 16px 0;font-weight:600;font-size:14px}
+.wpa td{padding:12px 10px;vertical-align:top;font-size:14px}
+.wpa tr.new{background:#fff8d6;outline:1px dashed #d4b106}
+.wpa tr.new th{padding-left:8px}
+.wpa label{display:flex;gap:6px;align-items:center;margin:2px 0}
+.wpa .desc{color:#646970;font-size:13px;margin:6px 0 0;max-width:46em}
+.wpa .sample{display:inline-flex;gap:4px;font-size:18px;margin-left:6px}
+.wpa select{font:inherit;padding:2px 24px 2px 8px;border:1px solid #8c8f94;border-radius:3px;background:#fff}
+.newtag{display:inline-block;font:600 10px/1 system-ui;letter-spacing:.05em;text-transform:uppercase;background:#d4b106;color:#fff;border-radius:3px;padding:3px 5px;margin-left:6px;vertical-align:2px}
+
+.wpe{width:min(760px,100%);display:grid;grid-template-columns:260px 1fr;grid-template-rows:auto 1fr;min-height:360px}
+.wpe-top{grid-column:1/-1;border-bottom:1px solid #e0e0e0;padding:10px 14px;display:flex;gap:10px;align-items:center;font-size:13px}
+.wpe-top b{font-weight:600}
+.wpe-list{border-right:1px solid #e0e0e0;padding:10px 8px}
+.wpe-list h4,.wpe-side h4{margin:4px 6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:#1e1e1e}
+.wpe-li{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:2px;cursor:pointer;font-size:13px}
+.wpe-li.nested{padding-left:28px}
+.wpe-li:hover{background:#f0f0f0}
+.wpe-li.sel{background:#3858e9;color:#fff}
+.bi{width:18px;height:18px;flex:none;opacity:.8}
+.wpe-card .bi{width:24px;height:24px;opacity:1}
+.wpe-li .ic{--isize:16px;margin-left:auto}
+.wpe-li.sel .ic{--ic-colour:#fff;--ic-ink:#fff}
+.wpe-side{padding:12px 14px}
+.wpe-card{display:flex;gap:10px;padding:4px 6px 14px;border-bottom:1px solid #e0e0e0}
+.wpe-card b{display:block;font-size:13px}
+.wpe-card span{color:#757575;font-size:12px}
+.wpe-panel{border-bottom:1px solid #e0e0e0;padding:12px 6px}
+.wpe-panel h5{margin:0 0 10px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.wpe-panel h5 small{font-weight:400;color:#757575}
+.wpe-field{margin:0 0 10px}
+.wpe-field span{display:block;font-size:11px;font-weight:500;text-transform:uppercase;margin-bottom:4px}
+.wpe-field div{border:1px solid #949494;border-radius:2px;padding:6px 8px}
+.pick{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:1px solid #949494;border-radius:2px;background:#fff;font:inherit;cursor:pointer;text-align:left}
+.pick .ic{--isize:20px}
+.pick .chev{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:6px;border:1px solid #e0e0e0;border-radius:2px;padding:6px;box-shadow:0 2px 8px rgb(0 0 0/.1)}
+.grid button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border:0;border-radius:2px;background:none;font:11px/1.2 inherit;cursor:pointer;color:#1e1e1e}
+.grid button:hover{background:#f0f0f0}
+.grid button[aria-pressed=true]{background:#3858e9;color:#fff}
+.grid button[aria-pressed=true] .ic{--ic-colour:#fff;--ic-ink:#fff}
+.grid .ic{--isize:24px}
+.grid .wide{grid-column:span 2;flex-direction:row;justify-content:center}
+.callout{background:#fcf9e8;border-left:4px solid #dba617;padding:8px 12px;margin:0 0 12px;font-size:13px;max-width:760px}
+.ed-note{font-size:12px;color:#757575;margin:8px 0 0}
+
+/* ---- The prototype's own controls ---- */
+#note{position:fixed;right:16px;top:16px;width:340px;max-height:calc(100vh - 210px);overflow:auto;background:#1e1e1e;color:#eee;border-radius:10px;padding:14px 16px;font-size:13px;box-shadow:0 8px 30px rgb(0 0 0/.3);z-index:9}
+#note[hidden]{display:none}
+#note h3{margin:0 0 6px;font-size:14px}
+#note p{margin:0 0 8px}
+#note ul{margin:0 0 8px;padding-left:18px}
+#state{font:11px/1.4 ui-monospace,Consolas,monospace;color:#aaa;word-break:break-word;margin:8px 0 0}
+#bar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(1180px,calc(100% - 24px));display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:center;background:#111;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 8px 30px rgb(0 0 0/.35);font-size:12px;z-index:10}
+#bar button{font:inherit;color:#fff;background:#333;border:0;border-radius:6px;padding:4px 9px;cursor:pointer}
+#bar button:hover{background:#555}
+#bar select{font:inherit;background:#333;color:#fff;border:0;border-radius:6px;padding:3px 4px}
+#bar label{display:inline-flex;gap:5px;align-items:center;color:#bbb}
+#bar label[hidden]{display:none}
+#vlabel{font-weight:600;min-width:20em;text-align:center}
+.seg{display:inline-flex;gap:2px}
+.seg button[aria-pressed=true]{background:#3858e9}
+</style>
+</head>
+<body>
+
+<main id="stage"></main>
+
+<aside id="note">
+  <h3 id="vname"></h3>
+  <p id="vdesc"></p>
+  <p style="color:#aaa">Every variant shows the same menu; they differ in how an item gets its icon, so look at the settings and Site Editor mocks under the menus too. Both work: tick, pick, select items.</p>
+  <p id="state"></p>
+</aside>
+
+<div id="bar" role="toolbar" aria-label="Prototype controls">
+  <button type="button" id="prev" aria-label="Previous variant">←</button><span id="vlabel" aria-live="polite"></span><button type="button" id="next" aria-label="Next variant">→</button>
+  <span class="seg" role="group" aria-label="Width"><button type="button" data-w="both">PC + phone</button><button type="button" data-w="pc">PC</button><button type="button" data-w="phone">Phone</button></span>
+  <label>Icons <select data-k="style"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour (the dev site)</option></select></label>
+  <label id="take-l">Lines <select data-k="take"><option value="mixed">Icon colour; text colour in the phone menu</option><option value="icon">Icon colour, everywhere</option><option value="text">The menu's text colour</option></select></label>
+  <label id="ink-l">Colour on dark <select data-k="ink"><option value="dark">Dark lines, as on cards</option><option value="text">Lines in the text colour</option></select></label>
+  <label>Size <select data-k="size"><option value="1">1em: the text's size</option><option value="1.25">1.25em</option></select></label>
+  <label>Gap <select data-k="gap"><option value=".3">Tight</option><option value=".45">Medium</option><option value=".65">Roomy</option></select></label>
+  <label>Place <select data-k="place"><option value="before">Before the word</option><option value="above">Above the word (PC)</option></select></label>
+  <label>Current page <select data-k="cur"><option value="none">As the theme (Ipsum: nothing)</option><option value="under">Underlined</option><option value="dim">The others' icons faded</option></select></label>
+  <label>On <select data-k="page"><option value="home">Home</option><option value="catches">Catches</option><option value="sessions">Sessions</option><option value="map">Map</option><option value="gear">Gear</option><option value="stats">Stats</option></select></label>
+  <label id="others-l">Other pages <select data-k="others"><option value="none">No icon</option><option value="home">A house for Home, others none</option><option value="all">A house for Home, a page for others</option></select></label>
+  <label id="sessions-l">Sessions <select data-k="sessions"><option value="calendar">Calendar</option><option value="dawn">Dawn</option></select></label>
+  <label id="stats-l">Stats <select data-k="stats"><option value="chart">Bar graph</option><option value="trophy">Trophy</option></select></label>
+  <label id="gear-l">Gear <select data-k="gear"><option value="other">Tackle box</option><option value="combo">Rod and reel</option><option value="tackle">Hook and sinker</option></select></label>
+  <label>Phone menu <select data-k="phonemenu"><option value="on">Icons too</option><option value="off">No icons</option></select></label>
+  <label>Theme <select data-k="theme"><option value="sunrise">Ipsum: Sunrise (the dev site)</option><option value="ipsum">Ipsum</option><option value="evening">Ipsum: Evening (dark)</option></select></label>
+  <button type="button" id="help" aria-controls="note" aria-expanded="true" title="About this variant">?</button>
+</div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Ipsum's palettes (theme.json, styles/colors/*.json) and fonts: the menu in Manrope on a PC, the
+// body font in the overlay.
+const THEMES = {
+  sunrise: { base: '#fef8ec', contrast: '#26220dbf', a1: '#996600', a3: '#26220d', bfont: "'Besley', Georgia, serif", dark: false, ovDark: true },
+  ipsum:   { base: '#fcfcfc', contrast: '#000000bf', a1: '#3355ff', a3: '#000000', bfont: "'Inter', system-ui, sans-serif", dark: false, ovDark: true },
+  evening: { base: '#000000', contrast: '#fafafa', a1: '#fe4c57', a3: '#ffffff', bfont: "'Inter', system-ui, sans-serif", dark: true, ovDark: false },
+};
+
+// creel's drawings (includes/class-icons.php); house, page and chart are new.
+const ICONS = {
+  fish: ['<path class="f" d="M2.5 12c2.2-3.5 5.5-5.4 9-5.4 3.2 0 5.6 1.9 6.9 5.4-1.3 3.5-3.7 5.4-6.9 5.4-3.5 0-6.8-1.9-9-5.4z"/><path class="f2" d="M18.4 12 22 8.4l-1.2 3.6 1.2 3.6z"/><path class="f2" d="M9.4 6.9 11.4 4c1.5.4 2.6 1.4 3.3 2.9"/><path d="M8.8 9.3c.8 1.8.8 3.6 0 5.4"/><circle class="d" cx="5.9" cy="11.2" r="1.1"/>', ['#4fb3bf', '#2f8f9b'], 'Fish'],
+  species: ['<path class="f" d="M2 8c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L15.5 5.5v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8C5.9 11.8 3.6 10.5 2 8z"/><path class="f2" d="M8.5 16.5c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L22 14v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8-2.5 0-4.8-1.3-6.4-3.8z"/><circle class="d" cx="4.9" cy="7.5" r=".85"/><circle class="d" cx="11.4" cy="16" r=".85"/>', ['#4fb3bf', '#ffa726'], 'Species'],
+  calendar: ['<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>', ['#ffffff', '#ef5350'], 'Calendar'],
+  dawn: ['<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 8V3M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>', ['#ffb74d'], 'Dawn'],
+  pin: ['<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>', ['#ef5350'], 'Pin'],
+  other: ['<rect class="f" x="3" y="9" width="18" height="11" rx="2"/><path class="f2" d="M3 13h18v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9M10.5 13v2h3v-2"/>', ['#8d6e63', '#bcaaa4'], 'Tackle box'],
+  combo: ['<path class="f2" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4M10.6 13.4l1.4 1.4"/><circle class="f" cx="14" cy="16.8" r="2.9"/><circle class="d" cx="14" cy="16.8" r=".9"/>', ['#b0bec5', '#8d6e63'], 'Rod and reel'],
+  tackle: ['<circle cx="10" cy="3.9" r="1.6"/><path d="M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4"/><path class="f" d="M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z"/><path d="M17.8 9.2V7.4"/>', ['#78909c'], 'Hook and sinker'],
+  bait: ['<path class="f" d="M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z"/><path class="f2" d="m16.5 8.9 3.6-1.5-1.1 3.3z"/><path d="M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0"/><circle class="d" cx="12.9" cy="10.2" r=".9"/>', ['#ffa726', '#ef6c00'], 'Lure'],
+  chart: ['<rect class="f" x="4.5" y="12.5" width="4" height="7.5" rx="1"/><rect class="f2" x="10" y="5" width="4" height="15" rx="1"/><rect class="f" x="15.5" y="9" width="4" height="11" rx="1"/><path d="M2.5 20.5h19"/>', ['#64b5f6', '#1e88e5'], 'Bar graph'],
+  trophy: ['<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>', ['#ffca28', '#8d6e63'], 'Trophy'],
+  released: ['<path class="f2" d="M9.2 16.5c0-3.4 1.1-6.3 2.8-8.3 1.7 2 2.8 4.9 2.8 8.3z"/><path class="f2" d="M12 8.2 8.5 3.8c1.5-.4 2.8.2 3.5 1.2.7-1 2-1.6 3.5-1.2z"/><path class="f" d="M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0v3a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 19.5z"/><path d="M6.6 12.8 5 11.6M17.4 12.8l1.6-1.2"/>', ['#90caf9', '#4fb3bf'], 'Water'],
+  new: ['<path class="f" d="M11 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z"/><path class="f2" d="M18.5 14.5c.3 2 1.2 3 3 3.2-1.8.3-2.7 1.2-3 3.2-.3-2-1.2-3-3-3.2 1.8-.3 2.7-1.2 3-3.2z"/>', ['#ffca28', '#ffe082'], 'Sparkle'],
+  house: ['<path class="f" d="M5 10.3 12 4.2l7 6.1v9.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5z"/><path d="M2.8 12.2 12 4.2l9.2 8"/><path class="f2" d="M10 21v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5z"/>', ['#ffe0b2', '#8d6e63'], 'House'],
+  page: ['<path class="f" d="M6.5 2.5H14l5 5v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5z"/><path class="f2" d="M14 2.5V7a.5.5 0 0 0 .5.5H19z"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/>', ['#ffffff', '#cfd8dc'], 'Page'],
+};
+const PICKABLE = ['fish', 'species', 'calendar', 'dawn', 'pin', 'other', 'combo', 'tackle', 'bait', 'chart', 'trophy', 'released', 'new', 'house', 'page'];
+const ic = (n, cls = '') => {
+  if (!n || !ICONS[n]) return '';
+  const [shapes, [c1, c2 = c1]] = ICONS[n];
+  return `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true" style="--c1:${c1};--c2:${c2}">${shapes}</svg>`;
+};
+
+// The dev site's menu: a Page List, every published page in its Page Order.
+const ITEMS = [
+  { k: 'home', label: 'Home', creel: false },
+  { k: 'sample', label: 'Sample Page', creel: false },
+  { k: 'catches', label: 'Catches', creel: true },
+  { k: 'sessions', label: 'Sessions', creel: true },
+  { k: 'map', label: 'Map', creel: true },
+  { k: 'gear', label: 'Gear', creel: true },
+  { k: 'stats', label: 'Stats', creel: true },
+];
+
+const VARIANTS = {
+  A: ['A', 'Automatic: creel\'s pages, a switch in Settings', 'A Menu icons switch in Settings › creel › Look puts creel\'s icons in front of the Catches, Sessions, Map, Gear and Stats pages, in every menu on the site that links to them, however the menu is made: a Page List (as on the dev site, where WordPress lists every page by itself) or links picked by hand. Nothing to pick per item. Home and other pages get what the Other pages toggle says. The icons follow the Icon style above the switch.'],
+  B: ['B', 'Picked per item, in the Site Editor', 'creel adds an Icon setting to WordPress\'s menu links in the Site Editor: select an item in the menu, pick one of creel\'s icons (None at first). Any item can get any icon, so Home and About get one only if picked. But a Page List (the dev site\'s menu) has no items to select: it has to become links first (select it, press Edit, and WordPress turns each page into a link), and from then on a new page joins the menu only when it\'s added by hand. The setting is saved in the menu itself, so it can never be renamed or removed.'],
+  C: ['C', 'Both: automatic, changed per item', 'A\'s switch puts creel\'s icons on its pages automatically, and B\'s Icon setting changes or removes one, or gives another item (Home, About) one. Automatic, the first choice, is creel\'s pick. Changing an item needs the menu as links, as in B; with a Page List only the automatic icons show.'],
+};
+const KEYS = Object.keys(VARIANTS);
+const DEF = { variant: 'A', width: 'both', style: 'colour', take: 'mixed', ink: 'dark', size: '1', gap: '.45', place: 'before', cur: 'none', page: 'catches', others: 'none', sessions: 'calendar', stats: 'chart', gear: 'other', phonemenu: 'on', theme: 'sunrise', on: '1' };
+const S = { ...DEF };
+const q = new URLSearchParams(location.search);
+for (const k in DEF) if (q.has(k)) S[k] = q.get(k);
+if (!VARIANTS[S.variant]) S.variant = 'A';
+
+// B's picks, as if the angler had picked them; C's choices, Automatic at first.
+const PICKS_B = { home: 'house', sample: '', catches: 'fish', sessions: 'calendar', map: 'pin', gear: 'other', stats: 'chart' };
+const PICKS_C = Object.fromEntries(ITEMS.map(i => [i.k, 'auto']));
+let selected = 'catches', gridOpen = false;
+
+const auto = k => ({
+  catches: 'fish', sessions: S.sessions, map: 'pin', gear: S.gear, stats: S.stats,
+  home: S.others === 'none' ? '' : 'house', sample: S.others === 'all' ? 'page' : '',
+})[k];
+const iconFor = k => {
+  if (S.variant === 'A') return S.on === '1' ? auto(k) : '';
+  if (S.variant === 'B') return PICKS_B[k];
+  const p = PICKS_C[k];
+  return p === 'auto' ? (S.on === '1' ? auto(k) : '') : p;
+};
+
+// How one surface (the PC bar, the phone's overlay) draws the icons.
+function iconClasses(surface) {
+  const t = THEMES[S.theme];
+  const dark = surface === 'ov' ? t.ovDark : t.dark;
+  const cls = ['st-' + S.style];
+  if (S.style === 'colour') { if (dark && S.ink === 'text') cls.push('ink-text'); }
+  return cls.join(' ');
+}
+function iconColour(surface) {
+  if (S.style === 'colour') return 'currentColor';
+  if (S.take === 'text') return 'currentColor';
+  if (S.take === 'mixed' && surface === 'ov') return 'currentColor';
+  return 'var(--a1)';
+}
+
+function menu(surface) {
+  const showIcons = surface !== 'ov' || S.phonemenu === 'on';
+  const lis = ITEMS.map(i => {
+    const n = showIcons ? iconFor(i.k) : '';
+    const cur = i.k === S.page;
+    return `<li class="${cur ? 'cur' : ''}"><a href="#"${cur ? ' aria-current="page"' : ''}>${ic(n)}<span class="lbl">${esc(i.label)}</span></a></li>`;
+  }).join('');
+  const cls = ['nav', S.cur === 'dim' ? 'dim' : '', S.place === 'above' && surface === 'pc' ? 'above' : ''].join(' ');
+  return `<nav class="${cls} ${iconClasses(surface)}" style="--ic-colour:${iconColour(surface)}" aria-label="Primary"><ul>${lis}</ul></nav>`;
+}
+
+const BURGER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h14v1.5H5zm0 4.5h14V15H5z"/></svg>';
+const CLOSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 11.8 6.1-6.3-1-1-6.1 6.2-6.1-6.2-1 1 6.1 6.3-6.5 6.7 1 1 6.5-6.6 6.5 6.6 1-1z"/></svg>';
+const pageTitle = () => ITEMS.find(i => i.k === S.page).label;
+const ghosts = n => `<div class="ghosts">${'<div class="ghost"><i></i></div>'.repeat(n)}</div>`;
+
+function siteVars() {
+  const t = THEMES[S.theme];
+  return `--base:${t.base};--contrast:${t.contrast};--a1:${t.a1};--a3:${t.a3};--bfont:${t.bfont};--hfont:${t.bfont};--isize:${S.size}em;--gap:${S.gap}em;--cur-under:${S.cur === 'under' ? 'underline' : 'none'}`;
+}
+
+function sites() {
+  let out = '';
+  if (S.width !== 'phone') {
+    out += `<h2 class="sec">On a PC</h2><div class="site pc" style="${siteVars()}"><div class="hdr"><p class="title" style="margin:0"><a href="#">creel</a></p>${menu('pc')}</div><div class="page"><h1>${esc(pageTitle())}</h1>${ghosts(3)}</div></div>`;
+  }
+  if (S.width !== 'pc') {
+    out += `<h2 class="sec">On a phone: the menu closed, then open</h2><div class="row">
+      <div><div class="site phone" style="${siteVars()}"><div class="hdr"><p class="title" style="margin:0"><a href="#">creel</a></p><span class="burger">${BURGER}</span></div><div class="page"><h1>${esc(pageTitle())}</h1>${ghosts(2)}</div></div><p class="cap">The bar shows only the menu button, as now.</p></div>
+      <div><div class="site phone open" style="${siteVars()}"><div class="ov"><span class="x">${CLOSE}</span><p class="title"><a href="#">creel</a></p>${menu('ov')}</div></div><p class="cap">Ipsum's own overlay: accent 3 behind, the body font, upper case.</p></div>
+    </div>`;
+  }
+  return out;
+}
+
+// ---- Where the angler sets it up ----
+function settingsMock() {
+  const sample = n => ic(n);
+  const radio = (v, label, extra) => `<label><input type="radio" name="st" value="${v}"${S.style === v ? ' checked' : ''}> ${label}<span class="sample st-${v}" style="--ic-colour:${THEMES[S.theme].a1}; --isize:1em">${sample('fish')}${sample('pin')}${sample('calendar')}</span></label>${extra || ''}`;
+  const descA = 'In every menu on the site: wherever one links to the Catches, Sessions, Map, Gear or Stats page, its icon goes in front of the words, in the icon style above.';
+  const descC = descA + ' To change or remove one, or give another item one, select the item in the Site Editor and pick its Icon.';
+  return `<div class="wpa">
+    <h1>creel settings</h1>
+    <h2>Look</h2>
+    <p>How the icons on creel's blocks${S.variant === 'B' ? '' : ' and in the site\'s menus'} look, across the site. Each block's card style (Tint, Outline or Accent) is picked on the block, in the editor.</p>
+    <table>
+      <tr><th>Icon style</th><td>${radio('line', 'Line')}${radio('duo', 'Two-tone: lines over a faint tint')}${radio('colour', 'Colour: each icon in its own colours, the same on every site')}</td></tr>
+      <tr><th>Icon colour</th><td><select disabled><option>The theme's accent: Accent 1</option></select></td></tr>
+      <tr><th>Ribbon colour</th><td><label><input type="radio" checked disabled> Same as icons</label></td></tr>
+      ${S.variant === 'B' ? '' : `<tr class="new"><th>Menu icons<span class="newtag">new</span></th><td><label><input type="checkbox" id="menu-on"${S.on === '1' ? ' checked' : ''}> Put creel's icons in front of its pages in the site's menus</label><p class="desc">${S.variant === 'C' ? descC : descA}</p></td></tr>`}
+    </table>
+  </div>`;
+}
+
+function editorMock() {
+  const blockIcon = '<svg class="bi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.5 14.5h-1V16h1c2.2 0 4-1.8 4-4s-1.8-4-4-4h-1v1.5h1c1.4 0 2.5 1.1 2.5 2.5s-1.1 2.5-2.5 2.5zm-4 1.5v-1.5h-1C6.1 14.5 5 13.4 5 12s1.1-2.5 2.5-2.5h1V8h-1c-2.2 0-4 1.8-4 4s1.8 4 4 4h1zm-1-3.2h5v-1.5h-5v1.5z"/></svg>';
+  const picks = S.variant === 'B' ? PICKS_B : PICKS_C;
+  const rows = ITEMS.map(i => {
+    const shown = iconFor(i.k);
+    return `<div class="wpe-li nested${selected === i.k ? ' sel' : ''}" data-item="${i.k}">${blockIcon}${esc(i.label)}<span class="st-${S.style}" style="margin-left:auto;display:flex;--ic-colour:${THEMES[S.theme].a1}">${ic(shown)}</span></div>`;
+  }).join('');
+  const item = ITEMS.find(i => i.k === selected);
+  const choice = picks[selected];
+  const isAuto = S.variant === 'C' && choice === 'auto';
+  const autoIcon = S.on === '1' ? auto(selected) : '';
+  const shown = isAuto ? autoIcon : choice;
+  const label = isAuto
+    ? (S.on !== '1' ? 'Automatic: none (Menu icons is off)' : autoIcon ? `Automatic: ${ICONS[autoIcon][2]}` : 'Automatic: none, not one of creel\'s pages')
+    : (choice ? ICONS[choice][2] : 'None');
+  const grid = gridOpen ? `<div class="grid st-${S.style}" style="--ic-colour:${THEMES[S.theme].a1}">
+      ${S.variant === 'C' ? `<button type="button" class="wide" data-pick="auto" aria-pressed="${choice === 'auto'}">Automatic</button>` : ''}
+      <button type="button" class="wide" data-pick="" aria-pressed="${choice === ''}">None</button>
+      ${PICKABLE.map(n => `<button type="button" data-pick="${n}" aria-pressed="${choice === n}">${ic(n)}${esc(ICONS[n][2])}</button>`).join('')}
+    </div>` : '';
+  return `${S.variant === 'B' ? '<div class="callout">On the dev site the menu is a <b>Page List</b>, which WordPress fills with every page by itself, so it has no items to select. To pick icons, select it and press <b>Edit</b>: WordPress turns each page into a link, as below. After that, a new page joins the menu only when you add it.</div>' : ''}
+  <div class="wpe">
+    <div class="wpe-top"><b>Header</b><span style="color:#757575">› Navigation</span></div>
+    <div class="wpe-list">
+      <h4>List view</h4>
+      <div class="wpe-li"><svg class="bi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4c-4.4 0-8 3.6-8 8s3.6 8 8 8 8-3.6 8-8-3.6-8-8-8zm0 14.5c-3.6 0-6.5-2.9-6.5-6.5S8.4 5.5 12 5.5s6.5 2.9 6.5 6.5-2.9 6.5-6.5 6.5zM9 16l4.5-3L15 8.4l-4.5 3L9 16z"/></svg>Navigation</div>
+      ${rows}
+      <p class="ed-note">Each row shows the icon its item gets.</p>
+    </div>
+    <div class="wpe-side">
+      <div class="wpe-card">${blockIcon}<div><b>Page Link</b><span>A link to a page on your site.</span></div></div>
+      <div class="wpe-panel"><h5>Settings</h5>
+        <div class="wpe-field"><span>Text</span><div>${esc(item.label)}</div></div>
+        <div class="wpe-field"><span>Link</span><div>/${item.k === 'sample' ? 'sample-page' : item.k}/</div></div>
+      </div>
+      <div class="wpe-panel"><h5>Icon <small>from creel</small><span class="newtag">new</span></h5>
+        <button type="button" class="pick st-${S.style}" id="pick" aria-expanded="${gridOpen}" style="--ic-colour:${THEMES[S.theme].a1}">${shown ? ic(shown) : ''}<span>${esc(label)}</span><span class="chev">▾</span></button>
+        ${grid}
+        <p class="ed-note">In front of the item's text, in the icon style set in Settings › creel.</p>
+      </div>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const [key, name, desc] = VARIANTS[S.variant];
+  let html = sites();
+  html += '<h2 class="sec">Where the angler sets it up</h2>';
+  if (S.variant === 'A') html += settingsMock();
+  if (S.variant === 'B') html += editorMock() + '<h2 class="sec">Settings › creel (unchanged, bar the icon style the picks take)</h2>' + settingsMock();
+  if (S.variant === 'C') html += `<div class="row"><div>${settingsMock()}</div><div>${editorMock()}</div></div>`;
+  $('#stage').innerHTML = html;
+
+  $('#vlabel').textContent = `${key} (${name})`;
+  $('#vname').textContent = `${key}: ${name}`;
+  $('#vdesc').textContent = desc;
+  document.querySelectorAll('#bar select').forEach(s => { s.value = S[s.dataset.k]; });
+  document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === S.width)));
+  $('#take-l').hidden = S.style === 'colour';
+  $('#ink-l').hidden = S.style !== 'colour';
+  for (const k of ['others', 'sessions', 'stats', 'gear']) $(`#${k}-l`).hidden = S.variant === 'B';
+  const icons = ITEMS.map(i => `${i.k}=${iconFor(i.k) || '-'}`).join(' ');
+  $('#state').textContent = `variant=${S.variant} switch=${S.variant === 'B' ? 'n/a' : (S.on === '1' ? 'on' : 'off')} ${icons} style=${S.style} lines=${S.style === 'colour' ? 'ink:' + S.ink : S.take} size=${S.size}em gap=${S.gap}em place=${S.place} current=${S.page}:${S.cur} phoneMenu=${S.phonemenu} theme=${S.theme} width=${S.width}`;
+
+  const p = new URLSearchParams();
+  for (const k in DEF) if (S[k] !== DEF[k] || k === 'variant') p.set(k, S[k]);
+  history.replaceState(null, '', '?' + p.toString() + location.hash);
+}
+
+// The mocks' own controls.
+$('#stage').addEventListener('click', e => {
+  const row = e.target.closest('[data-item]');
+  if (row) { selected = row.dataset.item; gridOpen = false; render(); return; }
+  if (e.target.closest('#pick')) { gridOpen = !gridOpen; render(); return; }
+  const pick = e.target.closest('[data-pick]');
+  if (pick) { (S.variant === 'B' ? PICKS_B : PICKS_C)[selected] = pick.dataset.pick; gridOpen = false; render(); }
+});
+$('#stage').addEventListener('change', e => {
+  if (e.target.id === 'menu-on') { S.on = e.target.checked ? '1' : '0'; render(); }
+  if (e.target.name === 'st') { S.style = e.target.value; render(); }
+});
+
+document.querySelectorAll('#bar select').forEach(s => s.addEventListener('change', () => { S[s.dataset.k] = s.value; render(); }));
+document.querySelectorAll('[data-w]').forEach(b => b.addEventListener('click', () => { S.width = b.dataset.w; render(); }));
+const step = d => { S.variant = KEYS[(KEYS.indexOf(S.variant) + d + KEYS.length) % KEYS.length]; gridOpen = false; render(); };
+$('#prev').addEventListener('click', () => step(-1));
+$('#next').addEventListener('click', () => step(1));
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input,select,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+$('#help').addEventListener('click', () => {
+  const n = $('#note'); n.hidden = !n.hidden; $('#help').setAttribute('aria-expanded', String(!n.hidden));
+});
+if (location.hash.includes('nonote')) { $('#note').hidden = true; }
+if (location.hash.includes('grid')) { gridOpen = true; } // test-only: the icon list open
+
+render();
+}
+</script>
+</body>
+</html>
