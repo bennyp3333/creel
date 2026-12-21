@@ -284,7 +284,7 @@ const ICONS = {
   heart: ['<path class="f" d="M12 20.3 10.9 19.3C6 14.9 3 12.2 3 8.8 3 6.1 5.1 4 7.8 4c1.6 0 3.2.8 4.2 2 1-1.2 2.6-2 4.2-2C18.9 4 21 6.1 21 8.8c0 3.4-3 6.1-7.9 10.5z"/>', '#ef5350'],
 };
 const SHOP_ICONS = [
-  ['chain', 'Chain, filled (as picked)', 'Two filled links, steel grey with Colour icons.'],
+  ['chain', 'Chain, filled (as first picked)', 'Two filled links, steel grey with Colour icons.'],
   ['rings', 'Chain, open links, steel', 'The same chain with a hole in each link, so it reads as links rather than two pills. Paler steel with Colour icons.'],
   ['ringsgold', 'Chain, open links, brass', 'Open links in brass and gold with Colour icons.'],
   ['ringsblue', 'Chain, open links, blue', 'Open links in link blue with Colour icons.'],
@@ -317,7 +317,7 @@ const TILES = [
 
 // ---- The variants: each a preset of the three parts ----
 const VARIANTS = {
-  Picked: { name: 'Picked', sess: 'card', tone: 'text', like: 'pill', desc: '<b>Picked.</b> So far: C\'s session link card, chips and the Like button mixed from the text colour as cards are (A), and A\'s button with the heart and count inside. The card\'s line gives the times and catches, the date in front only when the session has a title of its own (Session title › Long). In Accent the card\'s title turns the accent colour. A liked heart takes the icon colour (Colour icons: red); not yet liked, Colour\'s heart is pale pink. "(paid link)" goes inside its chip. <b>Still open:</b> the shop icon (Page › Shop icons).' },
+  Picked: { name: 'Picked', sess: 'card', tone: 'text', like: 'pill', desc: '<b>Picked.</b> So far: C\'s session link card, chips and the Like button mixed from the text colour as cards are (A), and A\'s button with the heart and count inside. The card\'s line gives the times and catches, the date in front only when the session has a title of its own (Session title › Long). In Accent the card\'s title turns the accent colour. A liked heart takes the icon colour (Colour icons: red); not yet liked, Colour\'s heart is pale pink. Shop chips carry a price tag (Page › Shop icons), "(paid link)" inside the chip.' },
   A: { name: 'Chips like Load more', sess: 'chip', tone: 'text', like: 'pill', desc: '<b>A, chips like Load more.</b> Every chip and the Like button takes its block\'s card style the way Load more does, mixed from the text colour: Tint a faint tint, Outline a hairline, Accent filled with the accent colour. The session link is a chip under its heading. The heart and its count share one rounded button.' },
   B: { name: 'Icon-colour chips', sess: 'head', tone: 'icon', like: 'round', desc: '<b>B, icon-colour chips.</b> The same card styles, but tinted with the icon colour (the theme\'s accent, unless Settings › creel picks another) instead of the text colour, so a chip reads as a link at a glance. The session link sits on the heading\'s line, at its end. The heart is a round button of its own, its count beside it.' },
   C: { name: 'Session link card', sess: 'card', tone: 'text', like: 'split', desc: '<b>C, session link card.</b> The session link is a small card of its own: the icon, the session\'s title, its times and catches under it (the date too for a title of its own), and a › at its end, all one link. Shop links are chips as in A. The Like button says "Like" (or "Liked") beside the heart, its count after a divider.' },
@@ -399,7 +399,7 @@ const PAGES = {
 };
 
 // ---- State, bar and drawing ----
-const st = { variant: 'Picked', page: 'catch', sess: 'card', tone: 'text', like: 'pill', paid: 'in', shopicon: 'chain', liked: 'icon', sicon: 'calendar', title: 'short', state: 'no', focus: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
+const st = { variant: 'Picked', page: 'catch', sess: 'card', tone: 'text', like: 'pill', paid: 'in', shopicon: 'tag', liked: 'icon', sicon: 'calendar', title: 'short', state: 'no', focus: 'off', style: 'tint', icons: 'duo', theme: 'ipsum', width: 'pc' };
 const q = new URLSearchParams(location.search);
 if (VARIANTS[q.get('variant')]) Object.assign(st, { variant: q.get('variant') }, pick(VARIANTS[q.get('variant')]));
 for (const k of Object.keys(st)) if (q.has(k) && k !== 'variant') st[k] = q.get(k);
