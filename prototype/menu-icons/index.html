@@ -65,7 +65,7 @@ h2.sec:first-child{margin-top:0}
 .nav a{text-decoration:none;display:inline-flex;align-items:center;gap:var(--gap);padding:.25em 0}
 .nav a:hover .lbl{text-decoration:underline}
 .nav.above a{flex-direction:column;gap:calc(var(--gap) * .5)}
-.nav.above .ic{width:calc(var(--isize) * 1.25);height:calc(var(--isize) * 1.25)}
+.nav.above:not(.p) .ic{width:calc(var(--isize) * 1.25);height:calc(var(--isize) * 1.25)}
 .nav .lbl{text-underline-offset:.3em;text-decoration-thickness:1px}
 .nav [aria-current] .lbl{text-decoration:var(--cur-under,none)}
 .nav.dim li:not(.cur) .ic{opacity:.45}
@@ -144,6 +144,25 @@ h2.sec:first-child{margin-top:0}
 .grid .wide{grid-column:span 2;flex-direction:row;justify-content:center}
 .callout{background:#fcf9e8;border-left:4px solid #dba617;padding:8px 12px;margin:0 0 12px;font-size:13px;max-width:760px}
 .ed-note{font-size:12px;color:#757575;margin:8px 0 0}
+.parts{display:flex;gap:2px;margin-left:auto}
+.parts button{font:inherit;font-size:12px;border:1px solid #ccc;background:#fff;border-radius:2px;padding:3px 8px;cursor:pointer}
+.parts button[aria-pressed=true]{background:#1e1e1e;color:#fff;border-color:#1e1e1e}
+.tog{display:flex;align-items:center;gap:8px;margin:0 0 14px;cursor:pointer}
+.tog input{appearance:none;width:36px;height:18px;border-radius:9px;border:1px solid #1e1e1e;background:#fff;position:relative;margin:0;cursor:pointer}
+.tog input::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#1e1e1e;transition:left .1s}
+.tog input:checked{background:#3858e9;border-color:#3858e9}
+.tog input:checked::after{left:20px;background:#fff}
+.rng{margin:0 0 14px}
+.rng span{display:flex;justify-content:space-between;font-size:11px;font-weight:500;text-transform:uppercase;margin-bottom:4px}
+.rng span b{font-weight:400;text-transform:none;color:#757575}
+.rng input{width:100%;accent-color:#3858e9}
+.tgroup{display:flex;border:1px solid #949494;border-radius:2px;padding:2px;gap:2px;margin:0 0 6px}
+.tgroup button{flex:1;font:inherit;font-size:13px;border:0;background:none;padding:5px;border-radius:2px;cursor:pointer}
+.tgroup button[aria-pressed=true]{background:#1e1e1e;color:#fff}
+.off{opacity:.4;pointer-events:none}
+.hint{background:#f0f6fc;border-left:3px solid #3858e9;padding:6px 9px;font-size:12px;margin:0 0 12px}
+.grid h6{grid-column:1/-1;margin:6px 2px 0;font-size:11px;font-weight:600;text-transform:uppercase;color:#757575}
+.grid.tall{max-height:330px;overflow:auto}
 
 /* ---- The prototype's own controls ---- */
 #note{position:fixed;right:16px;top:16px;width:340px;max-height:calc(100vh - 210px);overflow:auto;background:#1e1e1e;color:#eee;border-radius:10px;padding:14px 16px;font-size:13px;box-shadow:0 8px 30px rgb(0 0 0/.3);z-index:9}
@@ -180,10 +199,11 @@ h2.sec:first-child{margin-top:0}
   <label>Icons <select data-k="style"><option value="line">Line</option><option value="duo">Two-tone</option><option value="colour">Colour (the dev site)</option></select></label>
   <label id="take-l">Lines <select data-k="take"><option value="mixed">Icon colour; text colour in the phone menu</option><option value="icon">Icon colour, everywhere</option><option value="text">The menu's text colour</option></select></label>
   <label id="ink-l">Colour on dark <select data-k="ink"><option value="dark">Dark lines, as on cards</option><option value="text">Lines in the text colour</option></select></label>
-  <label>Size <select data-k="size"><option value="1">1em: the text's size</option><option value="1.25">1.25em</option></select></label>
-  <label>Gap <select data-k="gap"><option value=".3">Tight</option><option value=".45">Medium</option><option value=".65">Roomy</option></select></label>
-  <label>Place <select data-k="place"><option value="before">Before the word</option><option value="above">Above the word (PC)</option></select></label>
-  <label>Current page <select data-k="cur"><option value="none">As the theme (Ipsum: nothing)</option><option value="under">Underlined</option><option value="dim">The others' icons faded</option></select></label>
+  <label id="menu-l">Menu <select data-k="menu"><option value="links">Links, after Edit (the dev site's pages)</option><option value="more">Links, with About and Contact</option><option value="pagelist">Page List, as now</option></select></label>
+  <label id="size-l">Size <select data-k="size"><option value="1">1em: the text's size</option><option value="1.25">1.25em</option></select></label>
+  <label id="gap-l">Gap <select data-k="gap"><option value=".3">Tight</option><option value=".45">Medium</option><option value=".65">Roomy</option></select></label>
+  <label id="place-l">Place <select data-k="place"><option value="before">Before the word</option><option value="above">Above the word (PC)</option></select></label>
+  <label id="cur-l">Current page <select data-k="cur"><option value="none">As the theme (Ipsum: nothing)</option><option value="under">Underlined</option><option value="dim">The others' icons faded</option></select></label>
   <label>On <select data-k="page"><option value="home">Home</option><option value="catches">Catches</option><option value="sessions">Sessions</option><option value="map">Map</option><option value="gear">Gear</option><option value="stats">Stats</option></select></label>
   <label id="others-l">Other pages <select data-k="others"><option value="none">No icon</option><option value="home">A house for Home, others none</option><option value="all">A house for Home, a page for others</option></select></label>
   <label id="sessions-l">Sessions <select data-k="sessions"><option value="calendar">Calendar</option><option value="dawn">Dawn</option></select></label>
@@ -209,21 +229,53 @@ const THEMES = {
 
 // creel's drawings (includes/class-icons.php); house, page and chart are new.
 const ICONS = {
-  fish: ['<path class="f" d="M2.5 12c2.2-3.5 5.5-5.4 9-5.4 3.2 0 5.6 1.9 6.9 5.4-1.3 3.5-3.7 5.4-6.9 5.4-3.5 0-6.8-1.9-9-5.4z"/><path class="f2" d="M18.4 12 22 8.4l-1.2 3.6 1.2 3.6z"/><path class="f2" d="M9.4 6.9 11.4 4c1.5.4 2.6 1.4 3.3 2.9"/><path d="M8.8 9.3c.8 1.8.8 3.6 0 5.4"/><circle class="d" cx="5.9" cy="11.2" r="1.1"/>', ['#4fb3bf', '#2f8f9b'], 'Fish'],
-  species: ['<path class="f" d="M2 8c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L15.5 5.5v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8C5.9 11.8 3.6 10.5 2 8z"/><path class="f2" d="M8.5 16.5c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L22 14v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8-2.5 0-4.8-1.3-6.4-3.8z"/><circle class="d" cx="4.9" cy="7.5" r=".85"/><circle class="d" cx="11.4" cy="16" r=".85"/>', ['#4fb3bf', '#ffa726'], 'Species'],
-  calendar: ['<rect class="f" x="3" y="5" width="18" height="16" rx="2.5"/><path class="f2" d="M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z"/><path d="M8 3v4M16 3v4M3 10h18"/><circle class="d" cx="8" cy="14.5" r="1"/><circle class="d" cx="12" cy="14.5" r="1"/><circle class="d" cx="16" cy="14.5" r="1"/>', ['#ffffff', '#ef5350'], 'Calendar'],
-  dawn: ['<path class="f" d="M6 17a6 6 0 0 1 12 0z"/><path d="M2 17h20M5 21h14M12 8V3M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4"/>', ['#ffb74d'], 'Dawn'],
-  pin: ['<path class="f" d="M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z"/><circle cx="12" cy="9.8" r="2.6"/>', ['#ef5350'], 'Pin'],
-  other: ['<rect class="f" x="3" y="9" width="18" height="11" rx="2"/><path class="f2" d="M3 13h18v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"/><path d="M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9M10.5 13v2h3v-2"/>', ['#8d6e63', '#bcaaa4'], 'Tackle box'],
-  combo: ['<path class="f2" d="M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z"/><path d="M8.2 15.8 20.6 3.4M10.6 13.4l1.4 1.4"/><circle class="f" cx="14" cy="16.8" r="2.9"/><circle class="d" cx="14" cy="16.8" r=".9"/>', ['#b0bec5', '#8d6e63'], 'Rod and reel'],
-  tackle: ['<circle cx="10" cy="3.9" r="1.6"/><path d="M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4"/><path class="f" d="M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z"/><path d="M17.8 9.2V7.4"/>', ['#78909c'], 'Hook and sinker'],
-  bait: ['<path class="f" d="M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z"/><path class="f2" d="m16.5 8.9 3.6-1.5-1.1 3.3z"/><path d="M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0"/><circle class="d" cx="12.9" cy="10.2" r=".9"/>', ['#ffa726', '#ef6c00'], 'Lure'],
-  chart: ['<rect class="f" x="4.5" y="12.5" width="4" height="7.5" rx="1"/><rect class="f2" x="10" y="5" width="4" height="15" rx="1"/><rect class="f" x="15.5" y="9" width="4" height="11" rx="1"/><path d="M2.5 20.5h19"/>', ['#64b5f6', '#1e88e5'], 'Bar graph'],
-  trophy: ['<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>', ['#ffca28', '#8d6e63'], 'Trophy'],
-  released: ['<path class="f2" d="M9.2 16.5c0-3.4 1.1-6.3 2.8-8.3 1.7 2 2.8 4.9 2.8 8.3z"/><path class="f2" d="M12 8.2 8.5 3.8c1.5-.4 2.8.2 3.5 1.2.7-1 2-1.6 3.5-1.2z"/><path class="f" d="M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0v3a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 19.5z"/><path d="M6.6 12.8 5 11.6M17.4 12.8l1.6-1.2"/>', ['#90caf9', '#4fb3bf'], 'Water'],
-  new: ['<path class="f" d="M11 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z"/><path class="f2" d="M18.5 14.5c.3 2 1.2 3 3 3.2-1.8.3-2.7 1.2-3 3.2-.3-2-1.2-3-3-3.2 1.8-.3 2.7-1.2 3-3.2z"/>', ['#ffca28', '#ffe082'], 'Sparkle'],
-  house: ['<path class="f" d="M5 10.3 12 4.2l7 6.1v9.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5z"/><path d="M2.8 12.2 12 4.2l9.2 8"/><path class="f2" d="M10 21v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5z"/>', ['#ffe0b2', '#8d6e63'], 'House'],
-  page: ['<path class="f" d="M6.5 2.5H14l5 5v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5z"/><path class="f2" d="M14 2.5V7a.5.5 0 0 0 .5.5H19z"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/>', ['#ffffff', '#cfd8dc'], 'Page'],
+  "fish": ["<path class=\"f\" d=\"M2.5 12c2.2-3.5 5.5-5.4 9-5.4 3.2 0 5.6 1.9 6.9 5.4-1.3 3.5-3.7 5.4-6.9 5.4-3.5 0-6.8-1.9-9-5.4z\"/><path class=\"f2\" d=\"M18.4 12 22 8.4l-1.2 3.6 1.2 3.6z\"/><path class=\"f2\" d=\"M9.4 6.9 11.4 4c1.5.4 2.6 1.4 3.3 2.9\"/><path d=\"M8.8 9.3c.8 1.8.8 3.6 0 5.4\"/><circle class=\"d\" cx=\"5.9\" cy=\"11.2\" r=\"1.1\"/>", ["#4fb3bf", "#2f8f9b"], "Fish"],
+  "ruler": ["<rect class=\"f\" x=\"2\" y=\"8\" width=\"20\" height=\"8\" rx=\"1.6\"/><path d=\"M6 8v3.2M10 8v4.6M14 8v3.2M18 8v4.6\"/>", ["#f6c344"], "Ruler"],
+  "weight": ["<circle cx=\"12\" cy=\"3.2\" r=\"1.4\"/><path d=\"M12 4.6v2\"/><circle class=\"f\" cx=\"12\" cy=\"12\" r=\"5.4\"/><path d=\"M12 7.6v1.1M7.6 12h1.1M16.4 12h-1.1M12 12l2.3-2.3\"/><circle class=\"d\" cx=\"12\" cy=\"12\" r=\".9\"/><path d=\"M12 17.4v1.8a1.7 1.7 0 1 1-1.7 1.7\"/>", ["#cfd8dc"], "Scale"],
+  "released": ["<path class=\"f2\" d=\"M9.2 16.5c0-3.4 1.1-6.3 2.8-8.3 1.7 2 2.8 4.9 2.8 8.3z\"/><path class=\"f2\" d=\"M12 8.2 8.5 3.8c1.5-.4 2.8.2 3.5 1.2.7-1 2-1.6 3.5-1.2z\"/><path class=\"f\" d=\"M2 16.5c1.7-1.2 3.3-1.2 5 0s3.3 1.2 5 0 3.3-1.2 5 0 3.3 1.2 5 0v3a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 19.5z\"/><path d=\"M6.6 12.8 5 11.6M17.4 12.8l1.6-1.2\"/>", ["#90caf9", "#4fb3bf"], "Released"],
+  "kept": ["<path class=\"f\" d=\"M4.6 10.5h14.8l-1.5 8.7a2 2 0 0 1-2 1.8H8.1a2 2 0 0 1-2-1.8z\"/><rect class=\"f2\" x=\"3.5\" y=\"7.5\" width=\"17\" height=\"3\" rx=\"1.2\"/><path d=\"M8.5 7.5V6a3.5 3.5 0 0 1 7 0v1.5M6.1 14.6h11.8M10 10.5V21M14 10.5V21\"/>", ["#d4a373", "#8d6e63"], "Kept"],
+  "calendar": ["<rect class=\"f\" x=\"3\" y=\"5\" width=\"18\" height=\"16\" rx=\"2.5\"/><path class=\"f2\" d=\"M3 10V7.5A2.5 2.5 0 0 1 5.5 5h13A2.5 2.5 0 0 1 21 7.5V10z\"/><path d=\"M8 3v4M16 3v4M3 10h18\"/><circle class=\"d\" cx=\"8\" cy=\"14.5\" r=\"1\"/><circle class=\"d\" cx=\"12\" cy=\"14.5\" r=\"1\"/><circle class=\"d\" cx=\"16\" cy=\"14.5\" r=\"1\"/>", ["#ffffff", "#ef5350"], "Calendar"],
+  "clock": ["<circle class=\"f\" cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3.2 2\"/>", ["#bfe3fb"], "Clock"],
+  "pin": ["<path class=\"f\" d=\"M12 21.5s-7-6.1-7-11.7a7 7 0 0 1 14 0c0 5.6-7 11.7-7 11.7z\"/><circle cx=\"12\" cy=\"9.8\" r=\"2.6\"/>", ["#ef5350"], "Pin"],
+  "combo": ["<path class=\"f2\" d=\"M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z\"/><path d=\"M8.2 15.8 20.6 3.4M10.6 13.4l1.4 1.4\"/><circle class=\"f\" cx=\"14\" cy=\"16.8\" r=\"2.9\"/><circle class=\"d\" cx=\"14\" cy=\"16.8\" r=\".9\"/>", ["#b0bec5", "#8d6e63"], "Rod and reel"],
+  "rod": ["<path class=\"f\" d=\"M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z\"/><path d=\"M8.2 15.8 20.6 3.4c.9 4.6.7 8.7-.4 12.4v1.4a1.5 1.5 0 0 1-3 0\"/>", ["#8d6e63"], "Rod"],
+  "reel": ["<path d=\"M6.5 3.5h8M10.5 3.5v3.3\"/><circle class=\"f\" cx=\"10.5\" cy=\"13\" r=\"6.2\"/><circle class=\"f2\" cx=\"10.5\" cy=\"13\" r=\"2.2\"/><path d=\"M12.7 13H20v3\"/><circle class=\"d\" cx=\"20\" cy=\"17.3\" r=\"1.3\"/>", ["#b0bec5", "#78909c"], "Reel"],
+  "line": ["<path class=\"f2\" d=\"M5.8 6.5h8.4v11H5.8z\"/><rect class=\"f\" x=\"4\" y=\"3.5\" width=\"12\" height=\"3\" rx=\"1.2\"/><rect class=\"f\" x=\"4\" y=\"17.5\" width=\"12\" height=\"3\" rx=\"1.2\"/><path d=\"M14.2 9c3.3 0 5.8 1.7 5.8 5v6.5\"/>", ["#66bb6a", "#c5e1a5"], "Line"],
+  "bait": ["<path class=\"f\" d=\"M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z\"/><path class=\"f2\" d=\"m16.5 8.9 3.6-1.5-1.1 3.3z\"/><path d=\"M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0\"/><circle class=\"d\" cx=\"12.9\" cy=\"10.2\" r=\".9\"/>", ["#ffa726", "#ef6c00"], "Lure"],
+  "tackle": ["<circle cx=\"10\" cy=\"3.9\" r=\"1.6\"/><path d=\"M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4\"/><path class=\"f\" d=\"M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z\"/><path d=\"M17.8 9.2V7.4\"/>", ["#78909c"], "Hook and sinker"],
+  "other": ["<rect class=\"f\" x=\"3\" y=\"9\" width=\"18\" height=\"11\" rx=\"2\"/><path class=\"f2\" d=\"M3 13h18v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9M10.5 13v2h3v-2\"/>", ["#8d6e63", "#bcaaa4"], "Tackle box"],
+  "dawn": ["<path class=\"f\" d=\"M6 17a6 6 0 0 1 12 0z\"/><path d=\"M2 17h20M5 21h14M12 8V3M9.5 5.5 12 3l2.5 2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4\"/>", ["#ffb74d"], "Dawn"],
+  "day": ["<circle class=\"f\" cx=\"12\" cy=\"12\" r=\"4.3\"/><path d=\"M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5\"/>", ["#ffca28"], "Day"],
+  "dusk": ["<path class=\"f\" d=\"M6 17a6 6 0 0 1 12 0z\"/><path d=\"M2 17h20M5 21h14M12 3v5M9.5 5.5 12 8l2.5-2.5M4.2 11.2l1.4 1.4M19.8 11.2l-1.4 1.4\"/>", ["#ff8a65"], "Dusk"],
+  "sunny": ["<circle class=\"f\" cx=\"12\" cy=\"12\" r=\"4.3\"/><path d=\"M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5.4 5.4l1.5 1.5M17.1 17.1l1.5 1.5M5.4 18.6l1.5-1.5M17.1 6.9l1.5-1.5\"/>", ["#ffca28"], "Sunny"],
+  "partly-cloudy": ["<circle class=\"f2\" cx=\"15.5\" cy=\"8\" r=\"3.6\"/><path d=\"M15.5 2.2v1.1M21.3 8h-1.1M19.6 3.9l-.8.8M11.4 3.9l.8.8\"/><path class=\"f\" d=\"M6.5 19.5h9a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6 1.4 2.9 2.9 0 0 0 .2 5.8z\"/>", ["#eceff1", "#ffca28"], "Partly cloudy"],
+  "overcast": ["<path class=\"f2\" d=\"M9 8.5a4.4 4.4 0 0 1 8.3-1 3.2 3.2 0 0 1 2.9 5.2\"/><path class=\"f\" d=\"M5.5 19.5h9.5a3.6 3.6 0 0 0 .4-7.2 5 5 0 0 0-9.6 1.4 2.9 2.9 0 0 0-.3 5.8z\"/>", ["#cfd8dc", "#b0bec5"], "Overcast"],
+  "fog": ["<path class=\"f\" d=\"M6 12.5h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 12.5z\"/><path d=\"M3 15.5h15M6 18.5h15M4 21.5h10\"/>", ["#eceff1"], "Fog"],
+  "rain": ["<path class=\"f\" d=\"M6 14h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 14z\"/><path d=\"M8 17l-1.2 3M12 17l-1.2 3M16 17l-1.2 3\"/>", ["#b0bec5"], "Rain"],
+  "snow": ["<path class=\"f\" d=\"M6 14h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 14z\"/><circle class=\"d\" cx=\"8\" cy=\"18\" r=\"1\"/><circle class=\"d\" cx=\"12\" cy=\"20\" r=\"1\"/><circle class=\"d\" cx=\"16\" cy=\"18\" r=\"1\"/><circle class=\"d\" cx=\"10\" cy=\"22.3\" r=\".9\"/><circle class=\"d\" cx=\"14\" cy=\"22.3\" r=\".9\"/>", ["#eceff1"], "Snow"],
+  "thunderstorm": ["<path class=\"f\" d=\"M6 14h10.5a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-9 1.3A2.7 2.7 0 0 0 6 14z\"/><path class=\"f2\" d=\"M12.5 14.5 9.5 18.5h3l-1.8 4 5-5.6h-3l1.6-2.4z\"/>", ["#b0bec5", "#ffca28"], "Storm"],
+  "wind": ["<path d=\"M3 8.5h10a2.5 2.5 0 1 0-2.5-2.5M3 12.5h14.5a3 3 0 1 1-3 3M3 16.5h7\"/>", ["#ffffff"], "Wind"],
+  "pressure": ["<circle class=\"f\" cx=\"12\" cy=\"13\" r=\"8.5\"/><path d=\"M12 13l3.8-4.2M6.8 9.3l1.1.8M12 6.5v1.3M17.2 9.3l-1.1.8\"/><circle class=\"d\" cx=\"12\" cy=\"13\" r=\"1.3\"/>", ["#e3f2fd"], "Pressure"],
+  "flow": ["<path class=\"f\" d=\"M3 13.5c1.5 1.3 3 1.3 4.5 0s3-1.3 4.5 0 3 1.3 4.5 0 3-1.3 4.5 0v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z\"/><path d=\"M4 7.5h14.5M15.5 4.5l3 3-3 3\"/>", ["#4fc3f7"], "Flow"],
+  "level": ["<path class=\"f2\" d=\"M2.5 15c1.6 1.2 3.2 1.2 4.8 0s3.2-1.2 4.8 0 3.2 1.2 4.8 0 3.2-1.2 4.8 0V20a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 20z\"/><rect class=\"f\" x=\"9.5\" y=\"2.5\" width=\"5\" height=\"16\" rx=\"1\"/><path d=\"M9.5 6h2.5M9.5 9h1.5M9.5 12h2.5\"/>", ["#ffffff", "#4fc3f7"], "Level"],
+  "water-temperature": ["<path class=\"f\" d=\"M10 13.2V5a2 2 0 0 1 4 0v8.2a3.6 3.6 0 1 1-4 0z\"/><path d=\"M12 15.5V8M2.5 16c1.1.8 2.3.8 3.4 0M18.1 16c1.1.8 2.3.8 3.4 0M2.5 20c1.1.8 2.3.8 3.4 0M18.1 20c1.1.8 2.3.8 3.4 0\"/><circle class=\"d\" cx=\"12\" cy=\"16.3\" r=\"1.7\"/>", ["#ef9a9a"], "Water temp."],
+  "new-moon": ["<circle class=\"sh\" cx=\"12\" cy=\"12\" r=\"8.5\"/><circle cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "New moon"],
+  "waxing-crescent": ["<path class=\"sh\" d=\"M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 0 0-17z\"/><path class=\"f\" d=\"M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 0 0-17z\"/><circle cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "Waxing crescent"],
+  "first-quarter": ["<path class=\"sh\" d=\"M12 3.5a8.5 8.5 0 0 0 0 17z\"/><path class=\"f\" d=\"M12 3.5a8.5 8.5 0 0 1 0 17z\"/><circle cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "First quarter"],
+  "waxing-gibbous": ["<path class=\"sh\" d=\"M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 1 0-17z\"/><path class=\"f\" d=\"M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 1 0-17z\"/><circle cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "Waxing gibbous"],
+  "full-moon": ["<circle class=\"f\" cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "Full moon"],
+  "waning-gibbous": ["<path class=\"sh\" d=\"M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 0 0-17z\"/><path class=\"f\" d=\"M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 0 0-17z\"/><circle cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "Waning gibbous"],
+  "last-quarter": ["<path class=\"sh\" d=\"M12 3.5a8.5 8.5 0 0 1 0 17z\"/><path class=\"f\" d=\"M12 3.5a8.5 8.5 0 0 0 0 17z\"/><circle cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "Last quarter"],
+  "waning-crescent": ["<path class=\"sh\" d=\"M12 3.5a8.5 8.5 0 0 1 0 17 4.25 8.5 0 0 1 0-17z\"/><path class=\"f\" d=\"M12 3.5a8.5 8.5 0 0 0 0 17 4.25 8.5 0 0 1 0-17z\"/><circle cx=\"12\" cy=\"12\" r=\"8.5\"/>", ["#fff3c4"], "Waning crescent"],
+  "species": ["<path class=\"f\" d=\"M2 8c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L15.5 5.5v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8C5.9 11.8 3.6 10.5 2 8z\"/><path class=\"f2\" d=\"M8.5 16.5c1.6-2.5 3.9-3.8 6.4-3.8 2.1 0 3.9 1.2 4.8 2.8L22 14v5l-2.3-1.5c-.9 1.6-2.7 2.8-4.8 2.8-2.5 0-4.8-1.3-6.4-3.8z\"/><circle class=\"d\" cx=\"4.9\" cy=\"7.5\" r=\".85\"/><circle class=\"d\" cx=\"11.4\" cy=\"16\" r=\".85\"/>", ["#4fb3bf", "#ffa726"], "Species"],
+  "new": ["<path class=\"f\" d=\"M11 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z\"/><path class=\"f2\" d=\"M18.5 14.5c.3 2 1.2 3 3 3.2-1.8.3-2.7 1.2-3 3.2-.3-2-1.2-3-3-3.2 1.8-.3 2.7-1.2 3-3.2z\"/>", ["#ffca28", "#ffe082"], "Sparkle"],
+  "trophy": ["<path class=\"f\" d=\"M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z\"/><path d=\"M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17\"/><path class=\"f2\" d=\"M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z\"/>", ["#ffca28", "#8d6e63"], "Trophy"],
+  "night": ["<path class=\"f\" d=\"M14.5 3.2a8.6 8.6 0 1 0 6.3 13.1A7 7 0 0 1 14.5 3.2z\"/><circle class=\"d\" cx=\"19\" cy=\"5\" r=\".9\"/><circle class=\"d\" cx=\"21.4\" cy=\"9.6\" r=\".7\"/>", ["#fff3c4"], "Night"],
+  "chart": ["<rect class=\"f\" x=\"4.5\" y=\"12.5\" width=\"4\" height=\"7.5\" rx=\"1\"/><rect class=\"f2\" x=\"10\" y=\"5\" width=\"4\" height=\"15\" rx=\"1\"/><rect class=\"f\" x=\"15.5\" y=\"9\" width=\"4\" height=\"11\" rx=\"1\"/><path d=\"M2.5 20.5h19\"/>", ["#64b5f6", "#1e88e5"], "Bar graph"],
+  "house": ["<path class=\"f\" d=\"M5 10.3 12 4.2l7 6.1v9.2a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5z\"/><path d=\"M2.8 12.2 12 4.2l9.2 8\"/><path class=\"f2\" d=\"M10 21v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5z\"/>", ["#ffe0b2", "#8d6e63"], "House"],
+  "page": ["<path class=\"f\" d=\"M6.5 2.5H14l5 5v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5z\"/><path class=\"f2\" d=\"M14 2.5V7a.5.5 0 0 0 .5.5H19z\"/><path d=\"M8.5 12h7M8.5 15.5h7M8.5 19h4\"/>", ["#ffffff", "#cfd8dc"], "Page"],
+  "envelope": ["<rect class=\"f\" x=\"2.5\" y=\"5.5\" width=\"19\" height=\"13.5\" rx=\"2\"/><path class=\"f2\" d=\"M3.3 6.6 12 13.2l8.7-6.6\"/>", ["#ffffff", "#90caf9"], "Envelope"],
+  "person": ["<circle class=\"f2\" cx=\"12\" cy=\"8\" r=\"4\"/><path class=\"f\" d=\"M4.5 20.5a7.5 7.5 0 0 1 15 0z\"/>", ["#4fb3bf", "#b0bec5"], "Person"],
 };
 const PICKABLE = ['fish', 'species', 'calendar', 'dawn', 'pin', 'other', 'combo', 'tackle', 'bait', 'chart', 'trophy', 'released', 'new', 'house', 'page'];
 const ic = (n, cls = '') => {
@@ -243,13 +295,30 @@ const ITEMS = [
   { k: 'stats', label: 'Stats', creel: true },
 ];
 
+const MORE = [{ k: 'about', label: 'About', creel: false }, { k: 'contact', label: 'Contact', creel: false }];
+const items = () => S.variant === 'P' && S.menu === 'more' ? [...ITEMS, ...MORE] : ITEMS;
+
 const VARIANTS = {
+  P: ['P', 'Picked', 'The picks (ticket #183): B, picked per item. Each menu link in the Site Editor gets an Icon setting, None at first, listing all of creel\'s icons in groups, with four new ones (house, page, envelope, person). Each menu block (the header\'s, the phone menu\'s) gets an Icons panel: Show icons, Icon size (75 to 200% of the text), Gap, and Position (before or above the words). With a Page List it shows how to start. Lines in the icon colour; on a picked background (Ipsum\'s phone menu) the text colour, Colour icons included. The current page is left to the theme. Pick "Navigation" in the list view for the menu block\'s panel, an item for its Icon; switch Header / Navigation Overlay at the top.'],
   A: ['A', 'Automatic: creel\'s pages, a switch in Settings', 'A Menu icons switch in Settings › creel › Look puts creel\'s icons in front of the Catches, Sessions, Map, Gear and Stats pages, in every menu on the site that links to them, however the menu is made: a Page List (as on the dev site, where WordPress lists every page by itself) or links picked by hand. Nothing to pick per item. Home and other pages get what the Other pages toggle says. The icons follow the Icon style above the switch.'],
   B: ['B', 'Picked per item, in the Site Editor', 'creel adds an Icon setting to WordPress\'s menu links in the Site Editor: select an item in the menu, pick one of creel\'s icons (None at first). Any item can get any icon, so Home and About get one only if picked. But a Page List (the dev site\'s menu) has no items to select: it has to become links first (select it, press Edit, and WordPress turns each page into a link), and from then on a new page joins the menu only when it\'s added by hand. The setting is saved in the menu itself, so it can never be renamed or removed.'],
   C: ['C', 'Both: automatic, changed per item', 'A\'s switch puts creel\'s icons on its pages automatically, and B\'s Icon setting changes or removes one, or gives another item (Home, About) one. Automatic, the first choice, is creel\'s pick. Changing an item needs the menu as links, as in B; with a Page List only the automatic icons show.'],
 };
 const KEYS = Object.keys(VARIANTS);
-const DEF = { variant: 'A', width: 'both', style: 'colour', take: 'mixed', ink: 'dark', size: '1', gap: '.45', place: 'before', cur: 'none', page: 'catches', others: 'none', sessions: 'calendar', stats: 'chart', gear: 'other', phonemenu: 'on', theme: 'sunrise', on: '1' };
+const DEF = { variant: 'P', width: 'both', style: 'colour', take: 'mixed', ink: 'dark', size: '1', gap: '.45', place: 'before', cur: 'none', page: 'catches', others: 'none', sessions: 'calendar', stats: 'chart', gear: 'other', phonemenu: 'on', theme: 'sunrise', on: '1', menu: 'links' };
+// P: each menu block's Icons panel (the header's bar, Ipsum's overlay), and its menu's picks.
+const BLOCKS = { pc: { show: true, size: 100, gap: 45, pos: 'before' }, ov: { show: true, size: 100, gap: 45, pos: 'before' } };
+const PICKS_P = { home: 'house', sample: 'page', catches: 'fish', sessions: 'calendar', map: 'pin', gear: 'other', stats: 'chart', about: 'person', contact: 'envelope' };
+let part = 'pc', selP = 'nav';
+const GROUPS = [
+  ['For creel\'s pages', ['fish', 'calendar', 'pin', 'other', 'chart']],
+  ['For other pages (new)', ['house', 'page', 'envelope', 'person']],
+  ['Catches', ['species', 'ruler', 'weight', 'released', 'kept', 'trophy', 'new']],
+  ['Gear', ['combo', 'rod', 'reel', 'line', 'bait', 'tackle']],
+  ['Sun and weather', ['dawn', 'day', 'dusk', 'night', 'sunny', 'partly-cloudy', 'overcast', 'fog', 'rain', 'snow', 'thunderstorm', 'wind']],
+  ['Water and air', ['pressure', 'flow', 'level', 'water-temperature', 'clock']],
+  ['Moon', ['new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full-moon', 'waning-gibbous', 'last-quarter', 'waning-crescent']],
+];
 const S = { ...DEF };
 const q = new URLSearchParams(location.search);
 for (const k in DEF) if (q.has(k)) S[k] = q.get(k);
@@ -265,6 +334,7 @@ const auto = k => ({
   home: S.others === 'none' ? '' : 'house', sample: S.others === 'all' ? 'page' : '',
 })[k];
 const iconFor = k => {
+  if (S.variant === 'P') return S.menu === 'pagelist' ? '' : PICKS_P[k];
   if (S.variant === 'A') return S.on === '1' ? auto(k) : '';
   if (S.variant === 'B') return PICKS_B[k];
   const p = PICKS_C[k];
@@ -276,17 +346,29 @@ function iconClasses(surface) {
   const t = THEMES[S.theme];
   const dark = surface === 'ov' ? t.ovDark : t.dark;
   const cls = ['st-' + S.style];
+  // P: on a picked background (Ipsum's overlay), Colour icons' lines take the text colour.
+  if (S.variant === 'P') { if (S.style === 'colour' && surface === 'ov') cls.push('ink-text'); return cls.join(' '); }
   if (S.style === 'colour') { if (dark && S.ink === 'text') cls.push('ink-text'); }
   return cls.join(' ');
 }
 function iconColour(surface) {
   if (S.style === 'colour') return 'currentColor';
+  if (S.variant === 'P') return surface === 'ov' ? 'currentColor' : 'var(--a1)';
   if (S.take === 'text') return 'currentColor';
   if (S.take === 'mixed' && surface === 'ov') return 'currentColor';
   return 'var(--a1)';
 }
 
 function menu(surface) {
+  if (S.variant === 'P') {
+    const b = BLOCKS[surface];
+    const lis = items().map(i => {
+      const n = b.show ? iconFor(i.k) : '';
+      const cur = i.k === S.page;
+      return `<li><a href="#"${cur ? ' aria-current="page"' : ''}>${ic(n)}<span class="lbl">${esc(i.label)}</span></a></li>`;
+    }).join('');
+    return `<nav class="nav p ${b.pos === 'above' ? 'above' : ''} ${iconClasses(surface)}" style="--ic-colour:${iconColour(surface)};--isize:${b.size / 100}em;--gap:${b.gap / 100}em" aria-label="Primary"><ul>${lis}</ul></nav>`;
+  }
   const showIcons = surface !== 'ov' || S.phonemenu === 'on';
   const lis = ITEMS.map(i => {
     const n = showIcons ? iconFor(i.k) : '';
@@ -335,7 +417,7 @@ function settingsMock() {
       <tr><th>Icon style</th><td>${radio('line', 'Line')}${radio('duo', 'Two-tone: lines over a faint tint')}${radio('colour', 'Colour: each icon in its own colours, the same on every site')}</td></tr>
       <tr><th>Icon colour</th><td><select disabled><option>The theme's accent: Accent 1</option></select></td></tr>
       <tr><th>Ribbon colour</th><td><label><input type="radio" checked disabled> Same as icons</label></td></tr>
-      ${S.variant === 'B' ? '' : `<tr class="new"><th>Menu icons<span class="newtag">new</span></th><td><label><input type="checkbox" id="menu-on"${S.on === '1' ? ' checked' : ''}> Put creel's icons in front of its pages in the site's menus</label><p class="desc">${S.variant === 'C' ? descC : descA}</p></td></tr>`}
+      ${S.variant === 'B' || S.variant === 'P' ? '' : `<tr class="new"><th>Menu icons<span class="newtag">new</span></th><td><label><input type="checkbox" id="menu-on"${S.on === '1' ? ' checked' : ''}> Put creel's icons in front of its pages in the site's menus</label><p class="desc">${S.variant === 'C' ? descC : descA}</p></td></tr>`}
     </table>
   </div>`;
 }
@@ -384,10 +466,74 @@ function editorMock() {
   </div>`;
 }
 
+// P: the Site Editor with the menu block's Icons panel and each item's grouped Icon list.
+const LINK_ICON = '<svg class="bi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.5 14.5h-1V16h1c2.2 0 4-1.8 4-4s-1.8-4-4-4h-1v1.5h1c1.4 0 2.5 1.1 2.5 2.5s-1.1 2.5-2.5 2.5zm-4 1.5v-1.5h-1C6.1 14.5 5 13.4 5 12s1.1-2.5 2.5-2.5h1V8h-1c-2.2 0-4 1.8-4 4s1.8 4 4 4h1zm-1-3.2h5v-1.5h-5v1.5z"/></svg>';
+const NAV_ICON = '<svg class="bi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 4c-4.4 0-8 3.6-8 8s3.6 8 8 8 8-3.6 8-8-3.6-8-8-8zm0 14.5c-3.6 0-6.5-2.9-6.5-6.5S8.4 5.5 12 5.5s6.5 2.9 6.5 6.5-2.9 6.5-6.5 6.5zM9 16l4.5-3L15 8.4l-4.5 3L9 16z"/></svg>';
+const LIST_ICON = '<svg class="bi" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5.5h10a.5.5 0 0 1 .5.5v12a.5.5 0 0 1-.5.5H7a.5.5 0 0 1-.5-.5V6a.5.5 0 0 1 .5-.5zM17 4H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm-1 3.75H8v1.5h8v-1.5zM8 11h8v1.5H8V11zm6 3.25H8v1.5h6v-1.5z"/></svg>';
+const a1 = () => THEMES[S.theme].a1;
+
+function editorMockP() {
+  const b = BLOCKS[part];
+  const pl = S.menu === 'pagelist';
+  if (pl && selP !== 'nav' && selP !== 'pagelist') selP = 'nav';
+  if (!pl && selP === 'pagelist') selP = 'nav';
+  const rows = pl
+    ? `<div class="wpe-li nested${selP === 'pagelist' ? ' sel' : ''}" data-p-item="pagelist">${LIST_ICON}Page List</div>`
+    : items().map(i => `<div class="wpe-li nested${selP === i.k ? ' sel' : ''}" data-p-item="${i.k}">${LINK_ICON}${esc(i.label)}<span class="st-${S.style}" style="margin-left:auto;display:flex;--ic-colour:${a1()}">${ic(PICKS_P[i.k])}</span></div>`).join('');
+  let side;
+  if (selP === 'nav') {
+    side = `<div class="wpe-card">${NAV_ICON}<div><b>Navigation</b><span>A collection of blocks that allow visitors to get around your site.</span></div></div>
+      <div class="wpe-panel"><h5>Icons <small>from creel</small><span class="newtag">new</span></h5>
+        ${pl ? '<div class="hint">To give items icons, select the page list and press Edit, which turns it into a link per page.</div>' : ''}
+        <label class="tog"><input type="checkbox" id="p-show"${b.show ? ' checked' : ''}> Show icons</label>
+        <div class="${b.show ? '' : 'off'}">
+          <div class="rng"><span>Icon size <b id="p-size-v">${b.size}% of the text</b></span><input type="range" id="p-size" min="75" max="200" step="5" value="${b.size}" aria-label="Icon size"></div>
+          <div class="rng"><span>Gap <b id="p-gap-v">${b.gap}% of the text</b></span><input type="range" id="p-gap" min="0" max="100" step="5" value="${b.gap}" aria-label="Gap"></div>
+          <div class="rng"><span>Position</span></div>
+          <div class="tgroup"><button type="button" data-pos="before" aria-pressed="${b.pos === 'before'}">Before the words</button><button type="button" data-pos="above" aria-pressed="${b.pos === 'above'}">Above the words</button></div>
+        </div>
+        <p class="ed-note">For this menu block only (${part === 'pc' ? 'the header\'s bar' : 'the phone menu'}). Each item's icon is picked on the item, and shows in every block showing this menu.</p>
+      </div>`;
+  } else if (selP === 'pagelist') {
+    side = `<div class="wpe-card">${LIST_ICON}<div><b>Page List</b><span>Display a list of all pages.</span></div></div>
+      <div class="wpe-panel"><p style="margin:0 0 10px">This Navigation Menu displays your website's pages. Editing it will enable you to add, delete, or reorder pages. However, new pages will no longer be added automatically.</p>
+      <button type="button" class="pick" id="pl-edit" style="justify-content:center;width:auto;padding:6px 14px">Edit</button>
+      <p class="ed-note">WordPress's own panel, unchanged. Edit turns the list into a link per page.</p></div>`;
+  } else {
+    const item = items().find(i => i.k === selP);
+    const choice = PICKS_P[selP] || '';
+    const grid = gridOpen ? `<div class="grid tall st-${S.style}" style="--ic-colour:${a1()}">
+        <button type="button" class="wide" data-pick-p="" aria-pressed="${choice === ''}">None</button>
+        ${GROUPS.map(([g, ns]) => `<h6>${esc(g)}</h6>` + ns.map(n => `<button type="button" data-pick-p="${n}" aria-pressed="${choice === n}">${ic(n)}${esc(ICONS[n][2])}</button>`).join('')).join('')}
+      </div>` : '';
+    side = `<div class="wpe-card">${LINK_ICON}<div><b>Page Link</b><span>A link to a page on your site.</span></div></div>
+      <div class="wpe-panel"><h5>Settings</h5>
+        <div class="wpe-field"><span>Text</span><div>${esc(item.label)}</div></div>
+        <div class="wpe-field"><span>Link</span><div>/${item.k === 'sample' ? 'sample-page' : item.k}/</div></div>
+      </div>
+      <div class="wpe-panel"><h5>Icon <small>from creel</small><span class="newtag">new</span></h5>
+        <button type="button" class="pick st-${S.style}" id="pick-p" aria-expanded="${gridOpen}" style="--ic-colour:${a1()}">${ic(choice)}<span>${choice ? esc(ICONS[choice][2]) : 'None'}</span><span class="chev">▾</span></button>
+        ${grid}
+        <p class="ed-note">In front of the item's text, in the icon style set in Settings › creel. Size, gap and position are on the menu block: select Navigation.</p>
+      </div>`;
+  }
+  return `<div class="wpe">
+    <div class="wpe-top"><b>${part === 'pc' ? 'Header' : 'Navigation Overlay'}</b><span style="color:#757575">› Navigation</span>
+      <span class="parts"><button type="button" data-part="pc" aria-pressed="${part === 'pc'}">Header</button><button type="button" data-part="ov" aria-pressed="${part === 'ov'}">Navigation Overlay</button></span></div>
+    <div class="wpe-list"><h4>List view</h4>
+      <div class="wpe-li${selP === 'nav' ? ' sel' : ''}" data-p-item="nav">${NAV_ICON}Navigation</div>
+      ${rows}
+      <p class="ed-note">${pl ? 'A Page List: every page, by itself.' : 'Links, as after Edit. Each row shows its picked icon.'}</p>
+    </div>
+    <div class="wpe-side">${side}</div>
+  </div>`;
+}
+
 function render() {
   const [key, name, desc] = VARIANTS[S.variant];
-  let html = sites();
+  let html = `<div id="sites">${sites()}</div>`;
   html += '<h2 class="sec">Where the angler sets it up</h2>';
+  if (S.variant === 'P') html += editorMockP() + '<h2 class="sec">Settings › creel: the icon style and colour the picks take</h2>' + settingsMock();
   if (S.variant === 'A') html += settingsMock();
   if (S.variant === 'B') html += editorMock() + '<h2 class="sec">Settings › creel (unchanged, bar the icon style the picks take)</h2>' + settingsMock();
   if (S.variant === 'C') html += `<div class="row"><div>${settingsMock()}</div><div>${editorMock()}</div></div>`;
@@ -400,9 +546,16 @@ function render() {
   document.querySelectorAll('[data-w]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.w === S.width)));
   $('#take-l').hidden = S.style === 'colour';
   $('#ink-l').hidden = S.style !== 'colour';
-  for (const k of ['others', 'sessions', 'stats', 'gear']) $(`#${k}-l`).hidden = S.variant === 'B';
-  const icons = ITEMS.map(i => `${i.k}=${iconFor(i.k) || '-'}`).join(' ');
-  $('#state').textContent = `variant=${S.variant} switch=${S.variant === 'B' ? 'n/a' : (S.on === '1' ? 'on' : 'off')} ${icons} style=${S.style} lines=${S.style === 'colour' ? 'ink:' + S.ink : S.take} size=${S.size}em gap=${S.gap}em place=${S.place} current=${S.page}:${S.cur} phoneMenu=${S.phonemenu} theme=${S.theme} width=${S.width}`;
+  for (const k of ['others', 'sessions', 'stats', 'gear']) $(`#${k}-l`).hidden = S.variant === 'B' || S.variant === 'P';
+  const P = S.variant === 'P';
+  for (const k of ['size', 'gap', 'place', 'cur']) $(`#${k}-l`).hidden = P;
+  if (P) { $('#take-l').hidden = true; $('#ink-l').hidden = true; }
+  $('#menu-l').hidden = !P;
+  $('[data-k=phonemenu]').closest('label').hidden = P;
+  const icons = items().map(i => `${i.k}=${iconFor(i.k) || '-'}`).join(' ');
+  const blk = b => `${b.show ? 'on' : 'off'}/${b.size}%/${b.gap}%/${b.pos}`;
+  if (P) { $('#state').textContent = `variant=P menu=${S.menu} ${icons} header=${blk(BLOCKS.pc)} phoneMenu=${blk(BLOCKS.ov)} style=${S.style} current=${S.page} theme=${S.theme} width=${S.width}`; }
+  else $('#state').textContent = `variant=${S.variant} switch=${S.variant === 'B' ? 'n/a' : (S.on === '1' ? 'on' : 'off')} ${icons} style=${S.style} lines=${S.style === 'colour' ? 'ink:' + S.ink : S.take} size=${S.size}em gap=${S.gap}em place=${S.place} current=${S.page}:${S.cur} phoneMenu=${S.phonemenu} theme=${S.theme} width=${S.width}`;
 
   const p = new URLSearchParams();
   for (const k in DEF) if (S[k] !== DEF[k] || k === 'variant') p.set(k, S[k]);
@@ -411,6 +564,17 @@ function render() {
 
 // The mocks' own controls.
 $('#stage').addEventListener('click', e => {
+  const t = e.target;
+  const prt = t.closest('[data-part]');
+  if (prt) { part = prt.dataset.part; selP = 'nav'; gridOpen = false; render(); return; }
+  const prow = t.closest('[data-p-item]');
+  if (prow) { selP = prow.dataset.pItem; gridOpen = false; render(); return; }
+  if (t.closest('#pick-p')) { gridOpen = !gridOpen; render(); return; }
+  const pp = t.closest('[data-pick-p]');
+  if (pp) { PICKS_P[selP] = pp.dataset.pickP; gridOpen = false; render(); return; }
+  const pos = t.closest('[data-pos]');
+  if (pos) { BLOCKS[part].pos = pos.dataset.pos; render(); return; }
+  if (t.closest('#pl-edit')) { S.menu = 'links'; selP = 'nav'; render(); return; }
   const row = e.target.closest('[data-item]');
   if (row) { selected = row.dataset.item; gridOpen = false; render(); return; }
   if (e.target.closest('#pick')) { gridOpen = !gridOpen; render(); return; }
@@ -420,6 +584,16 @@ $('#stage').addEventListener('click', e => {
 $('#stage').addEventListener('change', e => {
   if (e.target.id === 'menu-on') { S.on = e.target.checked ? '1' : '0'; render(); }
   if (e.target.name === 'st') { S.style = e.target.value; render(); }
+  if (e.target.id === 'p-show') { BLOCKS[part].show = e.target.checked; render(); }
+});
+// The sliders redraw only the menus, so a drag isn't cut short.
+$('#stage').addEventListener('input', e => {
+  const id = e.target.id;
+  if (id !== 'p-size' && id !== 'p-gap') return;
+  const k = id === 'p-size' ? 'size' : 'gap';
+  BLOCKS[part][k] = Number(e.target.value);
+  $(`#${id}-v`).textContent = `${e.target.value}% of the text`;
+  $('#sites').innerHTML = sites();
 });
 
 document.querySelectorAll('#bar select').forEach(s => s.addEventListener('change', () => { S[s.dataset.k] = s.value; render(); }));
@@ -437,6 +611,9 @@ $('#help').addEventListener('click', () => {
 });
 if (location.hash.includes('nonote')) { $('#note').hidden = true; }
 if (location.hash.includes('grid')) { gridOpen = true; } // test-only: the icon list open
+if (location.hash.includes('item')) { selP = 'catches'; } // test-only: an item selected in P
+if (location.hash.includes('ov')) { part = 'ov'; } // test-only: the overlay's menu block in P
+if (location.hash.includes('plist')) { selP = 'pagelist'; } // test-only: the Page List selected in P
 
 render();
 }
