@@ -3,11 +3,13 @@
  * to each, so a finger swipes and a trackpad scrolls through them natively. Its edges, buttons over
  * its left and right quarters, step back and on, as do ← and → while it, an edge or a square of the
  * strip under it has focus, and a square shows its own. It stops at the ends. Its middle stays the
- * photo viewer's opener (see photo-viewer.js). The edges sit in the scroller, held in place as it
- * scrolls, so a trackpad's sideways scroll over them still slides it.
+ * photo viewer's opener, as does a "+N" square (see photo-viewer.js). The edges sit in the
+ * scroller, held in place as it scrolls, so a trackpad's sideways scroll over them still slides it.
  *
  * The page prints every photo and video in the frame, all but the cover hidden, its edges hidden,
- * and its count and strip at the cover (Photos_Html). Without this script, the cover stays.
+ * and its count and strip at the cover (Photos_Html). The strip's "+N" squares are printed for
+ * both its cut-offs, and the block's style.css shows the one that applies: past it, the "+N"
+ * square is current for every photo after its own. Without this script, the cover stays.
  *
  * On a computer, the edges' arrows show while the pointer is over the frame or it has keyboard
  * focus. While a video plays they fade with the count, as its own controls do, and come back when
@@ -20,9 +22,9 @@ import { scrollBehaviour } from './motion';
 import {
 	countOf,
 	edgesAt,
+	isCurrentSquare,
 	keyStep,
 	shownAt,
-	squareFor,
 	stepFrom,
 } from './steps';
 
@@ -50,10 +52,10 @@ const AWAKE_FOR = 2500;
 /**
  * Wires a big photo, if it has more than one photo or video to step through.
  *
- * @param {HTMLElement}         frame   The frame (.creel-media-frame).
- * @param {HTMLButtonElement[]} squares The strip's squares, in order.
+ * @param {HTMLElement}      frame The frame (.creel-media-frame).
+ * @param {HTMLElement|null} strip The strip of squares under it (.creel-media-strip), if any.
  */
-export function wireBigPhoto( frame, squares ) {
+export function wireBigPhoto( frame, strip ) {
 	const track = frame.querySelector( '.creel-media-track' );
 	const slides = [
 		...track.querySelectorAll( ':scope > .creel-media-item' ),
@@ -61,6 +63,15 @@ export function wireBigPhoto( frame, squares ) {
 	if ( slides.length < 2 ) {
 		return;
 	}
+	// Each square: its button, which photo or video it's of, and whether it's a "+N" square.
+	const squares = [
+		...strip.querySelectorAll( '.creel-media-pick, .creel-media-more' ),
+	].map( ( button ) => ( {
+		button,
+		of: [ ...strip.children ].indexOf( button.parentElement ),
+		more: button.classList.contains( 'creel-media-more' ),
+	} ) );
+	const picks = squares.filter( ( square ) => ! square.more );
 	const count = frame.querySelector( '.creel-media-count' );
 	const previous = frame.querySelector( '.creel-media-previous' );
 	const next = frame.querySelector( '.creel-media-next' );
@@ -95,9 +106,11 @@ export function wireBigPhoto( frame, squares ) {
 				photo.loading = 'eager';
 			}
 		} );
-		const current = squareFor( at, squares.length );
-		squares.forEach( ( square, index ) =>
-			square.setAttribute( 'aria-current', String( index === current ) )
+		squares.forEach( ( square ) =>
+			square.button.setAttribute(
+				'aria-current',
+				String( isCurrentSquare( square, at ) )
+			)
 		);
 		const edges = edgesAt( at, slides.length );
 		previous.disabled = ! edges.previous;
@@ -157,7 +170,8 @@ export function wireBigPhoto( frame, squares ) {
 
 	/**
 	 * Steps on → and back on ←, from the big photo, an edge or a square, the focus following
-	 * to the current square when a square had it. A video's own keys seek it.
+	 * to the current square the strip shows when a square had it: its own, or a "+N" square
+	 * standing for it. A video's own keys seek it.
 	 *
 	 * @param {KeyboardEvent} event The key pressed.
 	 */
@@ -176,8 +190,14 @@ export function wireBigPhoto( frame, squares ) {
 		event.preventDefault();
 		const to = stepFrom( shown, step, slides.length );
 		go( to );
-		if ( squares.includes( event.target ) ) {
-			squares[ squareFor( to, squares.length ) ].focus();
+		if ( squares.some( ( { button } ) => button === event.target ) ) {
+			squares
+				.find(
+					( square ) =>
+						isCurrentSquare( square, to ) &&
+						square.button.getClientRects().length > 0
+				)
+				?.button.focus();
 		}
 	}
 
@@ -195,10 +215,12 @@ export function wireBigPhoto( frame, squares ) {
 	next.addEventListener( 'click', () =>
 		go( stepFrom( shown, 1, slides.length ) )
 	);
-	squares.forEach( ( square, index ) => {
-		square.addEventListener( 'click', () => go( index ) );
-		square.addEventListener( 'keydown', onKey );
-	} );
+	picks.forEach( ( { button, of } ) =>
+		button.addEventListener( 'click', () => go( of ) )
+	);
+	squares.forEach( ( { button } ) =>
+		button.addEventListener( 'keydown', onKey )
+	);
 	frame.addEventListener( 'keydown', onKey );
 
 	// A video's events don't bubble, so the frame hears them on their way down.

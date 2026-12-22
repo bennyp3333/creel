@@ -632,12 +632,14 @@ foreach ( $session_editor_days as $device => $day ) {
 // The Catches page's catches: 26 published in 2019, a year no other test's are, so its tests filter
 // them apart, a page of 24 and two to Load more. The pike are at a Location name only location,
 // three walleye at a Hidden one, and the rest at none; some are weighed, one walleye is only
-// measured, and three have photos. That walleye, 85 cm, weighs 7.3 kg by its formula, more than
-// any weighed fish, so it leads the Biggest sort.
+// measured, and three have photos, the second 14, more than the Photos & videos block's strip
+// shows in 3 rows on a phone (9) or a computer (12). That walleye, 85 cm, weighs 7.3 kg by its
+// formula, more than any weighed fish, so it leads the Biggest sort.
 $catches_page_year    = 2019;
 $pike_point           = creel_sample_made( Locations::create( 'Sample Pike Point', array( 'privacy_level' => 'location_name' ) ), 'the pike\'s location' );
 $secret_cove          = creel_sample_made( Locations::create( 'Sample Secret Cove', array( 'privacy_level' => 'hidden' ) ), 'the Hidden location' );
 $catches_page_catches = array();
+$many_photos          = 14;
 foreach ( range( 0, 25 ) as $number ) {
 	$species = array( 'Northern Pike', 'Walleye', 'Yellow Perch' )[ $number % 3 ];
 	$fields  = array(
@@ -658,6 +660,12 @@ foreach ( range( 0, 25 ) as $number ) {
 	$catch_id = creel_sample_made( Catches::create( $fields ), "the Catches page's catch {$number}" );
 	if ( $number < 3 ) {
 		creel_sample_file( $catch_id, "creel-catches-page-{$number}.jpg", Sample_Image::jpeg( 400, 300 )->bytes() );
+	}
+	if ( 1 === $number ) {
+		$many_photos_id = $catch_id;
+		foreach ( range( 2, $many_photos ) as $photo ) {
+			creel_sample_file( $catch_id, "creel-many-photos-{$photo}.jpg", Sample_Image::jpeg( 400, 300 )->with_image_id( sprintf( '%032X', 100 + $photo ) )->bytes() );
+		}
 	}
 	creel_sample_made( Catches::publish( $catch_id ), "the Catches page's catch {$number} public" );
 	$catches_page_catches[ $catch_id ] = $fields + array( 'title' => get_the_title( $catch_id ) );
@@ -1042,6 +1050,8 @@ file_put_contents(
 					'notes'    => strtok( $full['notes'], "\n" ),
 				),
 				'other'       => creel_sample_page( $other_id ),
+				// A catch with more photos than the strip shows in 3 rows, on a phone or a computer.
+				'manyPhotos'  => creel_sample_page( $many_photos_id ) + array( 'photos' => $many_photos ),
 				// A catch with a date, a time and a long location, and that location's page.
 				'longLocated' => creel_sample_page( $long_located_id ) + array(
 					'location'    => get_term( $card_places['shown'] )->name,

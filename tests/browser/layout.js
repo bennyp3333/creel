@@ -185,6 +185,78 @@ export function cardsOutOfLine( rows ) {
 }
 
 /**
+ * The Photos & videos block's strip as it's laid out: its block's left and right edges (the
+ * column's), its first square's size, and the squares it shows in rows, each its box.
+ *
+ * @param {import('@playwright/test').Locator} strip The strip (.creel-media-strip).
+ * @return {Promise<{left: number, right: number, size: number, rows: Object[][]}>} The layout.
+ */
+export async function stripRows( strip ) {
+	const { left, right, squares } = await strip.evaluate( ( element ) => {
+		const box = ( part ) => {
+			const { top, bottom, left: start, right: end } = part.getBoundingClientRect();
+			return { top, bottom, left: start, right: end };
+		};
+		return {
+			...box( element.closest( '.wp-block-creel-photos-and-videos' ) ),
+			squares: [ ...element.querySelectorAll( 'button' ) ]
+				.filter( ( button ) => button.getClientRects().length > 0 )
+				.map( box ),
+		};
+	} );
+
+	return {
+		left,
+		right,
+		size: squares.length ? squares[ 0 ].right - squares[ 0 ].left : 0,
+		rows: inRows( squares ),
+	};
+}
+
+/**
+ * What's out of line in the strip's rows: more than 3 rows; a row, bar the last, not as many
+ * squares across as it should hold; a square that isn't square, or not the first's size; a row
+ * that doesn't start at the column's left edge, or, full, end at its right edge; or squares that
+ * take less than nine-tenths of a full row, the rest its gaps. An empty list means nothing.
+ *
+ * @param {{left: number, right: number, size: number, rows: Object[][]}} layout The strip (see stripRows()).
+ * @param {number}                                                        across How many squares a row holds.
+ * @return {string[]} What's out of line, such as "row 1: it ends 20 px short of the column's right edge".
+ */
+export function squaresOutOfLine( { left, right, size, rows }, across ) {
+	const found = [];
+	if ( rows.length > 3 ) {
+		found.push( `it has ${ rows.length } rows, not 3 at most` );
+	}
+	for ( const [ number, row ] of rows.entries() ) {
+		const where = `row ${ number + 1 }`;
+		if ( row.length > across || ( row.length < across && number < rows.length - 1 ) ) {
+			found.push( `${ where }: it has ${ row.length } squares, not ${ across }` );
+		}
+		for ( const [ place, square ] of row.entries() ) {
+			const width = square.right - square.left;
+			if ( Math.abs( width - ( square.bottom - square.top ) ) >= 1 ) {
+				found.push( `${ where }, square ${ place + 1 }: it isn't square` );
+			}
+			if ( Math.abs( width - size ) >= 1 ) {
+				found.push( `${ where }, square ${ place + 1 }: it's ${ Math.round( width ) } px wide, not ${ Math.round( size ) } px` );
+			}
+		}
+		if ( Math.abs( row[ 0 ].left - left ) >= 1 ) {
+			found.push( `${ where }: it starts ${ Math.round( row[ 0 ].left - left ) } px from the column's left edge` );
+		}
+		const end = row[ row.length - 1 ].right;
+		if ( row.length === across && Math.abs( end - right ) >= 1 ) {
+			found.push( `${ where }: it ends ${ Math.round( right - end ) } px short of the column's right edge` );
+		}
+		if ( row.length === across && size * across < ( right - left ) * 0.9 ) {
+			found.push( `${ where }: its squares take ${ Math.round( ( 100 * size * across ) / ( right - left ) ) }% of it, the rest gaps` );
+		}
+	}
+	return found;
+}
+
+/**
  * A fact card's tiles (Fact_Tiles) as they're laid out, row by row: each its label, its width, and
  * how many lines its label runs to.
  *

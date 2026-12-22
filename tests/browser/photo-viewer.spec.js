@@ -3,19 +3,28 @@
  * big frame without moving the page, and the big photo opens the photo viewer, swiped through on a
  * phone and stepped with the keyboard on a PC, which closes back at the same place on the page.
  * The big photo steps through them in place too: by its edges, whose arrows show over it on a PC
- * and fade while a video plays, by ← and →, and by a swipe on a phone, stopping at the ends.
+ * and fade while a video plays, by ← and →, and by a swipe on a phone, stopping at the ends. Its
+ * strip fills the row, 4 across on a PC and 3 on a phone, in up to 3 rows: past them, the last
+ * square shown says how many more there are, is outlined while any photo it stands for shows, and
+ * opens the viewer at its own photo.
  * And a fishing session's story: its gallery as a square grid, and every photo in it opening the
  * viewer on every photo and video in the story, a photo or video of a catch linking to it.
  * Wherever a video plays, a browser that can't play it shows its poster saying so.
  *
- * The full catch has a wide photo (its cover), a tall one, then a video. The fishing session's
+ * The full catch has a wide photo (its cover), a tall one, then a video; another catch has 14
+ * photos, more than 3 rows hold on a PC (12) or a phone (9). The fishing session's
  * story places the full catch's wide photo, then a gallery of its own photos past nine, then the
  * full catch's video.
  *
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { loadWholePage, spillingSideways } from './layout';
+import {
+	loadWholePage,
+	spillingSideways,
+	squaresOutOfLine,
+	stripRows,
+} from './layout';
 
 /**
  * How far down the page is scrolled.
@@ -437,6 +446,125 @@ test.describe( 'A catch\'s big photo', () => {
 	} );
 } );
 
+test.describe( 'A catch\'s strip, with more photos than 3 rows hold', () => {
+	test.beforeEach( async ( { page, journal } ) => {
+		await page.goto( journal.catches.manyPhotos.url );
+	} );
+
+	test( 'fills the row 4 across, in 3 rows, the 12th square saying how many more, outlined while any it stands for shows @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		const count = journal.catches.manyPhotos.photos;
+		const { frame, shown, next, squares, viewer } = bigPhoto( page );
+		const more = squares.last();
+		await squares.last().scrollIntoViewIfNeeded();
+
+		await test.step( 'Twelve squares fill 3 rows of 4, each row ending at the column\'s edges', async () => {
+			await expect( squares ).toHaveCount( 12 );
+			const layout = await stripRows( page.locator( '.creel-media-strip' ) );
+			expect( squaresOutOfLine( layout, 4 ) ).toEqual( [] );
+			expect( layout.rows ).toHaveLength( 3 );
+			expect( await spillingSideways( page ) ).toEqual( [] );
+		} );
+
+		await test.step( 'The 12th says how many more there are, dimmed under it, and no other square is dimmed', async () => {
+			await expect( more ).toHaveText( `+${ count - 12 }` );
+			await expect( more ).toHaveAccessibleName( `Open ${ journal.catches.manyPhotos.title }, photo 12 of ${ count } full screen: ${ count - 12 } more photos` );
+			await expectDimmedUnder( more );
+			await expect( squares.first() ).toHaveCSS( 'opacity', '1' );
+			await expect( squares.nth( 1 ) ).toHaveCSS( 'opacity', '1' );
+		} );
+
+		await test.step( 'The current square is outlined, 3 px thick and 2 px out', async () => {
+			await squares.nth( 10 ).click();
+			await expect( shown ).toHaveText( `11 / ${ count }` );
+			await expectOutlined( squares.nth( 10 ) );
+			await expect( more ).toHaveAttribute( 'aria-current', 'false' );
+		} );
+
+		await test.step( 'The "+N" square is outlined while its photo, and any after it, shows', async () => {
+			await frame.hover();
+			for ( const at of [ 12, 13, 14 ] ) {
+				await next.click();
+				await expect( shown ).toHaveText( `${ at } / ${ count }` );
+				await expectOutlined( more );
+			}
+			await expect( squares.nth( 10 ) ).toHaveAttribute( 'aria-current', 'false' );
+		} );
+
+		await test.step( 'It opens the photo viewer at its own photo, and the focus comes back to it', async () => {
+			await more.click();
+			await expect( viewer ).toBeVisible();
+			await expect( viewer.locator( '.creel-viewer-count' ) ).toHaveText( `12 / ${ count }` );
+			await page.keyboard.press( 'Escape' );
+			await expect( viewer ).toBeHidden();
+			await expect( more ).toBeFocused();
+		} );
+
+		await test.step( '← and → from a square move the focus onto the "+N" square, and off it', async () => {
+			await squares.nth( 10 ).click();
+			await expect( shown ).toHaveText( `11 / ${ count }` );
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( shown ).toHaveText( `12 / ${ count }` );
+			await expect( more ).toBeFocused();
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( shown ).toHaveText( `13 / ${ count }` );
+			await expect( more ).toBeFocused();
+			await page.keyboard.press( 'ArrowLeft' );
+			await expect( shown ).toHaveText( `12 / ${ count }` );
+			await expect( more ).toBeFocused();
+			await page.keyboard.press( 'ArrowLeft' );
+			await expect( shown ).toHaveText( `11 / ${ count }` );
+			await expect( squares.nth( 10 ) ).toBeFocused();
+		} );
+	} );
+
+	test( 'fills the row 3 across on a phone, in 3 rows, the 9th square saying how many more @phone', async ( {
+		page,
+		press,
+		journal,
+	} ) => {
+		const count = journal.catches.manyPhotos.photos;
+		const { frame, shown, squares, viewer } = bigPhoto( page );
+		const more = squares.last();
+		await squares.last().scrollIntoViewIfNeeded();
+
+		await test.step( 'Nine squares fill 3 rows of 3, each row ending at the column\'s edges', async () => {
+			await expect( squares ).toHaveCount( 9 );
+			const layout = await stripRows( page.locator( '.creel-media-strip' ) );
+			expect( squaresOutOfLine( layout, 3 ) ).toEqual( [] );
+			expect( layout.rows ).toHaveLength( 3 );
+			expect( await spillingSideways( page ) ).toEqual( [] );
+		} );
+
+		await test.step( 'The 9th says how many more there are, dimmed under it', async () => {
+			await expect( more ).toHaveText( `+${ count - 9 }` );
+			await expect( more ).toHaveAccessibleName( new RegExp( `photo 9 of ${ count } full screen: ${ count - 9 } more photos$` ) );
+			await expectDimmedUnder( more );
+		} );
+
+		await test.step( 'A swipe past it keeps the "+N" square outlined', async () => {
+			await press( squares.nth( 7 ) );
+			await expect( shown ).toHaveText( `8 / ${ count }` );
+			await expectOutlined( squares.nth( 7 ) );
+			await frame.scrollIntoViewIfNeeded();
+			await swipeLeft( page, frame );
+			await expect( shown ).toHaveText( `9 / ${ count }` );
+			await expectOutlined( more );
+			await swipeLeft( page, frame );
+			await expect( shown ).toHaveText( `10 / ${ count }` );
+			await expectOutlined( more );
+		} );
+
+		await test.step( 'A tap opens the photo viewer at its own photo', async () => {
+			await press( more );
+			await expect( viewer ).toBeVisible();
+			await expect( viewer.locator( '.creel-viewer-count' ) ).toHaveText( `9 / ${ count }` );
+		} );
+	} );
+} );
+
 test.describe( 'A fishing session\'s story', () => {
 	test.beforeEach( async ( { page, journal } ) => {
 		await page.goto( journal.session.url );
@@ -671,6 +799,41 @@ async function expectAtRestOn( item ) {
 			),
 		)
 		.toBe( 0 );
+}
+
+/**
+ * Checks that a square of the strip is the current one, outlined in the text colour, 3 px thick
+ * and 2 px out.
+ *
+ * @param {import('@playwright/test').Locator} square The square.
+ */
+async function expectOutlined( square ) {
+	await expect( square ).toHaveAttribute( 'aria-current', 'true' );
+	await expect( square ).toHaveCSS( 'outline-style', 'solid' );
+	await expect( square ).toHaveCSS( 'outline-width', '3px' );
+	await expect( square ).toHaveCSS( 'outline-offset', '2px' );
+	const { color, outlineColor } = await square.evaluate( ( button ) => {
+		const style = window.getComputedStyle( button );
+		return { color: style.color, outlineColor: style.outlineColor };
+	} );
+	expect( outlineColor, 'The outline is in the text colour.' ).toBe( color );
+}
+
+/**
+ * Checks that a "+N" square shows its photo dimmed under its "+N".
+ *
+ * @param {import('@playwright/test').Locator} more The square.
+ */
+async function expectDimmedUnder( more ) {
+	await expect( more.locator( 'img' ) ).toBeVisible();
+	const count = more.locator( '.creel-media-more-count' );
+	await expect( count ).toBeVisible();
+	await expect( count ).toHaveCSS( 'background-color', 'rgba(0, 0, 0, 0.5)' );
+	const [ square, over ] = await Promise.all( [
+		more.boundingBox(),
+		count.boundingBox(),
+	] );
+	expect( over, 'It covers the whole square.' ).toEqual( square );
 }
 
 /**

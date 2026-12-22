@@ -8,9 +8,9 @@ import { describe, expect, test } from 'vitest';
 import {
 	countOf,
 	edgesAt,
+	isCurrentSquare,
 	keyStep,
 	shownAt,
-	squareFor,
 	stepFrom,
 } from './steps';
 
@@ -69,18 +69,23 @@ describe( 'edgesAt', () => {
 	} );
 } );
 
-describe( 'squareFor', () => {
-	test( "is the photo's own square while the strip shows every one", () => {
-		expect( squareFor( 0, 7 ) ).toBe( 0 );
-		expect( squareFor( 6, 7 ) ).toBe( 6 );
+describe( 'isCurrentSquare', () => {
+	const square = ( of ) => ( { of, more: false } );
+	const more = ( of ) => ( { of, more: true } );
+
+	test( "is a photo's own square while it shows", () => {
+		expect( isCurrentSquare( square( 0 ), 0 ) ).toBe( true );
+		expect( isCurrentSquare( square( 6 ), 6 ) ).toBe( true );
+		expect( isCurrentSquare( square( 5 ), 6 ) ).toBe( false );
+		expect( isCurrentSquare( square( 7 ), 6 ) ).toBe( false );
 	} );
 
-	test( 'is the last square shown, its "+N", for every photo after it', () => {
-		expect( squareFor( 10, 12 ) ).toBe( 10 );
-		expect( squareFor( 11, 12 ) ).toBe( 11 );
-		expect( squareFor( 12, 12 ) ).toBe( 11 );
-		expect( squareFor( 19, 12 ) ).toBe( 11 );
-		expect( squareFor( 9, 9 ) ).toBe( 8 );
+	test( 'is a "+N" square, the last shown, while its photo or any after it shows', () => {
+		expect( isCurrentSquare( more( 8 ), 7 ) ).toBe( false );
+		expect( isCurrentSquare( more( 8 ), 8 ) ).toBe( true );
+		expect( isCurrentSquare( more( 8 ), 13 ) ).toBe( true );
+		expect( isCurrentSquare( more( 11 ), 10 ) ).toBe( false );
+		expect( isCurrentSquare( more( 11 ), 12 ) ).toBe( true );
 	} );
 } );
 

@@ -60,14 +60,17 @@ export const edgesAt = ( index, count ) => ( {
 } );
 
 /**
- * The strip's square that's current for a photo or video: its own, or the last square shown, its
- * "+N", for every photo or video after it.
+ * Whether a square of the strip is current while a photo or video shows: its own square, or a "+N"
+ * square, the last the strip shows, standing for its own and every one after it.
  *
- * @param {number} index   Which shows, from 0.
- * @param {number} squares How many squares the strip shows.
- * @return {number} The square, from 0.
+ * @param {Object}  square      A square.
+ * @param {number}  square.of   Which photo or video it's of, from 0.
+ * @param {boolean} square.more Whether it's a "+N" square.
+ * @param {number}  index       Which shows, from 0.
+ * @return {boolean} Whether it's current.
  */
-export const squareFor = ( index, squares ) => within( index, squares );
+export const isCurrentSquare = ( { of, more }, index ) =>
+	more ? index >= of : index === of;
 
 /**
  * The step a key takes in the viewer and on the big photo: → to the next, ← to the previous.

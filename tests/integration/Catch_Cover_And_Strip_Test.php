@@ -59,6 +59,82 @@ final class Catch_Cover_And_Strip_Test extends Journal_Test_Case {
 		}
 	}
 
+	public function test_past_three_rows_the_last_square_shown_says_how_many_more_at_each_cut_off(): void {
+		$this->sign_in_as( 'editor' );
+		$catch_id = $this->published_catch();
+		foreach ( range( 1, 14 ) as $number ) {
+			// Each its own size, so none is a copy of another.
+			$this->add_photo( $catch_id, "photo-{$number}.jpg", 300 + $number, 200 );
+		}
+		wp_set_current_user( 0 );
+
+		$section = $this->photos_section( $catch_id );
+
+		$squares = $this->squares( $section );
+		$this->assertCount( 14, $squares, 'The strip prints every photo\'s square: its style shows those that fit.' );
+		$mores = $this->more_squares( $section );
+		$this->assertSame(
+			array(
+				9  => '+5',
+				12 => '+2',
+			),
+			array_combine(
+				array_map( fn( DOMElement $more ): int => $this->place_in_strip( $more ), $mores ),
+				array_map( fn( DOMElement $more ): string => $this->text_of( $more ), $mores )
+			),
+			'Both cut-offs are printed: the 9th square, the last of 3 rows of 3 on a phone, and the 12th, the last of 3 rows of 4 on a computer, each saying how many photos come after it.'
+		);
+		foreach ( array( array( 9, 5 ), array( 12, 2 ) ) as $index => list( $place, $after ) ) {
+			$more = $mores[ $index ];
+			$this->assertSame( 'button', $more->nodeName ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+			$this->assertSame( 'dialog', $more->getAttribute( 'aria-haspopup' ), 'It opens the photo viewer.' );
+			$this->assertSame( "photo-{$place}", $this->file_shown( $more ), 'At its own photo, which it shows, dimmed.' );
+			$this->assertSame( "Open Walleye, photo {$place} of 14 full screen: {$after} more photos", $more->getAttribute( 'aria-label' ) );
+			$this->assertSame( 'false', $more->getAttribute( 'aria-current' ), 'The cover is before it.' );
+		}
+		$this->assertCount( 1, $this->find( $section, './/dialog[' . $this->has_class( 'creel-viewer' ) . ']' ) );
+	}
+
+	public function test_a_strip_that_fits_a_computers_3_rows_says_how_many_more_on_a_phones_alone(): void {
+		$this->sign_in_as( 'editor' );
+		$catch_id = $this->published_catch();
+		foreach ( range( 1, 12 ) as $number ) {
+			// Each its own size, so none is a copy of another.
+			$this->add_photo( $catch_id, "photo-{$number}.jpg", 300 + $number, 200 );
+		}
+		wp_set_current_user( 0 );
+
+		$mores = $this->more_squares( $this->photos_section( $catch_id ) );
+
+		$this->assertCount( 1, $mores, 'A computer\'s 3 rows hold all 12.' );
+		$this->assertSame( 9, $this->place_in_strip( $mores[0] ) );
+		$this->assertSame( '+3', $this->text_of( $mores[0] ) );
+		$this->assertSame( 'Open Walleye, photo 9 of 12 full screen: 3 more photos', $mores[0]->getAttribute( 'aria-label' ) );
+	}
+
+	public function test_a_more_square_says_whether_videos_are_among_those_after_it(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = $this->published_catch();
+		foreach ( range( 1, 9 ) as $number ) {
+			$this->add_photo( $catch_id, "photo-{$number}.jpg", 300 + $number, 200 );
+		}
+		$this->add_ready_clip( $catch_id, 'release.mp4' );
+		$this->add_photo( $catch_id, 'photo-11.jpg', 311, 200 );
+		$this->add_photo( $catch_id, 'photo-12.jpg', 312, 200 );
+		// Its own size, so it isn't a copy of the first.
+		$this->add_ready_clip( $catch_id, 'swimming-off.mp4', '192x108' );
+		wp_set_current_user( 0 );
+
+		$this->assertSame(
+			array(
+				'Open Walleye, photo 9 of 13 full screen: 4 more photos and videos',
+				'Open Walleye, photo 12 of 13 full screen: 1 more video',
+			),
+			array_map( static fn( DOMElement $more ): string => $more->getAttribute( 'aria-label' ), $this->more_squares( $this->photos_section( $catch_id ) ) )
+		);
+	}
+
 	public function test_a_catch_with_one_photo_gets_just_the_frame(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = $this->published_catch();
@@ -289,6 +365,26 @@ final class Catch_Cover_And_Strip_Test extends Journal_Test_Case {
 	 * @return array<int, DOMElement>
 	 */
 	private function squares( DOMElement $section ): array {
-		return $this->find( $section, './/ul[' . $this->has_class( 'creel-media-strip' ) . ']/li/button' );
+		return $this->find( $section, './/ul[' . $this->has_class( 'creel-media-strip' ) . ']/li/button[' . $this->has_class( 'creel-media-pick' ) . ']' );
+	}
+
+	/**
+	 * The strip's "+N" squares, in order.
+	 *
+	 * @param DOMElement $section The section.
+	 * @return array<int, DOMElement>
+	 */
+	private function more_squares( DOMElement $section ): array {
+		return $this->find( $section, './/ul[' . $this->has_class( 'creel-media-strip' ) . ']/li/button[' . $this->has_class( 'creel-media-more' ) . ']' );
+	}
+
+	/**
+	 * Which of the strip's squares a button is, counted from 1.
+	 *
+	 * @param DOMElement $button The button.
+	 * @return int Its place.
+	 */
+	private function place_in_strip( DOMElement $button ): int {
+		return 1 + count( $this->find( $button, './parent::li/preceding-sibling::li' ) );
 	}
 }

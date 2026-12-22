@@ -17,8 +17,9 @@ defined( 'ABSPATH' ) || exit;
  * The cover shows big and whole, in a frame of its own shape held between 4:5 and 16:9. The frame
  * holds every photo and video in a sideways track, the others hidden until the photo-viewer script
  * lets them slide in, stepped through by the big photo's edges, a swipe, or the strip of squares
- * below it. Without the script, the cover shows in the frame and every photo and video's poster in
- * the strip.
+ * below it. The strip fills the row, in up to 3 rows: past them, its last square shown says how
+ * many more there are, and opens the photo viewer. Without the script, the cover shows in the frame
+ * and the photos and videos' posters in the strip.
  *
  * Every video shows its poster with the browser's controls and plays in place with its sound:
  * nothing plays by itself, and nothing of it downloads until play is pressed. Where the browser
@@ -42,8 +43,15 @@ final class Photos_Html {
 	public const CANT_PLAY_ATTRIBUTE = 'data-creel-cant-play';
 
 	/**
+	 * The most squares the strip shows, in 3 rows: 3 across where the block is narrower than about
+	 * 480 px (a phone), 4 across elsewhere. Past them, the last square shown says how many more
+	 * there are. Both are printed, and the block's style.css shows the one that applies.
+	 */
+	private const STRIP_MOST_SQUARES = array( 9, 12 );
+
+	/**
 	 * A catch's photos and videos: the frame, showing the catch's cover, the strip under it when it
-	 * has more than one, and the photo viewer when it has a photo to open it.
+	 * has more than one, and the photo viewer when it has a photo to open it, or a "+N" square.
 	 *
 	 * @param Public_Catch $item The catch, with at least one photo or video.
 	 * @return string Their HTML.
@@ -52,16 +60,21 @@ final class Photos_Html {
 		$media     = array_values( $item->media );
 		$count     = count( $media );
 		$cover     = self::cover_index( $item );
+		$is_video  = array_map( static fn( int $file ): bool => wp_attachment_is( 'video', $file ), $media );
 		$frame     = '';
 		$strip     = '';
-		$has_photo = false;
+		$has_photo = in_array( false, $is_video, true );
 		foreach ( $media as $index => $file ) {
-			$is_video  = wp_attachment_is( 'video', $file );
-			$poster    = $is_video ? (int) ( $item->posters[ $file ] ?? 0 ) : 0;
-			$alt       = self::alt( $item, $file, $index, $is_video );
-			$frame    .= self::frame_item( $file, $poster, $alt, $is_video, $cover === $index );
-			$strip    .= '<li>' . self::square( $file, $poster, $alt, $is_video, $cover === $index ) . '</li>';
-			$has_photo = $has_photo || ! $is_video;
+			$poster = $is_video[ $index ] ? (int) ( $item->posters[ $file ] ?? 0 ) : 0;
+			$alt    = self::alt( $item, $file, $index, $is_video[ $index ] );
+			$frame .= self::frame_item( $file, $poster, $alt, $is_video[ $index ], $cover === $index );
+			$place  = $index + 1;
+			$strip .= '<li>'
+				. ( in_array( $place, self::STRIP_MOST_SQUARES, true ) && $count > $place
+					? self::more_square( $is_video[ $index ] ? $poster : $file, $alt, array_slice( $is_video, $place ), $cover >= $index )
+					: '' )
+				. self::square( $file, $poster, $alt, $is_video[ $index ], $cover === $index )
+				. '</li>';
 		}
 		if ( $count > 1 ) {
 			$frame = self::edge( 'previous' ) . $frame . self::edge( 'next' );
@@ -73,7 +86,7 @@ final class Photos_Html {
 			. ( $count > 1 ? '<span class="creel-media-count">' . ( $cover + 1 ) . ' / ' . $count . '</span>' : '' )
 			. '</div>'
 			. ( $count > 1 ? '<ul class="creel-media-strip">' . $strip . '</ul>' : '' )
-			. ( $has_photo ? self::viewer() : '' );
+			. ( $has_photo || $count > min( self::STRIP_MOST_SQUARES ) ? self::viewer() : '' );
 	}
 
 	/**
@@ -202,22 +215,62 @@ final class Photos_Html {
 	 * @return string Its HTML.
 	 */
 	private static function square( int $file, int $poster, string $alt, bool $is_video, bool $current ): string {
-		$picture = $is_video ? $poster : $file;
-
 		return '<button type="button" class="creel-media-pick" aria-current="' . ( $current ? 'true' : 'false' ) . '" aria-label="'
 			/* translators: %s: what the photo or video shows, such as Smallmouth Bass · 17.25 in, photo 2 of 7. */
 			. esc_attr( sprintf( __( 'Show %s', 'creel' ), $alt ) ) . '">'
-			. ( $picture ? wp_get_attachment_image(
-				$picture,
-				'medium',
-				false,
-				array(
-					'alt'     => '',
-					'loading' => 'lazy',
-				)
-			) : '' )
+			. self::square_picture( $is_video ? $poster : $file )
 			. ( $is_video ? '<span class="creel-media-play" aria-hidden="true"><svg viewBox="0 0 10 10" focusable="false"><path d="M2 1l7 4-7 4z"/></svg></span>' : '' )
 			. '</button>';
+	}
+
+	/**
+	 * A square of the strip that may be the last it shows, past 3 rows, as that last square: its
+	 * photo, or video's poster, dimmed under "+N" for the photos and videos after it. It opens the
+	 * photo viewer at its own. It waits before the square for the block's style.css to show it in
+	 * its place, where 3 rows don't hold every square.
+	 *
+	 * @param int    $picture  The photo's, or the video's poster's, attachment ID, or 0.
+	 * @param string $alt      What the photo or video shows.
+	 * @param bool[] $after    Whether each photo or video after it is a video, in order.
+	 * @param bool   $current  Whether the frame shows it or one after it.
+	 * @return string Its HTML.
+	 */
+	private static function more_square( int $picture, string $alt, array $after, bool $current ): string {
+		$more   = count( $after );
+		$videos = count( array_filter( $after ) );
+		/* translators: %s: what the photo or video shows, such as Smallmouth Bass · 17.25 in, photo 9 of 14. */
+		$label = sprintf( __( 'Open %s full screen', 'creel' ), $alt );
+		$label = match ( $videos ) {
+			/* translators: 1: such as Open the photo full screen. 2: how many more photos there are than show. */
+			0       => sprintf( _n( '%1$s: %2$d more photo', '%1$s: %2$d more photos', $more, 'creel' ), $label, $more ),
+			/* translators: 1: such as Open the photo full screen. 2: how many more videos there are than show. */
+			$more   => sprintf( _n( '%1$s: %2$d more video', '%1$s: %2$d more videos', $more, 'creel' ), $label, $more ),
+			/* translators: 1: such as Open the photo full screen. 2: how many more photos and videos there are than show, at least two. */
+			default => sprintf( _n( '%1$s: %2$d more photo or video', '%1$s: %2$d more photos and videos', $more, 'creel' ), $label, $more ),
+		};
+
+		return '<button type="button" class="creel-media-more" aria-haspopup="dialog" aria-current="' . ( $current ? 'true' : 'false' ) . '" aria-label="' . esc_attr( $label ) . '">'
+			. self::square_picture( $picture )
+			. '<span class="creel-media-more-count" aria-hidden="true">+' . esc_html( number_format_i18n( $more ) ) . '</span>'
+			. '</button>';
+	}
+
+	/**
+	 * What a square of the strip shows: a photo, or a video's poster, cropped to the square.
+	 *
+	 * @param int $picture The photo's, or the video's poster's, attachment ID, or 0 for none.
+	 * @return string Its HTML: an img, or '' for none.
+	 */
+	private static function square_picture( int $picture ): string {
+		return $picture ? wp_get_attachment_image(
+			$picture,
+			'medium',
+			false,
+			array(
+				'alt'     => '',
+				'loading' => 'lazy',
+			)
+		) : '';
 	}
 
 	/**
