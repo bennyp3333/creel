@@ -96,6 +96,8 @@ if ( 'catch' !== ( $attributes['source'] ?? 'all' ) ) {
 	wp_enqueue_style( Creel\Assets::CATCH_MAP );
 	if ( $creel_has_filters ) {
 		wp_enqueue_script( Creel\Assets::CATCH_FILTERS );
+		// "List them" is a chip with creel's fish, drawn in the icon style.
+		wp_enqueue_style( Creel\Look::STYLE );
 	}
 	$creel_classes = 'is-overview';
 	if ( null === Creel\Map_Html::height( $attributes ) ) {

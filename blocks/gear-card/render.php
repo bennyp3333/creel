@@ -50,6 +50,6 @@ $creel_address = (string) get_permalink( (int) ( $block->context['postId'] ?? 0 
 	<?php if ( $creel_with_links && $creel_card->has_affiliate_link() ) : ?>
 		<?php echo Creel\Gear_Html::disclosure(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Gear_Html escapes it. ?>
 	<?php elseif ( ! $creel_with_links && $creel_card->has_shop_link() && '' !== $creel_address ) : ?>
-		<?php echo Creel\Gear_Html::where_to_buy( $creel_address, __( 'Where to buy: see the post →', 'creel' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Gear_Html escapes it. ?>
+		<?php echo Creel\Gear_Html::where_to_buy( $creel_address, __( 'Where to buy: see the post', 'creel' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Gear_Html escapes it. ?>
 	<?php endif; ?>
 </div>

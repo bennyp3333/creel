@@ -258,8 +258,8 @@ final class Map_Block_Test extends Journal_Test_Case {
 
 		$every = $this->map_page_at( get_permalink( $map_page ) );
 		$this->assertEqualsCanonicalizing( array( $this->cell_of( $walleye ) + array( 'count' => 2 ), $this->cell_of( $older ) + array( 'count' => 1 ) ), $this->counts( $this->map_data( $every ) ) );
-		$this->assertSame( '3 catches on the map · 2 aren\'t List them →', $this->map_total( $every ) );
-		$this->assertStringContainsString( '<a class="creel-map-list-link" href="' . esc_url( $catches ) . '">', $every );
+		$this->assertSame( '3 catches on the map · 2 aren\'t List them', $this->map_total( $every ) );
+		$this->assertStringContainsString( '<a class="creel-chip creel-map-list-link" href="' . esc_url( $catches ) . '">', $every );
 		$this->assertStringContainsString( '<form class="creel-catch-filters" method="get" action="' . esc_url( get_permalink( $map_page ) ) . '"', $every );
 		$this->assertMatchesRegularExpression( '#<input type="checkbox" name="species" value="walleye"><span class="creel-catch-filter-name">Walleye</span> <span class="creel-catch-filter-count">4</span>#', $every, 'Each filter offers what the Catches page does, with its published catches.' );
 		$this->assertStringContainsString( 'name="year" value="2025"', $every );
@@ -267,14 +267,14 @@ final class Map_Block_Test extends Journal_Test_Case {
 
 		$walleyes = $this->map_page_at( get_permalink( $map_page ) . '?species=walleye&square=' . Catches::cell( $older )->id() . '&sort=heaviest&pages=2' );
 		$this->assertEqualsCanonicalizing( array( $this->cell_of( $walleye ) + array( 'count' => 1 ), $this->cell_of( $older ) + array( 'count' => 1 ) ), $this->counts( $this->map_data( $walleyes ) ), 'A map square, the sort and the pages are the list\'s.' );
-		$this->assertSame( '2 catches on the map · 2 aren\'t List them →', $this->map_total( $walleyes ) );
-		$this->assertStringContainsString( '<a class="creel-map-list-link" href="' . esc_url( $catches . '?species=walleye' ) . '">', $walleyes );
+		$this->assertSame( '2 catches on the map · 2 aren\'t List them', $this->map_total( $walleyes ) );
+		$this->assertStringContainsString( '<a class="creel-chip creel-map-list-link" href="' . esc_url( $catches . '?species=walleye' ) . '">', $walleyes );
 		$this->assertMatchesRegularExpression( '#<input type="checkbox" name="species" value="walleye" checked#', $walleyes );
 		$this->assertStringContainsString( 'Show 2 catches', $walleyes, 'On a phone, the sheet\'s button says how many the map shows.' );
 
 		$none = $this->map_page_at( get_permalink( $map_page ) . '?species=yellow-perch&year=2025' );
 		$this->assertSame( array(), $this->map_data( $none )['cells'], 'A map with no catch to show still offers its filters.' );
-		$this->assertSame( '0 catches on the map List them →', $this->map_total( $none ) );
+		$this->assertSame( '0 catches on the map List them', $this->map_total( $none ) );
 		$this->assertNotNull( $this->map_legend( $none ) );
 	}
 

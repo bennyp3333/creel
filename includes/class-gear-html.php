@@ -245,13 +245,15 @@ final class Gear_Html {
 
 	/**
 	 * What a list of gear with shop links says in their place where it may not print them (see
-	 * Blocks::may_show_shop_links()): a link to the page that does, beside their labels and disclosure.
+	 * Blocks::may_show_shop_links()): a link to the page that does, beside their labels and
+	 * disclosure. It's one chip (decided in #182), as shop links are, in the card style of the
+	 * block it's in: the price tag, then its words, which wrap inside it in a narrow place.
 	 *
 	 * @param string $address The page's address.
-	 * @param string $label   The link's text, such as "Where to buy: see the post →".
+	 * @param string $label   The link's text, such as "Where to buy: see the post".
 	 * @return string Its HTML.
 	 */
 	public static function where_to_buy( string $address, string $label ): string {
-		return '<p class="creel-gear-where-to-buy"><a href="' . esc_url( $address ) . '">' . esc_html( $label ) . '</a></p>';
+		return '<p class="creel-gear-where-to-buy">' . Look::chip( $address, $label, 'price-tag' ) . '</p>';
 	}
 }

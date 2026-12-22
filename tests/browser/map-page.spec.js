@@ -16,6 +16,14 @@ import {
 	openFilters,
 	pickFilter,
 } from './fixtures';
+import {
+	FISH,
+	ICON_STYLE_PROPERTIES,
+	chipInNarrowLine,
+	controlsOutOfStyle,
+	iconsOutOfStyle,
+	putInIconStyle,
+} from './layout';
 
 /**
  * The squares on a page's map.
@@ -180,11 +188,37 @@ test.describe( 'The Map page', () => {
 		);
 		await expect( squaresOf( page ) ).toHaveCount( 1 );
 
-		await press( page.getByRole( 'link', { name: 'List them →' } ) );
+		await press( page.getByRole( 'link', { name: 'List them' } ) );
 		await expect( page ).toHaveURL(
 			`${ journal.catchesPage.url }?year=${ year }`,
 		);
 		await expect( cardsOf( page ) ).toHaveCount( count );
+	} );
+
+	test( 'draws “List them” as a chip in Tint, its focus outline showing, the fish in each icon style, wrapping under its count where there’s no room', async ( {
+		page,
+		journal,
+		isMobile,
+		press,
+	} ) => {
+		await page.goto( journal.map.url );
+		await openFilters( page, isMobile, press );
+		// On a phone a tap opened the sheet: a key puts the page back to showing focus as from the keyboard.
+		await page.keyboard.press( 'Tab' );
+		const filters = page.locator( '.wp-block-creel-map .creel-catch-filters' );
+		expect(
+			await controlsOutOfStyle( filters, '.creel-map-list-link', '.creel-map-list-link', 'tint' ),
+		).toEqual( [] );
+		for ( const iconStyle of Object.keys( ICON_STYLE_PROPERTIES ) ) {
+			await putInIconStyle( page, iconStyle );
+			expect(
+				await iconsOutOfStyle( filters, '.creel-map-list-link .creel-icon', iconStyle, FISH ),
+				iconStyle,
+			).toEqual( [] );
+		}
+		expect(
+			await chipInNarrowLine( filters.locator( '.creel-catch-total' ), '.creel-map-list-link', '7em' ),
+		).toEqual( { under: true, wrapped: true, spills: false } );
 	} );
 
 	test( 'takes the Catches page’s filters', async ( {
@@ -198,7 +232,7 @@ test.describe( 'The Map page', () => {
 			`${ journal.catchesPage.url }?species=lake-trout&year=${ year }`,
 		);
 
-		await press( page.getByRole( 'link', { name: 'See these on the map →' } ) );
+		await press( page.getByRole( 'link', { name: 'See these on the map' } ) );
 		await expect( page ).toHaveURL(
 			`${ journal.map.url }?species=lake-trout&year=${ year }`,
 		);

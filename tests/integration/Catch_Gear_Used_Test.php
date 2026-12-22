@@ -207,7 +207,7 @@ final class Catch_Gear_Used_Test extends Journal_Test_Case {
 			$this->assertStringNotContainsString( 'amzn.to', $content, "{$output} holds no shop link." );
 			$this->assertStringNotContainsString( '(paid link)', $content, $output );
 			$this->assertStringNotContainsString( 'creel-gear-disclosure', $content, $output );
-			$this->assertStringContainsString( 'href="' . get_permalink( $catch_id ) . '">Where to buy: see the catch →', $content, $output );
+			$this->assertMatchesRegularExpression( '#href="' . preg_quote( get_permalink( $catch_id ), '#' ) . '"><svg\b[^>]*>.*?</svg><span>Where to buy: see the catch</span></a>#s', $content, $output );
 		}
 	}
 

@@ -193,16 +193,18 @@
 }
 
 /*
- * A chip (decided in #178), such as a shop link or a list's Load more: a
- * rounded link in the card style of the nearest of creel's cards or blocks
- * it's in, mixed from the text colour. In Tint a faint tint of it, a little
- * stronger on a card's own tint; in Outline see-through, with a hairline; in
- * Accent filled with the theme's accent colour, its words and Line and
- * Two-tone icons in the theme's base colour, as an Accent card's header is.
- * Hover deepens each one. Its border is see-through but in Outline, so it's
- * the same size in every style. The chip keeps the text colour, which its
- * focus outline takes, so the outline shows on the page in every style: its
- * words are in a box inside it, and may wrap there.
+ * A chip (decided in #178 and #182; see Look::chip()), such as a shop link,
+ * Where to buy, a list's Load more or "See these on the map": a rounded link
+ * in the card style of the nearest of creel's cards or blocks it's in, mixed
+ * from the text colour, or Tint in a block with none, as the Map's "List
+ * them" is. In Tint a faint tint of it, a little stronger on a card's own
+ * tint; in Outline see-through, with a hairline; in Accent filled with the
+ * theme's accent colour, its words and Line and Two-tone icons in the theme's
+ * base colour, as an Accent card's header is. Hover deepens each one. Its
+ * border is see-through but in Outline, so it's the same size in every style.
+ * The chip keeps the text colour, which its focus outline takes, so the
+ * outline shows on the page in every style: its words are in a box inside it,
+ * and may wrap there.
  */
 .creel-chip {
 	--creel-chip-fill: color-mix(in srgb, currentcolor 6%, transparent);
@@ -233,6 +235,11 @@
 .creel-chip > span {
 	min-width: 0;
 	overflow-wrap: anywhere;
+}
+
+/* Its icon, such as a shop link's price tag, leading it. */
+.creel-chip > .creel-icon {
+	font-size: 1.2em;
 }
 
 .creel-card .creel-chip {
@@ -477,10 +484,6 @@
 	display: flex;
 	min-width: 0;
 	max-width: 100%;
-}
-
-.creel-shop-links .creel-icon {
-	font-size: 1.2em;
 }
 
 /*

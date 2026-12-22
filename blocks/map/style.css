@@ -273,8 +273,7 @@
 	font-weight: 600;
 }
 
-.wp-block-creel-map .creel-catch-filters-close,
-.wp-block-creel-map .creel-map-list-link {
+.wp-block-creel-map .creel-catch-filters-close {
 	color: inherit;
 }
 
@@ -364,9 +363,14 @@
 	font-variant-numeric: tabular-nums;
 }
 
+/*
+ * How many, and "List them" at the end of its line, a chip always in Tint
+ * (look.css), wrapping under the count when there's no room.
+ */
 .wp-block-creel-map .creel-catch-total {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	justify-content: space-between;
 	gap: 0.25em 1em;
 	margin: 0;

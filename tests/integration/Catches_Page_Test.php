@@ -212,7 +212,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		$map_page     = get_permalink( Starting_Content::map_page() );
 
 		$this->assertStringContainsString(
-			'<a class="creel-catch-map-link" href="' . esc_url( $map_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">See these on the map →</a>',
+			'<a class="creel-chip creel-catch-map-link" href="' . esc_url( $map_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">',
 			$this->catches_page( 'year=2026&sun=dusk&moon=full-moon&sort=biggest' )
 		);
 
@@ -226,7 +226,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 			$this->ticked( $map )
 		);
 		$this->assertSame( array( 'dawn', 'day', 'dusk' ), array_keys( $this->offered( 'sun', $map ) ), 'The map offers what the Catches page does.' );
-		$this->assertStringContainsString( '<a class="creel-map-list-link" href="' . esc_url( $catches_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">', $map );
+		$this->assertStringContainsString( '<a class="creel-chip creel-map-list-link" href="' . esc_url( $catches_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">', $map );
 		$this->assertStringContainsString( '<span class="creel-catch-total-count">' . esc_html( '1 catch on the map · 1 isn\'t' ) . '</span>', $map, 'The Hidden catch at dusk under a full moon isn\'t on the map.' );
 	}
 
@@ -393,7 +393,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		);
 
 		$this->assertStringContainsString(
-			'<a class="creel-catch-map-link" href="' . esc_url( get_permalink( $map_id ) . '?species=walleye&year=2025' ) . '">See these on the map →</a>',
+			'<a class="creel-chip creel-catch-map-link" href="' . esc_url( get_permalink( $map_id ) . '?species=walleye&year=2025' ) . '">',
 			$this->catches_page( 'species=walleye&year=2025&sort=heaviest&pages=2' )
 		);
 	}

@@ -19,8 +19,13 @@ import {
 	loadWholePage,
 	spillingSideways,
 	CARD_STYLES,
+	ICON_STYLE_PROPERTIES,
+	PIN,
+	chipInNarrowLine,
 	pickCardStyle,
+	putInIconStyle,
 	controlsOutOfStyle,
+	iconsOutOfStyle,
 } from './layout';
 
 /**
@@ -213,7 +218,7 @@ test.describe( 'The Catches page', () => {
 		await expect( page ).toHaveURL( /species=northern-pike/ );
 		await closeFilters( page, isMobile, press );
 
-		await press( page.getByRole( 'link', { name: 'See these on the map →' } ) );
+		await press( page.getByRole( 'link', { name: 'See these on the map' } ) );
 		await expect( page ).toHaveURL(
 			`${ mapUrl }?species=northern-pike&year=${ year }`,
 		);
@@ -248,7 +253,7 @@ test.describe( 'The Catches page', () => {
 		);
 		await expect( cards ).toHaveCount( 4 );
 
-		await press( page.getByRole( 'link', { name: 'See these on the map →' } ) );
+		await press( page.getByRole( 'link', { name: 'See these on the map' } ) );
 		await expect( page ).toHaveURL(
 			`${ mapUrl }?year=${ year }&sun=dawn&sun=night`,
 		);
@@ -261,7 +266,7 @@ test.describe( 'The Catches page', () => {
 		);
 		await expect( total ).toHaveText( '1 catch on the map' );
 
-		await press( page.getByRole( 'link', { name: 'List them →' } ) );
+		await press( page.getByRole( 'link', { name: 'List them' } ) );
 		await expect( page ).toHaveURL(
 			`${ url }?year=${ year }&sun=dawn&sun=night&moon=last-quarter`,
 		);
@@ -316,7 +321,7 @@ test.describe( 'The Catches page', () => {
 		await expect( page.getByRole( 'button', { name: /^Show/ } ) ).toBeHidden();
 	} );
 
-	test( 'draws its filters and Load more in the card style picked on the block, their focus outlines showing in each', async ( {
+	test( 'draws its filters, “See these on the map” and Load more in the card style picked on the block, their focus outlines showing in each, and the pin in each icon style', async ( {
 		page,
 	} ) => {
 		const list = page.locator( '.wp-block-creel-catch-list.has-filters' );
@@ -325,13 +330,32 @@ test.describe( 'The Catches page', () => {
 			expect(
 				await controlsOutOfStyle(
 					list,
-					'.creel-catch-filter summary, .creel-catch-filters-open, .creel-catch-sort select, .creel-catch-more-link',
-					'.creel-catch-more-link',
+					'.creel-catch-filter summary, .creel-catch-filters-open, .creel-catch-sort select, .creel-catch-map-link, .creel-catch-more-link',
+					'.creel-catch-map-link, .creel-catch-more-link',
 					style,
 				),
 				style,
 			).toEqual( [] );
+			for ( const iconStyle of Object.keys( ICON_STYLE_PROPERTIES ) ) {
+				await putInIconStyle( page, iconStyle );
+				expect(
+					await iconsOutOfStyle( list, '.creel-catch-map-link .creel-icon', iconStyle, PIN, style === 'accent' ),
+					`${ style }, ${ iconStyle } icons`,
+				).toEqual( [] );
+			}
 		}
+	} );
+
+	test( 'wraps “See these on the map” under its count where there’s no room beside it, its words inside it', async ( {
+		page,
+	} ) => {
+		expect(
+			await chipInNarrowLine(
+				page.locator( '.wp-block-creel-catch-list.has-filters .creel-catch-total' ),
+				'.creel-catch-map-link',
+				'7em',
+			),
+		).toEqual( { under: true, wrapped: true, spills: false } );
 	} );
 
 	test( 'spills nothing sideways', async ( { page } ) => {
@@ -402,7 +426,7 @@ test.describe( 'The Catches page without JavaScript', () => {
 		);
 		await expect( cards ).toHaveCount( 3 );
 
-		await press( page.getByRole( 'link', { name: 'See these on the map →' } ) );
+		await press( page.getByRole( 'link', { name: 'See these on the map' } ) );
 		await expect( page ).toHaveURL(
 			`${ mapUrl }?year=${ year }&sun=dawn&moon=waning-gibbous`,
 		);

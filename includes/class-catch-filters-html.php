@@ -44,7 +44,7 @@ final class Catch_Filters_Html {
 			)
 		) . '</span>';
 		if ( '' !== $map ) {
-			$html .= ' <a class="creel-catch-map-link" href="' . esc_url( $filters->for_map()->address( $map ) ) . '">' . esc_html__( 'See these on the map →', 'creel' ) . '</a>';
+			$html .= ' ' . Look::chip( $filters->for_map()->address( $map ), __( 'See these on the map', 'creel' ), 'pin', 'creel-catch-map-link' );
 		}
 		$html .= '</p>';
 
@@ -54,7 +54,7 @@ final class Catch_Filters_Html {
 
 		$html .= Catch_List_Html::html( $found->catches, $attributes, anchored: true );
 		if ( $found->next ) {
-			$html .= '<p class="creel-catch-more"><a class="creel-chip creel-catch-more-link" href="' . esc_url( $filters->next_page()->address( $base ) . '#' . Catch_List_Html::anchor( $found->next ) ) . '"><span>' . esc_html__( 'Load more', 'creel' ) . '</span></a></p>';
+			$html .= '<p class="creel-catch-more">' . Look::chip( $filters->next_page()->address( $base ) . '#' . Catch_List_Html::anchor( $found->next ), __( 'Load more', 'creel' ), class_name: 'creel-catch-more-link' ) . '</p>';
 		}
 
 		return $html;
@@ -90,7 +90,7 @@ final class Catch_Filters_Html {
 		$html .= '<div class="creel-catch-filters-row">' . self::dropdowns( $found ) . '</div>';
 		$html .= '<p class="creel-catch-total"><span class="creel-catch-total-count">' . esc_html( $count ) . '</span>';
 		if ( '' !== $listing ) {
-			$html .= ' <a class="creel-map-list-link" href="' . esc_url( $listing ) . '">' . esc_html__( 'List them →', 'creel' ) . '</a>';
+			$html .= ' ' . Look::chip( $listing, __( 'List them', 'creel' ), 'fish', 'creel-map-list-link' );
 		}
 		$html .= '</p>';
 

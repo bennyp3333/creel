@@ -573,7 +573,7 @@ final class Gear_Page_Test extends Journal_Test_Case {
 			$this->assertStringNotContainsString( 'amzn.to', $content, "{$output} holds no shop link." );
 			$this->assertStringNotContainsString( '(paid link)', $content, $output );
 			$this->assertStringNotContainsString( 'creel-gear-disclosure', $content, $output );
-			$this->assertStringContainsString( 'href="' . get_permalink( $page_id ) . '">Where to buy: see the page →', $content, $output );
+			$this->assertMatchesRegularExpression( '#href="' . preg_quote( get_permalink( $page_id ), '#' ) . '"><svg\b[^>]*>.*?</svg><span>Where to buy: see the page</span></a>#s', $content, $output );
 		}
 	}
 

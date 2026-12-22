@@ -339,6 +339,35 @@ export function isBeside( left, right ) {
 }
 
 /**
+ * A chip at the end of a line, such as “See these on the map” after the Catches page's count,
+ * once the line is narrowed in the browser to a width with no room for the chip beside what's
+ * before it: whether it went under that, whether its words wrapped inside it, and whether it
+ * spills out of the line.
+ *
+ * @param {import('@playwright/test').Locator} line  The line.
+ * @param {string}                             chip  A selector for the chip in it.
+ * @param {string}                             width The line's width, as CSS, such as 7em.
+ * @return {Promise<{under: boolean, wrapped: boolean, spills: boolean}>} Where the chip is.
+ */
+export function chipInNarrowLine( line, chip, width ) {
+	return line.evaluate( ( element, { selector, narrow } ) => {
+		element.style.width = narrow;
+		const box = element.getBoundingClientRect();
+		const before = element.firstElementChild.getBoundingClientRect();
+		const found = element.querySelector( selector );
+		const chipBox = found.getBoundingClientRect();
+		const words = found.querySelector( ':scope > span' ).getBoundingClientRect();
+
+		return {
+			under: chipBox.top >= before.bottom - 1,
+			// One line of its words is 1.3em high, two 2.6em.
+			wrapped: words.height > 2 * parseFloat( window.getComputedStyle( found ).fontSize ),
+			spills: chipBox.left < box.left - 1 || chipBox.right > box.right + 1,
+		};
+	}, { selector: chip, narrow: width } );
+}
+
+/**
  * The colours of a ribbon in Colour (Icons::COLOUR_RIBBON) and of Colour's lines
  * (Icons::COLOUR_INK), as the browser gives them.
  */
@@ -349,6 +378,41 @@ export const COLOUR_INK = 'rgb(38, 50, 56)';
  * The colour of Colour's price tag (Icons::DRAWINGS), as the browser gives it.
  */
 export const PRICE_TAG = 'rgb(255, 202, 40)';
+
+/**
+ * The colours of Colour's pin and fish (Icons::DRAWINGS), as the browser gives them.
+ */
+export const PIN = 'rgb(239, 83, 80)';
+export const FISH = 'rgb(79, 179, 191)';
+
+/**
+ * Each icon style's custom properties, as Look::icon_properties() prints them, but the colour.
+ */
+export const ICON_STYLE_PROPERTIES = {
+	line: { '--creel-icon-ink': 'initial', '--creel-icon-fill': 'none', '--creel-ribbon': 'initial' },
+	'two-tone': {
+		'--creel-icon-ink': 'initial',
+		'--creel-icon-fill': 'color-mix(in srgb,currentColor 24%,transparent)',
+		'--creel-ribbon': 'initial',
+	},
+	colour: { '--creel-icon-ink': '#263238', '--creel-icon-fill': 'initial', '--creel-ribbon': '#1e63c4' },
+};
+
+/**
+ * Draws a page's icons in an icon style, in the site's icon colour, as Settings › creel would: the
+ * style's custom properties (see ICON_STYLE_PROPERTIES), put on the page's root in the browser, so
+ * the site's settings stay as they are for other tests.
+ *
+ * @param {import('@playwright/test').Page} page      The page.
+ * @param {string}                          iconStyle The icon style: line, two-tone or colour.
+ */
+export function putInIconStyle( page, iconStyle ) {
+	return page.evaluate( ( properties ) => {
+		for ( const [ name, value ] of Object.entries( properties ) ) {
+			document.documentElement.style.setProperty( name, value );
+		}
+	}, ICON_STYLE_PROPERTIES[ iconStyle ] );
+}
 
 /**
  * A Custom ribbon colour, as Settings › creel saves it, and as the browser gives it.

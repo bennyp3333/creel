@@ -113,7 +113,7 @@ wp_enqueue_script( Creel\Assets::GEAR_FOLDS );
 
 	<?php
 	if ( ! $creel_with_links && $creel_list->has_shop_link() && $creel_page ) {
-		echo Creel\Gear_Html::where_to_buy( (string) get_permalink( $creel_page ), __( 'Where to buy: see the page →', 'creel' ) );
+		echo Creel\Gear_Html::where_to_buy( (string) get_permalink( $creel_page ), __( 'Where to buy: see the page', 'creel' ) );
 	}
 	// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 	?>

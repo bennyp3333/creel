@@ -663,9 +663,14 @@
 	font-size: 0.875em;
 }
 
+/*
+ * How many, and "See these on the map" at the end of its line, a chip in the
+ * card style (look.css), wrapping under the count when there's no room.
+ */
 :where(.wp-block-creel-catch-list) .creel-catch-total {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	justify-content: space-between;
 	gap: 0.25em 1em;
 	margin: 0 0 1em;

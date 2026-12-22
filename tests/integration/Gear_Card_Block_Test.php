@@ -445,7 +445,7 @@ final class Gear_Card_Block_Test extends Journal_Test_Case {
 			$this->assertStringNotContainsString( '(paid link)', $content, $output );
 			$this->assertStringNotContainsString( 'creel-gear-disclosure', $content, $output );
 			foreach ( $holders as $holder_id ) {
-				$this->assertStringContainsString( 'href="' . get_permalink( $holder_id ) . '">Where to buy: see the post →</a>', $content, "{$output} sends readers to the post for the links." );
+				$this->assertMatchesRegularExpression( '#href="' . preg_quote( get_permalink( $holder_id ), '#' ) . '"><svg\b[^>]*>.*?</svg><span>Where to buy: see the post</span></a>#s', $content, "{$output} sends readers to the post for the links." );
 			}
 		}
 	}

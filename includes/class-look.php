@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The public look every one of creel's card blocks shares (decided in #90):
  * - the card styles, as block styles: Tint (the default), Outline and Accent;
- * - the shared stylesheet, blocks/look.css: the cards, fact cards' tiles (see Fact_Tiles), and
- *   creel's icons (see Icons);
+ * - the shared stylesheet, blocks/look.css: the cards, chips (see chip()), fact cards' tiles (see
+ *   Fact_Tiles), and creel's icons (see Icons);
  * - the icon style and icon colour Settings › creel sets, printed once a page as CSS custom
  *   properties, with the theme's accent, base and heading font that the cards take.
  *
@@ -186,6 +186,23 @@ final class Look {
 			'class' => trim( ( $colours['classnames'] ?? '' ) . ' ' . ( $border_and_padding['classnames'] ?? '' ) ),
 			'style' => trim( ( $colours['css'] ?? '' ) . ( $border_and_padding['css'] ?? '' ) ),
 		);
+	}
+
+	/**
+	 * A chip (decided in #178 and #182): a rounded link, which blocks/look.css draws in the card
+	 * style of the nearest of creel's cards or blocks it's in, or Tint in a block with none. Its
+	 * icon leads it, hidden from screen readers as its words say where it goes, and its words are
+	 * in a box of their own, where they wrap in a narrow place. Shop links are chips built by
+	 * Gear_Html, as they hold more.
+	 *
+	 * @param string $address    Where it goes.
+	 * @param string $words      What it says, such as Load more.
+	 * @param string $icon       Its icon's name (see Icons), or '' for none.
+	 * @param string $class_name Its own class, such as creel-catch-more-link, or '' for none.
+	 * @return string Its HTML.
+	 */
+	public static function chip( string $address, string $words, string $icon = '', string $class_name = '' ): string {
+		return '<a class="' . esc_attr( trim( 'creel-chip ' . $class_name ) ) . '" href="' . esc_url( $address ) . '">' . Icons::svg( $icon ) . '<span>' . esc_html( $words ) . '</span></a>';
 	}
 
 	/**

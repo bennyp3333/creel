@@ -95,7 +95,7 @@ $creel_heading = '<h2' . ( $creel_in_card ? ' class="creel-card-head"' : '' ) . 
 		<?php if ( $creel_with_links && $creel_used->has_affiliate_link() ) : ?>
 			<?php echo Creel\Gear_Html::disclosure(); ?>
 		<?php elseif ( ! $creel_with_links && $creel_used->has_shop_link() ) : ?>
-			<?php echo Creel\Gear_Html::where_to_buy( (string) get_permalink( $creel_catch_id ), __( 'Where to buy: see the catch →', 'creel' ) ); ?>
+			<?php echo Creel\Gear_Html::where_to_buy( (string) get_permalink( $creel_catch_id ), __( 'Where to buy: see the catch', 'creel' ) ); ?>
 		<?php endif; ?>
 		<?php // phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 	</div>

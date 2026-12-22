@@ -14,6 +14,7 @@
 import { test, expect } from './fixtures';
 import {
 	COLOUR_INK,
+	ICON_STYLE_PROPERTIES,
 	RIBBON_COLOURS,
 	cardRows,
 	cardsOutOfLine,
@@ -23,17 +24,6 @@ import {
 	ribbonShape,
 	spillingSideways,
 } from './layout';
-
-// Each icon style's custom properties, as Look::icon_properties() prints them, but the colour.
-const ICON_STYLES = {
-	line: { '--creel-icon-ink': 'initial', '--creel-icon-fill': 'none', '--creel-ribbon': 'initial' },
-	'two-tone': {
-		'--creel-icon-ink': 'initial',
-		'--creel-icon-fill': 'color-mix(in srgb,currentColor 24%,transparent)',
-		'--creel-ribbon': 'initial',
-	},
-	colour: { '--creel-icon-ink': '#263238', '--creel-icon-fill': 'initial', '--creel-ribbon': '#1e63c4' },
-};
 
 test.describe( 'Catch cards', () => {
 	test.beforeEach( async ( { page, journal } ) => {
@@ -80,7 +70,7 @@ test.describe( 'Catch cards', () => {
 		await expect( cards ).toHaveCount( journal.catchCards.columns.length );
 		await expect( cards.first().getByRole( 'img', { name: 'Personal best' } ) ).toHaveCount( 1 );
 
-		for ( const [ iconStyle, properties ] of Object.entries( ICON_STYLES ) ) {
+		for ( const [ iconStyle, properties ] of Object.entries( ICON_STYLE_PROPERTIES ) ) {
 			for ( const [ ribbonColour, ribbonProperties ] of Object.entries( RIBBON_COLOURS ) ) {
 				await test.step( `${ iconStyle }, ribbon ${ ribbonColour }`, async () => {
 					await page.evaluate( ( set ) => {
@@ -111,7 +101,7 @@ test.describe( 'Catch cards', () => {
 				for ( const [ name, value ] of Object.entries( set ) ) {
 					document.documentElement.style.setProperty( name, value );
 				}
-			}, { ...ICON_STYLES.line, '--creel-icon-colour': 'currentColor', '--creel-accent': 'initial', '--creel-on-accent': 'initial' } );
+			}, { ...ICON_STYLE_PROPERTIES.line, '--creel-icon-colour': 'currentColor', '--creel-accent': 'initial', '--creel-on-accent': 'initial' } );
 
 			const { shape, lines } = await ribbonIn( cards.first(), '.creel-catch-card-date' );
 			expect( shape, 'The ribbon isn\'t the white over the photo.' ).not.toBe( 'rgb(255, 255, 255)' );
