@@ -4,7 +4,13 @@
  * License: GPL-2.0-or-later
  */
 import { describe, expect, test } from 'vitest';
-import { countsAddress, likeAddress, remember, remembered } from './likes';
+import {
+	countsAddress,
+	likeAddress,
+	refusalMessage,
+	remember,
+	remembered,
+} from './likes';
 
 const ROUTE = 'https://fish.example/wp-json/creel/v1/likes';
 const PLAIN_ROUTE = 'https://fish.example/?rest_route=/creel/v1/likes';
@@ -113,5 +119,23 @@ describe( 'The likes route’s addresses', () => {
 		expect( likeAddress( PLAIN_ROUTE, 12 ) ).toBe(
 			'https://fish.example/?rest_route=%2Fcreel%2Fv1%2Flikes%2F12'
 		);
+	} );
+} );
+
+describe( 'What the Like button says when a like is refused', () => {
+	const PAGE_WORDS = 'Too many likes from here. Try again in a minute.';
+
+	test( 'is the page’s words past the allowance, whoever refused', () => {
+		expect( refusalMessage( 429, PAGE_WORDS ) ).toBe( PAGE_WORDS );
+	} );
+
+	test( 'is nothing past the allowance on a page with no words for it', () => {
+		expect( refusalMessage( 429, undefined ) ).toBe( '' );
+	} );
+
+	test( 'is nothing for any other refusal, so the button just stays as it was', () => {
+		for ( const status of [ 0, 400, 403, 404, 500, 503 ] ) {
+			expect( refusalMessage( status, PAGE_WORDS ) ).toBe( '' );
+		}
 	} );
 } );

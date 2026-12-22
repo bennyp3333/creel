@@ -63,6 +63,20 @@ final class Like_Block_Test extends Journal_Test_Case {
 		$this->assertFalse( $button['liked'], 'Not liked until the script finds this browser liked it.' );
 	}
 
+	public function test_the_page_holds_the_words_for_too_many_likes_and_an_empty_place_beside_the_button_to_say_them(): void {
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+
+		$section = $this->section( 'like', $this->page_as_visitor( $catch_id ) );
+
+		$this->assertStringContainsString( 'data-too-many-likes="Too many likes from here. Try again in a minute."', $section, 'The script should have the words even when something before the site refuses with none.' );
+		$this->assertMatchesRegularExpression( '#</button>\s*<span class="creel-like-refusal" role="status"></span>\s*</div>$#', $section, 'Screen readers should hear a refusal said beside the button, nothing until then.' );
+	}
+
 	public function test_a_sessions_page_has_a_like_button_just_before_its_comments(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-06-14' ) );
 

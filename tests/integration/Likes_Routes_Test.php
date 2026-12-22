@@ -17,15 +17,155 @@ use Creel\Sessions;
  */
 final class Likes_Routes_Test extends Journal_Test_Case {
 
+	/**
+	 * The start of a minute in the visitors' requests: 15 June 2026, 14:00 UTC.
+	 */
+	private const A_MINUTE = 1781532000;
+
+	/**
+	 * When the test's process started, which PHP gives every request as the moment it came in.
+	 *
+	 * @var int
+	 */
+	private int $started;
+
 	public function set_up(): void {
 		parent::set_up();
 		$this->sign_in_as( 'administrator' );
+		$this->started = (int) $_SERVER['REQUEST_TIME'];
 	}
 
 	public function tear_down(): void {
-		// WordPress's test case resets the visitor's address, but not their browser.
-		unset( $_SERVER['HTTP_USER_AGENT'] );
+		// WordPress's test case resets the visitor's address, but not their browser or its time.
+		unset( $_SERVER['HTTP_USER_AGENT'], $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_X_REAL_IP'], $_SERVER['HTTP_CF_CONNECTING_IP'] );
+		$_SERVER['REQUEST_TIME'] = $this->started;
 		parent::tear_down();
+	}
+
+	public function test_the_31st_like_or_unlike_from_one_address_in_a_minute_is_refused_with_a_message_to_try_again(): void {
+		$catch_id = $this->a_catch();
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+
+		for ( $tap = 0; $tap < 30; $tap++ ) {
+			$answer = $this->tap( $tap % 2 ? 'DELETE' : 'POST', $catch_id, self::A_MINUTE + 2 * $tap );
+			$this->assertSame( 200, $answer->get_status(), "Tap {$tap} should count. " . $this->refusal( $answer ) );
+		}
+
+		foreach ( array( 'POST', 'DELETE' ) as $method ) {
+			$refused = $this->tap( $method, $catch_id, self::A_MINUTE + 59 );
+			$this->assertSame( 429, $refused->get_status(), "{$method} past the allowance should be refused." );
+			$this->assertSame( 'Too many likes from here. Try again in a minute.', $refused->as_error()->get_error_message() );
+			$this->assertSame( '60', (string) ( $refused->get_headers()['Retry-After'] ?? '' ), 'It should say when to try again.' );
+			$this->assertStringContainsString( 'no-store', $refused->get_headers()['Cache-Control'] ?? '', 'Caches should never keep a refusal.' );
+		}
+		$this->assertSame( array( $catch_id => 0 ), $this->rest( 'GET', '/creel/v1/likes', array( 'ids' => (string) $catch_id ) )->get_data(), 'A refused like should change nothing.' );
+	}
+
+	public function test_the_next_minute_allows_30_more_counted_from_the_minutes_start(): void {
+		$catch_id = $this->a_catch();
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		// The last seconds of a minute, then the first of the next: fixed windows, not a rolling one.
+		for ( $tap = 0; $tap < 30; $tap++ ) {
+			$this->tap( 'POST', $catch_id, self::A_MINUTE + 50 );
+		}
+		$this->assertSame( 429, $this->tap( 'POST', $catch_id, self::A_MINUTE + 59 )->get_status() );
+
+		for ( $tap = 0; $tap < 30; $tap++ ) {
+			$answer = $this->tap( 'POST', $catch_id, self::A_MINUTE + 60 + $tap );
+			$this->assertSame( 200, $answer->get_status(), "Tap {$tap} of the next minute should count. " . $this->refusal( $answer ) );
+		}
+		$this->assertSame( array( $catch_id => 60 ), $this->rest( 'GET', '/creel/v1/likes', array( 'ids' => (string) $catch_id ) )->get_data() );
+		$this->assertSame( 429, $this->tap( 'DELETE', $catch_id, self::A_MINUTE + 119 )->get_status(), 'The next minute should have 30 too.' );
+	}
+
+	public function test_unlikes_take_from_the_same_allowance_as_likes(): void {
+		$catch_id = $this->a_catch();
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		for ( $tap = 0; $tap < 30; $tap++ ) {
+			$this->assertSame( 200, $this->tap( 'DELETE', $catch_id, self::A_MINUTE )->get_status() );
+		}
+
+		$this->assertSame( 429, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status(), 'Unlikes should use up the likes too.' );
+	}
+
+	public function test_each_address_has_its_own_allowance_and_forwarded_headers_change_nothing(): void {
+		$catch_id = $this->a_catch();
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		for ( $tap = 0; $tap < 30; $tap++ ) {
+			// What a script would send to pass as someone else each time.
+			$_SERVER['HTTP_X_FORWARDED_FOR']  = "198.51.100.{$tap}";
+			$_SERVER['HTTP_X_REAL_IP']        = "198.51.100.{$tap}";
+			$_SERVER['HTTP_CF_CONNECTING_IP'] = "198.51.100.{$tap}";
+			$this->assertSame( 200, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status() );
+		}
+		$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.200';
+		$this->assertSame( 429, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status(), 'A forwarded header should never pass as another address.' );
+
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+		$this->assertSame( 200, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status(), 'Another address should have its own allowance.' );
+		$_SERVER['REMOTE_ADDR'] = '::ffff:203.0.113.9';
+		$this->assertSame( 429, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status(), 'The same IPv4 address written as IPv6 should share its allowance.' );
+	}
+
+	public function test_an_ipv6_address_shares_its_64_networks_allowance(): void {
+		$catch_id = $this->a_catch();
+		wp_set_current_user( 0 );
+		for ( $tap = 0; $tap < 30; $tap++ ) {
+			// A device picking a new address in its network for each like.
+			$_SERVER['REMOTE_ADDR'] = sprintf( '2001:db8:4:7:%x::1', $tap );
+			$this->assertSame( 200, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status() );
+		}
+
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:4:7:ffff::9';
+		$this->assertSame( 429, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status(), 'The /64 network should share one allowance.' );
+		$_SERVER['REMOTE_ADDR'] = '2001:db8:4:8::1';
+		$this->assertSame( 200, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status(), 'The next network should have its own.' );
+	}
+
+	public function test_the_counts_are_never_limited(): void {
+		$catch_id = $this->a_catch();
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		for ( $tap = 0; $tap < 30; $tap++ ) {
+			$this->tap( 'POST', $catch_id, self::A_MINUTE );
+		}
+		$this->assertSame( 429, $this->tap( 'POST', $catch_id, self::A_MINUTE )->get_status() );
+
+		$_SERVER['REQUEST_TIME'] = self::A_MINUTE;
+		for ( $ask = 0; $ask < 40; $ask++ ) {
+			$counts = $this->rest( 'GET', '/creel/v1/likes', array( 'ids' => (string) $catch_id ) );
+			$this->assertSame( 200, $counts->get_status(), "Asking for the counts {$ask} times should be allowed." );
+		}
+		$this->assertSame( array( $catch_id => 30 ), $counts->get_data() );
+	}
+
+	public function test_the_allowance_keeps_no_address_only_a_keyed_hash_under_creels_names(): void {
+		global $wpdb;
+		$catch_id = $this->a_catch();
+		wp_set_current_user( 0 );
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.77';
+		// WordPress's own secret for hashes, which it may make on first use.
+		wp_salt( 'nonce' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Every option, as stored.
+		$before = $wpdb->get_col( "SELECT option_name FROM {$wpdb->options}" );
+
+		$this->tap( 'POST', $catch_id, self::A_MINUTE );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Every option, as stored.
+		$added = array_diff( $wpdb->get_col( "SELECT option_name FROM {$wpdb->options}" ), $before );
+		$this->assertNotEmpty( $added, 'The allowance should be kept between requests.' );
+		foreach ( $added as $option ) {
+			$this->assertMatchesRegularExpression( '/^_transient_(timeout_)?creel_/', $option, 'The allowance should be a transient under creel\'s names, which uninstalling deletes.' );
+		}
+		foreach ( array( '203.0.113.77', md5( '203.0.113.77' ), sha1( '203.0.113.77' ), hash( 'sha256', '203.0.113.77' ) ) as $form ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching -- Every option, as stored.
+			$found = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE CONCAT_WS( ' ', option_name, option_value ) LIKE %s", '%' . $wpdb->esc_like( $form ) . '%' ) );
+			$this->assertSame( '0', $found, 'No option or transient should hold the address, nor a hash anyone could recompute without the site\'s secret.' );
+		}
 	}
 
 	public function test_a_visitor_likes_a_published_catch_and_gets_the_new_count(): void {
@@ -188,6 +328,19 @@ final class Likes_Routes_Test extends Journal_Test_Case {
 		}
 
 		return $records;
+	}
+
+	/**
+	 * A visitor's tap on the Like button, as their request reaches the site at a moment.
+	 *
+	 * @param string $method   POST likes, DELETE unlikes.
+	 * @param int    $record_id The record.
+	 * @param int    $at        When the request comes in, as a Unix time.
+	 */
+	private function tap( string $method, int $record_id, int $at ): WP_REST_Response {
+		$_SERVER['REQUEST_TIME'] = $at;
+
+		return $this->rest( $method, "/creel/v1/likes/{$record_id}" );
 	}
 
 	/**

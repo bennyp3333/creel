@@ -93,3 +93,17 @@ export function likeAddress( route, recordId ) {
 
 	return address.href;
 }
+
+/**
+ * What the Like button says beside it when a like or unlike is refused: past the IP address's
+ * allowance (429), the page's words for it, whether creel refused or something before the site,
+ * such as the install script's nginx rule. Any other refusal says nothing: the button stays as it
+ * was, to try again.
+ *
+ * @param {number}             status    The answer's status, or 0 if none came.
+ * @param {string | undefined} pageWords The page's words for too many likes, if it has them.
+ * @return {string} What to say, or '' to say nothing.
+ */
+export function refusalMessage( status, pageWords ) {
+	return status === 429 ? ( pageWords ?? '' ) : '';
+}

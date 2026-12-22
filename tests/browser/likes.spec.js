@@ -1,11 +1,13 @@
 /**
  * The Like button, as a visitor uses it: its count loads after the page, a tap likes, filling the
  * heart with a small pop (none for a visitor who asks for reduced motion), and a second tap unlikes,
- * and the browser remembers what it liked while another browser sees only the count.
+ * and the browser remembers what it liked while another browser sees only the count. Past the
+ * address's allowance, it stays as it was and says to try again in a minute beside it.
  *
  * Counts are the site's, so each device likes a page of its own: the PC the fishing session's, the
  * phone the other catch's. The button's look is checked on the full catch's page, liked or not as
- * the script draws it, with no tap, so its count stays as it is. A card style is the class
+ * the script draws it, with no tap, so its count stays as it is; there the PC's taps are refused
+ * as the site refuses them, then liked and unliked. A card style is the class
  * WordPress prints for a style picked on the block, an icon style the custom properties Settings ›
  * creel prints, and a dark style its palette: each is put on the page in the browser, so the site's
  * layouts and settings, which other tests look at, stay as they are.
@@ -138,6 +140,95 @@ test.describe( 'The Like button', () => {
 			} );
 		} );
 	}
+
+	test( 'past the allowance, stays as it was and says to try again in a minute beside it @pc', async ( {
+		page,
+		journal,
+		press,
+	} ) => {
+		// The site's refusals past an IP address's allowance: creel's, then the install script's
+		// nginx rule's, with words of its own. Really using up the allowance would refuse every other
+		// test's likes for a minute, as they all come from one IP address.
+		const refusals = {
+			creel: {
+				contentType: 'application/json',
+				body: JSON.stringify( {
+					code: 'creel_too_many_likes',
+					message: 'Too many likes from here. Try again in a minute.',
+					data: { status: 429 },
+				} ),
+			},
+			nginx: {
+				contentType: 'text/html',
+				body: '<html><head><title>429 Too Many Requests</title></head><body><center><h1>429 Too Many Requests</h1></center><hr><center>nginx</center></body></html>',
+			},
+		};
+		const likeRoute = /creel(\/|%2F)v1(\/|%2F)likes(\/|%2F)\d+/;
+		await page.goto( journal.catches.full.url );
+		const block = page.locator( '.wp-block-creel-like' );
+		const like = block.getByRole( 'button', { name: /^Like/ } );
+		const said = block.getByRole( 'status' );
+		await like.scrollIntoViewIfNeeded();
+		await expect( like ).toBeVisible();
+		const before = await numberIn( like );
+
+		/**
+		 * Taps the button while the site refuses, as one of them does, and checks it stays as it
+		 * was, saying to try again in a minute beside it.
+		 *
+		 * @param {string}  by    Which refuses: creel or nginx.
+		 * @param {boolean} liked Whether it's liked, before and after.
+		 * @param {number}  count Its count, before and after.
+		 */
+		const refusedBy = ( by, liked, count ) =>
+			test.step( `Refused by ${ by }, liked or not`, async () => {
+				await expect( said ).toHaveText( '' );
+				await page.route( likeRoute, ( route ) =>
+					route.fulfill( {
+						status: 429,
+						headers: { 'Retry-After': '60' },
+						...refusals[ by ],
+					} ),
+				);
+				await press( like );
+				// It's disabled until the refusal is handled.
+				await expect( like ).toBeEnabled();
+				await expect( said ).toHaveText(
+					'Too many likes from here. Try again in a minute.',
+				);
+				await expect( like ).toHaveAttribute( 'aria-pressed', String( liked ) );
+				expect(
+					await like.evaluate( ( button ) =>
+						button.classList.contains( 'is-liked' ),
+					),
+				).toBe( liked );
+				expect( await numberIn( like ) ).toBe( count );
+				const buttonBox = await like.boundingBox();
+				const saidBox = await said.boundingBox();
+				expect(
+					saidBox.x,
+					'The words should sit beside the button.',
+				).toBeGreaterThan( buttonBox.x + buttonBox.width );
+				await page.unroute( likeRoute );
+			} );
+
+		await refusedBy( 'creel', false, before );
+
+		await test.step( 'A like the site takes says nothing more', async () => {
+			await press( like );
+			await expect( like ).toHaveAttribute( 'aria-pressed', 'true' );
+			await expect( said ).toHaveText( '' );
+		} );
+
+		await refusedBy( 'nginx', true, before + 1 );
+
+		await test.step( 'An unlike the site takes says nothing more', async () => {
+			await press( like );
+			await expect( like ).toHaveAttribute( 'aria-pressed', 'false' );
+			await expect( said ).toHaveText( '' );
+			expect( await numberIn( like ) ).toBe( before );
+		} );
+	} );
 
 	test( 'is drawn in the card style picked on the block, focus outlined in each, and its heart in each icon style, liked or not, light and dark', async ( {
 		page,

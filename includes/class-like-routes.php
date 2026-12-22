@@ -18,7 +18,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * Unlike creel's other routes, they answer anyone, with no sign-in and no nonce, as a visitor
  * likes without an account. They read records only through Public_View, so they refuse anything
- * visitors can't see, and they store only the count (see Likes).
+ * visitors can't see, and they store only the count (see Likes). Likes and unlikes count against
+ * their IP address's allowance (Like_Allowance), so past about 30 a minute they're refused with
+ * 429; the counts are never limited.
  */
 final class Like_Routes {
 
@@ -37,6 +39,15 @@ final class Like_Routes {
 	 * browser asks them.
 	 */
 	public const EDITORS_ONLY = false;
+
+	/**
+	 * Headers no cache keeps an answer by, as counts change with every like. WordPress's own
+	 * no-cache headers (wp_get_nocache_headers()) say no-store only to signed-in users.
+	 */
+	private const UNCACHEABLE = array(
+		'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
+		'Expires'       => 'Wed, 11 Jan 1984 05:00:00 GMT',
+	);
 
 	/**
 	 * Registers the routes. Hooked to rest_api_init.
@@ -120,6 +131,9 @@ final class Like_Routes {
 	 * @param \WP_REST_Request $request The request.
 	 */
 	public static function like( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( ! self::take_from_allowance() ) {
+			return self::too_many();
+		}
 		$record_id = (int) $request['id'];
 		if ( null === Public_View::likes( $record_id ) ) {
 			return self::not_found();
@@ -134,6 +148,9 @@ final class Like_Routes {
 	 * @param \WP_REST_Request $request The request.
 	 */
 	public static function unlike( \WP_REST_Request $request ): \WP_REST_Response|\WP_Error {
+		if ( ! self::take_from_allowance() ) {
+			return self::too_many();
+		}
 		$record_id = (int) $request['id'];
 		if ( null === Public_View::likes( $record_id ) ) {
 			return self::not_found();
@@ -143,20 +160,40 @@ final class Like_Routes {
 	}
 
 	/**
-	 * An answer no cache keeps, as counts change with every like. WordPress's own no-cache headers
-	 * (wp_get_nocache_headers()) say no-store only to signed-in users.
+	 * An answer no cache keeps.
 	 *
 	 * @param array<mixed> $data What to send.
 	 */
 	private static function answer( array $data ): \WP_REST_Response {
-		return new \WP_REST_Response(
-			$data,
-			200,
-			array(
-				'Cache-Control' => 'no-store, no-cache, must-revalidate, max-age=0, private',
-				'Expires'       => 'Wed, 11 Jan 1984 05:00:00 GMT',
-			)
+		return new \WP_REST_Response( $data, 200, self::UNCACHEABLE );
+	}
+
+	/**
+	 * Takes a like or unlike from the allowance of the IP address the request came from: the
+	 * connection's own (REMOTE_ADDR), never a forwarded header, which visitors can forge. Behind a
+	 * proxy that hides visitors' IP addresses, they share one allowance rather than none. It's
+	 * counted by the moment PHP says the request came in.
+	 *
+	 * @return bool Whether the IP address had one left.
+	 */
+	private static function take_from_allowance(): bool {
+		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$now = isset( $_SERVER['REQUEST_TIME'] ) ? (int) $_SERVER['REQUEST_TIME'] : time();
+
+		return Like_Allowance::take( $ip, $now );
+	}
+
+	/**
+	 * The refusal past an IP address's allowance. The Like button says the same words, its page's,
+	 * beside it.
+	 */
+	private static function too_many(): \WP_REST_Response {
+		$refusal = rest_convert_error_to_response(
+			new \WP_Error( 'creel_too_many_likes', __( 'Too many likes from here. Try again in a minute.', 'creel' ), array( 'status' => 429 ) )
 		);
+		$refusal->set_headers( array( 'Retry-After' => (string) MINUTE_IN_SECONDS ) + self::UNCACHEABLE );
+
+		return $refusal;
 	}
 
 	/**

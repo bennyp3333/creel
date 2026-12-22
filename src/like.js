@@ -3,15 +3,22 @@
  * fishing session or post it shows. The page holds no counts, so a page cache can't freeze them:
  * this loads them all in one request, then shows each button, pressed and its heart filled
  * (is-liked) if this browser liked it. A tap likes, and a second tap unlikes, each answered with
- * the new count; the heart pops on the tap that likes (is-just-liked: blocks/like/style.css). Without
- * this script, or if the counts can't be loaded, the buttons stay hidden.
+ * the new count; the heart pops on the tap that likes (is-just-liked: blocks/like/style.css). Past
+ * the IP address's allowance, the button stays as it was and says to try again in a minute beside
+ * it. Without this script, or if the counts can't be loaded, the buttons stay hidden.
  *
  * Plain JavaScript with no WordPress scripts, as the site's visitors load it: every word it shows
  * comes from the page. It asks with no sign-in, as visitors like without an account.
  *
  * License: GPL-2.0-or-later
  */
-import { countsAddress, likeAddress, remember, remembered } from './like/likes';
+import {
+	countsAddress,
+	likeAddress,
+	refusalMessage,
+	remember,
+	remembered,
+} from './like/likes';
 
 /**
  * The browser's storage, or none if it refuses to give it, as with storage turned off.
@@ -31,7 +38,7 @@ const storage = ( () => {
  *
  * @param {string} address The address.
  * @param {string} method  GET, POST or DELETE.
- * @return {Promise<Object>} What it answered.
+ * @return {Promise<Object>} What it answered. A refusal throws an error holding its status.
  */
 async function ask( address, method ) {
 	const response = await window.fetch( address, {
@@ -41,7 +48,11 @@ async function ask( address, method ) {
 		headers: { Accept: 'application/json' },
 	} );
 	if ( ! response.ok ) {
-		throw new Error( `The likes route answered ${ response.status }.` );
+		const refusal = new Error(
+			`The likes route answered ${ response.status }.`
+		);
+		refusal.status = response.status;
+		throw refusal;
 	}
 
 	return response.json();
@@ -63,7 +74,22 @@ function show( section, count, liked ) {
 	button.classList.toggle( 'is-liked', liked );
 	// Its pop is over, so the next like pops again, whichever button it's tapped on.
 	button.classList.remove( 'is-just-liked' );
+	say( section, '' );
 	section.hidden = false;
+}
+
+/**
+ * Says something beside a Like section's button, or nothing.
+ *
+ * @param {HTMLElement} section The section.
+ * @param {string}      words   What to say: '' for nothing.
+ */
+function say( section, words ) {
+	const place = section.querySelector( '.creel-like-refusal' );
+	// A page cached from before there was a place has nowhere to say it.
+	if ( place ) {
+		place.textContent = words;
+	}
 }
 
 /**
@@ -95,9 +121,14 @@ async function toggle( section ) {
 		if ( liking ) {
 			button.classList.add( 'is-just-liked' );
 		}
-	} catch {
-		// Refused, such as for a record unpublished since the page was made, or a busy server: the
-		// button stays as it was, to try again.
+	} catch ( refusal ) {
+		// Refused, such as for a record unpublished since the page was made, too many likes from
+		// here, or a busy server: the button stays as it was, to try again, saying why if it's too
+		// many.
+		say(
+			section,
+			refusalMessage( refusal.status ?? 0, section.dataset.tooManyLikes )
+		);
 	} finally {
 		button.disabled = false;
 	}
