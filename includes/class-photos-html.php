@@ -15,9 +15,10 @@ defined( 'ABSPATH' ) || exit;
  * the photo viewer they open (blocks/photos-and-videos/style.css and src/photo-viewer.js).
  *
  * The cover shows big and whole, in a frame of its own shape held between 4:5 and 16:9. The frame
- * holds every photo and video, the others hidden until the photo-viewer script swaps them in from
- * the strip of squares below it. Without the script, the cover shows in the frame and every photo
- * and video's poster in the strip.
+ * holds every photo and video in a sideways track, the others hidden until the photo-viewer script
+ * lets them slide in, stepped through by the big photo's edges, a swipe, or the strip of squares
+ * below it. Without the script, the cover shows in the frame and every photo and video's poster in
+ * the strip.
  *
  * Every video shows its poster with the browser's controls and plays in place with its sound:
  * nothing plays by itself, and nothing of it downloads until play is pressed. Where the browser
@@ -62,14 +63,36 @@ final class Photos_Html {
 			$strip    .= '<li>' . self::square( $file, $poster, $alt, $is_video, $cover === $index ) . '</li>';
 			$has_photo = $has_photo || ! $is_video;
 		}
+		if ( $count > 1 ) {
+			$frame = self::edge( 'previous' ) . $frame . self::edge( 'next' );
+		}
 
 		return '<div class="creel-media-frame" style="--creel-frame-shape:' . esc_attr( self::frame_shape( $media[ $cover ], (int) ( $item->posters[ $media[ $cover ] ] ?? 0 ) ) ) . '">'
-			. $frame
+			. '<div class="creel-media-track">' . $frame . '</div>'
 			// Which shows, of how many, such as "2 / 7": figures only, as the script writes it.
 			. ( $count > 1 ? '<span class="creel-media-count">' . ( $cover + 1 ) . ' / ' . $count . '</span>' : '' )
 			. '</div>'
 			. ( $count > 1 ? '<ul class="creel-media-strip">' . $strip . '</ul>' : '' )
 			. ( $has_photo ? self::viewer() : '' );
+	}
+
+	/**
+	 * One of the big photo's edges: a button over its left or right quarter that steps back or on,
+	 * with a big ‹ or › that shows on a computer. It sits in the track, held in place as it scrolls,
+	 * so a trackpad's sideways scroll over it still slides the photos. It waits hidden for the
+	 * photo-viewer script.
+	 *
+	 * @param string $way Which: previous or next.
+	 * @return string Its HTML.
+	 */
+	private static function edge( string $way ): string {
+		list( $name, $arrow ) = 'previous' === $way
+			? array( __( 'Previous photo', 'creel' ), 'M15 5l-7 7 7 7' )
+			: array( __( 'Next photo', 'creel' ), 'M9 5l7 7-7 7' );
+
+		return '<button type="button" class="creel-media-edge creel-media-' . $way . '" aria-label="' . esc_attr( $name ) . '" hidden>'
+			. '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' . $arrow . '"/></svg>'
+			. '</button>';
 	}
 
 	/**

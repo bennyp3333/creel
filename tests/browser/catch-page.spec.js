@@ -44,7 +44,7 @@ test.describe( 'A catch page', () => {
 			// The cover in the frame, then every photo and the video's poster in the strip.
 			const media = main.locator( '.wp-block-creel-photos-and-videos' );
 			const photos = media.locator(
-				'.creel-media-frame img:visible, .creel-media-strip img',
+				'.creel-media-item:not([aria-hidden="true"]) img, .creel-media-strip img',
 			);
 			await expect( photos ).toHaveCount( 1 + full.photos + full.videos );
 			for ( const photo of await photos.all() ) {

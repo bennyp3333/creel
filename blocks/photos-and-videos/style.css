@@ -1,8 +1,9 @@
 /**
  * The Photos & videos block (Photos_Html): the cover big and whole, in a frame
- * of its own shape, and under it a strip of small squares, the current one
- * outlined, that swaps each photo or video into the frame. The same on a phone
- * and a computer, at the column's width.
+ * of its own shape, whose edges step through the photos and videos in place,
+ * and under it a strip of small squares, the current one outlined, that shows
+ * each in the frame. The same on a phone and a computer, at the column's width,
+ * bar the edges' arrows: a phone swipes instead.
  *
  * License: GPL-2.0-or-later
  */
@@ -14,6 +15,8 @@
  * The frame: the cover's shape, held between 4:5 and 16:9
  * (--creel-frame-shape), never taller than about four-fifths of the screen.
  * A photo or video of another shape sits whole inside it, on the card tint.
+ * Its track holds them side by side in a sideways scroller that snaps to each,
+ * so a finger swipes and a trackpad scrolls through them natively.
  */
 .wp-block-creel-photos-and-videos .creel-media-frame {
 	position: relative;
@@ -26,9 +29,28 @@
 	aspect-ratio: var(--creel-frame-shape, 3 / 2);
 }
 
-.wp-block-creel-photos-and-videos .creel-media-item {
+.wp-block-creel-photos-and-videos .creel-media-track {
 	position: absolute;
 	inset: 0;
+	display: flex;
+	direction: ltr;
+	overflow-x: auto;
+	overflow-y: hidden;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x mandatory;
+	scrollbar-width: none;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-track::-webkit-scrollbar {
+	display: none;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-item {
+	position: relative;
+	flex: 0 0 100%;
+	height: 100%;
+	scroll-snap-align: center;
+	scroll-snap-stop: always;
 }
 
 .wp-block-creel-photos-and-videos .creel-media-item[hidden] {
@@ -75,7 +97,142 @@
 	color: #fff;
 	font-size: 12px;
 	line-height: 1.6;
+	z-index: 2;
 	pointer-events: none;
+	transition: opacity 0.2s;
+}
+
+/*
+ * The big photo's edges: its left and right quarters, stepping back and on
+ * (photo-viewer/big-photo.js). They sit in the track, either side of the
+ * photos, held over the quarters as it scrolls and taking no room, so a
+ * trackpad's sideways scroll over them still slides it. At either end, the
+ * edge that goes no further gives way to the photo.
+ */
+.wp-block-creel-photos-and-videos .creel-media-edge {
+	position: sticky;
+	z-index: 1;
+	box-sizing: border-box;
+	display: flex;
+	flex: 0 0 25%;
+	align-items: center;
+	height: 100%;
+	margin: 0;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 0;
+	background: none;
+	box-shadow: none;
+	color: #fff;
+	font: inherit;
+	cursor: pointer;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-edge[hidden] {
+	display: none;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-edge:disabled {
+	pointer-events: none;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-previous {
+	left: 0;
+	justify-content: flex-start;
+	margin-right: -25%;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-next {
+	right: 0;
+	justify-content: flex-end;
+	margin-left: -25%;
+}
+
+/* A dark shadow fades in over the edge the pointer is on. */
+.wp-block-creel-photos-and-videos .creel-media-edge::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	transition: opacity 0.2s;
+	pointer-events: none;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-previous::before {
+	background: linear-gradient(to right, rgb(0 0 0 / 42%), transparent);
+}
+
+.wp-block-creel-photos-and-videos .creel-media-next::before {
+	background: linear-gradient(to left, rgb(0 0 0 / 42%), transparent);
+}
+
+.wp-block-creel-photos-and-videos .creel-media-edge:is(:hover, :focus-visible)::before {
+	opacity: 1;
+}
+
+/*
+ * A big white ‹ or ›, with a soft drop shadow, while the pointer is over the
+ * frame or it has keyboard focus.
+ */
+.wp-block-creel-photos-and-videos .creel-media-edge svg {
+	position: relative;
+	box-sizing: border-box;
+	width: 44px;
+	height: 44px;
+	padding: 4px;
+	border-radius: 8px;
+	fill: none;
+	stroke: currentcolor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	stroke-width: 2.4;
+	filter: drop-shadow(0 1px 3px rgb(0 0 0 / 65%));
+	opacity: 0;
+	transition: opacity 0.2s;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-frame:is(:hover, :has(:focus-visible)) .creel-media-edge:enabled svg {
+	opacity: 0.95;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-edge:focus-visible {
+	outline: none;
+}
+
+.wp-block-creel-photos-and-videos .creel-media-edge:focus-visible svg {
+	outline: 2px solid #fff;
+	outline-offset: 2px;
+	box-shadow: 0 0 0 4px #111;
+}
+
+/* Over a video, the edges stop above its play bar, and leave its picture be. */
+.wp-block-creel-photos-and-videos .creel-on-video .creel-media-edge {
+	height: calc(100% - 64px);
+}
+
+.wp-block-creel-photos-and-videos .creel-on-video .creel-media-edge::before {
+	display: none;
+}
+
+/*
+ * While a video plays, the arrows and count fade as its own controls do, back
+ * when the pointer moves over it (photo-viewer/big-photo.js) or an edge has
+ * keyboard focus.
+ */
+.wp-block-creel-photos-and-videos .creel-playing:not(.creel-awake, :has(.creel-media-edge:focus-visible)) :is(.creel-media-edge svg, .creel-media-count) {
+	opacity: 0;
+}
+
+.wp-block-creel-photos-and-videos .creel-playing:not(.creel-awake, :has(.creel-media-edge:focus-visible)) .creel-media-edge {
+	pointer-events: none;
+}
+
+/* A touch screen swipes instead. */
+@media (hover: none) {
+
+	.wp-block-creel-photos-and-videos .creel-media-edge {
+		display: none;
+	}
 }
 
 /*
@@ -158,7 +315,8 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-	.wp-block-creel-photos-and-videos .creel-media-pick {
+	.wp-block-creel-photos-and-videos :is(.creel-media-pick, .creel-media-count, .creel-media-edge svg),
+	.wp-block-creel-photos-and-videos .creel-media-edge::before {
 		transition: none;
 	}
 }

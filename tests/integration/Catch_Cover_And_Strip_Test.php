@@ -14,7 +14,8 @@ use Creel\Videos;
  * held between 4:5 and 16:9, with a "1 / 3" counter on it. Below it, a strip of small squares holds
  * every photo and video, the cover included and outlined as the current one. A catch with one photo
  * or video gets just the frame. The frame holds every photo and video, the others hidden until the
- * page's script swaps them in, and the big photo opens the photo viewer, which the section brings.
+ * page's script lets them slide in, with the big photo's edges to step by. The big photo opens the
+ * photo viewer, which the section brings.
  *
  * Videos play where they sit, showing their poster, and nothing of them downloads until play is
  * pressed. In the strip, a video's square shows its poster with a ▶ badge.
@@ -38,8 +39,15 @@ final class Catch_Cover_And_Strip_Test extends Journal_Test_Case {
 		$this->assertCount( 3, $items, 'The frame holds every photo.' );
 		$this->assertSame( array( 'cover-photo', 'tall-photo', 'last-photo' ), array_map( fn( DOMElement $item ): string => $this->file_shown( $item ), $items ) );
 		$this->assertFalse( $items[0]->hasAttribute( 'hidden' ), 'The cover shows in the frame.' );
-		$this->assertTrue( $items[1]->hasAttribute( 'hidden' ) && $items[2]->hasAttribute( 'hidden' ), 'The others wait to be swapped in.' );
+		$this->assertTrue( $items[1]->hasAttribute( 'hidden' ) && $items[2]->hasAttribute( 'hidden' ), 'The others wait for the page\'s script.' );
 		$this->assertSame( '1 / 3', $this->text_of( $this->find( $section, './/*[' . $this->has_class( 'creel-media-count' ) . ']' )[0] ) );
+
+		$edges = $this->edges( $section );
+		$this->assertSame( array( 'Previous photo', 'Next photo' ), array_map( static fn( DOMElement $edge ): string => $edge->getAttribute( 'aria-label' ), $edges ), 'The big photo\'s edges step back and on, named for screen readers.' );
+		foreach ( $edges as $edge ) {
+			$this->assertSame( 'button', $edge->nodeName ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+			$this->assertTrue( $edge->hasAttribute( 'hidden' ), 'Each waits for the page\'s script to step.' );
+		}
 
 		$squares = $this->squares( $section );
 		$this->assertCount( 3, $squares, 'The strip holds every photo, the cover included.' );
@@ -65,6 +73,7 @@ final class Catch_Cover_And_Strip_Test extends Journal_Test_Case {
 		$this->assertFalse( $items[0]->hasAttribute( 'hidden' ) );
 		$this->assertSame( array(), $this->squares( $section ), 'One photo needs no strip.' );
 		$this->assertSame( array(), $this->find( $section, './/*[' . $this->has_class( 'creel-media-count' ) . ']' ), 'Nor a counter.' );
+		$this->assertSame( array(), $this->edges( $section ), 'Nor edges to step by.' );
 	}
 
 	public function test_the_frame_takes_the_covers_shape_held_between_4_5_and_16_9(): void {
@@ -195,6 +204,7 @@ final class Catch_Cover_And_Strip_Test extends Journal_Test_Case {
 		$this->assertCount( 1, $items );
 		$this->assertCount( 1, $this->find( $items[0], './/video' ) );
 		$this->assertSame( array(), $this->squares( $section ), 'One video needs no strip.' );
+		$this->assertSame( array(), $this->edges( $section ), 'Nor edges to step by.' );
 		$frame = $this->find( $section, './/*[' . $this->has_class( 'creel-media-frame' ) . ']' )[0];
 		$this->assertStringContainsString( '--creel-frame-shape:1.3333', $frame->getAttribute( 'style' ), 'The frame takes its poster\'s shape, 4:3.' );
 	}
@@ -259,7 +269,17 @@ final class Catch_Cover_And_Strip_Test extends Journal_Test_Case {
 	 * @return array<int, DOMElement>
 	 */
 	private function frame_items( DOMElement $section ): array {
-		return $this->find( $section, './/*[' . $this->has_class( 'creel-media-frame' ) . ']/*[' . $this->has_class( 'creel-media-item' ) . ']' );
+		return $this->find( $section, './/*[' . $this->has_class( 'creel-media-frame' ) . ']//*[' . $this->has_class( 'creel-media-item' ) . ']' );
+	}
+
+	/**
+	 * The big photo's edges, the ‹ then the ›.
+	 *
+	 * @param DOMElement $section The section.
+	 * @return array<int, DOMElement>
+	 */
+	private function edges( DOMElement $section ): array {
+		return $this->find( $section, './/*[' . $this->has_class( 'creel-media-frame' ) . ']//button[' . $this->has_class( 'creel-media-edge' ) . ']' );
 	}
 
 	/**

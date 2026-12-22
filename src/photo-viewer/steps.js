@@ -1,6 +1,6 @@
 /**
- * The photo viewer's and the strip's steps: which photo or video shows, its count, and where a
- * step or a key goes.
+ * The photo viewer's, the big photo's and the strip's steps: which photo or video shows, its
+ * count, where a step or a key goes, the edges it can step by and the square that's current.
  *
  * License: GPL-2.0-or-later
  */
@@ -47,7 +47,30 @@ export const shownAt = ( scrolled, width, count ) =>
 export const stepFrom = ( index, step, count ) => within( index + step, count );
 
 /**
- * The step a key takes in the viewer: → to the next, ← to the previous.
+ * The big photo's edges a photo or video has: none past either end, so the first has no ‹ edge
+ * and the last no › edge.
+ *
+ * @param {number} index Which shows, from 0.
+ * @param {number} count How many there are.
+ * @return {{previous: boolean, next: boolean}} Whether it has each.
+ */
+export const edgesAt = ( index, count ) => ( {
+	previous: index > 0,
+	next: index < count - 1,
+} );
+
+/**
+ * The strip's square that's current for a photo or video: its own, or the last square shown, its
+ * "+N", for every photo or video after it.
+ *
+ * @param {number} index   Which shows, from 0.
+ * @param {number} squares How many squares the strip shows.
+ * @return {number} The square, from 0.
+ */
+export const squareFor = ( index, squares ) => within( index, squares );
+
+/**
+ * The step a key takes in the viewer and on the big photo: → to the next, ← to the previous.
  *
  * @param {string} key The key, as KeyboardEvent.key names it.
  * @return {number} 1, -1, or 0 for any other key.

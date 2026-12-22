@@ -12,6 +12,7 @@
  * License: GPL-2.0-or-later
  */
 import { watchVideo } from './cant-play';
+import { scrollBehaviour } from './motion';
 import { countOf, keyStep, shownAt, stepFrom } from './steps';
 
 /**
@@ -28,16 +29,6 @@ let viewing = null;
  * @type {WeakSet<HTMLDialogElement>}
  */
 const wired = new WeakSet();
-
-/**
- * How a step scrolls: smoothly, unless the visitor asks for less motion.
- *
- * @return {string} The behaviour: instant or smooth.
- */
-const behaviour = () =>
-	window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches
-		? 'instant'
-		: 'smooth';
 
 /**
  * A viewer's parts.
@@ -133,7 +124,10 @@ function followScroll() {
 function go( step ) {
 	const { track } = viewing;
 	const to = stepFrom( viewing.shown, step, track.children.length );
-	track.scrollTo( { left: to * track.clientWidth, behavior: behaviour() } );
+	track.scrollTo( {
+		left: to * track.clientWidth,
+		behavior: scrollBehaviour(),
+	} );
 }
 
 /**

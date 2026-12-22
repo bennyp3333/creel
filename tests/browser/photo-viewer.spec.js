@@ -1,7 +1,9 @@
 /**
- * A catch's photos and videos on its page, as a visitor uses them: the strip swaps each into the
+ * A catch's photos and videos on its page, as a visitor uses them: the strip shows each in the
  * big frame without moving the page, and the big photo opens the photo viewer, swiped through on a
  * phone and stepped with the keyboard on a PC, which closes back at the same place on the page.
+ * The big photo steps through them in place too: by its edges, whose arrows show over it on a PC
+ * and fade while a video plays, by ← and →, and by a swipe on a phone, stopping at the ends.
  * And a fishing session's story: its gallery as a square grid, and every photo in it opening the
  * viewer on every photo and video in the story, a photo or video of a catch linking to it.
  * Wherever a video plays, a browser that can't play it shows its poster saying so.
@@ -27,12 +29,14 @@ const scrolled = ( page ) => page.evaluate( () => window.scrollY );
  * Swipes a finger across a box from right to left, as Chrome takes a real finger's (Playwright's
  * own touch screen only taps), then waits for the scroll it made to settle, snapped to a photo or
  * video, so the next swipe starts from rest. One started while the last was still snapping could
- * snap back to that photo. The swipe must scroll the box: it can't start at the last photo.
+ * snap back to that photo. The swipe must scroll the box, unless it's said to start at the last
+ * photo, where it has nothing to wait for.
  *
- * @param {import('@playwright/test').Page}    page The page.
- * @param {import('@playwright/test').Locator} box  The box.
+ * @param {import('@playwright/test').Page}    page    The page.
+ * @param {import('@playwright/test').Locator} box     The box.
+ * @param {{atLast?: boolean}}                 [where] Whether it starts at the last photo.
  */
-async function swipeLeft( page, box ) {
+async function swipeLeft( page, box, { atLast = false } = {} ) {
 	const { x, y, width, height } = await box.boundingBox();
 	// The scroll the swipe makes ends after the finger lifts.
 	await box.evaluate( ( element ) => {
@@ -58,6 +62,9 @@ async function swipeLeft( page, box ) {
 	}
 	await touch( 'touchEnd' );
 	await chrome.detach();
+	if ( atLast ) {
+		return;
+	}
 	await expect
 		.poll( () => page.evaluate( () => window.creelSwipeSettled ), {
 			message: 'The swipe scrolled, then settled',
@@ -209,6 +216,227 @@ test.describe( 'A catch\'s photos and videos', () => {
 	} );
 } );
 
+test.describe( 'A catch\'s big photo', () => {
+	test.beforeEach( async ( { page, journal } ) => {
+		await page.goto( journal.catches.full.url );
+	} );
+
+	test( 'steps through the photos and video by its edges, their arrows shown over it, and stops at the ends @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		const count = journal.catches.full.photos + journal.catches.full.videos;
+		const { media, frame, shown, previous, next, squares, viewer } = bigPhoto( page );
+		await frame.scrollIntoViewIfNeeded();
+		const before = await scrolled( page );
+
+		await test.step( 'Its arrows show only while the pointer is over it', async () => {
+			await page.mouse.move( 0, 0 );
+			await expect( next.locator( 'svg' ) ).toHaveCSS( 'opacity', '0' );
+			await frame.hover();
+			await expect( next.locator( 'svg' ) ).not.toHaveCSS( 'opacity', '0' );
+		} );
+
+		await test.step( 'The first has no ‹ edge, and its middle opens the photo viewer with the zoom-in pointer', async () => {
+			await expect( previous ).toBeDisabled();
+			await expect( previous.locator( 'svg' ) ).toHaveCSS( 'opacity', '0' );
+			await expect( frame.getByRole( 'button', { name: /full screen/ } ) ).toHaveCSS( 'cursor', 'zoom-in' );
+		} );
+
+		await test.step( 'The right quarter steps on, in place, a dark shadow over it', async () => {
+			const frameBox = await frame.boundingBox();
+			const nextBox = await next.boundingBox();
+			expect( nextBox.x + nextBox.width ).toBeCloseTo( frameBox.x + frameBox.width, 0 );
+			expect( nextBox.width ).toBeCloseTo( frameBox.width / 4, -1 );
+			await next.hover();
+			await expect.poll( () => shadowOver( next ) ).toBe( '1' );
+			await next.click();
+			await expect( shown ).toHaveText( `2 / ${ count }` );
+			await expect( frame.getByRole( 'button', { name: /photo 2 of/ } ) ).toBeInViewport( { ratio: 0.99 } );
+			await expect( squares.nth( 1 ) ).toHaveAttribute( 'aria-current', 'true' );
+			await expect( squares.first() ).toHaveAttribute( 'aria-current', 'false' );
+			expect( await scrolled( page ) ).toBe( before );
+		} );
+
+		await test.step( 'A click in the middle opens the photo viewer at that photo', async () => {
+			await frame.click();
+			await expect( viewer ).toBeVisible();
+			await expect( viewer.locator( '.creel-viewer-count' ) ).toHaveText( `2 / ${ count }` );
+			await page.keyboard.press( 'Escape' );
+			await expect( viewer ).toBeHidden();
+		} );
+
+		await test.step( 'On to the video, the last: no › edge, and the ‹ edge stops above its play bar', async () => {
+			await next.click();
+			await expect( shown ).toHaveText( `${ count } / ${ count }` );
+			const video = media.locator( '.creel-media-frame video' );
+			await expect( video ).toBeInViewport( { ratio: 0.99 } );
+			await expectUnplayed( video );
+			await expect( next ).toBeDisabled();
+			await expect( next.locator( 'svg' ) ).toHaveCSS( 'opacity', '0' );
+			const videoBox = await video.boundingBox();
+			const previousBox = await previous.boundingBox();
+			expect( previousBox.y + previousBox.height ).toBeLessThanOrEqual( videoBox.y + videoBox.height - 48 );
+		} );
+
+		await test.step( 'The left quarter steps back', async () => {
+			await previous.click();
+			await expect( shown ).toHaveText( `${ count - 1 } / ${ count }` );
+			await expect( squares.nth( count - 2 ) ).toHaveAttribute( 'aria-current', 'true' );
+			await expect( next ).toBeEnabled();
+			expect( await scrolled( page ) ).toBe( before );
+		} );
+
+		await test.step( 'A sideways scroll over an edge slides back too, as a trackpad\'s does', async () => {
+			await previous.hover();
+			for ( let tick = 0; tick < 3; tick++ ) {
+				await page.mouse.wheel( -120, 0 );
+			}
+			await expect( shown ).toHaveText( `1 / ${ count }` );
+			await expectAtRestOn( media.locator( '.creel-media-item' ).first() );
+			expect( await scrolled( page ) ).toBe( before );
+		} );
+	} );
+
+	test( 'steps on → and back on ← while it, an edge or a square has focus @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		const count = journal.catches.full.photos + journal.catches.full.videos;
+		const { frame, shown, previous, next, squares } = bigPhoto( page );
+		await frame.scrollIntoViewIfNeeded();
+		await page.mouse.move( 0, 0 );
+
+		await test.step( 'From the big photo, which keeps the focus', async () => {
+			await frame.getByRole( 'button', { name: /photo 1 of/ } ).focus();
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( shown ).toHaveText( `2 / ${ count }` );
+			await expect( frame.getByRole( 'button', { name: /photo 2 of/ } ) ).toBeFocused();
+		} );
+
+		await test.step( 'Onto the video, the focus going to an edge, its arrow showing', async () => {
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( shown ).toHaveText( `${ count } / ${ count }` );
+			await expect( previous ).toBeFocused();
+			await expect( previous.locator( 'svg' ) ).not.toHaveCSS( 'opacity', '0' );
+		} );
+
+		await test.step( 'Stopping at the last', async () => {
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( shown ).toHaveText( `${ count } / ${ count }` );
+		} );
+
+		await test.step( 'From an edge, back to the first, the focus handed to the other edge', async () => {
+			await page.keyboard.press( 'ArrowLeft' );
+			await expect( shown ).toHaveText( `${ count - 1 } / ${ count }` );
+			await page.keyboard.press( 'ArrowLeft' );
+			await expect( shown ).toHaveText( `1 / ${ count }` );
+			await expect( previous ).toBeDisabled();
+			await expect( next ).toBeFocused();
+			await page.keyboard.press( 'ArrowLeft' );
+			await expect( shown ).toHaveText( `1 / ${ count }` );
+		} );
+
+		await test.step( 'From a square, the focus following the current square', async () => {
+			await squares.first().focus();
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( shown ).toHaveText( `2 / ${ count }` );
+			await expect( squares.nth( 1 ) ).toHaveAttribute( 'aria-current', 'true' );
+			await expect( squares.nth( 1 ) ).toBeFocused();
+		} );
+	} );
+
+	test( 'slides to the next photo on a swipe, with no arrows @phone', async ( {
+		page,
+		press,
+		journal,
+	} ) => {
+		const count = journal.catches.full.photos + journal.catches.full.videos;
+		const { frame, shown, previous, next, squares } = bigPhoto( page );
+		await frame.scrollIntoViewIfNeeded();
+		const before = await scrolled( page );
+		await expect( previous ).toBeHidden();
+		await expect( next ).toBeHidden();
+
+		await test.step( 'A swipe slides to the next', async () => {
+			await swipeLeft( page, frame );
+			await expect( shown ).toHaveText( `2 / ${ count }` );
+			await expect( frame.getByRole( 'button', { name: /photo 2 of/ } ) ).toBeInViewport( { ratio: 0.99 } );
+			await expect( squares.nth( 1 ) ).toHaveAttribute( 'aria-current', 'true' );
+		} );
+
+		await test.step( 'And on to the video', async () => {
+			await swipeLeft( page, frame );
+			await expect( shown ).toHaveText( `${ count } / ${ count }` );
+			await expect( frame.locator( 'video' ) ).toBeInViewport( { ratio: 0.99 } );
+			expect( await scrolled( page ) ).toBe( before );
+		} );
+
+		await test.step( 'Where it stops, the last', async () => {
+			await swipeLeft( page, frame, { atLast: true } );
+			await expectAtRestOn( frame.locator( '.creel-media-item' ).last() );
+			await expect( shown ).toHaveText( `${ count } / ${ count }` );
+		} );
+
+		await test.step( 'A tap on a square still shows its photo', async () => {
+			await press( squares.first() );
+			await expect( shown ).toHaveText( `1 / ${ count }` );
+			await expect( frame.getByRole( 'button', { name: /photo 1 of/ } ) ).toBeInViewport( { ratio: 0.99 } );
+		} );
+	} );
+
+	test( 'fades its arrows and count while a video plays, back when the pointer moves over it or it pauses @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		const count = journal.catches.full.photos + journal.catches.full.videos;
+		const { frame, shown, previous, squares } = bigPhoto( page );
+		await frame.scrollIntoViewIfNeeded();
+		await squares.last().click();
+		await expect( shown ).toHaveText( `${ count } / ${ count }` );
+		const video = frame.locator( 'video' );
+		await expectAtRestOn( frame.locator( '.creel-media-item' ).last() );
+		await frame.hover();
+		await expect( previous.locator( 'svg' ) ).not.toHaveCSS( 'opacity', '0' );
+
+		await test.step( 'While it plays, they fade as its own controls do', async () => {
+			// Muted, so it may play without a press, and looping, as the sample clip is a second long.
+			await video.evaluate( ( player ) => {
+				player.muted = true;
+				player.loop = true;
+				return player.play();
+			} );
+			await expect( previous.locator( 'svg' ) ).toHaveCSS( 'opacity', '0' );
+			await expect( shown ).toHaveCSS( 'opacity', '0' );
+		} );
+
+		await test.step( 'The pointer moving over it brings them back, for a while', async () => {
+			const { x, y, width, height } = await frame.boundingBox();
+			await page.mouse.move( x + ( width / 2 ) + 10, y + ( height / 3 ) );
+			await expect( previous.locator( 'svg' ) ).not.toHaveCSS( 'opacity', '0' );
+			await expect( shown ).not.toHaveCSS( 'opacity', '0' );
+			await expect( shown ).toHaveCSS( 'opacity', '0' );
+		} );
+
+		await test.step( 'Pausing it brings them back', async () => {
+			await video.evaluate( ( player ) => player.pause() );
+			await expect( previous.locator( 'svg' ) ).not.toHaveCSS( 'opacity', '0' );
+			await expect( shown ).not.toHaveCSS( 'opacity', '0' );
+		} );
+
+		await test.step( 'A video stepped away from pauses', async () => {
+			await video.evaluate( ( player ) => player.play() );
+			await expect( shown ).toHaveCSS( 'opacity', '0' );
+			// Faded, the edges let the pointer through until it moves.
+			const { x, y, width, height } = await previous.boundingBox();
+			await page.mouse.move( x + ( width / 2 ), y + ( height / 2 ) );
+			await previous.click();
+			await expect( shown ).toHaveText( `${ count - 1 } / ${ count }` );
+			await expect.poll( () => video.evaluate( ( player ) => player.paused ) ).toBe( true );
+		} );
+	} );
+} );
+
 test.describe( 'A fishing session\'s story', () => {
 	test.beforeEach( async ( { page, journal } ) => {
 		await page.goto( journal.session.url );
@@ -339,15 +567,18 @@ test.describe( 'A video the browser can\'t play', () => {
 		const media = page.locator( '.wp-block-creel-photos-and-videos' );
 		const squares = media.locator( '.creel-media-strip' ).getByRole( 'button' );
 
-		await test.step( 'Its square swaps it into the frame: its poster, saying so, with no controls', async () => {
+		await test.step( 'Its square shows it in the frame: its poster, saying so, with no controls', async () => {
 			await press( squares.last() );
-			await expectCantPlay( media.locator( '.creel-media-frame .creel-media-item' ).last() );
+			const item = media.locator( '.creel-media-frame .creel-media-item' ).last();
+			await expectAtRestOn( item );
+			await expectCantPlay( item );
 		} );
 
 		await test.step( 'In the photo viewer too', async () => {
 			const viewer = page.getByRole( 'dialog', { name: 'Photos and videos' } );
 			await press( squares.first() );
-			await press( media.locator( '.creel-media-frame' ).getByRole( 'button', { name: /full screen/ } ).first() );
+			await expectAtRestOn( media.locator( '.creel-media-frame .creel-media-item' ).first() );
+			await press( media.locator( '.creel-media-frame' ).getByRole( 'button', { name: /full screen/ } ) );
 			await expect( viewer ).toBeVisible();
 			await viewer
 				.locator( '.creel-viewer-track' )
@@ -392,6 +623,7 @@ test.describe( 'A video the browser can\'t play', () => {
 		const media = page.locator( '.wp-block-creel-photos-and-videos' );
 		await press( media.locator( '.creel-media-strip' ).getByRole( 'button' ).last() );
 		const item = media.locator( '.creel-media-frame .creel-media-item' ).last();
+		await expectAtRestOn( item );
 		await expect( item.locator( 'video' ) ).toHaveAttribute( 'controls' );
 
 		await item.locator( 'video' ).evaluate( ( played ) => played.play().catch( () => {} ) );
@@ -399,6 +631,56 @@ test.describe( 'A video the browser can\'t play', () => {
 		await expectCantPlay( item );
 	} );
 } );
+
+/**
+ * A catch's Photos & videos block and its big photo's parts.
+ *
+ * @param {import('@playwright/test').Page} page The catch's page.
+ * @return {Object<string, import('@playwright/test').Locator>} The block, its frame, count, edges
+ *                                                              and squares, and the photo viewer.
+ */
+function bigPhoto( page ) {
+	const media = page.locator( '.wp-block-creel-photos-and-videos' );
+	const frame = media.locator( '.creel-media-frame' );
+
+	return {
+		media,
+		frame,
+		shown: frame.locator( '.creel-media-count' ),
+		previous: frame.getByRole( 'button', { name: 'Previous photo' } ),
+		next: frame.getByRole( 'button', { name: 'Next photo' } ),
+		squares: media.locator( '.creel-media-strip' ).getByRole( 'button' ),
+		viewer: page.getByRole( 'dialog', { name: 'Photos and videos' } ),
+	};
+}
+
+/**
+ * Waits for the big photo to come to rest on one of its photos or videos, whole in its frame, so
+ * what's measured or pressed next isn't still sliding.
+ *
+ * @param {import('@playwright/test').Locator} item The photo or video (.creel-media-item).
+ */
+async function expectAtRestOn( item ) {
+	await expect
+		.poll( () =>
+			item.evaluate( ( slide ) =>
+				Math.round(
+					slide.getBoundingClientRect().left -
+						slide.closest( '.creel-media-frame' ).getBoundingClientRect().left,
+				),
+			),
+		)
+		.toBe( 0 );
+}
+
+/**
+ * How strongly the dark shadow over an edge of the big photo shows, from 0 to 1.
+ *
+ * @param {import('@playwright/test').Locator} edge The edge.
+ * @return {Promise<string>} Its opacity.
+ */
+const shadowOver = ( edge ) =>
+	edge.evaluate( ( button ) => window.getComputedStyle( button, '::before' ).opacity );
 
 /**
  * Checks that a video in a box shows its poster with "This browser can't play this video." over

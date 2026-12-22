@@ -1,9 +1,10 @@
 /**
  * A catch's photos and videos on its page, and a fishing session's story. The Photos & videos
- * block's strip swaps a photo or video into the big frame without moving the page, and the big
- * photo opens the photo viewer (see photo-viewer/viewer.js). A video plays where it sits, and one
- * swapped out pauses. In a story, every photo, placed on its own or in a grid, opens the viewer on
- * every photo and video in the story, in the order they appear.
+ * block's big photo steps through them in place, by its edges, a swipe, ← and → or the strip
+ * under it, without moving the page (see photo-viewer/big-photo.js), and its middle opens the
+ * photo viewer (see photo-viewer/viewer.js). A video plays where it sits, and one stepped away
+ * from pauses. In a story, every photo, placed on its own or in a grid, opens the viewer on every
+ * photo and video in the story, in the order they appear.
  *
  * The page prints every photo and video in the frame, all but the cover hidden, and the viewer
  * closed (Photos_Html); a story's photos as buttons, its grids' photos past nine hidden, and the
@@ -19,7 +20,7 @@
  * License: GPL-2.0-or-later
  */
 import { watchVideo } from './photo-viewer/cant-play';
-import { countOf } from './photo-viewer/steps';
+import { wireBigPhoto } from './photo-viewer/big-photo';
 import { openViewer } from './photo-viewer/viewer';
 import './photo-viewer.css';
 
@@ -31,24 +32,10 @@ for ( const block of document.querySelectorAll(
 	'.wp-block-creel-photos-and-videos'
 ) ) {
 	const items = [ ...block.querySelectorAll( '.creel-media-item' ) ];
-	const squares = [ ...block.querySelectorAll( '.creel-media-pick' ) ];
-	const count = block.querySelector( '.creel-media-count' );
 	const viewer = block.querySelector( '.creel-viewer' );
-
-	squares.forEach( ( square, index ) =>
-		square.addEventListener( 'click', () => {
-			items.forEach( ( item, at ) => {
-				item.hidden = at !== index;
-				if ( item.hidden ) {
-					item.querySelector( 'video' )?.pause();
-				}
-			} );
-			squares.forEach( ( other, at ) =>
-				other.setAttribute( 'aria-current', String( at === index ) )
-			);
-			count.textContent = countOf( index, items.length );
-		} )
-	);
+	wireBigPhoto( block.querySelector( '.creel-media-frame' ), [
+		...block.querySelectorAll( '.creel-media-pick' ),
+	] );
 
 	// A browser too old for dialogs keeps the photos where they are.
 	if ( typeof viewer?.showModal !== 'function' ) {
