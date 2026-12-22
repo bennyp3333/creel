@@ -13,7 +13,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * What a clip is made of, as ffmpeg reports it when asked to read the file (ffmpeg -i): the codec,
  * pixel format, colours, size and frame rate of its first video stream, its bitrate and length, and
- * the codec of its first audio stream. creel stores clips with one of each at most.
+ * the codec of its first audio stream. creel stores clips with one of each at most, and which audio
+ * stream it keeps is read from the report too (see kept_sound()).
  *
  * The report is read rather than the file's boxes, as ffmpeg also reads what the picture's
  * own stream says (such as an HDR clip's colours). This reads text alone, with no WordPress, so
@@ -99,6 +100,25 @@ final class Video_Format {
 	}
 
 	/**
+	 * Which of a clip's sound tracks creel keeps when it rewraps the clip: the first AAC one, which
+	 * browsers play (an iPhone's Spatial Audio clip has an APAC one too, which they don't), or else
+	 * the first, which a web version makes AAC of.
+	 *
+	 * @param string $report What ffmpeg wrote, at its info log level.
+	 * @return int The track, counting the clip's sound tracks alone from 0, as ffmpeg's -map 0:a:N
+	 *             does: 0 if it has no AAC one, or no sound.
+	 */
+	public static function kept_sound( string $report ): int {
+		foreach ( self::streams( $report, 'Audio' ) as $track => $stream ) {
+			if ( preg_match( '/^aac\b/', $stream ) ) {
+				return $track;
+			}
+		}
+
+		return 0;
+	}
+
+	/**
 	 * Whether the picture is HDR: its transfer is PQ or HLG.
 	 */
 	public function is_hdr(): bool {
@@ -115,14 +135,33 @@ final class Video_Format {
 	 *                     if there's none.
 	 */
 	private static function stream( string $report, string $kind ): ?string {
-		preg_match_all( '/^\s*Stream #0:\d+\S*: ' . $kind . ': (.+)$/m', $report, $streams );
-		foreach ( $streams[1] as $stream ) {
+		foreach ( self::streams( $report, $kind ) as $stream ) {
 			if ( ! str_contains( $stream, '(attached pic)' ) ) {
-				return trim( $stream );
+				return $stream;
 			}
 		}
 
 		return null;
+	}
+
+	/**
+	 * What ffmpeg says of each stream of a kind in the file it read, after the kind, in the file's
+	 * order.
+	 *
+	 * @param string $report What ffmpeg wrote.
+	 * @param string $kind   Video or Audio.
+	 * @return string[] Each stream's description, counting the kind's streams alone from 0.
+	 */
+	private static function streams( string $report, string $kind ): array {
+		preg_match_all( '/^\s*Stream #0:(\d+)\S*: ' . $kind . ': (.+)$/m', $report, $streams, PREG_SET_ORDER );
+		// A stream in two programs (in an MPEG transport stream) is listed under each.
+		$described = array();
+		foreach ( $streams as list( , $stream, $description ) ) {
+			$described[ (int) $stream ] = trim( $description );
+		}
+		ksort( $described );
+
+		return array_values( $described );
 	}
 
 	/**

@@ -111,6 +111,28 @@ final class Video_File_Test extends TestCase {
 		$this->assertTrue( Video_File::from_bytes( $in_xmp )?->holds_position(), 'XMP in a box of its own should count.' );
 	}
 
+	public function test_a_camcorders_metadata_pack_at_the_start_of_the_picture_says_where(): void {
+		$camcorder = Video_File::from_bytes( Sample_Video::skeleton( 'avc1', 'mp4a', 'isom', Sample_Video::camcorder_frame() )->bytes() );
+		$phone     = Video_File::from_bytes( Sample_Video::skeleton( 'avc1', 'mp4a' )->bytes() );
+
+		$this->assertTrue( $camcorder?->position_in_picture, 'An AVCHD camcorder writes where it was into its picture.' );
+		$this->assertTrue( $camcorder?->holds_position() );
+		$this->assertFalse( $phone?->position_in_picture );
+	}
+
+	public function test_a_camcorders_metadata_pack_is_looked_for_only_in_the_picture(): void {
+		$in_sound = Sample_Video::skeleton( 'avc1', '' )->with_track( 'soun', 'mp4a', Sample_Video::camcorder_frame() )->bytes();
+
+		$this->assertFalse( Video_File::from_bytes( $in_sound )?->position_in_picture );
+	}
+
+	public function test_a_picture_whose_frames_cant_be_found_counts_as_saying_where(): void {
+		// Compact sample sizes, which creel doesn't read.
+		$compact = str_replace( 'stsz', 'stz2', Sample_Video::skeleton( 'avc1', '' )->bytes() );
+
+		$this->assertTrue( Video_File::from_bytes( $compact )?->position_in_picture );
+	}
+
 	public function test_files_that_arent_mp4_or_quicktime_give_nothing(): void {
 		$this->assertNull( Video_File::from_bytes( "\x1A\x45\xDF\xA3" . str_repeat( "\0", 60 ) ), 'A WebM file' );
 		$this->assertNull( Video_File::from_bytes( Sample_Image::jpeg()->bytes() ), 'A JPEG' );

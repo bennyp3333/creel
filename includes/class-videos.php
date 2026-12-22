@@ -14,9 +14,12 @@ defined( 'ABSPATH' ) || exit;
  * What happens to every video uploaded to the site, and its poster.
  *
  * Before WordPress names, checks and stores an uploaded video, creel reads when and where it was
- * made from the file as uploaded, then has ffmpeg rewrap it as an MP4 with only its first video and
- * audio tracks and no metadata (see Ffmpeg::rewrap()). The MP4 is read again and refused if
- * anything in it still says where. WordPress sees only the MP4.
+ * made from the file as uploaded, then has ffmpeg rewrap it as an MP4 with only its first video
+ * track, its first AAC audio track (or else its first) and no metadata (see Ffmpeg::rewrap()). The
+ * MP4 is read again. Where an AVCHD camcorder wrote where it was into the picture, it's rewrapped
+ * again without the picture's SEI units that hold it. It's refused if anything in it still says
+ * where.
+ * WordPress sees only the MP4.
  *
  * Without ffmpeg, creel cleans an MP4 or MOV clip in place instead (see Video_Cleaner), refusing
  * what it can't clean, and the clip is played as uploaded (see Web_Versions). A MOV is stored named
@@ -547,6 +550,15 @@ final class Videos {
 		$mp4      = (string) tempnam( get_temp_dir(), 'creel-video' );
 		$rewraps  = '' !== $mp4 && Ffmpeg::rewrap( $path, $mp4 );
 		$stripped = $rewraps ? Video_File::from_file( $mp4 ) : null;
+		if ( $stripped && $stripped->position_in_picture ) {
+			// An AVCHD camcorder wrote where it was among its picture's SEI units, so it's rewrapped
+			// again without them.
+			$stripped = Ffmpeg::rewrap( $path, $mp4, true ) ? Video_File::from_file( $mp4 ) : null;
+			if ( ! $stripped || $stripped->position_in_picture ) {
+				wp_delete_file( $mp4 );
+				return self::in_picture_refusal();
+			}
+		}
 		if ( ! $stripped || $stripped->holds_position() ) {
 			wp_delete_file( $mp4 );
 			return $rewraps && $stripped
@@ -586,8 +598,17 @@ final class Videos {
 			''                           => '',
 			Video_Cleaner::NOT_MP4       => self::format_refusal(),
 			Video_Cleaner::PICTURE_CODEC => __( 'This video wasn’t uploaded: browsers can’t play its picture. Export it from your phone or camera app as H.264, then upload it again.', 'creel' ),
+			Video_Cleaner::IN_PICTURE    => self::in_picture_refusal(),
 			default                      => __( 'This video wasn’t uploaded: creel couldn’t check every part of it, so it can’t be sure where it was filmed is gone. Saving it again from your phone or camera app may help.', 'creel' ),
 		};
+	}
+
+	/**
+	 * Why creel refuses a clip whose camera wrote where it was filmed into the picture itself (an
+	 * AVCHD camcorder), where creel can't take it out, for the person uploading.
+	 */
+	private static function in_picture_refusal(): string {
+		return __( 'This video wasn’t uploaded: its camera writes where it was filmed into the picture itself, which creel can’t remove.', 'creel' );
 	}
 
 	/**

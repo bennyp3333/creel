@@ -84,18 +84,35 @@ final class Ffmpeg {
 	}
 
 	/**
-	 * Rewraps a video as an MP4 without re-encoding it: only its first video track and first
-	 * audio track are kept, with no metadata, chapters or tags of ffmpeg's own. The video track's
-	 * rotation is kept, so a portrait clip stays upright. The movie's description goes first, so
-	 * browsers can start playing before the whole file arrives.
+	 * Rewraps a video as an MP4 without re-encoding it: only its first video track and its first
+	 * AAC audio track, or else its first (see Video_Format::kept_sound()), are kept, with no
+	 * metadata, chapters or tags of ffmpeg's own. The video track's rotation is kept, so a portrait
+	 * clip stays upright. The movie's description goes first, so browsers can start playing before
+	 * the whole file arrives.
 	 *
-	 * @param string $from The video.
-	 * @param string $to   Where to write the MP4.
-	 * @return bool Whether it was written.
+	 * Asked to, it also leaves out an H.264 picture's SEI units (the extra information an encoder
+	 * adds beside the frames), where an AVCHD camcorder writes where it was. Players show the frames
+	 * without them.
+	 *
+	 * @param string $from        The video.
+	 * @param string $to          Where to write the MP4.
+	 * @param bool   $without_sei Whether to leave out the picture's SEI units.
+	 * @return bool Whether it was written: not if SEI units were to be left out of a picture that
+	 *              isn't H.264.
 	 */
-	public static function rewrap( string $from, string $to ): bool {
+	public static function rewrap( string $from, string $to, bool $without_sei = false ): bool {
+		$report     = self::report( $from );
+		$sei_filter = array();
+		if ( $without_sei ) {
+			if ( 'h264' !== Video_Format::from_report( $report )?->video_codec ) {
+				return false;
+			}
+			// H.264's SEI units are those of type 6.
+			$sei_filter = array( '-bsf:v', 'filter_units=remove_types=6' );
+		}
+
 		return self::run(
-			array( '-i', $from, '-map', '0:V:0', '-map', '0:a:0?', '-c', 'copy', '-map_metadata', '-1', '-map_chapters', '-1', '-fflags', '+bitexact', '-movflags', '+faststart', '-f', 'mp4', $to ),
+			array( '-i', $from, '-map', '0:V:0', '-map', '0:a:' . Video_Format::kept_sound( $report ) . '?', '-c', 'copy', ...$sei_filter, '-map_metadata', '-1', '-map_chapters', '-1', '-fflags', '+bitexact', '-movflags', '+faststart', '-f', 'mp4', $to ),
 			self::REWRAP_TIME
 		) && self::wrote( $to );
 	}

@@ -18,10 +18,13 @@ defined( 'ABSPATH' ) || exit;
  *
  * It also tells whether anything it knows of still says where the clip was made, which a stripped
  * clip must not, and what tracks the clip has: their kinds, codecs, where their data is and where
- * their frames are, which the cleaner goes by (see Video_Cleaner).
+ * their frames are, which the cleaner goes by (see Video_Cleaner). An AVCHD camcorder writes where
+ * it was into the picture itself, in a metadata pack among every frame's SEI units, so the start of
+ * each picture track's frames is looked through for one.
  *
- * It reads only the boxes' headers and the movie's description, never the frames, so a big clip
- * isn't read into memory. This works on files alone, with no WordPress, so it's tested on its own.
+ * It reads only the boxes' headers, the movie's description and the start of the picture, so a big
+ * clip isn't read into memory. This works on files alone, with no WordPress, so it's tested on its
+ * own.
  */
 final class Video_File {
 
@@ -85,6 +88,28 @@ final class Video_File {
 	private const ISO6709_TEXT = '/[+-]\d{2,6}\.\d+[+-]\d{3,7}\.\d+/';
 
 	/**
+	 * The UUID that starts an AVCHD camcorder's metadata pack (MDPM), which it writes among the SEI
+	 * units (as unregistered user data) of every frame of its H.264 picture, and which holds where
+	 * it was once its GPS has a fix (ExifTool's H264 tags). The fix may come later in the clip than
+	 * creel looks, so the pack alone counts as saying where.
+	 */
+	private const CAMCORDER_PACK = "\x17\xEE\x8C\x60\xF8\x4D\x11\xD9\x8C\xD6\x08\x00\x20\x0C\x9A\x66";
+
+	/**
+	 * How many bytes at the start of a picture's frames are looked through for a camcorder's pack:
+	 * a camcorder writes one before the picture of every frame, so it's in the first.
+	 */
+	private const PICTURE_START_BYTES = 1024 * 1024;
+
+	/**
+	 * Each picture track's chunks, as they're read (see chunks()), or null where its tables don't
+	 * add up.
+	 *
+	 * @var array<int, array<int, array{0: int, 1: int}>|null>
+	 */
+	private array $picture_chunks = array();
+
+	/**
 	 * What's been read so far, as the boxes are walked.
 	 *
 	 * @var array<string, mixed>
@@ -97,6 +122,7 @@ final class Video_File {
 		'samsung_utc_offset'  => '',
 		'says_where'          => false,
 		'tracks'              => array(),
+		'position_in_picture' => false,
 	);
 
 	/**
@@ -122,6 +148,9 @@ final class Video_File {
 	 *                                           mp4a for AAC), whether it's enabled, and whether
 	 *                                           its data is self_contained: all in this file, as
 	 *                                           its data references say.
+	 * @param bool          $position_in_picture Whether the start of a picture track's frames holds
+	 *                                           an AVCHD camcorder's metadata pack, which says
+	 *                                           where it was, or can't be looked through.
 	 */
 	private function __construct(
 		public readonly ?int $recorded_until,
@@ -131,6 +160,7 @@ final class Video_File {
 		public readonly string $samsung_utc_offset,
 		private readonly bool $says_where,
 		public readonly array $tracks,
+		public readonly bool $position_in_picture,
 	) {}
 
 	/**
@@ -180,11 +210,39 @@ final class Video_File {
 
 	/**
 	 * Whether anything creel knows of in the file says where it was made: a position in its user
-	 * data or metadata keys, read or not, a metadata key named for one, or a position written as
-	 * text in its description or in another box besides the frames.
+	 * data or metadata keys, read or not, a metadata key named for one, a position written as text
+	 * in its description or in another box besides the frames, or a camcorder's metadata pack in its
+	 * picture.
 	 */
 	public function holds_position(): bool {
-		return $this->says_where || null !== $this->position;
+		return $this->says_where || null !== $this->position || $this->position_in_picture;
+	}
+
+	/**
+	 * Whether the start of a picture's frames holds an AVCHD camcorder's metadata pack, which says
+	 * where it was: its first PICTURE_START_BYTES are looked through, in its chunks' order.
+	 *
+	 * @param resource                          $file   The file.
+	 * @param array<int, array{0: int, 1: int}> $chunks The picture track's chunks (see chunks()).
+	 */
+	public static function camcorder_pack_in( $file, array $chunks ): bool {
+		$start  = '';
+		$wanted = self::PICTURE_START_BYTES;
+		// phpcs:disable WordPress.WP.AlternativeFunctions -- A local file or memory, read in parts.
+		foreach ( $chunks as list( $from, $to ) ) {
+			$length = min( $to - $from, $wanted );
+			if ( $length <= 0 || 0 !== fseek( $file, $from ) ) {
+				continue;
+			}
+			$start  .= (string) fread( $file, $length );
+			$wanted -= $length;
+			if ( $wanted <= 0 ) {
+				break;
+			}
+		}
+		// phpcs:enable WordPress.WP.AlternativeFunctions
+
+		return str_contains( $start, self::CAMCORDER_PACK );
 	}
 
 	/**
@@ -195,7 +253,7 @@ final class Video_File {
 	 *                   creel can read.
 	 */
 	private static function read( $file ): ?self {
-		$reader = new self( null, 0.0, null, '', '', false, array() );
+		$reader = new self( null, 0.0, null, '', '', false, array(), false );
 		$found  = false;
 		$first  = true;
 		// phpcs:disable WordPress.WP.AlternativeFunctions -- A local file or memory, read in parts.
@@ -248,6 +306,11 @@ final class Video_File {
 		// phpcs:enable WordPress.WP.AlternativeFunctions
 		if ( ! $found ) {
 			return null;
+		}
+		foreach ( $reader->picture_chunks as $chunks ) {
+			// A picture whose tables don't add up can't be looked through, so it counts as saying
+			// where. The cleaner refuses it for its tables first.
+			$reader->read['position_in_picture'] = $reader->read['position_in_picture'] || null === $chunks || self::camcorder_pack_in( $file, $chunks );
 		}
 
 		return new self( ...$reader->read );
@@ -377,13 +440,17 @@ final class Video_File {
 	}
 
 	/**
-	 * Reads a track: its kind, codec, whether it's enabled and where its data is, then what it says
-	 * of where the clip was made.
+	 * Reads a track: its kind, codec, whether it's enabled and where its data is, and a picture's
+	 * chunks, then what it says of where the clip was made.
 	 *
 	 * @param string $contents The trak box's contents.
 	 */
 	private function read_track( string $contents ): void {
-		$this->read['tracks'][] = self::track( $contents );
+		$track                  = self::track( $contents );
+		$this->read['tracks'][] = $track;
+		if ( self::PICTURE === $track['kind'] ) {
+			$this->picture_chunks[] = self::chunks( $contents );
+		}
 
 		$this->walk( $contents );
 	}

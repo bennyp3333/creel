@@ -1828,6 +1828,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 					->with_free_space( $position )
 					->with_dashcam_gps( $position )
 					->bytes();
+			} elseif ( 'Hidden' === $name ) {
+				// An AVCHD camcorder's, which writes where it was into the picture itself too.
+				$clip = Sample_Video::camcorder_clip( $position )->at( $position )->bytes();
 			} else {
 				$clip = Sample_Video::clip()->at( $position )->turned( 90 )->bytes();
 			}

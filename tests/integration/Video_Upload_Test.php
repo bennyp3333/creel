@@ -15,9 +15,11 @@ use Creel\Web_Versions;
 /**
  * Every video uploaded to the site, through creel's uploader or WordPress's own, has its time and
  * position read from the file as uploaded, then is rewrapped by ffmpeg as an MP4 with only its
- * first video and audio tracks and none of its metadata, its rotation aside. Without ffmpeg, an MP4
- * or MOV clip is cleaned in place instead (see Video_Cleaner), stored named .mp4 and played as
- * uploaded behind a placeholder poster; a clip it can't clean is refused, saying why.
+ * first video track and first AAC audio track (or else its first) and none of its metadata, its
+ * rotation aside, and none of the picture's SEI units where an AVCHD camcorder wrote where it was
+ * into them. Without ffmpeg, an MP4 or MOV clip is cleaned in place instead (see Video_Cleaner),
+ * stored named .mp4 and played as uploaded behind a placeholder poster; a clip it can't clean is
+ * refused, saying why.
  *
  * The clips are made up (see Sample_Video): a test pattern recorded on its side, with a made-up
  * position out at sea, or without ffmpeg its boxes alone. The tests with ffmpeg need it with
@@ -148,6 +150,47 @@ final class Video_Upload_Test extends Journal_Test_Case {
 
 		$this->assertFalse( $added['duplicate'] ?? true, 'A photo and a clip started in the same moment are two files.' );
 		$this->assertSame( array( $video, $added['attachment'] ), Catches::get( $catch_id )->media );
+	}
+
+	public function test_a_clip_keeps_its_first_aac_sound_track_though_another_comes_first(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'editor' );
+
+		$clip = Sample_Video::sound_tracks( 'ac3', 'aac' )->bytes();
+		$this->assertSame( array( 'avc1', 'ac-3', 'mp4a' ), array_column( (array) Video_File::from_bytes( $clip )?->tracks, 'codec' ) );
+
+		$response = $this->upload_to_media_library( $clip, 'clip.mp4' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$tracks = Video_File::from_file( get_attached_file( $response->get_data()['id'] ) )?->tracks;
+		$this->assertSame( array( 'avc1', 'mp4a' ), array_column( (array) $tracks, 'codec' ), 'Browsers play AAC, as an iPhone\'s Spatial Audio clip has beside its APAC.' );
+	}
+
+	public function test_a_clip_with_no_aac_sound_keeps_its_first_sound_track(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$clip = Sample_Video::sound_tracks( 'ac3', 'mp2' )->bytes();
+		$this->assertSame( array( 'avc1', 'ac-3', 'mp4a' ), array_column( (array) Video_File::from_bytes( $clip )?->tracks, 'codec' ), 'MP2 sound is described as mp4a too.' );
+
+		$response = $this->upload_to_media_library( $clip, 'clip.mp4' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$tracks = Video_File::from_file( get_attached_file( $response->get_data()['id'] ) )?->tracks;
+		$this->assertSame( array( 'avc1', 'ac-3' ), array_column( (array) $tracks, 'codec' ), 'Its web version makes AAC of it.' );
+	}
+
+	public function test_a_camcorders_clip_is_stored_without_where_it_wrote_into_the_picture(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$clip = Sample_Video::camcorder_clip()->bytes();
+		$this->assertTrue( Video_File::from_bytes( $clip )?->position_in_picture, 'The sample should hold a camcorder\'s pack.' );
+
+		$response = $this->upload_to_media_library( $clip, '00012.mp4' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$file = get_attached_file( $response->get_data()['id'] );
+		$this->assertStringNotContainsString( Sample_Video::CAMCORDER_PACK, (string) file_get_contents( $file ), 'The camcorder\'s pack should be gone.' );
+		$this->assert_stripped_video( $file );
 	}
 
 	public function test_without_ffmpeg_a_clip_is_cleaned_in_place_and_stored_as_an_mp4(): void {
@@ -298,6 +341,7 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$not_mp4    = 'This video wasn’t uploaded: without ffmpeg on the server, creel takes only MP4 and MOV clips, as phones, GoPros and drones record.';
 		$unchecked  = 'This video wasn’t uploaded: creel couldn’t check every part of it, so it can’t be sure where it was filmed is gone. Saving it again from your phone or camera app may help.';
 		$cant_play  = 'This video wasn’t uploaded: browsers can’t play its picture. Export it from your phone or camera app as H.264, then upload it again.';
+		$camcorder  = 'This video wasn’t uploaded: its camera writes where it was filmed into the picture itself, which creel can’t remove.';
 		$webm       = "\x1A\x45\xDF\xA3" . str_repeat( "\0", 60 );
 		$with_trail = Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->bytes() . 'a made-up camera\'s trailer';
 		// A telemetry track whose sample tables say its frame is in the file's type box.
@@ -311,6 +355,7 @@ final class Video_Upload_Test extends Journal_Test_Case {
 			'a clip with tables astray'   => array( $astray, 'clip.mov', $unchecked ),
 			'an MPEG-4 Part 2 clip'       => array( Sample_Video::skeleton( 'mp4v', 'mp4a' )->at()->bytes(), 'clip.mp4', $cant_play ),
 			'a ProRes clip'               => array( Sample_Video::skeleton( 'apcn', '', 'qt' )->bytes(), 'clip.mov', $cant_play ),
+			'an AVCHD camcorder\'s clip'  => array( Sample_Video::skeleton( 'avc1', 'mp4a', 'isom', Sample_Video::camcorder_frame() )->bytes(), '00012.mp4', $camcorder ),
 		);
 	}
 

@@ -226,6 +226,7 @@ final class Video_Cleaner_Test extends TestCase {
 			'the picture\'s data in another file'      => array( ( clone $skeleton )->stored_elsewhere()->bytes(), Video_Cleaner::ELSEWHERE ),
 			'an MPEG-4 Part 2 picture'                 => array( Sample_Video::skeleton( 'mp4v', 'mp4a' )->at()->bytes(), Video_Cleaner::PICTURE_CODEC ),
 			'a ProRes picture'                         => array( Sample_Video::skeleton( 'apcn', 'lpcm', 'qt' )->bytes(), Video_Cleaner::PICTURE_CODEC ),
+			'a camcorder\'s position in the picture'   => array( Sample_Video::skeleton( 'avc1', 'mp4a', 'isom', Sample_Video::camcorder_frame() )->bytes(), Video_Cleaner::IN_PICTURE ),
 			'a track\'s frame before the frames'       => array( ( clone $skeleton )->with_track_said_at( 'meta', 'gpmd', 0, 16 )->bytes(), Video_Cleaner::SAMPLE_TABLES ),
 			'a track\'s frame running past them'       => array( ( clone $skeleton )->with_track_said_at( 'meta', 'gpmd', $frames_end - 8, 16 )->bytes(), Video_Cleaner::SAMPLE_TABLES ),
 			'a track\'s frame overlapping the picture' => array( ( clone $skeleton )->with_track_said_at( 'meta', 'gpmd', $picture_at + 8, 16 )->bytes(), Video_Cleaner::SAMPLE_TABLES ),

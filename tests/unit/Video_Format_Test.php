@@ -135,6 +135,45 @@ final class Video_Format_Test extends TestCase {
 		$this->assertNull( Video_Format::from_report( '' ) );
 	}
 
+	public function test_the_sound_kept_is_the_first_aac_track_wherever_it_comes(): void {
+		$video = '  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080, 37895 kb/s, 30 fps, 30 tbr, 600 tbn (default)';
+		$aac   = '  Stream #0:%d[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp, 125 kb/s (default)';
+		$apac  = '  Stream #0:%d[0x3](und): Audio: none (apac / 0x63617061), 48000 Hz, 4.0, 380 kb/s';
+		$mebx  = '  Stream #0:%d[0x4](und): Data: none (mebx / 0x7862656D), 0 kb/s (default)';
+
+		$aac_first  = self::report( '  Duration: 00:00:05.00, start: 0.000000, bitrate: 38000 kb/s', $video, sprintf( $aac, 1 ), sprintf( $apac, 2 ), sprintf( $mebx, 3 ) );
+		$apac_first = self::report( '  Duration: 00:00:05.00, start: 0.000000, bitrate: 38000 kb/s', $video, sprintf( $mebx, 1 ), sprintf( $apac, 2 ), sprintf( $aac, 3 ) );
+
+		$this->assertSame( 0, Video_Format::kept_sound( $aac_first ), 'An iPhone 16\'s Spatial Audio clip, as ffmpeg\'s ticket 11480 lists one.' );
+		$this->assertSame( 1, Video_Format::kept_sound( $apac_first ), 'Counted among the sound tracks alone.' );
+	}
+
+	public function test_with_no_aac_sound_the_first_sound_track_is_kept(): void {
+		$report = self::report(
+			'  Duration: 00:00:05.00, start: 0.000000, bitrate: 9000 kb/s',
+			'  Stream #0:0[0x1011]: Video: h264 (High) (HDMV / 0x564D4448), yuv420p(top first), 1440x1080, 29.97 fps, 59.94 tbr, 90k tbn',
+			'  Stream #0:1[0x1100]: Audio: ac3 (AC-3 / 0x332D4341), 48000 Hz, stereo, fltp, 256 kb/s',
+			'  Stream #0:2[0x1101]: Audio: pcm_bluray (HDMV / 0x564D4448), 48000 Hz, stereo, s16, 1536 kb/s'
+		);
+
+		$this->assertSame( 0, Video_Format::kept_sound( $report ) );
+		$this->assertSame( 0, Video_Format::kept_sound( '' ), 'With no report, the first sound track if there\'s one.' );
+	}
+
+	public function test_a_stream_listed_under_two_programs_counts_once(): void {
+		$report = self::report(
+			'  Duration: 00:00:05.00, start: 0.000000, bitrate: 9000 kb/s',
+			'  Program 1',
+			'  Stream #0:0[0x1011]: Video: h264 (High) (HDMV / 0x564D4448), yuv420p(top first), 1440x1080, 29.97 fps, 59.94 tbr, 90k tbn',
+			'  Stream #0:1[0x1100]: Audio: ac3 (AC-3 / 0x332D4341), 48000 Hz, stereo, fltp, 256 kb/s',
+			'  Program 2',
+			'  Stream #0:1[0x1100]: Audio: ac3 (AC-3 / 0x332D4341), 48000 Hz, stereo, fltp, 256 kb/s',
+			'  Stream #0:2[0x1101]: Audio: aac (LC) ([15][0][0][0] / 0x000F), 48000 Hz, stereo, fltp, 128 kb/s'
+		);
+
+		$this->assertSame( 1, Video_Format::kept_sound( $report ) );
+	}
+
 	/**
 	 * A report as ffmpeg writes it when asked only to read a clip.
 	 *

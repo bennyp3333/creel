@@ -21,6 +21,11 @@
  *
  * An encoded() clip is one second of a test pattern in the size, frame rate, codecs and range
  * asked for, with nothing from a phone, for the tests of what a web version is made of.
+ *
+ * An AVCHD camcorder writes where it was inside its H.264 picture: in a metadata pack (MDPM) among
+ * each frame's SEI units (as unregistered user data). A camcorder_clip() made by ffmpeg, or a
+ * skeleton() with a camcorder_frame(), holds one, giving the made-up position as text where a
+ * camcorder writes numbers, so tests can look for it.
  */
 final class Sample_Video {
 
@@ -30,6 +35,12 @@ final class Sample_Video {
 	public const LATITUDE  = 12.3456;
 	public const LONGITUDE = -45.6789;
 	public const ISO6709   = '+12.3456-045.6789/';
+
+	/**
+	 * The UUID an AVCHD camcorder's metadata pack starts with, among a frame's SEI units (ExifTool's
+	 * H264 MDPM tags: 17ee8c60f84d11d98cd60800200c9a66).
+	 */
+	public const CAMCORDER_PACK = "\x17\xEE\x8C\x60\xF8\x4D\x11\xD9\x8C\xD6\x08\x00\x20\x0C\x9A\x66";
 
 	/**
 	 * Seconds from 1904 (QuickTime's start of time) to 1970.
@@ -183,12 +194,16 @@ final class Sample_Video {
 	 * track or not, each with its sample description and tables, and a made-up frame each in place
 	 * of the frames, for tests that run without ffmpeg.
 	 *
-	 * @param string $picture The picture's codec, such as avc1 (H.264) or hvc1 (HEVC), or '' for no
-	 *                        picture track.
-	 * @param string $sound   The sound's codec, such as mp4a (AAC) or lpcm, or '' for no sound track.
-	 * @param string $file    The file's type, as its ftyp box gives it: isom (MP4) or qt (QuickTime).
+	 * @param string $picture       The picture's codec, such as avc1 (H.264) or hvc1 (HEVC), or ''
+	 *                              for no picture track.
+	 * @param string $sound         The sound's codec, such as mp4a (AAC) or lpcm, or '' for no sound
+	 *                              track.
+	 * @param string $file          The file's type, as its ftyp box gives it: isom (MP4) or qt
+	 *                              (QuickTime).
+	 * @param string $picture_frame The picture's frame, such as a camcorder_frame(), or '' for a
+	 *                              made-up one.
 	 */
-	public static function skeleton( string $picture = 'avc1', string $sound = '', string $file = 'isom' ): self {
+	public static function skeleton( string $picture = 'avc1', string $sound = '', string $file = 'isom', string $picture_frame = '' ): self {
 		$ftyp   = self::box( 'ftyp', str_pad( $file, 4 ) . pack( 'N', 512 ) . ( 'isom' === $file ? 'isomiso2mp41' : 'qt  ' ) );
 		$frames = '';
 		$tracks = '';
@@ -199,7 +214,7 @@ final class Sample_Video {
 			if ( '' === $codec ) {
 				continue;
 			}
-			$frame   = self::frame( $kind );
+			$frame   = 'vide' === $kind && '' !== $picture_frame ? $picture_frame : self::frame( $kind );
 			$tracks .= self::track( substr_count( $tracks, 'tkhd' ) + 1, $kind, $codec, strlen( $ftyp ) + 8 + strlen( $frames ), strlen( $frame ), 'qt' === $file );
 			$frames .= $frame;
 		}
@@ -215,6 +230,74 @@ final class Sample_Video {
 	 */
 	public static function frame( string $name ): string {
 		return str_repeat( "{$name} frame ", 8 );
+	}
+
+	/**
+	 * A skeleton's picture frame as an AVCHD camcorder writes one, in H.264's units as an MP4 holds
+	 * them (each after its length): an SEI unit holding the camcorder's metadata pack, which gives
+	 * where it was, then a made-up slice of the picture.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public static function camcorder_frame( string $iso6709 = self::ISO6709 ): string {
+		$pack = self::CAMCORDER_PACK . "MDPM made-up camcorder {$iso6709}";
+		// An SEI unit (type 6) holding unregistered user data (payload type 5), then the stop bit.
+		$sei   = "\x06\x05" . chr( strlen( $pack ) ) . $pack . "\x80";
+		$slice = "\x65" . self::frame( 'vide' );
+
+		return pack( 'N', strlen( $sei ) ) . $sei . pack( 'N', strlen( $slice ) ) . $slice;
+	}
+
+	/**
+	 * A real two-second clip as an AVCHD camcorder records one, rewrapped as an MP4: its H.264
+	 * picture's first frame holds the camcorder's metadata pack, which gives where it was, and it
+	 * has AAC sound. Needs ffmpeg with libx264 on the path.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public static function camcorder_clip( string $iso6709 = self::ISO6709 ): self {
+		return new self(
+			self::run_ffmpeg(
+				array(
+					'-f',
+					'lavfi',
+					'-i',
+					'testsrc=size=160x90:rate=10:duration=2',
+					'-f',
+					'lavfi',
+					'-i',
+					'sine=frequency=440:duration=2',
+					'-map',
+					'0:v',
+					'-map',
+					'1:a',
+					'-c:v',
+					'libx264',
+					'-pix_fmt',
+					'yuv420p',
+					'-c:a',
+					'aac',
+					'-bsf:v',
+					'h264_metadata=sei_user_data=' . bin2hex( self::CAMCORDER_PACK ) . "+MDPM made-up camcorder {$iso6709}",
+				)
+			)
+		);
+	}
+
+	/**
+	 * A real one-second clip of a test pattern with a sound track in each codec asked for, in that
+	 * order, and no metadata. Needs ffmpeg with libx264 on the path.
+	 *
+	 * @param string ...$codecs ffmpeg's encoder for each sound track, such as ac3 or aac.
+	 */
+	public static function sound_tracks( string ...$codecs ): self {
+		$command = array( '-f', 'lavfi', '-i', 'testsrc=size=160x90:rate=10:duration=1', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=1', '-map', '0:v' );
+		foreach ( $codecs as $track => $codec ) {
+			array_push( $command, '-map', '1:a', "-c:a:{$track}", $codec );
+		}
+		array_push( $command, '-c:v', 'libx264', '-pix_fmt', 'yuv420p' );
+
+		return new self( self::run_ffmpeg( $command ) );
 	}
 
 	/**

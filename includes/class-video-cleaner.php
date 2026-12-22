@@ -30,7 +30,9 @@ defined( 'ABSPATH' ) || exit;
  * description, no movie or more than one, no picture track, a kept track's data in another file,
  * sample tables that don't add up, point outside the frames or overlap, metadata or free space
  * where it doesn't look (in a sample entry, say), and a failed check. It refuses a picture
- * browsers can't play (not H.264 or HEVC). A clip whose sound isn't AAC is taken silent.
+ * browsers can't play (not H.264 or HEVC), and one an AVCHD camcorder wrote where it was into
+ * (see Video_File::camcorder_pack_in()), which can't be zeroed without the picture. A clip whose
+ * sound isn't AAC is taken silent.
  *
  * Its answer is the clip cleaned (with whether its picture is HEVC, which some browsers can't
  * play, and whether its sound was left out) or refused, with which refusal. A refused clip may be
@@ -51,6 +53,7 @@ final class Video_Cleaner {
 	public const NOT_ONE_MOVIE = 'not_one_movie'; // It has no moov box, or more than one.
 	public const NO_PICTURE    = 'no_picture';    // It has no enabled picture track.
 	public const PICTURE_CODEC = 'picture_codec'; // Its picture isn't H.264 or HEVC.
+	public const IN_PICTURE    = 'in_picture';    // Its picture holds where it was filmed (an AVCHD camcorder's).
 	public const ELSEWHERE     = 'elsewhere';     // A kept track's data is in another file.
 	public const SAMPLE_TABLES = 'sample_tables'; // Its tables don't add up, point outside the frames or overlap.
 	public const OUT_OF_REACH  = 'out_of_reach';  // Metadata, free space or a track is where creel doesn't look.
@@ -232,6 +235,7 @@ final class Video_Cleaner {
 			! in_array( $tracks[ $picture ]['codec'], array( ...self::H264, ...self::HEVC ), true ) => self::PICTURE_CODEC,
 			array_filter( $kept, static fn( int $track ): bool => ! $tracks[ $track ]['self_contained'] ) !== array() => self::ELSEWHERE,
 			! self::chunks_fit( $tracks, $frames ) => self::SAMPLE_TABLES,
+			Video_File::camcorder_pack_in( $file, $tracks[ $picture ]['chunks'] ) => self::IN_PICTURE,
 			default => '',
 		};
 		if ( '' !== $refusal ) {
