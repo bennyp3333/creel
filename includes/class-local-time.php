@@ -106,6 +106,18 @@ final class Local_Time {
 	}
 
 	/**
+	 * A date with its day of the week, such as Sat 28 Nov 2026, as a catch's link card to its
+	 * fishing session writes it. The stored date is already the local clock's, so it's formatted
+	 * without conversion.
+	 *
+	 * @param string $local_date The date, as YYYY-MM-DD.
+	 */
+	public static function weekday_date_label( string $local_date ): string {
+		/* translators: A date with its day of the week, as a catch's link to its fishing session writes it, such as Sat 28 Nov 2026, in PHP's date format (see https://www.php.net/manual/datetime.format.php). */
+		return (string) wp_date( _x( 'D j M Y', 'date with its weekday', 'creel' ), strtotime( $local_date . ' 12:00 UTC' ), new \DateTimeZone( 'UTC' ) );
+	}
+
+	/**
 	 * A date written short, in the site's language, as cards show it: "Dec 5" in the year of
 	 * today, or "Nov 15, 2025" in another year. The stored date is already the local clock's, so
 	 * it's formatted without conversion.

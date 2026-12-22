@@ -3,9 +3,11 @@
  * block theme at a phone's width: in each card style and icon style, in the theme's light style
  * and each of its dark ones, nothing spills sideways, and Gear used's rows line up, its combo's
  * parts folded and open. Its shop links are chips in its card style, each price tag in the icon
- * style (on Accent's fill, the colour on the accent, on a picked background too). Catch facts'
- * tiles keep their bands, there and at a PC's width, each band's tiles sharing its width and no
- * label wrapping. The full catch is its species' personal
+ * style (on Accent's fill, the colour on the accent, on a picked background too). The Fishing
+ * session block's link card is in its card style, but tinted in Accent, with its title in the
+ * accent colour there, and its calendar in the icon style (on a picked background, the title
+ * keeps the text colour). Catch facts' tiles keep their bands, there and at a PC's width, each
+ * band's tiles sharing its width and no label wrapping. The full catch is its species' personal
  * best: its Catch facts' ribbon hangs from the card's top edge at the right, clear of the species,
  * in the icon style's colours, or the page's on an Accent header; in the theme's accent, but the
  * page's on an Accent header; or in a Custom ribbon colour, on every card. A catch with three facts
@@ -23,6 +25,7 @@
 import { devices } from '@playwright/test';
 import { test, expect } from './fixtures';
 import {
+	CALENDAR,
 	COLOUR_INK,
 	CUSTOM_RIBBON,
 	CUSTOM_RIBBON_PICKED,
@@ -46,6 +49,9 @@ const CARD_STYLES = [ 'tint', 'outline', 'accent' ];
 
 // Gear used's shop links.
 const SHOP_CHIPS = '.creel-shop-links .creel-chip';
+
+// The Fishing session block's link card.
+const LINK_CARD = '.creel-session-link';
 
 // A PC's window, as the PC's tests have it.
 const PC_WINDOW = devices[ 'Desktop Chrome' ].viewport;
@@ -135,13 +141,15 @@ function putInCardStyle( style ) {
 	const facts = document.querySelector( '.wp-block-creel-catch-facts' );
 	const gear = document.querySelector( '.wp-block-creel-gear-used' );
 	const gearCard = gear.querySelector( '.creel-card' );
-	for ( const element of [ facts, gear, gearCard ] ) {
+	const session = document.querySelector( '.wp-block-creel-fishing-session' );
+	for ( const element of [ facts, gear, gearCard, session ] ) {
 		element.classList.remove( 'is-style-tint', 'is-style-outline', 'is-style-accent' );
 	}
 	gearCard.classList.add( `is-style-${ style }` );
 	if ( style !== 'tint' ) {
-		facts.classList.add( `is-style-${ style }` );
-		gear.classList.add( `is-style-${ style }` );
+		for ( const block of [ facts, gear, session ] ) {
+			block.classList.add( `is-style-${ style }` );
+		}
 	}
 
 	// Gear used's heading: above its card, or heading it in the Accent style.
@@ -175,6 +183,28 @@ function ribbonColours( iconStyle, cardStyle, look, ribbonColour = 'same as icon
 		};
 	}
 	return { shape: ribbonShape( iconStyle, ribbonColour, look ), lines: ink ?? look.page };
+}
+
+/**
+ * The colours of the Fishing session link card's title, and the accent colour and the block's
+ * text colour as the browser works them out, as rgb().
+ *
+ * @param {import('@playwright/test').Locator} block The Fishing session block.
+ * @return {Promise<{title: string, accent: string, text: string}>} The colours.
+ */
+function linkCardColours( block ) {
+	return block.evaluate( ( element, card ) => {
+		const probe = document.createElement( 'span' );
+		probe.style.color = 'var(--creel-accent, currentcolor)';
+		element.append( probe );
+		const accent = window.getComputedStyle( probe ).color;
+		probe.remove();
+		return {
+			title: window.getComputedStyle( element.querySelector( `${ card } .creel-session-link-title` ) ).color,
+			accent,
+			text: window.getComputedStyle( element ).color,
+		};
+	}, LINK_CARD );
 }
 
 /**
@@ -261,6 +291,17 @@ test.describe( 'The catch page\'s cards', () => {
 							}
 							await fold.evaluate( ( details ) => ( details.open = false ) );
 
+							// The Fishing session's link card: in Accent it stays tinted, its title the accent colour.
+							const session = page.locator( '.wp-block-creel-fishing-session' );
+							expect(
+								await controlsOutOfStyle( session, LINK_CARD, LINK_CARD, cardStyle === 'accent' ? 'tint' : cardStyle ),
+								'the link card',
+							).toEqual( [] );
+							expect( await iconsOutOfStyle( session, `${ LINK_CARD } .creel-icon`, iconStyle, CALENDAR ), 'the calendar' ).toEqual( [] );
+							const { title: cardTitle, accent, text } = await linkCardColours( session );
+							expect( accent, 'The theme should have an accent colour.' ).not.toBe( text );
+							expect( cardTitle, 'the link card\'s title' ).toBe( cardStyle === 'accent' ? accent : text );
+
 							// Catch facts' tiles, on the phone and on a PC.
 							for ( const [ viewport, rows ] of [ [ phoneWindow, NARROW_ROWS ], [ PC_WINDOW, WIDE_ROWS ] ] ) {
 								await page.setViewportSize( viewport );
@@ -332,6 +373,20 @@ test.describe( 'The catch page\'s cards', () => {
 					await gearCard.evaluate( ( card ) => {
 						card.classList.remove( 'has-background' );
 						card.style.removeProperty( 'background-color' );
+					} );
+
+					// The link card's title keeps the text colour on the block's own background.
+					const session = page.locator( '.wp-block-creel-fishing-session' );
+					await session.evaluate( ( block ) => {
+						block.classList.add( 'has-background' );
+						block.style.backgroundColor = '#fde7d4';
+					} );
+					const { title, text } = await linkCardColours( session );
+					expect( title, 'the link card\'s title' ).toBe( text );
+					expect( await spillingSideways( page, 'main' ), 'a picked background' ).toEqual( [] );
+					await session.evaluate( ( block ) => {
+						block.classList.remove( 'has-background' );
+						block.style.removeProperty( 'background-color' );
 					} );
 				} );
 			}

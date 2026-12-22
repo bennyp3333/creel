@@ -142,17 +142,28 @@ final class Session_List_Html {
 	}
 
 	/**
+	 * How many catches a session has, such as "3 catches" or "No catches": those the public sees,
+	 * as a card counts them. The Fishing session block's link card counts them so too.
+	 *
+	 * @param Public_Session $session The session.
+	 */
+	public static function catch_count( Public_Session $session ): string {
+		$count = count( $session->catches );
+
+		return $count
+			/* translators: %s: how many catches. */
+			? sprintf( _n( '%s catch', '%s catches', $count, 'creel' ), number_format_i18n( $count ) )
+			: __( 'No catches', 'creel' );
+	}
+
+	/**
 	 * How many catches a session has and of which species, such as "3 catches · Walleye, Yellow
 	 * Perch": those the public sees, the species in the order first caught.
 	 *
 	 * @param Public_Session $session The session.
 	 */
 	private static function catches_label( Public_Session $session ): string {
-		$count = count( $session->catches );
-		if ( ! $count ) {
-			return __( 'No catches', 'creel' );
-		}
-
+		$catches = self::catch_count( $session );
 		$species = array();
 		foreach ( $session->catches as $catch_id ) {
 			$name = Public_View::listed_catch( $catch_id )?->species?->name;
@@ -160,8 +171,6 @@ final class Session_List_Html {
 				$species[ $name ] = true;
 			}
 		}
-		/* translators: %s: how many catches. */
-		$catches = sprintf( _n( '%s catch', '%s catches', $count, 'creel' ), number_format_i18n( $count ) );
 
 		return $species
 			/* translators: 1: how many catches, such as 3 catches. 2: their species, such as Walleye, Yellow Perch. */

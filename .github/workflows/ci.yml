@@ -318,7 +318,7 @@ jobs:
             creel/blocks/photos-and-videos/block.json creel/blocks/photos-and-videos/render.php creel/blocks/photos-and-videos/style.css \
             creel/blocks/notes/block.json creel/blocks/notes/render.php creel/blocks/notes/style.css \
             creel/blocks/session-details/block.json creel/blocks/session-details/render.php \
-            creel/blocks/fishing-session/block.json creel/blocks/fishing-session/render.php \
+            creel/blocks/fishing-session/block.json creel/blocks/fishing-session/render.php creel/blocks/fishing-session/style.css \
             creel/blocks/gear-list/block.json creel/blocks/gear-list/render.php creel/blocks/gear-list/style.css \
             creel/blocks/gear-used/block.json creel/blocks/gear-used/render.php creel/blocks/gear-used/style.css \
             creel/blocks/gear-card/block.json creel/blocks/gear-card/render.php creel/blocks/gear-card/style.css \

@@ -52,8 +52,10 @@ final class Look {
 	 * - The Catch list's List display is one, its rows the card; its Photo cards aren't, nor are
 	 *   the Session list's. A list's filters and Load more take the style picked, from the class
 	 *   on its wrapper (blocks/look.css, blocks/catch-list/style.css).
+	 * - The Fishing session block's card is its link card to the session, a chip under its heading,
+	 *   which takes the style picked from the class on the block's wrapper too.
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/session-details', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/session-details', 'creel/fishing-session', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list' );
 
 	/**
 	 * The ribbon colour Same as icons, the default: Colour's blue with Colour icons, the icon
@@ -193,7 +195,8 @@ final class Look {
 	 * style of the nearest of creel's cards or blocks it's in, or Tint in a block with none. Its
 	 * icon leads it, hidden from screen readers as its words say where it goes, and its words are
 	 * in a box of their own, where they wrap in a narrow place. Shop links are chips built by
-	 * Gear_Html, as they hold more.
+	 * Gear_Html, and the Fishing session block's link card one its render.php builds, as they hold
+	 * more.
 	 *
 	 * @param string $address    Where it goes.
 	 * @param string $words      What it says, such as Load more.

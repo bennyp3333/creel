@@ -386,6 +386,11 @@ export const PIN = 'rgb(239, 83, 80)';
 export const FISH = 'rgb(79, 179, 191)';
 
 /**
+ * The colour of Colour's calendar (Icons::DRAWINGS), as the browser gives it: its page.
+ */
+export const CALENDAR = 'rgb(255, 255, 255)';
+
+/**
  * Each icon style's custom properties, as Look::icon_properties() prints them, but the colour.
  */
 export const ICON_STYLE_PROPERTIES = {

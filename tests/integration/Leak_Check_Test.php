@@ -1312,6 +1312,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// Hidden catch.
 		$outputs['the Published session\'s page']['shows'][]   = '<span>Catches</span>';
 		$this->secrets['a draft in Session details\' Catches'] = '@wp-block-creel-session-details(?:(?!</dl>).)*?<span>Catches</span></dt>\s*+<dd>(?:<[a-z][^>]*+>)*+(?!(?:1|None)<)@s';
+		// So does the Exact catch's link card to it, at the end of its line: any other count holds
+		// the draft, or the Hidden catch.
+		$outputs['the Exact catch\'s page']['shows'][]    = 'creel-session-link-line';
+		$this->secrets['a draft on a link card\'s count'] = '@<span class="creel-session-link-line">[^<]*+(?<![ >]1 catch)</span>@';
 		// Its cover is the first photo in its story, the Exact catch's: it shows in lists of sessions
 		// and link previews. The Hidden catch, and the catch of the session at a Hidden location,
 		// never give their covers.
