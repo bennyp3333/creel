@@ -1,11 +1,28 @@
 /**
  * What a file's row says about where it is in creel's uploader: waiting, sent so far, added,
- * already on the catch, refused, failed or cancelled. Fill in's photos show it.
+ * already on the catch, refused, failed or cancelled; and which rows stay listed. Fill in's photos
+ * show them.
  *
  * License: GPL-2.0-or-later
  */
 import { __, sprintf } from '@wordpress/i18n';
 import { isUnderway } from './uploader';
+
+/**
+ * Whether a file's row is listed: until the file is in, the catch already had it, or it's
+ * cancelled; and a file in while the server has something to tell of it (its notices, such as
+ * that some browsers can't play a clip), which its row shows.
+ *
+ * @param {Object} item The file's item (see createUploader()).
+ * @return {boolean} Whether it is.
+ */
+export function isListed( item ) {
+	if ( 'done' === item.state ) {
+		return Boolean( item.added?.notices?.length );
+	}
+
+	return ! [ 'skipped', 'cancelled' ].includes( item.state );
+}
 
 /**
  * What a file's row says about where it is.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stateText } from './state-text';
+import { isListed, stateText } from './state-text';
 
 describe( 'stateText', () => {
 	it( 'says how much of a file is sent, and when the connection is lost', () => {
@@ -32,5 +32,27 @@ describe( 'stateText', () => {
 		expect(
 			stateText( { state: 'failed', message: 'Server error.' } )
 		).toBe( 'Couldn’t upload: Server error.' );
+	} );
+} );
+
+describe( 'isListed', () => {
+	it( 'lists a file until it is in, already there or cancelled', () => {
+		for ( const state of [ 'waiting', 'uploading', 'refused', 'failed' ] ) {
+			expect( isListed( { state } ) ).toBe( true );
+		}
+		expect( isListed( { state: 'done', added: { notices: [] } } ) ).toBe(
+			false
+		);
+		expect( isListed( { state: 'skipped' } ) ).toBe( false );
+		expect( isListed( { state: 'cancelled' } ) ).toBe( false );
+	} );
+
+	it( 'keeps a file that is in listed while the server has something to tell of it', () => {
+		expect(
+			isListed( {
+				state: 'done',
+				added: { notices: [ 'Some browsers can’t play this clip.' ] },
+			} )
+		).toBe( true );
 	} );
 } );

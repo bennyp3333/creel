@@ -295,9 +295,9 @@ final class Upload_Routes {
 	/**
 	 * Takes one piece of an upload, from the request's body. Once the file has arrived, the answer
 	 * says what was added (see Uploads::receive()), with its record's title, whether that's a draft
-	 * catch, and what creel read
-	 * from the file (see facts_as_told()). Once a video has arrived, it also gives its poster's
-	 * address (poster) and where its web version stands (web_version).
+	 * catch, what creel read from the file (see facts_as_told()), and what to tell the angler of it
+	 * (notices). Once a video has arrived, it also gives its poster's address (poster) and where its
+	 * web version stands (web_version).
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return array<string, mixed>|\WP_Error

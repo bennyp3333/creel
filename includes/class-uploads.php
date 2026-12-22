@@ -178,9 +178,10 @@ final class Uploads {
 	 *                                        attachment, its record, whether it's a copy creel already
 	 *                                        had (duplicate), the fields it filled in (filled, as
 	 *                                        Record_Files::add() gives them), what creel read from the
-	 *                                        file (facts, a File_Facts or null) and, for a video, how
-	 *                                        long it runs in whole seconds (length); or why the piece
-	 *                                        wasn't taken.
+	 *                                        file (facts, a File_Facts or null), for a video how long
+	 *                                        it runs in whole seconds (length), and what to tell the
+	 *                                        angler of it (notices, see Videos::notices()); or why
+	 *                                        the piece wasn't taken.
 	 */
 	public static function receive( string $upload, int $offset, string $bytes ): array|\WP_Error {
 		$state = self::own_upload( $upload );
@@ -381,6 +382,7 @@ final class Uploads {
 			'filled'     => $filled,
 			'facts'      => $facts,
 			'length'     => $length,
+			'notices'    => Videos::notices( self::part( $upload ) ),
 		);
 	}
 

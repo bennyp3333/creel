@@ -422,6 +422,23 @@ foreach ( $import_days as $device => $day ) {
 	}
 }
 
+// For each device's tests of a site without ffmpeg, in a folder of their own: an iPhone's HEVC
+// clip, its boxes alone with a made-up frame each, taken on a day of its own.
+$without_ffmpeg = array();
+foreach ( array(
+	'PC'         => '2026-07-01',
+	'Galaxy S23' => '2026-07-02',
+) as $device => $day ) {
+	$folder = "{$import_dir}/Without ffmpeg {$device}";
+	if ( ! wp_mkdir_p( $folder ) ) {
+		WP_CLI::error( "Couldn't make {$folder}." );
+	}
+	$without_ffmpeg[ $device ] = array(
+		'day'  => $day,
+		'hevc' => basename( Sample_Video::skeleton( 'hvc1', 'mp4a', 'qt' )->as_iphone( "{$day}T07:32:10-0500" )->save_in( $folder, 'creel-import-hevc.mov' ) ),
+	);
+}
+
 // The first Groups test's day already holds a fishing session, which its session switch offers.
 $groups_session       = array(
 	'title'      => 'Made-up morning session',
@@ -1091,6 +1108,9 @@ file_put_contents(
 				'catches' => $import_catches,
 				'session' => $groups_session,
 			),
+			// Each device's files for the tests of a site without ffmpeg: the day they were taken,
+			// and the HEVC clip's name.
+			'withoutFfmpeg' => $without_ffmpeg,
 			// Each device's catch editor draft, ready to publish, and its draft fishing session.
 			'editor'        => $editor,
 			// Each device's session editor draft, its photo, and its catch and that catch's photo.

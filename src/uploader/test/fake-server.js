@@ -20,12 +20,17 @@
  *                                                                      file once it arrives, by its
  *                                                                      name: the facts it answers
  *                                                                      with, or undefined for none.
+ * @param {(name: string) => string[]}           [options.noticesFor]   What the server tells of a
+ *                                                                      file once it arrives, by its
+ *                                                                      name, such as that some
+ *                                                                      browsers can't play a clip.
  * @return {Object} The server, as the uploader takes it, with what the tests look at.
  */
 export function fakeServer( {
 	pieceSize = 4,
 	progressStep = Infinity,
 	readFile = () => undefined,
+	noticesFor = () => [],
 } = {} ) {
 	const uploads = new Map();
 	const stored = [];
@@ -158,6 +163,7 @@ export function fakeServer( {
 				duplicate: false,
 				filled: {},
 				...( facts ? { facts } : {} ),
+				notices: noticesFor( held.name ),
 			},
 		};
 	}

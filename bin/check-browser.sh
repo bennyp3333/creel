@@ -2,7 +2,8 @@
 # Runs creel's browser tests (tests/browser/) with Playwright against a real site. The install
 # script builds the site, unattended, from a creel.zip on a throwaway Debian machine
 # (bin/debian-machine.sh), and WP-CLI loads the tests' sample journal into it
-# (tests/browser/sample-journal.php). Playwright runs on this computer and reaches the site at the
+# (tests/browser/sample-journal.php). A request may turn the site's ffmpeg off, for the tests of a
+# site without it. Playwright runs on this computer and reaches the site at the
 # machine's address. Options after the zip go to Playwright, such as --project=PC.
 #
 #   bin/check-browser.sh <12|13> <creel.zip> [Playwright's options]
@@ -26,6 +27,11 @@ shift 2
 start_machine "$debian" "creel-browser-check-$debian" "$zip"
 address=http://$(machine_address "$machine")
 run_install_script --yes --zip /root/creel.zip --url "$address"
+
+# A test may run with ffmpeg off (fixtures.js's ffmpeg option): its pages' requests say so in a
+# header, for which wp-config.php's CREEL_FFMPEG names no ffmpeg. Every other request has it.
+ffmpeg=$(on wp config get CREEL_FFMPEG)
+on wp config set CREEL_FFMPEG "'off' === ( \$_SERVER['HTTP_X_CREEL_TESTS_FFMPEG'] ?? '' ) ? '' : '$ffmpeg'" --raw --type=constant
 
 echo "::group::The sample journal"
 # Somewhere www-data, whom WP-CLI runs as, reads the loader.

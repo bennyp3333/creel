@@ -3,8 +3,8 @@
  * and sent one at a time through creel's uploader, each straight into its group's draft catch.
  *
  * Before anything is sent, each file's metadata is read in the browser, files creel won't take
- * are set aside (videos over the size limit, videos without ffmpeg, HEIC where the server can't
- * convert it, other kinds), and the server is asked which files it already has. A file creel has
+ * are set aside (videos over the size limit, HEIC where the server can't convert it, other
+ * kinds), and the server is asked which files it already has. A file creel has
  * is skipped, on the catch it's on, unless it would fill that catch's empty position. A group's
  * catch is the catch of its first file that has one: a file already in creel on a draft catch, or
  * the first file to arrive, which the server puts into a new draft catch. So closing the page loses
@@ -45,9 +45,9 @@ const SERVER_FACTS = [
  * @param {Object}                          options
  * @param {Object}                          options.server         The uploads routes, as the uploader takes them, and
  *                                                                 photo import's routes (see groups.js).
- * @param {Object}                          options.site           What the site takes: types (such as image/jpeg), heic and
- *                                                                 videos (whether it converts HEIC and has ffmpeg), and
- *                                                                 videoLimit (the biggest clip, in bytes); and timeZone.
+ * @param {Object}                          options.site           What the site takes: types (such as image/jpeg), heic
+ *                                                                 (whether it converts HEIC) and videoLimit (the biggest
+ *                                                                 clip, in bytes); and timeZone.
  * @param {(file: File) => Promise<Object>} [options.readMetadata] Reads a file's metadata (see
  *                                                                 metadata.js).
  * @param {Object}                          [options.uploader]     More of the uploader's options, such as retries.
@@ -70,8 +70,9 @@ export function createImport( {
 		 * (see statusOf()), message (why it was refused or failed), catch (the catch it's in, or
 		 * would fill, or 0), attachment (its copy in that catch, once there is one), joinable
 		 * (whether its group's other files may join that catch: it arrived there, or the catch is
-		 * a draft), title (that catch's title, if known), received (bytes the server holds) and
-		 * sent (those and the bytes of the piece on its way).
+		 * a draft), title (that catch's title, if known), notices (what the server told of it once
+		 * it arrived, such as that some browsers can't play a clip), received (bytes the server
+		 * holds) and sent (those and the bytes of the piece on its way).
 		 */
 		files: [],
 
@@ -164,6 +165,7 @@ export function createImport( {
 			file.joinable =
 				! item.added.duplicate || Boolean( item.added.draft );
 			file.title = item.added.title ?? file.title;
+			file.notices = item.added.notices ?? [];
 			file.status = item.added.duplicate ? 'in-creel' : 'added';
 			heedTheServer( file, item.added.facts );
 			groups.arrived( file );

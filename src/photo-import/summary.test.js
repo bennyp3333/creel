@@ -10,16 +10,18 @@ import { stageOf, summarise } from './summary';
 /**
  * An import's file.
  *
- * @param {string} name   Its name.
- * @param {string} status Its status.
- * @param {number} sent   How many of its 10 bytes were sent.
+ * @param {string}   name    Its name.
+ * @param {string}   status  Its status.
+ * @param {number}   sent    How many of its 10 bytes were sent.
+ * @param {string[]} notices What the server told of it once it was added.
  * @return {Object} The file.
  */
-const file = ( name, status, sent = 0 ) => ( {
+const file = ( name, status, sent = 0, notices = [] ) => ( {
 	name,
 	status,
 	size: 10,
 	sent,
+	notices,
 } );
 
 const names = ( files ) => files.map( ( each ) => each.name );
@@ -35,16 +37,18 @@ describe( 'summarise', () => {
 		file( 'big.mp4', 'too-big' ),
 		file( 'waiting.jpg', 'waiting' ),
 		file( 'added-2.jpg', 'added' ),
+		file( 'hevc.mov', 'added', 0, [ 'Some browsers can’t play it.' ] ),
 		file( 'reading.jpg', 'reading' ),
 	];
 
-	it( 'puts the files that need a look first: failed, too big, already in creel, then refused', () => {
+	it( 'puts the files that need a look first: failed, too big, already in creel, refused, then added with a notice', () => {
 		expect( names( summarise( files ).needsALook ) ).toEqual( [
 			'failed.jpg',
 			'big.mp4',
 			'in-creel.jpg',
 			'heic.heic',
 			'notes.txt',
+			'hevc.mov',
 		] );
 	} );
 
@@ -56,23 +60,23 @@ describe( 'summarise', () => {
 		] );
 	} );
 
-	it( 'folds the files added', () => {
-		expect( names( summarise( files ).added ) ).toEqual( [
+	it( 'folds the files added with nothing to tell', () => {
+		expect( names( summarise( files ).folded ) ).toEqual( [
 			'added-1.jpg',
 			'added-2.jpg',
 		] );
 	} );
 
 	it( 'counts the files settled, with the part sent of the one on its way', () => {
-		// Seven of ten are settled, and half of one more is sent.
-		expect( summarise( files ).progress ).toBeCloseTo( 7.5 / 10 );
+		// Eight of eleven are settled, and half of one more is sent.
+		expect( summarise( files ).progress ).toBeCloseTo( 8.5 / 11 );
 	} );
 
 	it( 'is whole with no files', () => {
 		expect( summarise( [] ) ).toEqual( {
 			needsALook: [],
 			underway: [],
-			added: [],
+			folded: [],
 			progress: 1,
 		} );
 	} );

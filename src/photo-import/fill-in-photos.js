@@ -27,7 +27,7 @@ import {
 	heartbeatAsk,
 } from '../catch-photos/web-versions';
 import { mayCancel } from '../uploader/uploader';
-import { stateText } from '../uploader/state-text';
+import { isListed, stateText } from '../uploader/state-text';
 import { moved } from './fill-in';
 import { PosterDialog } from './poster-dialog';
 import { FIRST_POSTER_AT, timeText } from './poster-frames';
@@ -369,16 +369,15 @@ function FilesInput( { id, onAdd } ) {
 
 /**
  * The files on their way to the catch, and those it didn't take: each file's name, how far it is,
- * and Retry or Cancel. A file in, or one the catch already had, leaves the list.
+ * and Retry or Cancel. A file in, or one the catch already had, leaves the list, unless the server
+ * told something of it, such as that some browsers can't play a clip: it stays, saying that.
  *
  * @param {Object} props
  * @param {Object} props.uploads The uploads (see useUploads()).
  * @return {Element|null} The list, or nothing.
  */
 function Uploads( { uploads } ) {
-	const listed = uploads.items.filter(
-		( item ) => ! [ 'done', 'skipped', 'cancelled' ].includes( item.state )
-	);
+	const listed = uploads.items.filter( isListed );
 	if ( ! listed.length ) {
 		return null;
 	}
@@ -413,6 +412,11 @@ function Uploads( { uploads } ) {
 					<span className="creel-import-upload-state">
 						{ stateText( item ) }
 					</span>
+					{ item.added?.notices?.map( ( notice ) => (
+						<span key={ notice } className="creel-import-notice">
+							{ notice }
+						</span>
+					) ) }
 					{ 'failed' === item.state && (
 						<Button
 							variant="secondary"

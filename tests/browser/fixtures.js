@@ -14,7 +14,12 @@
  *   for the keyboard test, on days of their own and far from any other test's.
  * - finishSamples: the drafts the sample journal made for this device's Finish catches test, by
  *   the day they were caught on, with the species of the one that has no date.
+ * - withoutFfmpegSamples: the files it made for this device's tests of a site without ffmpeg: the
+ *   day they were taken, and the path of an iPhone's HEVC clip.
  * - press(): presses a link or button as the device would: a tap on a touch screen, else a click.
+ * - ffmpeg: an option, true unless a test says `test.use( { ffmpeg: false } )`, which runs it on a
+ *   site without ffmpeg: its pages' requests carry NO_FFMPEG, for which bin/check-browser.sh's
+ *   site names no ffmpeg.
  *
  * catchesOn() finds the catches made on a day, through the catches route, openFillIn() takes
  * samples through Upload and Groups to Fill in, and openFinishCatches() opens Finish catches.
@@ -60,9 +65,19 @@ export async function blankTiles( target ) {
 	}
 }
 
+/**
+ * The header a test's pages send to run it on a site without ffmpeg (see the ffmpeg option).
+ */
+export const NO_FFMPEG = { 'X-Creel-Tests-Ffmpeg': 'off' };
+
 export const test = wordPressTest.extend( {
-	page: async ( { page }, use ) => {
+	ffmpeg: [ true, { option: true } ],
+
+	page: async ( { page, ffmpeg }, use ) => {
 		await blankTiles( page );
+		if ( ! ffmpeg ) {
+			await page.setExtraHTTPHeaders( NO_FFMPEG );
+		}
 		await use( page );
 	},
 
@@ -115,6 +130,18 @@ export const test = wordPressTest.extend( {
 		await use( {
 			day: journal.finish.days[ device ],
 			noDateSpecies: journal.finish.species[ device ],
+		} );
+	},
+
+	withoutFfmpegSamples: async ( { journal }, use, testInfo ) => {
+		const { day, hevc } = journal.withoutFfmpeg[ testInfo.project.name ];
+		await use( {
+			day,
+			hevc: path.join(
+				importSamplesFolder(),
+				`Without ffmpeg ${ testInfo.project.name }`,
+				hevc,
+			),
 		} );
 	},
 
@@ -178,12 +205,6 @@ export async function pickFilter( page, press, filter, value ) {
  * @return {Object} Their paths, the day they were taken and the catches they make.
  */
 function samplesIn( journal, folder ) {
-	const samples = process.env.CREEL_IMPORT_SAMPLES;
-	if ( ! samples ) {
-		throw new Error(
-			'CREEL_IMPORT_SAMPLES is unset: run the browser tests with bin/check-browser.sh.',
-		);
-	}
 	const { days, catches } = journal.import;
 
 	return {
@@ -191,8 +212,24 @@ function samplesIn( journal, folder ) {
 		catches,
 		paths: catches
 			.flatMap( ( { files } ) => files )
-			.map( ( name ) => path.join( samples, folder, name ) ),
+			.map( ( name ) => path.join( importSamplesFolder(), folder, name ) ),
 	};
+}
+
+/**
+ * Where the files the sample journal made for photo import are, a folder for each test's.
+ *
+ * @return {string} The folder.
+ */
+function importSamplesFolder() {
+	const samples = process.env.CREEL_IMPORT_SAMPLES;
+	if ( ! samples ) {
+		throw new Error(
+			'CREEL_IMPORT_SAMPLES is unset: run the browser tests with bin/check-browser.sh.',
+		);
+	}
+
+	return samples;
 }
 
 export { expect };

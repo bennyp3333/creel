@@ -58,6 +58,14 @@ final class Videos {
 	private const HIDE_POSTERS = 'creel_hide_posters';
 
 	/**
+	 * What creel tells the angler of each clip it cleaned in this request without ffmpeg (see
+	 * notices()), by the path it was uploaded at.
+	 *
+	 * @var array<string, string[]>
+	 */
+	private static array $notices = array();
+
+	/**
 	 * Why creel refuses a video that isn't an MP4 or MOV clip where it has no ffmpeg, for the
 	 * person uploading.
 	 */
@@ -133,6 +141,18 @@ final class Videos {
 		$file['size'] = (int) filesize( $path );
 
 		return array( $file, $facts );
+	}
+
+	/**
+	 * What creel tells the angler of a clip it took in this request, which creel's uploader shows
+	 * by it: without ffmpeg, that some browsers can't play its HEVC picture, and that its sound was
+	 * left out. The upload goes on either way, and the Media Library shows none of them.
+	 *
+	 * @param string $path Where the clip was uploaded, before WordPress moved it.
+	 * @return string[] The notices, for the person uploading.
+	 */
+	public static function notices( string $path ): array {
+		return self::$notices[ wp_normalize_path( $path ) ] ?? array();
 	}
 
 	/**
@@ -478,13 +498,26 @@ final class Videos {
 	}
 
 	/**
-	 * Cleans an uploaded video in place without ffmpeg (see Video_Cleaner).
+	 * Cleans an uploaded video in place without ffmpeg (see Video_Cleaner), and keeps what to tell
+	 * the angler of it (see notices()).
 	 *
 	 * @param string $path The upload.
 	 * @return string Why it's refused, or '' if it's cleaned.
 	 */
 	private static function clean( string $path ): string {
-		return match ( Video_Cleaner::clean( $path )->refusal ) {
+		$cleaned = Video_Cleaner::clean( $path );
+		if ( '' === $cleaned->refusal ) {
+			self::$notices[ wp_normalize_path( $path ) ] = array_values(
+				array_filter(
+					array(
+						$cleaned->hevc ? __( 'Some browsers, such as Edge on Windows without a paid extension, can’t play this clip. To record clips every browser plays, set your iPhone’s Camera › Formats to Most Compatible.', 'creel' ) : '',
+						$cleaned->sound_left_out ? __( 'This clip’s sound is in a form browsers can’t play, so creel left it out.', 'creel' ) : '',
+					)
+				)
+			);
+		}
+
+		return match ( $cleaned->refusal ) {
 			''                           => '',
 			Video_Cleaner::NOT_MP4       => self::format_refusal(),
 			Video_Cleaner::PICTURE_CODEC => __( 'This video wasn’t uploaded: browsers can’t play its picture. Export it from your phone or camera app as H.264, then upload it again.', 'creel' ),

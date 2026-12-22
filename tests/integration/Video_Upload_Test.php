@@ -338,6 +338,71 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$this->assertSame( array(), $this->files_in_uploads() );
 	}
 
+	/**
+	 * Clips a site without ffmpeg takes, and the notices creel's uploader shows by each.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string[]}>
+	 */
+	public static function noticed_without_ffmpeg(): array {
+		$hevc   = 'Some browsers, such as Edge on Windows without a paid extension, can’t play this clip. To record clips every browser plays, set your iPhone’s Camera › Formats to Most Compatible.';
+		$silent = 'This clip’s sound is in a form browsers can’t play, so creel left it out.';
+
+		return array(
+			'an H.264 clip with AAC sound' => array( 'avc1', 'mp4a', array() ),
+			'an H.264 clip with no sound'  => array( 'avc1', '', array() ),
+			'an HEVC clip'                 => array( 'hvc1', 'mp4a', array( $hevc ) ),
+			'an HEVC clip, as hev1'        => array( 'hev1', '', array( $hevc ) ),
+			'a clip with PCM sound'        => array( 'avc1', 'lpcm', array( $silent ) ),
+			'an HEVC clip with PCM sound'  => array( 'hvc1', 'lpcm', array( $hevc, $silent ) ),
+		);
+	}
+
+	/**
+	 * The notices come with the uploads route's answer for the finished clip, which is still taken.
+	 *
+	 * @dataProvider noticed_without_ffmpeg
+	 *
+	 * @param string   $picture The clip's picture codec.
+	 * @param string   $sound   Its sound's, or '' for none.
+	 * @param string[] $notices What creel's uploader is told.
+	 */
+	public function test_without_ffmpeg_creels_uploader_is_told_of_a_clips_hevc_picture_and_sound_left_out( string $picture, string $sound, array $notices ): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$catch_id = Catches::create( array() );
+
+		$response = $this->upload_file( Sample_Video::skeleton( $picture, $sound, 'qt' )->as_iphone( '2026-06-14T07:32:10-0400' )->bytes(), 'IMG_0003.MOV', array( 'record' => $catch_id ) );
+
+		$this->assertSame( 200, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$this->assertSame( $notices, $response->get_data()['added']['notices'] ?? null );
+		$this->assertSame( array( $response->get_data()['added']['attachment'] ), Catches::get( $catch_id )->media, 'A notice doesn\'t stop the upload.' );
+	}
+
+	public function test_without_ffmpeg_the_media_library_shows_no_notices(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+
+		$response = $this->upload_to_media_library( Sample_Video::skeleton( 'hvc1', 'lpcm', 'qt' )->as_iphone( '2026-06-14T07:32:10-0400' )->bytes(), 'IMG_0003.MOV' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$answer = (string) wp_json_encode( $response->get_data() );
+		$this->assertStringNotContainsString( 'Some browsers', $answer, 'The Media Library shows only refusals.' );
+		$this->assertStringNotContainsString( 'creel left it out', $answer );
+	}
+
+	public function test_with_ffmpeg_creels_uploader_is_told_of_no_notices(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$catch_id = Catches::create( array() );
+		// HEVC with AC-3 sound: ffmpeg keeps that sound, and the web version plays everywhere.
+		$clip = Sample_Video::encoded( video: 'libx265', audio: 'ac3' )->bytes();
+
+		$response = $this->upload_file( $clip, 'clip.mp4', array( 'record' => $catch_id ) );
+
+		$this->assertSame( 200, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$this->assertSame( array(), $response->get_data()['added']['notices'] ?? null );
+	}
+
 	public function test_without_ffmpeg_a_clip_over_the_size_limit_is_refused_as_with_it(): void {
 		$this->without_ffmpeg();
 		$this->sign_in_as( 'administrator' );

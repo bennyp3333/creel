@@ -296,7 +296,7 @@ function Picker( { gap, setGap, take } ) {
 
 /**
  * How the upload stands: a summary and a progress bar, the files that need a look, those on
- * their way, and the files added folded into one line.
+ * their way, and the files added with nothing to tell folded into one line.
  *
  * @param {Object} props
  * @param {Object} props.upload   The import.
@@ -305,7 +305,9 @@ function Picker( { gap, setGap, take } ) {
  */
 function UploadProgress( { upload, settings } ) {
 	const [ showAdded, setShowAdded ] = useState( false );
-	const { needsALook, underway, added, progress } = summarise( upload.files );
+	const { needsALook, underway, folded, progress } = summarise(
+		upload.files
+	);
 	const row = ( file ) => (
 		<FileRow
 			key={ file.key }
@@ -319,7 +321,7 @@ function UploadProgress( { upload, settings } ) {
 		<div className="creel-import-upload">
 			<div className="creel-import-summary">
 				<p aria-live="polite">
-					{ summaryOf( upload.files, needsALook, underway, added ) }
+					{ summaryOf( upload.files, needsALook, underway ) }
 				</p>
 				<progress
 					max="1"
@@ -346,13 +348,13 @@ function UploadProgress( { upload, settings } ) {
 					{ underway.map( row ) }
 				</ul>
 			) }
-			{ added.length > 0 && (
+			{ folded.length > 0 && (
 				<div className="creel-import-added">
 					<p>
 						{ sprintf(
 							/* translators: %d: how many files were added, such as 283. */
 							__( '%d added ✓', 'creel' ),
-							added.length
+							folded.length
 						) }
 						{ ' · ' }
 						<Button
@@ -370,7 +372,7 @@ function UploadProgress( { upload, settings } ) {
 							className="creel-import-files"
 							aria-label={ __( 'Files added', 'creel' ) }
 						>
-							{ added.map( row ) }
+							{ folded.map( row ) }
 						</ul>
 					) }
 				</div>
@@ -383,12 +385,11 @@ function UploadProgress( { upload, settings } ) {
  * The summary line.
  *
  * @param {Object[]} files      The import's files.
- * @param {Object[]} needsALook Those that need a look.
+ * @param {Object[]} needsALook Those that need a look, such as a clip added with a notice.
  * @param {Object[]} underway   Those on their way.
- * @param {Object[]} added      Those added.
  * @return {string} The summary.
  */
-function summaryOf( files, needsALook, underway, added ) {
+function summaryOf( files, needsALook, underway ) {
 	if ( files.some( ( file ) => 'reading' === file.status ) ) {
 		return __( 'Reading when and where each file was taken…', 'creel' );
 	}
@@ -400,6 +401,7 @@ function summaryOf( files, needsALook, underway, added ) {
 			files.length
 		);
 	}
+	const added = files.filter( ( file ) => 'added' === file.status );
 	const parts = [
 		sprintf(
 			/* translators: %d: how many files were added, such as 283. */
@@ -426,7 +428,8 @@ function summaryOf( files, needsALook, underway, added ) {
 }
 
 /**
- * A file's row.
+ * A file's row: its name and size, where it stands, and what the server told of it once it
+ * arrived, such as that some browsers can't play a clip.
  *
  * @param {Object} props
  * @param {Object} props.file     The import's file.
@@ -450,6 +453,11 @@ function FileRow( { file, upload, settings } ) {
 			<span className="creel-import-file-status">
 				{ statusOf( file, upload, settings ) }
 			</span>
+			{ file.notices?.map( ( notice ) => (
+				<span key={ notice } className="creel-import-notice">
+					{ notice }
+				</span>
+			) ) }
 			{ 'failed' === file.status && (
 				<Button
 					variant="secondary"

@@ -242,6 +242,15 @@
 	color: #00a32a;
 }
 
+/* What the server told of a file it took, such as a clip some browsers can't
+   play: a line of its own under the file's row, marked as a warning. */
+.creel-import-notice {
+	flex: 1 1 100%;
+	padding-left: 8px;
+	border-left: 4px solid #dba617;
+	color: #1d2327;
+}
+
 .creel-import-added p {
 	margin: 12px 0;
 }

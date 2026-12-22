@@ -444,4 +444,31 @@ describe( 'createImport', () => {
 			message: 'This clip is 612 MB.',
 		} );
 	} );
+
+	it( 'keeps what the server tells of a file it took, such as a clip some browsers can’t play', async () => {
+		const notice = 'Some browsers can’t play this clip.';
+		const fake = fakeServer( {
+			noticesFor: ( name ) => ( 'clip.mp4' === name ? [ notice ] : [] ),
+		} );
+		const upload = importFor( fake, {
+			'a.jpg': { moment: '06:30:00' },
+			'clip.mp4': { moment: '06:31:00' },
+		} );
+
+		await upload.start( [
+			madeUpFile( 'a.jpg', 3 ),
+			madeUpFile( 'clip.mp4', 3, { type: 'video/mp4' } ),
+		] );
+
+		expect(
+			upload.files.map( ( file ) => [
+				file.name,
+				file.status,
+				file.notices,
+			] )
+		).toEqual( [
+			[ 'a.jpg', 'added', [] ],
+			[ 'clip.mp4', 'added', [ notice ] ],
+		] );
+	} );
 } );

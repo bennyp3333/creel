@@ -97,7 +97,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-record-files.php  a record's files: add, order, cover, status, deletion
   class-media-pipeline.php  every upload refused or stripped before it's moved; Site Health
   class-heic-converter.php  HEIC to JPEG through Imagick, EXIF kept
-  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap or clean, posters; ffmpeg on PATH, usual bins or CREEL_FFMPEG
+  class-videos.php, class-ffmpeg.php   videos: refusals, notices, size limit, rewrap or clean, posters; ffmpeg on PATH, usual bins or CREEL_FFMPEG
   class-video-cleaner.php  without ffmpeg: a clip's position blanked in place, or refused (pure)
   class-web-versions.php  web versions (a WP-Cron job) or played as uploaded, kept originals (uploads/creel-originals/)
   class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake, Delete originals
@@ -165,7 +165,7 @@ tests/
     Journal_Test_Case.php  the base class and its helpers (check them first)
     fixtures/themes/       page tests' themes (the block one's index.html: a bare Post Content)
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press()…), layout.js;
+  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press(), ffmpeg: false…), layout.js;
                          map-look.spec.js: screenshots over saved tiles (tiles/)
   live/                  tiles, Open-Meteo, USGS (composer test:live; Mondays in CI)
 bin/                   install-wp-tests.sh (+ WordPress Importer), build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
