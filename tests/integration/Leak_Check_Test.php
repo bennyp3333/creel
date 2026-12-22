@@ -594,6 +594,18 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->placed_in_story[] = 'the Exact catch\'s video';
 		}
 		$this->assertTrue( Sessions::update( $session_id, array( 'story' => $story ) ) );
+		// A draft catch in it, which nothing public counts, as its Session details' Catches.
+		$this->seed_catch(
+			'Draft in a session',
+			array(
+				'species'  => 'Moonscale Sculpin',
+				'title'    => 'Drafted off the breakwater',
+				'position' => new Position( 21.9351357, -38.0181357 ),
+				'location' => $this->locations['Driftwood Cove'],
+				'session'  => $session_id,
+			),
+			'draft'
+		);
 		$this->seed_session(
 			'At a Hidden location',
 			array( 'location' => $this->locations['Hushwater Pond'] ),
@@ -1295,6 +1307,11 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// links nowhere.
 		array_push( $outputs['the Published session\'s page']['shows'], 'Breakwater Light', 'story of the Published session', 'Exact walleye →' );
 		$outputs['the Exact catch\'s page']['shows'][] = get_the_title( $this->published_sessions['Published'] );
+		// Session details counts only the catches the public sees: 1 here, the Exact catch, and None
+		// in the session at a Hidden location. Any other count holds the draft in this session, or a
+		// Hidden catch.
+		$outputs['the Published session\'s page']['shows'][]   = '<span>Catches</span>';
+		$this->secrets['a draft in Session details\' Catches'] = '@wp-block-creel-session-details(?:(?!</dl>).)*?<span>Catches</span></dt>\s*+<dd>(?:<[a-z][^>]*+>)*+(?!(?:1|None)<)@s';
 		// Its cover is the first photo in its story, the Exact catch's: it shows in lists of sessions
 		// and link previews. The Hidden catch, and the catch of the session at a Hidden location,
 		// never give their covers.

@@ -53,7 +53,7 @@ final class Look {
 	 *   the Session list's. A list's filters and Load more take the style picked, from the class
 	 *   on its wrapper (blocks/look.css, blocks/catch-list/style.css).
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/session-details', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list' );
 
 	/**
 	 * The ribbon colour Same as icons, the default: Colour's blue with Colour icons, the icon

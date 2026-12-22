@@ -153,7 +153,9 @@ final class Local_Time {
 	/**
 	 * When a stretch of the day ran, as the site writes times: "6:00 am to 11:30 am", with "the next
 	 * day" for an end before the start, "from 6:00 am" with no end and "until 11:30 am" with no
-	 * start. The stored times are already the local clock's, so they're formatted without conversion.
+	 * start. One that starts and ends at the same time, as the site writes times, is that one time,
+	 * "10:34 am". The stored times are already the local clock's, so they're formatted without
+	 * conversion.
 	 *
 	 * @param string $start_time When it started, as HH:MM or HH:MM:SS, or '' if it isn't known.
 	 * @param string $end_time   When it ended, as HH:MM or HH:MM:SS, or '' if it isn't known.
@@ -163,6 +165,10 @@ final class Local_Time {
 		$time = array( self::class, 'time_label' );
 
 		if ( '' !== $start_time && '' !== $end_time ) {
+			if ( $time( $start_time ) === $time( $end_time ) ) {
+				return $time( $start_time );
+			}
+
 			return $end_time < $start_time
 				/* translators: 1: when a fishing session started, such as 10:30 pm. 2: when it ended, after midnight, such as 2:15 am. */
 				? sprintf( __( '%1$s to %2$s the next day', 'creel' ), $time( $start_time ), $time( $end_time ) )

@@ -84,14 +84,7 @@ if ( ! $creel_catch && Creel\Output_Context::is_editor_preview() ) {
 	}
 	$creel_where = array();
 	if ( $creel_catch->location ) {
-		// A draft's preview names a location that has no page yet.
-		$creel_where[] = array(
-			'pin',
-			__( 'Location', 'creel' ),
-			Creel\Public_View::location( $creel_catch->location->term_id )
-				? '<a href="' . esc_url( get_term_link( $creel_catch->location ) ) . '">' . esc_html( $creel_catch->location->name ) . '</a>'
-				: esc_html( $creel_catch->location->name ),
-		);
+		$creel_where[] = array( 'pin', __( 'Location', 'creel' ), Creel\Fact_Tiles::location( $creel_catch->location ) );
 	}
 
 	// With a size, the fish, then when and where; without one, when, then where and Kept or released.

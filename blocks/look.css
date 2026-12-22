@@ -147,6 +147,15 @@
 	overflow-wrap: anywhere;
 }
 
+/*
+ * Accent on a fact card with no header to fill, such as Session details: each
+ * label in the accent colour, unless the card has a background of its own.
+ */
+.creel-card.is-style-accent:not(.has-background) > .creel-fact-tiles:not(:has(> .creel-card-head)) > .creel-fact > dt > span {
+	color: var(--creel-accent, inherit);
+	opacity: 1;
+}
+
 @container (min-width: 30rem) {
 
 	.creel-fact-tiles > .creel-fact {

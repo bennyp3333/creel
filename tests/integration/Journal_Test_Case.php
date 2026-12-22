@@ -1597,9 +1597,20 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	 * @param string $blocks The layout's block markup.
 	 */
 	protected function customise_catch_layout( string $blocks ): void {
+		$this->customise_layout( 'single-creel_catch', $blocks );
+	}
+
+	/**
+	 * Saves the angler's own copy of one of creel's layouts, as the Site Editor does: a page of
+	 * these blocks.
+	 *
+	 * @param string $slug   The layout's slug, such as single-creel_session.
+	 * @param string $blocks The layout's block markup.
+	 */
+	protected function customise_layout( string $slug, string $blocks ): void {
 		$user = get_current_user_id();
 		$this->sign_in_as( 'administrator' );
-		$saved = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//single-creel_catch', array( 'content' => $blocks ) );
+		$saved = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//' . $slug, array( 'content' => $blocks ) );
 		$this->assertSame( 200, $saved->get_status(), $this->refusal( $saved ) );
 		wp_set_current_user( $user );
 	}

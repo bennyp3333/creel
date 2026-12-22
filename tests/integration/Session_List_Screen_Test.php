@@ -122,6 +122,21 @@ final class Session_List_Screen_Test extends Journal_Test_Case {
 		$this->assertSame( '', $this->file_shown( $this->cell( $rows[ $undated ], 'creel_cover' ) ) );
 	}
 
+	public function test_a_session_that_starts_and_ends_together_shows_one_time(): void {
+		$this->sign_in_as( 'editor' );
+		$quick = $this->publish_session(
+			array(
+				'local_date' => '2026-11-28',
+				'start_time' => '10:34',
+				'end_time'   => '10:34',
+			)
+		);
+
+		$rows = $this->rows( $this->session_list() );
+
+		$this->assertSame( 'November 28, 2026, 10:34 am', $this->text_of( $this->cell( $rows[ $quick ], 'creel_date' ), false ) );
+	}
+
 	public function test_the_list_counts_catches_and_species_for_every_row_in_one_query(): void {
 		$this->sign_in_as( 'editor' );
 		foreach ( array( '2026-06-14', '2026-06-15', '2026-06-16' ) as $local_date ) {

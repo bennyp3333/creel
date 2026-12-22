@@ -4,7 +4,7 @@
 	"name": "creel/session-details",
 	"title": "Session details",
 	"category": "widgets",
-	"description": "The date, times and location of the fishing session shown on the page.",
+	"description": "The date, times, location and catches of the fishing session shown on the page.",
 	"keywords": [ "fishing", "session", "date" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId", "postType" ],
@@ -13,7 +13,14 @@
 		"html": false,
 		"color": {
 			"background": true,
-			"text": true
+			"text": true,
+			"link": true
+		},
+		"__experimentalBorder": {
+			"color": true,
+			"radius": true,
+			"style": true,
+			"width": true
 		},
 		"spacing": {
 			"margin": true,
@@ -21,8 +28,12 @@
 		},
 		"typography": {
 			"fontSize": true,
-			"lineHeight": true
+			"lineHeight": true,
+			"__experimentalFontFamily": true,
+			"__experimentalFontWeight": true,
+			"__experimentalLetterSpacing": true
 		}
 	},
+	"style": [ "creel-look" ],
 	"render": "file:./render.php"
 }

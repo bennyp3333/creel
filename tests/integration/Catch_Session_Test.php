@@ -114,6 +114,21 @@ final class Catch_Session_Test extends Journal_Test_Case {
 		$this->assertSame( 'publish', get_post_status( $catch_id ) );
 	}
 
+	public function test_the_warning_shows_one_time_for_a_session_that_starts_and_ends_together(): void {
+		$this->sign_in_as( 'editor' );
+		$session_id = $this->publish_session(
+			array(
+				'local_date' => '2026-12-11',
+				'start_time' => '10:34',
+				'end_time'   => '10:34',
+			)
+		);
+
+		$catch_id = $this->catch_in( $session_id, '2026-12-11', '12:15' );
+
+		$this->assertStringContainsString( 'times (December 11, 2026, 10:34 am).', $this->editor_notices( $catch_id ) );
+	}
+
 	public function test_a_sessions_end_before_its_start_is_on_the_next_day(): void {
 		$session_id = $this->publish_session(
 			array(

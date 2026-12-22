@@ -162,7 +162,7 @@ tests/
   support/imagick-reads-heic.php  what Imagick reads from that HEIC (CI runs it first)
   integration/           WordPress's test suite on a real database, <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
-    Journal_Test_Case.php  the base class and its helpers (check them first)
+    Journal_Test_Case.php, *_Reading.php  base class, helpers: read first
     fixtures/themes/       page tests' themes (the block one's index.html: a bare Post Content)
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
   browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press(), ffmpeg: false…), layout.js;

@@ -12,6 +12,8 @@
  */
 final class Catch_Facts_Card_Test extends Journal_Test_Case {
 
+	use Fact_Card_Reading;
+
 	public function test_catch_facts_is_a_card_headed_by_the_species_then_rows_of_icon_label_and_value(): void {
 		update_option( 'date_format', 'F j, Y' );
 		update_option( 'time_format', 'g:i a' );
@@ -179,13 +181,7 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 	public function test_catch_facts_lays_its_tiles_out_in_bands( array $fields, array $bands ): void {
 		$catch_id = $this->publish_catch( $fields );
 
-		$this->assertSame(
-			$bands,
-			array_map(
-				fn( array $band ): array => array_map( fn( DOMElement $tile ): string => $this->fact( $tile )[1], $band ),
-				$this->bands( $this->card( $this->page_as_visitor( $catch_id ) ) )
-			)
-		);
+		$this->assertSame( $bands, $this->band_labels( $this->card( $this->page_as_visitor( $catch_id ) ) ) );
 	}
 
 	public function test_catch_facts_offers_tint_outline_and_accent_with_tint_the_default(): void {
@@ -309,99 +305,6 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 	 * @return DOMElement The block's outer element.
 	 */
 	private function card( string $html ): DOMElement {
-		$document = new DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'catch-facts', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$card = ( new DOMXPath( $document ) )->query( '//body/div' )->item( 0 );
-		$this->assertInstanceOf( DOMElement::class, $card );
-
-		return $card;
-	}
-
-	/**
-	 * The groups of a card's description list, checking it's a valid one: nothing but groups in
-	 * it, each a term and then its description.
-	 *
-	 * @param DOMElement $card The card.
-	 * @return array<int, DOMElement> Its groups.
-	 */
-	private function groups( DOMElement $card ): array {
-		$lists = $card->getElementsByTagName( 'dl' );
-		$this->assertSame( 1, $lists->length, 'Catch facts should be one description list.' );
-		$groups = array();
-		foreach ( $lists->item( 0 )->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			if ( $child instanceof DOMText ) {
-				$this->assertSame( '', trim( $child->textContent ), 'Text shouldn\'t sit loose in the list.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-				continue;
-			}
-			$this->assertSame( 'div', $child->nodeName, 'Each term and description should be grouped in a div.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			$this->assertSame( array( 'dt', 'dd' ), $this->element_names( $child ), 'Each group should be a term, then its description.' );
-			$groups[] = $child;
-		}
-
-		return $groups;
-	}
-
-	/**
-	 * A card's tiles, band by band. Each tile says how many share its band (creel-band-of-N), so
-	 * the bands are runs of that many tiles.
-	 *
-	 * @param DOMElement $card The card.
-	 * @return array<int, array<int, DOMElement>> Its tiles, band by band.
-	 */
-	private function bands( DOMElement $card ): array {
-		$tiles = array_values( array_filter( $this->groups( $card ), fn( DOMElement $group ): bool => in_array( 'creel-fact', $this->classes( $group ), true ) ) );
-		$bands = array();
-		while ( $tiles ) {
-			$this->assertSame( 1, preg_match( '/\bcreel-band-of-([1-3])\b/', $tiles[0]->getAttribute( 'class' ), $found ), 'Each tile should say how many share its band.' );
-			$band = array_splice( $tiles, 0, (int) $found[1] );
-			foreach ( $band as $tile ) {
-				$this->assertContains( $found[0], $this->classes( $tile ), 'A band\'s tiles should all say so.' );
-			}
-			$bands[] = $band;
-		}
-
-		return $bands;
-	}
-
-	/**
-	 * One fact: its icon, label and value. The icon sits in the term; a named icon is the label.
-	 *
-	 * @param DOMElement $group A group of the list.
-	 * @return array{0: string, 1: string, 2: string} The icon's name, the label and the value.
-	 */
-	private function fact( DOMElement $group ): array {
-		$term  = $group->getElementsByTagName( 'dt' )->item( 0 );
-		$icons = $term->getElementsByTagName( 'svg' );
-		$this->assertSame( 1, $icons->length, 'Each term should hold its icon.' );
-		$icon = $icons->item( 0 );
-		$name = preg_match( '/\bcreel-icon-([a-z-]+)/', $icon->getAttribute( 'class' ), $found ) ? $found[1] : '';
-		$text = trim( preg_replace( '/\s+/', ' ', $term->textContent ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-
-		if ( '' === $text ) {
-			$this->assertSame( 'img', $icon->getAttribute( 'role' ), 'An icon that is the label should be named.' );
-			$label = $icon->getAttribute( 'aria-label' );
-		} else {
-			$this->assertSame( 'true', $icon->getAttribute( 'aria-hidden' ), 'An icon beside its label should be hidden from screen readers.' );
-			$label = $text;
-		}
-
-		return array( $name, $label, trim( preg_replace( '/\s+/', ' ', $group->getElementsByTagName( 'dd' )->item( 0 )->textContent ) ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-	}
-
-	/**
-	 * The names of an element's child elements, in order.
-	 *
-	 * @param DOMNode $element The element.
-	 * @return array<int, string>
-	 */
-	private function element_names( DOMNode $element ): array {
-		$names = array();
-		foreach ( $element->childNodes as $child ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			if ( $child instanceof DOMElement ) {
-				$names[] = $child->nodeName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			}
-		}
-
-		return $names;
+		return $this->fact_card( 'catch-facts', $html );
 	}
 }

@@ -52,4 +52,17 @@ final class Fact_Tiles {
 
 		return $html;
 	}
+
+	/**
+	 * A record's location as a fact's value: its name, linked to its page. A draft's preview names
+	 * a location that has no page yet, so there it's the name alone.
+	 *
+	 * @param \WP_Term $location The location, one the public may see.
+	 * @return string The value, as escaped HTML.
+	 */
+	public static function location( \WP_Term $location ): string {
+		return Public_View::location( $location->term_id )
+			? '<a href="' . esc_url( get_term_link( $location ) ) . '">' . esc_html( $location->name ) . '</a>'
+			: esc_html( $location->name );
+	}
 }
