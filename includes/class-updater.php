@@ -38,9 +38,20 @@ final class Updater {
 	private const NEWEST = 'creel_newest_release';
 
 	/**
-	 * The site transient that says GitHub was asked in the last 12 hours, so it's asked twice a day.
+	 * The site transient that says GitHub was asked lately, so it isn't asked again until it expires.
 	 */
 	private const CHECKED = 'creel_release_checked';
+
+	/**
+	 * How long an answer from GitHub is kept: it's asked twice a day.
+	 */
+	private const ASK_AGAIN_AFTER_ANSWER = 12 * HOUR_IN_SECONDS;
+
+	/**
+	 * How long a check GitHub didn't answer, or refused, is kept. A shared host's address can use up
+	 * GitHub's 60 requests an hour, and an update shouldn't then stay hidden for half a day.
+	 */
+	private const ASK_AGAIN_AFTER_FAILURE = HOUR_IN_SECONDS;
 
 	/**
 	 * The slug "View details" asks plugins_api() about.
@@ -124,7 +135,7 @@ final class Updater {
 	}
 
 	/**
-	 * The newest release, as GitHub last gave it, asking again if that was over 12 hours ago.
+	 * The newest release, as GitHub last gave it, asking again once the last check has expired.
 	 *
 	 * @return array{version: string, zip: string, notes: string, notes_html: string}|null Null if
 	 *         GitHub has never named one.
@@ -135,7 +146,7 @@ final class Updater {
 			if ( false !== $answer ) {
 				update_site_option( self::NEWEST, $answer );
 			}
-			set_site_transient( self::CHECKED, time(), 12 * HOUR_IN_SECONDS );
+			set_site_transient( self::CHECKED, time(), false === $answer ? self::ASK_AGAIN_AFTER_FAILURE : self::ASK_AGAIN_AFTER_ANSWER );
 		}
 
 		$newest = get_site_option( self::NEWEST );

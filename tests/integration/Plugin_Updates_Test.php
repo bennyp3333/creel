@@ -189,6 +189,53 @@ final class Plugin_Updates_Test extends WP_UnitTestCase {
 		$this->assertSame( '0.3.0', $updates->response['creel/creel.php']->new_version );
 	}
 
+	/**
+	 * A failed check asks GitHub again after an hour, rather than 12, here when the angler opens
+	 * Plugins: a shared host's address can use up GitHub's 60 requests an hour. Once GitHub answers,
+	 * the next check waits 12 hours again.
+	 *
+	 * @dataProvider failed_checks
+	 *
+	 * @param array|WP_Error $answer GitHub's answer.
+	 */
+	public function test_a_failed_check_asks_github_again_after_an_hour( array|WP_Error $answer ): void {
+		$this->github_answer = $answer;
+		$this->check_for_updates( '0.2.0' );
+
+		$this->minutes_pass( 59 );
+		$this->check_for_updates( '0.2.0', 'load-plugins.php' );
+		$this->assertCount( 1, $this->github_requests );
+
+		$this->minutes_pass( 2 );
+		$this->github_lists( $this->release( 'v0.3.0' ) );
+		$updates = $this->check_for_updates( '0.2.0', 'load-plugins.php' );
+		$this->assertCount( 2, $this->github_requests );
+		$this->assertSame( '0.3.0', $updates->response['creel/creel.php']->new_version );
+
+		$this->hours_pass( 11 );
+		$this->check_for_updates( '0.2.0', 'load-plugins.php' );
+		$this->assertCount( 2, $this->github_requests );
+	}
+
+	/**
+	 * Check again asks GitHub at once after a failed check too.
+	 *
+	 * @dataProvider failed_checks
+	 *
+	 * @param array|WP_Error $answer GitHub's answer.
+	 */
+	public function test_check_again_asks_github_at_once_after_a_failed_check( array|WP_Error $answer ): void {
+		$this->github_answer = $answer;
+		$this->check_for_updates( '0.2.0' );
+
+		$this->github_lists( $this->release( 'v0.3.0' ) );
+		$_GET['force-check'] = '1';
+		$updates             = $this->check_for_updates( '0.2.0', 'load-update-core.php' );
+
+		$this->assertCount( 2, $this->github_requests );
+		$this->assertSame( '0.3.0', $updates->response['creel/creel.php']->new_version );
+	}
+
 	public function test_view_details_says_github_couldnt_be_reached_when_it_never_answered(): void {
 		$this->github_answer = new WP_Error( 'http_request_failed', 'cURL error 6: Could not resolve host: api.github.com' );
 
@@ -307,14 +354,23 @@ final class Plugin_Updates_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Moves every transient's expiry back, as if this many hours had passed.
+	 * Moves every site transient's expiry back, as if this many hours had passed.
 	 *
 	 * @param int $hours How many.
 	 */
 	private function hours_pass( int $hours ): void {
+		$this->minutes_pass( $hours * 60 );
+	}
+
+	/**
+	 * Moves every site transient's expiry back, as if this many minutes had passed.
+	 *
+	 * @param int $minutes How many.
+	 */
+	private function minutes_pass( int $minutes ): void {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- The test's clock: no API moves time.
-		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = option_value - %d WHERE option_name LIKE %s", $hours * HOUR_IN_SECONDS, $wpdb->esc_like( '_site_transient_timeout_' ) . '%' ) );
+		$wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->options} SET option_value = option_value - %d WHERE option_name LIKE %s", $minutes * MINUTE_IN_SECONDS, $wpdb->esc_like( '_site_transient_timeout_' ) . '%' ) );
 		wp_cache_flush();
 	}
 
