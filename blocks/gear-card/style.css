@@ -87,12 +87,10 @@
 	font-size: 0.85em;
 }
 
+/* Its shop chips, at its foot. */
 .wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about > .creel-shop-links {
-	flex-direction: column;
-	gap: 0.1rem;
 	margin-top: auto;
-	padding-top: 0.45rem;
-	font-size: 0.85em;
+	padding-top: 0.55rem;
 }
 
 /*
@@ -133,8 +131,8 @@
 }
 
 .wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-shop-links {
-	gap: 0.1rem 0.8rem;
-	margin-top: 0.1rem;
+	gap: 0.3rem 0.4rem;
+	margin-top: 0.35rem;
 	font-size: 0.8em;
 }
 

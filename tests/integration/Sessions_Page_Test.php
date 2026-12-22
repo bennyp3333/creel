@@ -95,7 +95,7 @@ final class Sessions_Page_Test extends Journal_Test_Case {
 	 * @return string The address, or '' if there's no Load more.
 	 */
 	private function load_more( string $html ): string {
-		return preg_match( '#<a class="creel-session-more-link" href="([^"]+)"><span>Load more</span></a>#', $html, $link ) ? html_entity_decode( $link[1] ) : '';
+		return preg_match( '#<a class="creel-chip creel-session-more-link" href="([^"]+)"><span>Load more</span></a>#', $html, $link ) ? html_entity_decode( $link[1] ) : '';
 	}
 
 	/**

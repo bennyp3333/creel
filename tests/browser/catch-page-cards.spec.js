@@ -2,8 +2,10 @@
  * The catch page's cards in the public look, Catch facts and Gear used, on WordPress's default
  * block theme at a phone's width: in each card style and icon style, in the theme's light style
  * and each of its dark ones, nothing spills sideways, and Gear used's rows line up, its combo's
- * parts folded and open. Catch facts' tiles keep their bands, there and at a PC's width, each
- * band's tiles sharing its width and no label wrapping. The full catch is its species' personal
+ * parts folded and open. Its shop links are chips in its card style, each price tag in the icon
+ * style (on Accent's fill, the colour on the accent, on a picked background too). Catch facts'
+ * tiles keep their bands, there and at a PC's width, each band's tiles sharing its width and no
+ * label wrapping. The full catch is its species' personal
  * best: its Catch facts' ribbon hangs from the card's top edge at the right, clear of the species,
  * in the icon style's colours, or the page's on an Accent header; in the theme's accent, but the
  * page's on an Accent header; or in a Custom ribbon colour, on every card. A catch with three facts
@@ -24,8 +26,11 @@ import {
 	COLOUR_INK,
 	CUSTOM_RIBBON,
 	CUSTOM_RIBBON_PICKED,
+	PRICE_TAG,
 	RIBBON_COLOURS,
+	controlsOutOfStyle,
 	factTileRows,
+	iconsOutOfStyle,
 	loadWholePage,
 	ribbonIn,
 	ribbonShape,
@@ -38,6 +43,9 @@ test.use( { storageState: process.env.STORAGE_STATE_PATH } );
 
 const ICON_STYLES = { line: /^Line$/, 'two-tone': /^Two-tone/, colour: /^Colour/ };
 const CARD_STYLES = [ 'tint', 'outline', 'accent' ];
+
+// Gear used's shop links.
+const SHOP_CHIPS = '.creel-shop-links .creel-chip';
 
 // A PC's window, as the PC's tests have it.
 const PC_WINDOW = devices[ 'Desktop Chrome' ].viewport;
@@ -244,6 +252,12 @@ test.describe( 'The catch page\'s cards', () => {
 								await expect( fold.locator( '.creel-gear-parts .creel-gear-row' ).first() ).toBeVisible( { visible: open } );
 								expect( await spillingSideways( page, 'main' ), open ? 'open' : 'folded' ).toEqual( [] );
 								expect( await rowsOutOfLine( page ), open ? 'open' : 'folded' ).toEqual( [] );
+								const gearCard = gear.locator( '.creel-card' );
+								expect( await controlsOutOfStyle( gearCard, SHOP_CHIPS, SHOP_CHIPS, cardStyle ), 'shop chips' ).toEqual( [] );
+								expect(
+									await iconsOutOfStyle( gearCard, `${ SHOP_CHIPS } .creel-icon`, iconStyle, PRICE_TAG, cardStyle === 'accent' ),
+									'the price tags',
+								).toEqual( [] );
 							}
 							await fold.evaluate( ( details ) => ( details.open = false ) );
 
@@ -305,6 +319,20 @@ test.describe( 'The catch page\'s cards', () => {
 					} );
 					const { shape, lines, look } = await ribbonIn( page.locator( '.wp-block-creel-catch-facts' ), '.creel-card-head dd' );
 					expect( { shape, lines }, 'The ribbon keeps its colours.' ).toEqual( ribbonColours( iconStyle, 'tint', look ) );
+
+					// Gear used's shop chips, in Accent: the price tags still on the accent's fill.
+					await page.evaluate( putInCardStyle, 'accent' );
+					const gearCard = gear.locator( '.creel-card' );
+					await gearCard.evaluate( ( card ) => {
+						card.classList.add( 'has-background' );
+						card.style.backgroundColor = '#fde7d4';
+					} );
+					expect( await controlsOutOfStyle( gearCard, SHOP_CHIPS, SHOP_CHIPS, 'accent' ), 'shop chips' ).toEqual( [] );
+					expect( await iconsOutOfStyle( gearCard, `${ SHOP_CHIPS } .creel-icon`, iconStyle, PRICE_TAG, true ), 'the price tags' ).toEqual( [] );
+					await gearCard.evaluate( ( card ) => {
+						card.classList.remove( 'has-background' );
+						card.style.removeProperty( 'background-color' );
+					} );
 				} );
 			}
 		} finally {

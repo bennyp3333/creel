@@ -63,8 +63,8 @@ final class Gear_Card_Block_Test extends Journal_Test_Case {
 		);
 		$this->assertStringContainsString( '<p>Glows in murky &amp; stained water.</p>', $card );
 		$this->assertStringContainsString( '<p>Rig it &lt;weedless&gt;.</p>', $card );
-		$this->assertMatchesRegularExpression( '#href="https://www\.tackleshack\.example/glow-grub" target="_blank" rel="noopener">Tackle Shack<#', $card );
-		$this->assertMatchesRegularExpression( '#href="https://www\.amazon\.com/dp/B0FAKE0001\?tag=creel-20&amp;th=1" target="_blank" rel="sponsored noopener">.*?</a>\s*<span class="creel-paid-link">\(paid link\)</span>#s', $card );
+		$this->assertMatchesRegularExpression( '#href="https://www\.tackleshack\.example/glow-grub" target="_blank" rel="noopener">(?:(?!</a>).)*<span>Tackle Shack</span>#s', $card );
+		$this->assertMatchesRegularExpression( '#href="https://www\.amazon\.com/dp/B0FAKE0001\?tag=creel-20&amp;th=1" target="_blank" rel="sponsored noopener">(?:(?!</a>).)*<span class="creel-paid-link">\(paid link\)</span>#s', $card, 'The label should be inside the link.' );
 		$this->assertSame( 1, substr_count( $card, 'creel-paid-link' ), 'Only an affiliate link is labelled.' );
 		$this->assertMatchesRegularExpression( '#</ul>\s*<p class="creel-gear-disclosure">I earn a commission on purchases made through paid links here\.</p>\s*</div>$#', $card, 'One disclosure sits at the bottom.' );
 	}

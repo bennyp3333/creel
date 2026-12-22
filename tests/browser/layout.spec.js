@@ -5,7 +5,7 @@
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { spillingSideways } from './layout';
+import { PRICE_TAG, iconsOutOfStyle, spillingSideways } from './layout';
 
 // A page laid out at the device's width, as WordPress's themes lay theirs out.
 const laidOut = ( body ) =>
@@ -40,5 +40,38 @@ test.describe( 'The sideways spill check', () => {
 			),
 		);
 		expect( await spillingSideways( page ) ).toEqual( [] );
+	} );
+} );
+
+test.describe( 'The icon style check', () => {
+	// An icon as creel draws it, its lines and fill painted as given, the icon colour blue.
+	const icon = ( lines, fill ) =>
+		laidOut(
+			`<div class="box" style="--creel-icon-colour: rgb(0, 0, 255)"><svg class="creel-icon" viewBox="0 0 24 24" width="24" height="24" style="stroke: ${ lines }"><path class="f" d="M3 3h18v18H3z" style="fill: ${ fill }"/></svg></div>`,
+		);
+
+	test( 'finds lines out of the icon colour', async ( { page } ) => {
+		await page.setContent( icon( 'rgb(255, 0, 0)', 'none' ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'line', PRICE_TAG ) ).toEqual( [
+			'icon 1: its lines are rgba(255,0,0,1), not the icon colour, rgba(0,0,255,1)',
+		] );
+	} );
+
+	test( 'finds a Two-tone icon with no tint, and a Colour one out of its own colour', async ( { page } ) => {
+		await page.setContent( icon( 'rgb(0, 0, 255)', 'none' ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'two-tone', PRICE_TAG ) ).toEqual( [
+			'icon 1: it\'s filled with nothing, not a faint tint of its lines\' colour',
+		] );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'colour', PRICE_TAG ) ).toEqual( [
+			'icon 1: its lines are rgba(0,0,255,1), not Colour\'s ink',
+			'icon 1: it\'s filled with nothing, not its own colour',
+		] );
+	} );
+
+	test( 'passes icons in their style', async ( { page } ) => {
+		await page.setContent( icon( 'rgb(0, 0, 255)', 'rgba(0, 0, 255, 0.24)' ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'two-tone', PRICE_TAG ) ).toEqual( [] );
+		await page.setContent( icon( 'rgb(38, 50, 56)', PRICE_TAG ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'colour', PRICE_TAG ) ).toEqual( [] );
 	} );
 } );

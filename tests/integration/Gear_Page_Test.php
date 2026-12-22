@@ -463,7 +463,7 @@ final class Gear_Page_Test extends Journal_Test_Case {
 		$this->assertSame( array( '_blank', '_blank' ), array_column( $links, 'target' ) );
 		$this->assertSame( array( array( 'noopener', 'sponsored' ), array( 'noopener' ) ), array_column( $links, 'rel' ), 'Never noreferrer.' );
 		$this->assertSame( 2, preg_match_all( '#<span class="screen-reader-text">\s*\(opens in a new tab\)</span></a>#', $list ) );
-		$this->assertMatchesRegularExpression( '#<a [^>]*amazon[^>]*>.*?</a>\s*<span class="creel-paid-link">\(paid link\)</span>#s', $list );
+		$this->assertMatchesRegularExpression( '#<a [^>]*amazon[^>]*>(?:(?!</a>).)*<span class="creel-paid-link">\(paid link\)</span>#s', $list, 'The label should be inside the link.' );
 		$this->assertSame( 1, substr_count( $list, 'creel-paid-link' ), 'Only an affiliate link is labelled.' );
 	}
 

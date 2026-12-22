@@ -346,6 +346,11 @@ export const COLOUR_RIBBON = 'rgb(30, 99, 196)';
 export const COLOUR_INK = 'rgb(38, 50, 56)';
 
 /**
+ * The colour of Colour's price tag (Icons::DRAWINGS), as the browser gives it.
+ */
+export const PRICE_TAG = 'rgb(255, 202, 40)';
+
+/**
  * A Custom ribbon colour, as Settings › creel saves it, and as the browser gives it.
  */
 export const CUSTOM_RIBBON_PICKED = '#c0392b';
@@ -443,41 +448,58 @@ export function pickCardStyle( block, style ) {
 }
 
 /**
+ * A colour as the browser gives it, from rgb(), rgba() or, for a mix, color(srgb), as its channels.
+ *
+ * @param {string} colour The colour.
+ * @return {number[]} Its red, green and blue, from 0 to 255, and its alpha, from 0 to 1.
+ */
+function channelsOf( colour ) {
+	const srgb = colour.match( /^color\(srgb ([^ ]+) ([^ ]+) ([^ )]+)(?: \/ ([^ )]+))?\)$/ );
+	if ( srgb ) {
+		return [ ...srgb.slice( 1, 4 ).map( ( channel ) => Math.round( channel * 255 ) ), Number( srgb[ 4 ] ?? 1 ) ];
+	}
+	const [ red, green, blue, alpha = 1 ] = colour.match( /[\d.]+/g ).map( Number );
+	return [ red, green, blue, alpha ];
+}
+
+/**
+ * Whether a colour is another, its alpha aside: their red, green and blue a step apart at most.
+ *
+ * @param {number[]} colour The colour's channels (see channelsOf()).
+ * @param {number[]} of     The other's.
+ * @return {boolean} Whether it is.
+ */
+function isIn( colour, of ) {
+	return colour.slice( 0, 3 ).every( ( channel, at ) => Math.abs( channel - of[ at ] ) <= 1 );
+}
+
+/**
  * What's out of the card style among a block's controls, such as the Catches page's filters and
- * Load more, in the style picked on the block (see pickCardStyle()):
+ * Load more, or a card's shop chips, in the style picked on the block (see pickCardStyle()):
  * - Tint: each a faint tint of the block's text colour, with no hairline;
  * - Outline: each see-through, with a hairline of the text colour;
- * - Accent: each as in Tint, bar Load more, filled with the accent colour, its text in the colour
- *   on it.
+ * - Accent: each as in Tint, bar the chips, which are filled with the accent colour, their text in
+ *   the colour on it.
  * In every style, a control focused from the keyboard shows an outline in the text colour. An
  * empty list means nothing is out of style.
  *
- * @param {import('@playwright/test').Locator} block    The block.
+ * @param {import('@playwright/test').Locator} block    The block, or a card.
  * @param {string}                             controls A selector for its controls: those hidden at
  *                                                      this size are left out.
- * @param {string}                             filled   A selector for the one Accent fills: its Load
- *                                                      more.
+ * @param {string}                             filled   A selector for those Accent fills: its chips,
+ *                                                      such as Load more.
  * @param {string}                             style    The card style picked: tint, outline or accent.
  * @return {Promise<string[]>} What's out of it, such as "Load more: it has a hairline".
  */
 export async function controlsOutOfStyle( block, controls, filled, style ) {
-	const { text, accent, onAccent, shown } = await block.evaluate( ( element, selectors ) => {
-		// A colour as [red, green, blue, alpha], from rgb(), rgba() or, for a mix, color(srgb).
-		const channelsOf = ( colour ) => {
-			const srgb = colour.match( /^color\(srgb ([^ ]+) ([^ ]+) ([^ )]+)(?: \/ ([^ )]+))?\)$/ );
-			if ( srgb ) {
-				return [ ...srgb.slice( 1, 4 ).map( ( channel ) => Math.round( channel * 255 ) ), Number( srgb[ 4 ] ?? 1 ) ];
-			}
-			const [ red, green, blue, alpha = 1 ] = colour.match( /[\d.]+/g ).map( Number );
-			return [ red, green, blue, alpha ];
-		};
+	const measured = await block.evaluate( ( element, selectors ) => {
 		const colourOf = ( value ) => {
 			const probe = document.createElement( 'span' );
 			probe.style.color = value;
 			element.append( probe );
 			const colour = window.getComputedStyle( probe ).color;
 			probe.remove();
-			return channelsOf( colour );
+			return colour;
 		};
 		// What a control says: a select's label, or its text.
 		const nameOf = ( control ) => ( control.labels?.[ 0 ]?.firstChild ?? control ).textContent.trim().replace( /\s+/g, ' ' );
@@ -488,27 +510,26 @@ export async function controlsOutOfStyle( block, controls, filled, style ) {
 		};
 
 		return {
-			text: channelsOf( window.getComputedStyle( element ).color ),
+			text: window.getComputedStyle( element ).color,
 			accent: colourOf( 'var(--creel-accent, currentcolor)' ),
 			onAccent: colourOf( 'var(--creel-on-accent, currentcolor)' ),
 			shown: [ ...element.querySelectorAll( selectors.controls ) ]
 				.filter( ( control ) => control.checkVisibility() )
 				.map( ( control ) => {
 					const look = window.getComputedStyle( control );
-					const hairline = parseFloat( look.borderTopWidth ) > 0 ? channelsOf( look.borderTopColor ) : null;
 					const drawn = {
 						name: nameOf( control ),
 						filled: control.matches( selectors.filled ),
-						fill: channelsOf( look.backgroundColor ),
-						hairline: hairline && hairline[ 3 ] > 0 ? hairline : null,
-						label: channelsOf( window.getComputedStyle( labelOf( control ) ).color ),
+						fill: look.backgroundColor,
+						hairline: parseFloat( look.borderTopWidth ) > 0 ? look.borderTopColor : null,
+						label: window.getComputedStyle( labelOf( control ) ).color,
 					};
 					control.focus();
 					const focused = window.getComputedStyle( control );
 					drawn.focus = {
 						fromKeyboard: control.matches( ':focus-visible' ),
 						outline: focused.outlineStyle === 'none' ? 0 : parseFloat( focused.outlineWidth ),
-						colour: channelsOf( focused.outlineColor ),
+						colour: focused.outlineColor,
 					};
 					control.blur();
 					return drawn;
@@ -516,7 +537,17 @@ export async function controlsOutOfStyle( block, controls, filled, style ) {
 		};
 	}, { controls, filled } );
 
-	const isIn = ( colour, of ) => colour.slice( 0, 3 ).every( ( channel, at ) => Math.abs( channel - of[ at ] ) <= 1 );
+	const [ text, accent, onAccent ] = [ measured.text, measured.accent, measured.onAccent ].map( channelsOf );
+	const shown = measured.shown.map( ( control ) => {
+		const hairline = control.hairline && channelsOf( control.hairline );
+		return {
+			...control,
+			fill: channelsOf( control.fill ),
+			hairline: hairline && hairline[ 3 ] > 0 ? hairline : null,
+			label: channelsOf( control.label ),
+			focus: { ...control.focus, colour: channelsOf( control.focus.colour ) },
+		};
+	} );
 	const wrong = shown.some( ( control ) => control.filled ) ? [] : [ `${ filled }: it isn't shown` ];
 	for ( const control of shown ) {
 		const out = ( what ) => wrong.push( `${ control.name }: ${ what }` );
@@ -549,5 +580,72 @@ export async function controlsOutOfStyle( block, controls, filled, style ) {
 			out( `its focus outline isn't in the text colour: ${ control.focus.outline }px of rgba(${ control.focus.colour }), the text rgba(${ text })` );
 		}
 	}
+	return wrong;
+}
+
+/**
+ * What's out of the icon style among some icons in a box, such as the price tags in a card's shop
+ * chips (see Icons):
+ * - Line: lines in the icon colour, nothing filled;
+ * - Two-tone: lines in the icon colour, over a faint tint of it;
+ * - Colour: Colour's dark lines, over the icon's own colour.
+ * On an Accent fill, Line's and Two-tone's icon colour is the colour on the accent: Colour keeps its
+ * own. An empty list means nothing is out of style.
+ *
+ * @param {import('@playwright/test').Locator} box       The box, such as a card.
+ * @param {string}                             icons     A selector for the icons in it: those hidden
+ *                                                       at this size are left out.
+ * @param {string}                             iconStyle The icon style: line, two-tone or colour.
+ * @param {string}                             own       The icons' own colour in Colour, as rgb(),
+ *                                                       such as PRICE_TAG.
+ * @param {boolean}                            onAccent  Whether they sit on an Accent fill.
+ * @return {Promise<string[]>} What's out of it, such as "icon 1: its lines aren't in the icon colour".
+ */
+export async function iconsOutOfStyle( box, icons, iconStyle, own, onAccent = false ) {
+	const painted = await box.evaluate( ( element, { selector, accent } ) => {
+		const probe = document.createElement( 'span' );
+		probe.style.color = accent ? 'var(--creel-on-accent, currentcolor)' : 'var(--creel-icon-colour, currentcolor)';
+		element.append( probe );
+		const colour = window.getComputedStyle( probe ).color;
+		probe.remove();
+
+		return {
+			colour,
+			drawn: [ ...element.querySelectorAll( selector ) ]
+				.filter( ( icon ) => icon.checkVisibility() )
+				.map( ( icon ) => ( {
+					lines: window.getComputedStyle( icon ).stroke,
+					fill: window.getComputedStyle( icon.querySelector( '.f' ) ).fill,
+				} ) ),
+		};
+	}, { selector: icons, accent: onAccent } );
+
+	const colour = channelsOf( painted.colour );
+	const [ ink, ownColour ] = [ COLOUR_INK, own ].map( channelsOf );
+	const wrong = painted.drawn.length ? [] : [ `${ icons }: none is shown` ];
+	painted.drawn.forEach( ( icon, at ) => {
+		const out = ( what ) => wrong.push( `icon ${ at + 1 }: ${ what }` );
+		const lines = channelsOf( icon.lines );
+		const fill = icon.fill === 'none' ? null : channelsOf( icon.fill );
+		if ( iconStyle === 'colour' ) {
+			if ( ! isIn( lines, ink ) ) {
+				out( `its lines are rgba(${ lines }), not Colour's ink` );
+			}
+			if ( ! fill || ! isIn( fill, ownColour ) || fill[ 3 ] < 1 ) {
+				out( `it's filled with ${ fill ? `rgba(${ fill })` : 'nothing' }, not its own colour` );
+			}
+			return;
+		}
+		if ( ! isIn( lines, colour ) ) {
+			out( `its lines are rgba(${ lines }), not ${ onAccent ? 'the colour on the accent' : 'the icon colour' }, rgba(${ colour })` );
+		}
+		if ( iconStyle === 'line' && fill && fill[ 3 ] > 0 ) {
+			out( `it's filled with rgba(${ fill })` );
+		}
+		// Faint: between a tenth and two fifths of the colour.
+		if ( iconStyle === 'two-tone' && ( ! fill || ! isIn( fill, colour ) || fill[ 3 ] < 0.1 || fill[ 3 ] > 0.4 ) ) {
+			out( `it's filled with ${ fill ? `rgba(${ fill })` : 'nothing' }, not a faint tint of its lines' colour` );
+		}
+	} );
 	return wrong;
 }

@@ -11,9 +11,9 @@ namespace Creel;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Gear as creel's gear blocks print it: each item's photo, name, note and shop links, the "(paid
- * link)" label after every affiliate link, and the disclosure. Only gear blocks print shop links,
- * so a shop link never appears without its label and disclosure.
+ * Gear as creel's gear blocks print it: each item's photo, name, note and shop links as chips, the
+ * "(paid link)" label inside every affiliate link's chip, and the disclosure. Only gear blocks
+ * print shop links, so a shop link never appears without its label and disclosure.
  *
  * Every shop link opens in a new tab, telling screen readers so, with noopener but never
  * noreferrer, so shops see where a reader came from. An affiliate link is marked sponsored. The
@@ -212,7 +212,9 @@ final class Gear_Html {
 	}
 
 	/**
-	 * A list of shop links, each followed by the label when it's an affiliate link.
+	 * A list of shop links, each a chip (blocks/look.css draws it in the card style of the card it's
+	 * in): the price tag, then the shop's name, then the label when it's an affiliate link, inside
+	 * the chip so it never parts from its link on a narrow tile or a phone.
 	 *
 	 * @param Shop_Link[] $links The links, in order.
 	 * @return string The links' HTML.
@@ -221,13 +223,12 @@ final class Gear_Html {
 		$html = '<ul class="creel-shop-links">';
 		foreach ( $links as $link ) {
 			// Escaped for HTML only, so a browser reads the address exactly as it was pasted.
-			$html .= '<li><a href="' . htmlspecialchars( $link->address, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) . '" target="_blank" rel="' . ( $link->affiliate ? 'sponsored noopener' : 'noopener' ) . '">'
-				. esc_html( $link->shop )
-				. '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'creel' ) . '</span></a>';
+			$html .= '<li><a class="creel-chip" href="' . htmlspecialchars( $link->address, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) . '" target="_blank" rel="' . ( $link->affiliate ? 'sponsored noopener' : 'noopener' ) . '">'
+				. Icons::svg( 'price-tag' ) . '<span>' . esc_html( $link->shop );
 			if ( $link->affiliate ) {
 				$html .= ' <span class="creel-paid-link">' . esc_html( Settings::paid_link_label() ) . '</span>';
 			}
-			$html .= '</li>';
+			$html .= '</span><span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'creel' ) . '</span></a></li>';
 		}
 
 		return $html . '</ul>';

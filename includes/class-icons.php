@@ -265,6 +265,11 @@ final class Icons {
 			'shapes'  => '<path class="f" d="M6.5 3.5h11V8a5.5 5.5 0 0 1-11 0z"/><path d="M6.5 5.5H4v1.2a3.3 3.3 0 0 0 3.1 3.3M17.5 5.5H20v1.2a3.3 3.3 0 0 1-3.1 3.3M12 13.5V17"/><path class="f2" d="M7.5 21v-2.2A1.8 1.8 0 0 1 9.3 17h5.4a1.8 1.8 0 0 1 1.8 1.8V21z"/>',
 			'colours' => array( '#ffca28', '#8d6e63' ),
 		),
+		// A shop link's price tag, on a slant, with its hole.
+		'price-tag'         => array(
+			'shapes'  => '<path class="f" d="M3.5 11.6V4.9a1.4 1.4 0 0 1 1.4-1.4h6.7l8.6 8.6a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.2" cy="8.2" r="1.5"/>',
+			'colours' => array( '#ffca28' ),
+		),
 	);
 
 	/**

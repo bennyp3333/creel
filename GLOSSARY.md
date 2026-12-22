@@ -309,7 +309,7 @@ How one kind of page of the angler's site places its blocks (a catch's, a fishin
 _Avoid_: Template (WordPress's word for it), theme
 
 **Card style**:
-How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour, or, where there's none, what each item is in that colour: on a Gear card's tiles each piece's type or kind, in a Catch list's List rows each catch's title, on Session details each fact's label). A Catch list's filters and a Catch list's or Session list's Load more take it too, Accent filling Load more with the accent colour. It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
+How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour, or, where there's none, what each item is in that colour: on a Gear card's tiles each piece's type or kind, in a Catch list's List rows each catch's title, on Session details each fact's label). A Catch list's filters, a Catch list's or Session list's Load more, and the shop links in a gear block take it too, Accent filling Load more and shop links with the accent colour. It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
 _Avoid_: Theme, skin
 
 **Icon style**:

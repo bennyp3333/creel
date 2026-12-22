@@ -3,8 +3,9 @@
  * cards each hold the combo, with its parts, the bait and the tackle, the first in the content
  * column and the second wide. On a phone, in each card style, nothing spills sideways, two tiles
  * fit to a row, the combo spans the row, each photo or icon is a square on top of its tile, the
- * tackle's note is cut to two lines, and the disclosure sits under the tiles. On a PC, a combo is
- * two tiles wide in the content column and half the row in a wide block.
+ * tackle's note is cut to two lines, and the disclosure sits under the tiles. Each shop link is a
+ * chip in the card style, inside its tile, the words of one with a long shop name wrapping inside
+ * it. On a PC, a combo is two tiles wide in the content column and half the row in a wide block.
  *
  * A card style is the class WordPress prints on each tile for a style picked on the block: it's
  * put on the page in the browser, so the page stays as it is for other tests.
@@ -12,7 +13,7 @@
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { loadWholePage, spillingSideways } from './layout';
+import { controlsOutOfStyle, loadWholePage, spillingSideways } from './layout';
 
 const CARD_STYLES = [ 'tint', 'outline', 'accent' ];
 
@@ -68,19 +69,61 @@ function cards( page ) {
 	} );
 }
 
+/**
+ * The shop chips in the Gear cards' tiles, as they're drawn: what each says, whether it stays
+ * inside its tile, and on how many lines its words are.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {Promise<Array<{name: string, inside: boolean, lines: number}>>} Each chip, in order.
+ */
+function shopChips( page ) {
+	return page.evaluate( () =>
+		[ ...document.querySelectorAll( '.creel-gear-tile .creel-chip' ) ]
+			.filter( ( chip ) => chip.checkVisibility() )
+			.map( ( chip ) => {
+				const tile = chip.closest( '.creel-gear-tile' ).getBoundingClientRect();
+				const box = chip.getBoundingClientRect();
+				const words = chip.querySelector( ':scope > span' );
+				return {
+					name: words.textContent.trim().replace( /\s+/g, ' ' ),
+					inside: box.left >= tile.left - 0.5 && box.right <= tile.right + 0.5,
+					lines: Math.round( words.getBoundingClientRect().height / parseFloat( window.getComputedStyle( words ).lineHeight ) ),
+				};
+			} ),
+	);
+}
+
 test.describe( 'Gear cards', () => {
-	test( 'fit two tiles to a row with the combo across it, spilling nothing sideways in any card style @phone', async ( {
+	test( 'fit two tiles to a row with the combo across it, their shop chips in the card style and inside them, spilling nothing sideways in any card style @phone', async ( {
 		page,
 		journal,
 	} ) => {
 		await page.goto( journal.gearCards.url );
 		await loadWholePage( page );
 		await expect( page.locator( '.creel-gear-tile' ) ).toHaveCount( 6 );
+		// The bait's shop, under a long name, in its tile half the row wide.
+		const longName = 'Sample Tackle and Bait Emporium of the North Shore';
+		await page.locator( '.creel-gear-tile:not(.creel-gear-combo-tile) .creel-chip > span' ).evaluateAll( ( names, name ) => {
+			for ( const words of names ) {
+				words.firstChild.textContent = `${ name } `;
+			}
+		}, longName );
 
 		for ( const cardStyle of CARD_STYLES ) {
 			await test.step( cardStyle, async () => {
 				await page.evaluate( putInCardStyle, cardStyle );
 				expect( await spillingSideways( page, 'main' ) ).toEqual( [] );
+
+				for ( const tile of await page.locator( '.creel-gear-tile' ).filter( { has: page.locator( '.creel-chip' ) } ).all() ) {
+					expect( await controlsOutOfStyle( tile, '.creel-chip', '.creel-chip', cardStyle ), 'shop chips' ).toEqual( [] );
+				}
+				const chips = await shopChips( page );
+				expect( chips.filter( ( chip ) => ! chip.inside ), 'Each chip should stay inside its tile.' ).toEqual( [] );
+				const longNamed = chips.filter( ( chip ) => chip.name.startsWith( longName ) );
+				expect( longNamed, 'Each card\'s bait should have its chip.' ).toHaveLength( 2 );
+				for ( const chip of longNamed ) {
+					expect( chip.lines, 'Its words should wrap inside it.' ).toBeGreaterThan( 1 );
+				}
 
 				for ( const { list, tiles, disclosure } of await cards( page ) ) {
 					const [ combo, bait, tackle ] = tiles;
