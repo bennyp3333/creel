@@ -7,23 +7,24 @@
  */
 
 /**
- * What a chip test reads in a chip (see Look::chip()): that it's a link drawn as a chip, its one
- * icon leading it, hidden from screen readers, and its words in a box of their own, with no arrow;
- * then what it says, where it goes, and the card style it's in. For tests on Journal_Test_Case.
+ * What a chip test reads in a chip (see Look::chip()): that it's a link, or a button such as Like,
+ * drawn as a chip, its one icon leading it, hidden from screen readers, and its words in a box of
+ * their own, with no arrow; then what it says, where it goes, and the card style it's in. For
+ * tests on Journal_Test_Case.
  */
 trait Chip_Reading {
 
 	/**
 	 * A chip, as it's drawn.
 	 *
-	 * @param DOMElement $chip The chip: a link.
+	 * @param DOMElement $chip The chip: a link, or a button.
 	 * @return array{icon: string, shows: string, reads: string, href: string, within: string}
-	 *         Its icon's name, what it shows, what screen readers hear, its address, and the card
-	 *         style of the nearest box with one, or '' for none.
+	 *         Its icon's name, what it shows, what screen readers hear, its address ('' for a
+	 *         button), and the card style of the nearest box with one, or '' for none.
 	 */
 	protected function read_chip( DOMElement $chip ): array {
-		$this->assertSame( 'a', $chip->nodeName ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-		$this->assertContains( 'creel-chip', $this->classes( $chip ), 'The link should be a chip.' );
+		$this->assertContains( $chip->nodeName, array( 'a', 'button' ) ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+		$this->assertContains( 'creel-chip', $this->classes( $chip ), 'It should be a chip.' );
 
 		$icons = $this->find( $chip, './*[local-name()="svg"]' );
 		$this->assertCount( 1, $icons, 'The chip should hold one icon.' );

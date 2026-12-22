@@ -1,10 +1,11 @@
 <?php
 /**
- * Renders the Like section: a ♥ button with the count of likes of the published catch, fishing
- * session or post whose page it's on (see Creel\Likes). The page holds no count: its script
- * (src/like.js) loads the counts after the page, so a page cache never freezes them, and shows the
- * button once it has them. A visitor likes with no sign-in, once per browser, and a second tap
- * unlikes.
+ * Renders the Like section: one rounded button holding the heart and the count of likes of the
+ * published catch, fishing session or post whose page it's on (see Creel\Likes), decided in #178.
+ * The button is a chip (blocks/look.css) in the block's card style; its word, Like, is for screen
+ * readers only. The page holds no count: its script (src/like.js) loads the counts after the page,
+ * so a page cache never freezes them, and shows the button once it has them, marked liked if this
+ * browser liked it. A visitor likes with no sign-in, once per browser, and a second tap unlikes.
  *
  * In an editor's preview, such as the Site Editor's, it shows the button. In a feed or a REST
  * answer, where no script runs, and for anything that doesn't take likes, such as a page or a
@@ -36,5 +37,5 @@ $creel_wrapper = get_block_wrapper_attributes(
 );
 ?>
 <div <?php echo $creel_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?><?php echo $creel_preview ? '' : ' hidden'; ?>>
-	<button type="button" class="creel-like-button" aria-pressed="false"<?php disabled( $creel_preview ); ?>><span class="creel-like-heart" aria-hidden="true">♥</span> <span class="creel-like-label"><?php esc_html_e( 'Like', 'creel' ); ?></span> <span class="creel-like-count"><?php echo $creel_preview ? '0' : ''; ?></span></button>
+	<button type="button" class="creel-chip creel-like-button" aria-pressed="false"<?php disabled( $creel_preview ); ?>><?php echo Creel\Icons::svg( 'heart' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?><span class="creel-like-label screen-reader-text"><?php esc_html_e( 'Like', 'creel' ); ?></span> <span class="creel-like-count"><?php echo $creel_preview ? '0' : ''; ?></span></button>
 </div>

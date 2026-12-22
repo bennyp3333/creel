@@ -1,9 +1,10 @@
 /**
- * The Like sections on a page of the site: a ♥ button with a count for each catch, fishing
- * session or post it shows. The page holds no counts, so a page cache can't freeze them: this
- * loads them all in one request, then shows each button, pressed if this browser liked it. A tap
- * likes, and a second tap unlikes, each answered with the new count. Without this script, or if
- * the counts can't be loaded, the buttons stay hidden.
+ * The Like sections on a page of the site: a button holding the heart and a count for each catch,
+ * fishing session or post it shows. The page holds no counts, so a page cache can't freeze them:
+ * this loads them all in one request, then shows each button, pressed and its heart filled
+ * (is-liked) if this browser liked it. A tap likes, and a second tap unlikes, each answered with
+ * the new count; the heart pops on the tap that likes (is-just-liked: blocks/like/style.css). Without
+ * this script, or if the counts can't be loaded, the buttons stay hidden.
  *
  * Plain JavaScript with no WordPress scripts, as the site's visitors load it: every word it shows
  * comes from the page. It asks with no sign-in, as visitors like without an account.
@@ -47,7 +48,8 @@ async function ask( address, method ) {
 }
 
 /**
- * Shows a Like section's count and whether this browser liked it.
+ * Shows a Like section's count and whether this browser liked it: the button pressed, and its
+ * heart filled.
  *
  * @param {HTMLElement} section The section.
  * @param {number}      count   The count.
@@ -56,9 +58,11 @@ async function ask( address, method ) {
 function show( section, count, liked ) {
 	section.querySelector( '.creel-like-count' ).textContent =
 		count.toLocaleString( document.documentElement.lang || undefined );
-	section
-		.querySelector( '.creel-like-button' )
-		.setAttribute( 'aria-pressed', liked ? 'true' : 'false' );
+	const button = section.querySelector( '.creel-like-button' );
+	button.setAttribute( 'aria-pressed', liked ? 'true' : 'false' );
+	button.classList.toggle( 'is-liked', liked );
+	// Its pop is over, so the next like pops again, whichever button it's tapped on.
+	button.classList.remove( 'is-just-liked' );
 	section.hidden = false;
 }
 
@@ -86,6 +90,10 @@ async function toggle( section ) {
 			`.wp-block-creel-like[data-record-id="${ recordId }"]`
 		) ) {
 			show( same, count, liking );
+		}
+		// The heart tapped pops as it fills.
+		if ( liking ) {
+			button.classList.add( 'is-just-liked' );
 		}
 	} catch {
 		// Refused, such as for a record unpublished since the page was made, or a busy server: the

@@ -10,12 +10,15 @@ use Creel\Assets;
 use Creel\Catches;
 
 /**
- * The Like section is a ♥ button with a count, at the bottom of the catch and session layouts, just
- * before WordPress's comments, and the angler can place it in their theme's post layout too. The
- * page holds no count: its script loads the counts after the page (from the likes route), so a
- * page cache never freezes them, and shows the button once it has them.
+ * The Like section is one rounded button holding the heart and the count (decided in #178), at the
+ * bottom of the catch and session layouts, just before WordPress's comments, and the angler can
+ * place it in their theme's post layout too. The page holds no count: its script loads the counts
+ * after the page (from the likes route), so a page cache never freezes them, and shows the button
+ * once it has them. The button is a chip in the Like block's card style.
  */
 final class Like_Block_Test extends Journal_Test_Case {
+
+	use Chip_Reading;
 
 	public function set_up(): void {
 		parent::set_up();
@@ -38,9 +41,26 @@ final class Like_Block_Test extends Journal_Test_Case {
 		$this->assertMatchesRegularExpression( '#^<div[^>]* hidden[ >]#', $section, 'The button should wait for its count.' );
 		$this->assertStringContainsString( 'data-record-id="' . $catch_id . '"', $section );
 		$this->assertStringContainsString( 'data-likes-route="' . rest_url( 'creel/v1/likes' ) . '"', $section );
-		$this->assertMatchesRegularExpression( '#<button type="button"[^>]*aria-pressed="false"[^>]*>.*♥.*Like.*</button>#s', $section );
+		$this->assertSame( 'false', $this->like_button( $section )['pressed'] );
 		$this->assertMatchesRegularExpression( '#wp-block-creel-like\b.*?</div>\s*<div[^>]*class="[^"]*wp-block-comments\b#s', $page, 'The Like section should come just before the comments.' );
 		$this->assertTrue( wp_script_is( Assets::LIKE, 'enqueued' ), 'The page should load the script that shows the count.' );
+	}
+
+	public function test_the_button_holds_the_heart_and_the_count_and_screen_readers_hear_like(): void {
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+
+		$button = $this->like_button( $this->section( 'like', $this->page_as_visitor( $catch_id ) ) );
+
+		$this->assertSame( 'heart', $button['icon'], 'The heart is creel\'s icon.' );
+		$this->assertSame( 'Like', $button['reads'], 'Screen readers hear Like, then the count the script fills in.' );
+		$this->assertSame( '', $button['shows'], 'The word Like is for screen readers only.' );
+		$this->assertSame( 'false', $button['pressed'] );
+		$this->assertFalse( $button['liked'], 'Not liked until the script finds this browser liked it.' );
 	}
 
 	public function test_a_sessions_page_has_a_like_button_just_before_its_comments(): void {
@@ -81,10 +101,95 @@ final class Like_Block_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'creel-like', $feed, 'A feed reader runs no script.' );
 	}
 
-	public function test_an_editors_preview_shows_the_button(): void {
-		$preview = $this->preview_block( 'creel/like' );
+	public function test_the_like_block_offers_tint_outline_and_accent_with_tint_the_default(): void {
+		$styles = WP_Block_Styles_Registry::get_instance()->get_registered_styles_for_block( 'creel/like' );
 
-		$this->assertMatchesRegularExpression( '#<button type="button"[^>]*>.*♥.*Like.*</button>#s', $preview );
+		$this->assertSame(
+			array(
+				'tint'    => 'Tint',
+				'outline' => 'Outline',
+				'accent'  => 'Accent',
+			),
+			array_column( $styles, 'label', 'name' )
+		);
+		$this->assertSame( array( 'tint' ), array_keys( wp_list_filter( array_column( $styles, null, 'name' ), array( 'is_default' => true ) ) ), 'Tint should be the default.' );
+	}
+
+	public function test_the_button_takes_the_card_style_picked_on_the_block(): void {
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+
+		$this->customise_catch_layout( '<!-- wp:creel/like /-->' );
+		$this->assertSame( '', $this->like_button( $this->section( 'like', $this->page_as_visitor( $catch_id ) ) )['within'], 'Tint, the default, needs no class.' );
+
+		foreach ( array( 'tint', 'outline', 'accent' ) as $style ) {
+			$this->customise_catch_layout( '<!-- wp:creel/like {"className":"is-style-' . $style . '"} /-->' );
+
+			$this->assertSame( $style, $this->like_button( $this->section( 'like', $this->page_as_visitor( $catch_id ) ) )['within'], "In the {$style} style." );
+		}
+	}
+
+	public function test_the_like_block_alone_loads_the_cards_look(): void {
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-06-14',
+			)
+		);
+
+		$this->customise_catch_layout( '<!-- wp:creel/like /-->' );
+
+		$this->assertMatchesRegularExpression( '#id=[\'"]creel-look-(?:inline-)?css[\'"]#', $this->page_as_visitor( $catch_id ) );
+	}
+
+	public function test_an_editors_preview_shows_the_button_in_its_card_style(): void {
+		$preview = $this->preview_block( 'creel/like', array( 'className' => 'is-style-accent' ) );
+
+		$button = $this->like_button( $preview );
+		$this->assertSame( 'heart', $button['icon'] );
+		$this->assertSame( 'Like 0', $button['reads'] );
+		$this->assertSame( 'accent', $button['within'] );
 		$this->assertStringNotContainsString( ' hidden>', $preview );
+	}
+
+	/**
+	 * The Like section's button, as it's drawn: one chip (see Chip_Reading::read_chip()), a button
+	 * that says whether it's pressed, holding creel's heart, then its words: Like, for screen
+	 * readers only, and the count, with no ♥ character.
+	 *
+	 * @param string $html The section, or a page holding it.
+	 * @return array{icon: string, reads: string, shows: string, pressed: string, liked: bool, within: string}
+	 *         Its icon's name, what screen readers hear, what it shows, its aria-pressed, whether
+	 *         it's drawn liked, and the card style of the nearest box with one, or '' for none.
+	 */
+	private function like_button( string $html ): array {
+		$document = new DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
+		$buttons = ( new DOMXPath( $document ) )->query( '//*[' . $this->has_class( 'wp-block-creel-like' ) . ']//button' );
+		$this->assertSame( 1, $buttons->length, 'The section should hold one button.' );
+		$button = $buttons->item( 0 );
+		$this->assertInstanceOf( DOMElement::class, $button );
+		$this->assertSame( 'button', $button->getAttribute( 'type' ) );
+		$chip = $this->read_chip( $button );
+
+		$parts = $this->find( $button, './*' );
+		$this->assertCount( 3, $parts, 'The button should hold the heart, Like and the count.' );
+		list( , $label, $count ) = $parts;
+		$this->assertContains( 'screen-reader-text', $this->classes( $label ), 'Like is for screen readers only.' );
+		$this->assertContains( 'creel-like-count', $this->classes( $count ) );
+		$this->assertStringNotContainsString( '♥', $chip['reads'], 'The heart is an icon, not a character.' );
+
+		return array(
+			'icon'    => $chip['icon'],
+			'reads'   => $chip['reads'],
+			'shows'   => $chip['shows'],
+			'pressed' => $button->getAttribute( 'aria-pressed' ),
+			'liked'   => in_array( 'is-liked', $this->classes( $button ), true ),
+			'within'  => $chip['within'],
+		);
 	}
 }

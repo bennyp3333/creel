@@ -5,7 +5,7 @@
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { PRICE_TAG, iconsOutOfStyle, spillingSideways } from './layout';
+import { HEART, LIKED_HEART, PRICE_TAG, iconsOutOfStyle, spillingSideways } from './layout';
 
 // A page laid out at the device's width, as WordPress's themes lay theirs out.
 const laidOut = ( body ) =>
@@ -66,6 +66,24 @@ test.describe( 'The icon style check', () => {
 			'icon 1: its lines are rgba(0,0,255,1), not Colour\'s ink',
 			'icon 1: it\'s filled with nothing, not its own colour',
 		] );
+	} );
+
+	test( 'finds a liked heart that isn\'t solid', async ( { page } ) => {
+		await page.setContent( icon( 'rgb(0, 0, 255)', 'rgba(0, 0, 255, 0.24)' ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'two-tone', LIKED_HEART, false, true ) ).toEqual( [
+			'icon 1: it\'s filled with rgba(0,0,255,0.24), not solid in its lines\' colour',
+		] );
+		await page.setContent( icon( 'rgb(38, 50, 56)', HEART ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'colour', LIKED_HEART, false, true ) ).toEqual( [
+			'icon 1: it\'s filled with rgba(255,225,225,1), not its own colour',
+		] );
+	} );
+
+	test( 'passes solid icons in their style', async ( { page } ) => {
+		await page.setContent( icon( 'rgb(0, 0, 255)', 'rgb(0, 0, 255)' ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'line', LIKED_HEART, false, true ) ).toEqual( [] );
+		await page.setContent( icon( 'rgb(38, 50, 56)', LIKED_HEART ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'colour', LIKED_HEART, false, true ) ).toEqual( [] );
 	} );
 
 	test( 'passes icons in their style', async ( { page } ) => {

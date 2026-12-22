@@ -391,16 +391,34 @@ export const FISH = 'rgb(79, 179, 191)';
 export const CALENDAR = 'rgb(255, 255, 255)';
 
 /**
+ * The colours of Colour's heart (Icons::DRAWINGS), as the browser gives them: not liked yet, pale
+ * pink, and liked, red.
+ */
+export const HEART = 'rgb(255, 225, 225)';
+export const LIKED_HEART = 'rgb(239, 83, 80)';
+
+/**
  * Each icon style's custom properties, as Look::icon_properties() prints them, but the colour.
  */
 export const ICON_STYLE_PROPERTIES = {
-	line: { '--creel-icon-ink': 'initial', '--creel-icon-fill': 'none', '--creel-ribbon': 'initial' },
+	line: {
+		'--creel-icon-ink': 'initial',
+		'--creel-icon-fill': 'none',
+		'--creel-icon-solid': 'currentColor',
+		'--creel-ribbon': 'initial',
+	},
 	'two-tone': {
 		'--creel-icon-ink': 'initial',
 		'--creel-icon-fill': 'color-mix(in srgb,currentColor 24%,transparent)',
+		'--creel-icon-solid': 'currentColor',
 		'--creel-ribbon': 'initial',
 	},
-	colour: { '--creel-icon-ink': '#263238', '--creel-icon-fill': 'initial', '--creel-ribbon': '#1e63c4' },
+	colour: {
+		'--creel-icon-ink': '#263238',
+		'--creel-icon-fill': 'initial',
+		'--creel-icon-solid': 'initial',
+		'--creel-ribbon': '#1e63c4',
+	},
 };
 
 /**
@@ -501,6 +519,69 @@ export function ribbonIn( box, clearOf ) {
  * The card styles (see Look).
  */
 export const CARD_STYLES = [ 'tint', 'outline', 'accent' ];
+
+/**
+ * The theme's dark styles: its style variations whose base colour is dark.
+ *
+ * @param {Object} requestUtils WordPress's REST helpers, signed in.
+ * @return {Promise<Array<{title: string, palette: Object<string, string>}>>} Each one's palette, by slug.
+ */
+export async function darkStyles( requestUtils ) {
+	const [ theme ] = await requestUtils.rest( {
+		path: '/wp/v2/themes',
+		params: { status: 'active' },
+	} );
+	const variations = await requestUtils.rest( {
+		path: `/wp/v2/global-styles/themes/${ theme.stylesheet }/variations`,
+	} );
+	return variations
+		.map( ( variation ) => ( {
+			title: variation.title,
+			palette: Object.fromEntries(
+				( variation.settings?.color?.palette?.theme ??
+					variation.settings?.color?.palette ??
+					[] ).map( ( { slug, color } ) => [ slug, color ] ),
+			),
+		} ) )
+		.filter( ( { palette } ) => palette.base && isDark( palette.base ) );
+}
+
+/**
+ * Draws a page in a colour style of the theme's, such as a dark one (see darkStyles()), as it
+ * would be drawn: its palette's colours, put on the page's root in the browser in place of anything
+ * put there before, such as an icon style, so the site's styles stay as they are for other tests.
+ *
+ * @param {import('@playwright/test').Page} page    The page.
+ * @param {Object<string, string>}          palette Its colours, by slug, or none for the theme's own.
+ */
+export function putInPalette( page, palette ) {
+	return page.evaluate( ( colours ) => {
+		document.documentElement.removeAttribute( 'style' );
+		for ( const [ slug, colour ] of Object.entries( colours ) ) {
+			document.documentElement.style.setProperty( `--wp--preset--color--${ slug }`, colour );
+		}
+	}, palette );
+}
+
+/**
+ * Whether a colour, such as #310c25, is dark: its relative luminance is low.
+ *
+ * @param {string} colour A hex colour, of 3, 6 or 8 digits.
+ * @return {boolean} Whether it's dark.
+ */
+function isDark( colour ) {
+	let hex = colour.replace( '#', '' );
+	if ( hex.length === 3 ) {
+		hex = [ ...hex ].map( ( digit ) => digit + digit ).join( '' );
+	}
+	const [ red, green, blue ] = [ 0, 2, 4 ].map( ( at ) => {
+		const channel = parseInt( hex.slice( at, at + 2 ), 16 ) / 255;
+		return channel <= 0.03928
+			? channel / 12.92
+			: ( ( channel + 0.055 ) / 1.055 ) ** 2.4;
+	} );
+	return ( 0.2126 * red ) + ( 0.7152 * green ) + ( 0.0722 * blue ) < 0.2;
+}
 
 /**
  * Picks a card style on a block, as WordPress prints it: the class on the block's wrapper. It's
@@ -658,6 +739,7 @@ export async function controlsOutOfStyle( block, controls, filled, style ) {
  * - Line: lines in the icon colour, nothing filled;
  * - Two-tone: lines in the icon colour, over a faint tint of it;
  * - Colour: Colour's dark lines, over the icon's own colour.
+ * An icon drawn solid, as a liked heart is, is filled in its lines' colour with Line and Two-tone.
  * On an Accent fill, Line's and Two-tone's icon colour is the colour on the accent: Colour keeps its
  * own. An empty list means nothing is out of style.
  *
@@ -668,9 +750,10 @@ export async function controlsOutOfStyle( block, controls, filled, style ) {
  * @param {string}                             own       The icons' own colour in Colour, as rgb(),
  *                                                       such as PRICE_TAG.
  * @param {boolean}                            onAccent  Whether they sit on an Accent fill.
+ * @param {boolean}                            solid     Whether they're drawn solid.
  * @return {Promise<string[]>} What's out of it, such as "icon 1: its lines aren't in the icon colour".
  */
-export async function iconsOutOfStyle( box, icons, iconStyle, own, onAccent = false ) {
+export async function iconsOutOfStyle( box, icons, iconStyle, own, onAccent = false, solid = false ) {
 	const painted = await box.evaluate( ( element, { selector, accent } ) => {
 		const probe = document.createElement( 'span' );
 		probe.style.color = accent ? 'var(--creel-on-accent, currentcolor)' : 'var(--creel-icon-colour, currentcolor)';
@@ -707,6 +790,12 @@ export async function iconsOutOfStyle( box, icons, iconStyle, own, onAccent = fa
 		}
 		if ( ! isIn( lines, colour ) ) {
 			out( `its lines are rgba(${ lines }), not ${ onAccent ? 'the colour on the accent' : 'the icon colour' }, rgba(${ colour })` );
+		}
+		if ( solid ) {
+			if ( ! fill || ! isIn( fill, lines ) || fill[ 3 ] < 1 ) {
+				out( `it's filled with ${ fill ? `rgba(${ fill })` : 'nothing' }, not solid in its lines' colour` );
+			}
+			return;
 		}
 		if ( iconStyle === 'line' && fill && fill[ 3 ] > 0 ) {
 			out( `it's filled with rgba(${ fill })` );

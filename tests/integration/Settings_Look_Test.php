@@ -19,7 +19,7 @@ final class Settings_Look_Test extends Journal_Test_Case {
 	/**
 	 * The icon style's custom properties, with the ribbon's colour (Look::icon_properties()).
 	 */
-	private const ICON_PROPERTIES = array( '--creel-icon-colour', '--creel-icon-ink', '--creel-icon-fill', '--creel-ribbon' );
+	private const ICON_PROPERTIES = array( '--creel-icon-colour', '--creel-icon-ink', '--creel-icon-fill', '--creel-icon-solid', '--creel-ribbon' );
 
 	public function test_a_fresh_site_draws_two_tone_icons_in_the_themes_accent(): void {
 		$this->theme_json( $this->palette_of( 'base', 'contrast', 'accent-1', 'accent-5' ) );
@@ -36,6 +36,7 @@ final class Settings_Look_Test extends Journal_Test_Case {
 				'--creel-icon-colour' => 'var(--wp--preset--color--accent-1)',
 				'--creel-icon-ink'    => 'initial',
 				'--creel-icon-fill'   => 'color-mix(in srgb,currentColor 24%,transparent)',
+				'--creel-icon-solid'  => 'currentColor',
 				'--creel-ribbon'      => 'initial',
 			),
 			$this->icon_properties( $this->page_as_visitor( $this->a_catch() ) )
@@ -201,10 +202,11 @@ final class Settings_Look_Test extends Journal_Test_Case {
 				'--creel-icon-colour' => 'var(--wp--preset--color--contrast)',
 				'--creel-icon-ink'    => 'initial',
 				'--creel-icon-fill'   => 'none',
+				'--creel-icon-solid'  => 'currentColor',
 				'--creel-ribbon'      => 'initial',
 			),
 			$this->icon_properties( $this->page_as_visitor( $catch_id ) ),
-			'Line: lines in the colour picked, with nothing filled, and ribbons in that colour.'
+			'Line: lines in the colour picked, with nothing filled but what\'s drawn solid, such as a liked heart, and ribbons in that colour.'
 		);
 
 		update_option( Settings::OPTION, array( 'icon_style' => 'colour' ) + get_option( Settings::OPTION ) );
@@ -213,10 +215,11 @@ final class Settings_Look_Test extends Journal_Test_Case {
 				'--creel-icon-colour' => 'var(--wp--preset--color--contrast)',
 				'--creel-icon-ink'    => '#263238',
 				'--creel-icon-fill'   => 'initial',
+				'--creel-icon-solid'  => 'initial',
 				'--creel-ribbon'      => '#1e63c4',
 			),
 			$this->icon_properties( $this->page_as_visitor( $catch_id ) ),
-			'Colour: dark lines over each icon\'s own colours, and a first prize\'s blue ribbon on every site.'
+			'Colour: dark lines over each icon\'s own colours, solid ones too, and a first prize\'s blue ribbon on every site.'
 		);
 	}
 
@@ -287,7 +290,7 @@ final class Settings_Look_Test extends Journal_Test_Case {
 	 *
 	 * @param string $html The page.
 	 * @return array<string, string> The values of --creel-icon-colour, --creel-icon-ink,
-	 *                               --creel-icon-fill and --creel-ribbon.
+	 *                               --creel-icon-fill, --creel-icon-solid and --creel-ribbon.
 	 */
 	private function icon_properties( string $html ): array {
 		return array_intersect_key( $this->look_properties( $html ), array_flip( self::ICON_PROPERTIES ) );
@@ -310,8 +313,9 @@ final class Settings_Look_Test extends Journal_Test_Case {
 	 *
 	 * @param string $html The screen.
 	 * @return array<string, array<string, string>> The values of --creel-icon-colour,
-	 *                                              --creel-icon-ink, --creel-icon-fill and
-	 *                                              --creel-ribbon, by ribbon colour.
+	 *                                              --creel-icon-ink, --creel-icon-fill,
+	 *                                              --creel-icon-solid and --creel-ribbon, by
+	 *                                              ribbon colour.
 	 */
 	private function ribbon_samples( string $html ): array {
 		$form    = new WP_HTML_Tag_Processor( $html );

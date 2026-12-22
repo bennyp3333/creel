@@ -4,7 +4,7 @@
 	"name": "creel/like",
 	"title": "Like",
 	"category": "widgets",
-	"description": "A ♥ button with a count, for visitors to like the catch, fishing session or post shown on the page, once per browser and with no sign-in.",
+	"description": "A heart button with a count, for visitors to like the catch, fishing session or post shown on the page, once per browser and with no sign-in.",
 	"keywords": [ "fishing", "like", "heart", "love" ],
 	"textdomain": "creel",
 	"usesContext": [ "postId" ],
@@ -25,5 +25,5 @@
 		}
 	},
 	"render": "file:./render.php",
-	"style": "file:./style.css"
+	"style": [ "creel-look", "file:./style.css" ]
 }

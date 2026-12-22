@@ -53,9 +53,10 @@ final class Look {
 	 *   the Session list's. A list's filters and Load more take the style picked, from the class
 	 *   on its wrapper (blocks/look.css, blocks/catch-list/style.css).
 	 * - The Fishing session block's card is its link card to the session, a chip under its heading,
-	 *   which takes the style picked from the class on the block's wrapper too.
+	 *   which takes the style picked from the class on the block's wrapper too, as the Like block's
+	 *   button does.
 	 */
-	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/session-details', 'creel/fishing-session', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list' );
+	public const CARD_BLOCKS = array( 'creel/catch-facts', 'creel/session-details', 'creel/fishing-session', 'creel/gear-used', 'creel/gear-list', 'creel/gear-card', 'creel/species-details', 'creel/conditions', 'creel/stats', 'creel/catch-list', 'creel/session-list', 'creel/like' );
 
 	/**
 	 * The ribbon colour Same as icons, the default: Colour's blue with Colour icons, the icon
@@ -196,7 +197,7 @@ final class Look {
 	 * icon leads it, hidden from screen readers as its words say where it goes, and its words are
 	 * in a box of their own, where they wrap in a narrow place. Shop links are chips built by
 	 * Gear_Html, and the Fishing session block's link card one its render.php builds, as they hold
-	 * more.
+	 * more. The Like button is a button drawn as a chip (blocks/like/render.php).
 	 *
 	 * @param string $address    Where it goes.
 	 * @param string $words      What it says, such as Load more.
@@ -275,6 +276,8 @@ final class Look {
 	 * - --creel-icon-colour: Line's and Two-tone's lines, dots and tint;
 	 * - --creel-icon-ink: Colour's lines and dots, or initial for the icon colour's;
 	 * - --creel-icon-fill: the fill regions' paint, none for Line, or initial for each icon's own;
+	 * - --creel-icon-solid: the paint of a region drawn solid, as a liked heart is: the icon
+	 *   colour, or initial for the icon's own with Colour;
 	 * - --creel-ribbon: the colour of the ribbon an icon hangs on (see Icons::ribbon()): the
 	 *   ribbon colour picked, or by default Colour's blue, or initial for the icon colour.
 	 *
@@ -286,13 +289,14 @@ final class Look {
 	 */
 	public static function icon_properties( string $style, string $colour, string $ribbon = '' ): string {
 		$ink    = Icons::COLOUR === $style ? Icons::COLOUR_INK : 'initial';
+		$solid  = Icons::COLOUR === $style ? 'initial' : 'currentColor';
 		$ribbon = '' !== $ribbon ? $ribbon : ( Icons::COLOUR === $style ? Icons::COLOUR_RIBBON : 'initial' );
 		$fill   = array(
 			Icons::LINE   => 'none',
 			Icons::COLOUR => 'initial',
 		)[ $style ] ?? 'color-mix(in srgb,currentColor 24%,transparent)';
 
-		return "--creel-icon-colour:{$colour};--creel-icon-ink:{$ink};--creel-icon-fill:{$fill};--creel-ribbon:{$ribbon}";
+		return "--creel-icon-colour:{$colour};--creel-icon-ink:{$ink};--creel-icon-fill:{$fill};--creel-icon-solid:{$solid};--creel-ribbon:{$ribbon}";
 	}
 
 	/**

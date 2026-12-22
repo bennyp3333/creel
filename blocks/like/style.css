@@ -1,10 +1,15 @@
 /**
- * The Like section: the theme's look, a round-ended ♥ button with its count,
- * the heart filled in red once this browser has liked it. Its word, Like, is
- * for screen readers only.
+ * The Like section (decided in #178): one rounded button holding the heart and
+ * its count, a chip (blocks/look.css) in the block's card style, Accent
+ * filling it. Its word, Like, is for screen readers only.
  *
- * The rules sit inside :where() so a theme, or the Site Editor's colour and
- * typography settings, win over them.
+ * The heart is creel's icon in the icon style: until liked, an outline (with
+ * Two-tone its tint, with Colour pale pink); once liked, filled solid in the
+ * icon colour, or red with Colour, with a small pop, none for visitors who ask
+ * for reduced motion. On Accent's fill, its icon colour is the theme's base
+ * colour, as a chip's icon's is. Each rule outranks the chip's own, whichever
+ * stylesheet loads first; the button takes the block's colour and typography
+ * settings from its wrapper.
  *
  * License: GPL-2.0-or-later
  */
@@ -14,27 +19,61 @@
 	display: none;
 }
 
-:where(.wp-block-creel-like) .creel-like-button {
-	display: inline-flex;
-	gap: 0.4em;
-	align-items: center;
-	padding: 0.3em 0.9em;
-	border: 1px solid currentcolor;
+.creel-chip.creel-like-button {
+	min-height: 2.6em;
+	padding: 0.35em 1.05em;
 	border-radius: 999px;
-	background: transparent;
-	color: inherit;
 	font: inherit;
 	cursor: pointer;
 }
 
-:where(.wp-block-creel-like) .creel-like-button:disabled {
+/* In an editor's preview, and while a like is on its way. */
+.creel-chip.creel-like-button:disabled {
 	cursor: default;
 }
 
-:where(.wp-block-creel-like) .creel-like-button[aria-pressed="true"] .creel-like-heart {
-	color: #d63638;
+.creel-chip.creel-like-button > .creel-icon {
+	font-size: 1.3em;
 }
 
+.creel-like-count {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Liked: the heart filled solid, in the icon colour, or with Colour its red. */
+.creel-like-button.is-liked .creel-icon-heart .f {
+	fill: var(--creel-icon-solid, var(--creel-icon-c2));
+}
+
+/* The pop, on the tap that likes. */
+@media (prefers-reduced-motion: no-preference) {
+
+	.creel-like-button.is-just-liked .creel-icon-heart {
+		animation: creel-like-pop 0.32s ease-out;
+	}
+}
+
+@keyframes creel-like-pop {
+
+	40% {
+		transform: scale(1.35);
+	}
+
+	to {
+		transform: scale(1);
+	}
+}
+
+/*
+ * On a picked background, the heart takes the text colour, as a card's icons
+ * do, but on Accent's fill.
+ */
+.wp-block-creel-like.has-background:not(.is-style-accent) .creel-like-button .creel-icon {
+	--creel-icon-colour: currentcolor;
+}
+
+/* Like, for screen readers, on a theme with no screen-reader-text rule. */
 .wp-block-creel-like .creel-like-label {
 	position: absolute;
 	width: 1px;

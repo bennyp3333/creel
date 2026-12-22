@@ -32,9 +32,11 @@ import {
 	PRICE_TAG,
 	RIBBON_COLOURS,
 	controlsOutOfStyle,
+	darkStyles,
 	factTileRows,
 	iconsOutOfStyle,
 	loadWholePage,
+	putInPalette,
 	ribbonIn,
 	ribbonShape,
 	spillingSideways,
@@ -70,52 +72,6 @@ const NARROW_ROWS = [
 	[ 'Date', 'Time' ],
 	[ 'Location' ],
 ];
-
-/**
- * The theme's dark styles: its style variations whose base colour is dark.
- *
- * @param {Object} requestUtils WordPress's REST helpers, signed in.
- * @return {Promise<Array<{title: string, palette: Object<string, string>}>>} Each one's palette, by slug.
- */
-async function darkStyles( requestUtils ) {
-	const [ theme ] = await requestUtils.rest( {
-		path: '/wp/v2/themes',
-		params: { status: 'active' },
-	} );
-	const variations = await requestUtils.rest( {
-		path: `/wp/v2/global-styles/themes/${ theme.stylesheet }/variations`,
-	} );
-	return variations
-		.map( ( variation ) => ( {
-			title: variation.title,
-			palette: Object.fromEntries(
-				( variation.settings?.color?.palette?.theme ??
-					variation.settings?.color?.palette ??
-					[] ).map( ( { slug, color } ) => [ slug, color ] ),
-			),
-		} ) )
-		.filter( ( { palette } ) => palette.base && isDark( palette.base ) );
-}
-
-/**
- * Whether a colour, such as #310c25, is dark: its relative luminance is low.
- *
- * @param {string} colour A hex colour, of 3, 6 or 8 digits.
- * @return {boolean} Whether it's dark.
- */
-function isDark( colour ) {
-	let hex = colour.replace( '#', '' );
-	if ( hex.length === 3 ) {
-		hex = [ ...hex ].map( ( digit ) => digit + digit ).join( '' );
-	}
-	const [ red, green, blue ] = [ 0, 2, 4 ].map( ( at ) => {
-		const channel = parseInt( hex.slice( at, at + 2 ), 16 ) / 255;
-		return channel <= 0.03928
-			? channel / 12.92
-			: ( ( channel + 0.055 ) / 1.055 ) ** 2.4;
-	} );
-	return ( 0.2126 * red ) + ( 0.7152 * green ) + ( 0.0722 * blue ) < 0.2;
-}
 
 /**
  * Saves an icon style in Settings › creel.
@@ -270,12 +226,7 @@ test.describe( 'The catch page\'s cards', () => {
 					for ( const cardStyle of CARD_STYLES ) {
 						await test.step( `${ cardStyle } with ${ iconStyle } icons, in the ${ title } style`, async () => {
 							await page.evaluate( putInCardStyle, cardStyle );
-							await page.evaluate( ( colours ) => {
-								document.documentElement.removeAttribute( 'style' );
-								for ( const [ slug, colour ] of Object.entries( colours ) ) {
-									document.documentElement.style.setProperty( `--wp--preset--color--${ slug }`, colour );
-								}
-							}, palette );
+							await putInPalette( page, palette );
 							// Folded, then open.
 							for ( const open of [ false, true ] ) {
 								await fold.evaluate( ( details, opening ) => ( details.open = opening ), open );

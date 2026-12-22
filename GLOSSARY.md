@@ -25,7 +25,7 @@ A post mentions a catch or fishing session when a Catch list, Map or Session lis
 _Avoid_: Reference, backlink, tag
 
 **Like**:
-A visitor's tap on the ♥ under a published catch, fishing session or post, to show they enjoyed it, with no account. Each browser likes each one once, and a second tap takes the like back. The journal keeps only how many likes each has, never who gave them. A visitor's reply in words is a comment, WordPress's own.
+A visitor's tap on the heart under a published catch, fishing session or post, to show they enjoyed it, with no account. Each browser likes each one once, and a second tap takes the like back. The journal keeps only how many likes each has, never who gave them. A visitor's reply in words is a comment, WordPress's own.
 _Avoid_: Favourite, upvote, reaction, kudos
 
 **Catch**:
@@ -309,7 +309,7 @@ How one kind of page of the angler's site places its blocks (a catch's, a fishin
 _Avoid_: Template (WordPress's word for it), theme
 
 **Card style**:
-How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour, or, where there's none, what each item is in that colour: on a Gear card's tiles each piece's type or kind, in a Catch list's List rows each catch's title, on Session details each fact's label, on the Fishing session block's link card the session's title). A Catch list's filters and "See these on the map", a Catch list's or Session list's Load more, the Fishing session block's link card, and the shop links or Where to buy in a gear block take it too, Accent filling Load more, "See these on the map", shop links and Where to buy with the accent colour; the link card stays tinted. It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
+How one of creel's blocks draws its card: Tint (a faint tint of the text colour, the default), Outline (see-through, with a hairline) or Accent (its header filled with the theme's accent colour, or, where there's none, what each item is in that colour: on a Gear card's tiles each piece's type or kind, in a Catch list's List rows each catch's title, on Session details each fact's label, on the Fishing session block's link card the session's title). A Catch list's filters and "See these on the map", a Catch list's or Session list's Load more, the Fishing session block's link card, the Like button, and the shop links or Where to buy in a gear block take it too, Accent filling Load more, "See these on the map", the Like button, shop links and Where to buy with the accent colour; the link card stays tinted. It's picked on each block, so a block in a page layout sets it for every page made from that layout. The block's own colour, border and padding controls go on top.
 _Avoid_: Theme, skin
 
 **Icon style**:

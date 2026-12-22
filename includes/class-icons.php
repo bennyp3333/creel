@@ -270,6 +270,13 @@ final class Icons {
 			'shapes'  => '<path class="f" d="M3.5 11.6V4.9a1.4 1.4 0 0 1 1.4-1.4h6.7l8.6 8.6a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z"/><circle cx="8.2" cy="8.2" r="1.5"/>',
 			'colours' => array( '#ffca28' ),
 		),
+		// The Like button's heart. Drawn as it is before a like: pale pink with Colour, so it shows
+		// on a dark theme. Once liked, the button fills it solid: the icon colour, or with Colour
+		// its second colour, red (see blocks/like/style.css).
+		'heart'             => array(
+			'shapes'  => '<path class="f" d="M12 20.3 10.9 19.3C6 14.9 3 12.2 3 8.8 3 6.1 5.1 4 7.8 4c1.6 0 3.2.8 4.2 2 1-1.2 2.6-2 4.2-2C18.9 4 21 6.1 21 8.8c0 3.4-3 6.1-7.9 10.5z"/>',
+			'colours' => array( '#ffe1e1', '#ef5350' ),
+		),
 	);
 
 	/**
