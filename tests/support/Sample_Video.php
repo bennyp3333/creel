@@ -13,8 +13,10 @@
  *
  * A clip() is real: ffmpeg encodes two seconds of a test pattern, 160 by 90, with two audio tracks
  * and a subtitle track whose text gives a position, as phones' extra tracks can. A skeleton() is
- * only the boxes creel reads, with no frames, for tests that run without ffmpeg. Either way the
- * metadata is written by this class after the boxes ffmpeg wrote, so it doesn't depend on what
+ * only the boxes creel reads, with a made-up frame for each track, for tests that run without
+ * ffmpeg. It can gain the other places cameras hide a position: telemetry tracks (a GoPro's, a
+ * DJI drone's, an iPhone's), free space, and bytes among the frames no track points at. Either way
+ * the metadata is written by this class after the boxes ffmpeg wrote, so it doesn't depend on what
  * each ffmpeg version writes. Positions are made up, out at sea.
  *
  * An encoded() clip is one second of a test pattern in the size, frame rate, codecs and range
@@ -84,11 +86,20 @@ final class Sample_Video {
 	private array $top_level = array();
 
 	/**
-	 * Boxes to add in moov, after its tracks.
+	 * Boxes to add in moov, after its tracks. A track with a frame is kept as its ID, kind, codec
+	 * and frame (by its place in $more_frames) until the frame's place in the file is known.
+	 *
+	 * @var array<int, string|array{0: int, 1: string, 2: string, 3: int}>
+	 */
+	private array $in_movie = array();
+
+	/**
+	 * Bytes to add at the end of the frames (in mdat): added tracks' frames, and bytes no track
+	 * points at.
 	 *
 	 * @var string[]
 	 */
-	private array $in_movie = array();
+	private array $more_frames = array();
 
 	/**
 	 * Boxes to add in its first track.
@@ -188,7 +199,7 @@ final class Sample_Video {
 			if ( '' === $codec ) {
 				continue;
 			}
-			$frame   = str_repeat( "{$kind} frame ", 8 );
+			$frame   = self::frame( $kind );
 			$tracks .= self::track( substr_count( $tracks, 'tkhd' ) + 1, $kind, $codec, strlen( $ftyp ) + 8 + strlen( $frames ), strlen( $frame ), 'qt' === $file );
 			$frames .= $frame;
 		}
@@ -198,14 +209,132 @@ final class Sample_Video {
 	}
 
 	/**
-	 * Adds a track with no frames, such as a phone's metadata track (meta, mebx) or a second sound
-	 * track (soun, lpcm).
+	 * A skeleton's made-up frame for a track, such as its picture's (vide) or its sound's (soun).
+	 *
+	 * @param string $name The track's kind, or another name for it.
+	 */
+	public static function frame( string $name ): string {
+		return str_repeat( "{$name} frame ", 8 );
+	}
+
+	/**
+	 * The forms the samples write a position in, each of which a clean clip holds none of: its
+	 * latitude and longitude as text (as ISO 6709 and XMP write them), a 3GPP location box's 16.16
+	 * fixed-point longitude and latitude, GoPro's GPS5 (degrees times ten million) and the
+	 * little-endian doubles of DJI's protobuf.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 * @return array<string, string> Each form's bytes, by what it is.
+	 */
+	public static function position_forms( string $iso6709 = self::ISO6709 ): array {
+		list( $latitude, $longitude ) = self::degrees( $iso6709 );
+
+		return array(
+			'its latitude as text'                => self::degrees_text( $iso6709 )[0],
+			'its longitude as text'               => self::degrees_text( $iso6709 )[1],
+			'3GPP\'s fixed-point degrees'         => self::fixed( $longitude, 65536 ) . self::fixed( $latitude, 65536 ),
+			'GoPro\'s GPS5'                       => self::fixed( $latitude, 1e7 ) . self::fixed( $longitude, 1e7 ),
+			'DJI\'s latitude as a little double'  => pack( 'e', $latitude ),
+			'DJI\'s longitude as a little double' => pack( 'e', $longitude ),
+		);
+	}
+
+	/**
+	 * Adds a track, such as a phone's metadata track (meta, mebx) or a second sound track (soun,
+	 * apac), with a frame of its own at the end of the frames, or none.
 	 *
 	 * @param string $kind  Its handler: vide, soun, meta, text...
 	 * @param string $codec Its sample description's type.
+	 * @param string $frame Its frame's bytes, or '' for no frames.
 	 */
-	public function with_track( string $kind, string $codec ): self {
-		$this->in_movie[] = self::track( 10 + count( $this->in_movie ), $kind, $codec, 0, 0 );
+	public function with_track( string $kind, string $codec, string $frame = '' ): self {
+		$id = 10 + count( $this->in_movie );
+		if ( '' === $frame ) {
+			$this->in_movie[] = self::track( $id, $kind, $codec, 0, 0 );
+		} else {
+			$this->in_movie[]    = array( $id, $kind, $codec, count( $this->more_frames ) );
+			$this->more_frames[] = $frame;
+		}
+
+		return $this;
+	}
+
+	/**
+	 * Adds a track whose sample tables say its one frame is somewhere, whatever is there, for clips
+	 * whose tables point astray.
+	 *
+	 * @param string $kind  Its handler: vide, soun, meta...
+	 * @param string $codec Its sample description's type.
+	 * @param int    $at    Where its frame is said to start in the file.
+	 * @param int    $size  How many bytes it's said to take.
+	 */
+	public function with_track_said_at( string $kind, string $codec, int $at, int $size ): self {
+		$this->in_movie[] = self::track( 10 + count( $this->in_movie ), $kind, $codec, $at, $size );
+
+		return $this;
+	}
+
+	/**
+	 * Adds what a GoPro records beside its picture and sound: a timecode track, which the picture
+	 * track refers to, and a telemetry track (GPMF) whose frame gives a GPS5 position.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public function with_gopro_telemetry( string $iso6709 = self::ISO6709 ): self {
+		list( $latitude, $longitude ) = self::degrees( $iso6709 );
+		$this->in_track[]             = self::box( 'tref', self::box( 'tmcd', pack( 'N', 10 + count( $this->in_movie ) ) ) );
+		$this->with_track( 'tmcd', 'tmcd', pack( 'N', 0 ) );
+		// GPMF's key, type, size and repeat, then the values, nested: a device's stream of GPS5.
+		$gps5   = 'GPS5l' . chr( 20 ) . pack( 'n', 1 ) . self::fixed( $latitude, 1e7 ) . self::fixed( $longitude, 1e7 ) . pack( 'NNN', 12000, 0, 0 );
+		$stream = 'STRM' . "\0\x01" . pack( 'n', strlen( $gps5 ) ) . $gps5;
+
+		return $this->with_track( 'meta', 'gpmd', 'DEVC' . "\0\x01" . pack( 'n', strlen( $stream ) ) . $stream );
+	}
+
+	/**
+	 * Adds a DJI drone's timed metadata track (djmd), whose frame gives a position as protobuf's
+	 * doubles.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public function with_dji_track( string $iso6709 = self::ISO6709 ): self {
+		list( $latitude, $longitude ) = self::degrees( $iso6709 );
+
+		return $this->with_track( 'meta', 'djmd', "\x0A\x0Fmade-up drone\0\0\x09" . pack( 'e', $latitude ) . "\x11" . pack( 'e', $longitude ) );
+	}
+
+	/**
+	 * Adds an iPhone's timed metadata track (mebx), whose frame gives where it was as ISO 6709.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public function with_apple_metadata_track( string $iso6709 = self::ISO6709 ): self {
+		// An item: its size and its key's local ID, then its value.
+		$value = self::box( 'data', pack( 'NN', 1, 0 ) . $iso6709 );
+
+		return $this->with_track( 'meta', 'mebx', pack( 'NN', 8 + strlen( $value ), 1 ) . $value );
+	}
+
+	/**
+	 * Writes where it was made into free space: a free box at the top level, as some DJI models
+	 * write, and a skip box in the movie, as LigoGPS does.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public function with_free_space( string $iso6709 = self::ISO6709 ): self {
+		$this->top_level[] = self::box( 'free', "made-up drone where={$iso6709}" );
+		$this->in_movie[]  = self::box( 'skip', "LIGOGPSINFO {$iso6709}" );
+
+		return $this;
+	}
+
+	/**
+	 * Writes where it was made among the frames, where no track points, as dashcams write GPS.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public function with_dashcam_gps( string $iso6709 = self::ISO6709 ): self {
+		$this->more_frames[] = "freeGPS {$iso6709}";
 
 		return $this;
 	}
@@ -308,8 +437,7 @@ final class Sample_Video {
 	 * @param float $longitude Degrees east.
 	 */
 	public function at_3gpp( float $latitude, float $longitude ): self {
-		$fixed             = static fn( float $degrees ): string => pack( 'N', (int) round( $degrees * 65536 ) & 0xFFFFFFFF );
-		$this->user_data[] = self::full_box( 'loci', 0, pack( 'n', 0x15C7 ) . "Made-up place\0\0" . $fixed( $longitude ) . $fixed( $latitude ) . $fixed( 0 ) . "earth\0\0" );
+		$this->user_data[] = self::full_box( 'loci', 0, pack( 'n', 0x15C7 ) . "Made-up place\0\0" . self::fixed( $longitude, 65536 ) . self::fixed( $latitude, 65536 ) . self::fixed( 0, 65536 ) . "earth\0\0" );
 
 		return $this;
 	}
@@ -362,8 +490,22 @@ final class Sample_Video {
 	 * @throws LogicException If its data is to be elsewhere but it has no data reference to change.
 	 */
 	public function bytes(): string {
-		$at   = $this->moov_at();
-		$moov = substr( $this->boxes, $at + 8 );
+		$boxes     = $this->boxes;
+		$frames_at = array();
+		if ( $this->more_frames ) {
+			// At the end of the frames, so no frame already there moves.
+			$mdat  = self::child_at( $boxes, 'mdat' );
+			$end   = $mdat + unpack( 'N', substr( $boxes, $mdat, 4 ) )[1];
+			$more  = implode( '', $this->more_frames );
+			$boxes = substr_replace( $boxes, pack( 'N', $end - $mdat + strlen( $more ) ), $mdat, 4 );
+			$boxes = substr_replace( $boxes, $more, $end, 0 );
+			foreach ( $this->more_frames as $frame ) {
+				$frames_at[] = $end;
+				$end        += strlen( $frame );
+			}
+		}
+		$at   = self::moov_at( $boxes );
+		$moov = substr( $boxes, $at + 8 );
 		if ( null !== $this->recorded_until ) {
 			$moov = $this->with_creation_time( $moov );
 		}
@@ -388,7 +530,9 @@ final class Sample_Video {
 		if ( $this->in_sample_entry ) {
 			$moov = self::with_in_first_entry( $moov, implode( '', $this->in_sample_entry ) );
 		}
-		$moov .= implode( '', $this->in_movie );
+		foreach ( $this->in_movie as $box ) {
+			$moov .= is_string( $box ) ? $box : self::track( $box[0], $box[1], $box[2], $frames_at[ $box[3] ], strlen( $this->more_frames[ $box[3] ] ) );
+		}
 		if ( $this->user_data ) {
 			$moov .= self::box( 'udta', implode( '', $this->user_data ) );
 		}
@@ -396,7 +540,7 @@ final class Sample_Video {
 			$moov .= $this->meta_box();
 		}
 
-		return substr( $this->boxes, 0, $at ) . implode( '', $this->top_level ) . self::box( 'moov', $moov );
+		return substr( $boxes, 0, $at ) . implode( '', $this->top_level ) . self::box( 'moov', $moov );
 	}
 
 	/**
@@ -519,13 +663,14 @@ final class Sample_Video {
 	/**
 	 * Where the moov box starts: it must be the last box.
 	 *
+	 * @param string $boxes The clip's boxes.
 	 * @throws LogicException If it isn't, or there's none.
 	 */
-	private function moov_at(): int {
-		$length = strlen( $this->boxes );
+	private static function moov_at( string $boxes ): int {
+		$length = strlen( $boxes );
 		for ( $at = 0; $at + 8 <= $length; $at += $size ) {
-			$size = unpack( 'N', substr( $this->boxes, $at, 4 ) )[1];
-			if ( 'moov' === substr( $this->boxes, $at + 4, 4 ) ) {
+			$size = unpack( 'N', substr( $boxes, $at, 4 ) )[1];
+			if ( 'moov' === substr( $boxes, $at + 4, 4 ) ) {
 				if ( $length !== $at + $size ) {
 					throw new LogicException( 'The sample\'s moov box must come last.' );
 				}
@@ -724,10 +869,43 @@ final class Sample_Video {
 	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
 	 */
 	private static function xmp( string $iso6709 ): string {
-		preg_match( '/^([+-][\d.]+)([+-][\d.]+)/', $iso6709, $degrees );
+		list( $latitude, $longitude ) = self::degrees_text( $iso6709 );
 
 		return '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
-			. '<rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="' . $degrees[1] . '" exif:GPSLongitude="' . $degrees[2] . '"/>'
+			. '<rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="' . $latitude . '" exif:GPSLongitude="' . $longitude . '"/>'
 			. '</rdf:RDF></x:xmpmeta>';
+	}
+
+	/**
+	 * A position's latitude and longitude as its ISO 6709 text writes them, such as +12.3456 and
+	 * -045.6789.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 * @return array{0: string, 1: string}
+	 */
+	private static function degrees_text( string $iso6709 ): array {
+		preg_match( '/^([+-][\d.]+)([+-][\d.]+)/', $iso6709, $degrees );
+
+		return array( $degrees[1], $degrees[2] );
+	}
+
+	/**
+	 * A position's latitude and longitude in degrees.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 * @return array{0: float, 1: float}
+	 */
+	private static function degrees( string $iso6709 ): array {
+		return array_map( 'floatval', self::degrees_text( $iso6709 ) );
+	}
+
+	/**
+	 * Degrees as a 32-bit fixed-point number, big-endian.
+	 *
+	 * @param float $degrees The degrees.
+	 * @param float $scale   What one degree is: 65536 for 16.16 fixed point, ten million for GPS5.
+	 */
+	private static function fixed( float $degrees, float $scale ): string {
+		return pack( 'N', (int) round( $degrees * $scale ) & 0xFFFFFFFF );
 	}
 }

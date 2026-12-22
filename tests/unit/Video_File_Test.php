@@ -156,6 +156,75 @@ final class Video_File_Test extends TestCase {
 		$this->assertSame( array(), Video_File::from_bytes( "\0\0\0\x18ftypisom\0\0\0\0isommp41\0\0\0\x08moov" )?->tracks, 'An empty movie has no tracks.' );
 	}
 
+	public function test_a_tracks_frames_are_found_in_chunks_through_its_sample_tables(): void {
+		// Chunk 1 holds two samples, chunks 2 and 3 one each.
+		$track = self::track(
+			self::table( 'stsc', 1, 2, 1, 2, 1, 1 ),
+			self::full_box( 'stsz', pack( 'NNNNNN', 0, 4, 10, 20, 30, 40 ) ),
+			self::table( 'stco', 100, 300, 500 )
+		);
+
+		$this->assertSame( array( array( 100, 130 ), array( 300, 330 ), array( 500, 540 ) ), Video_File::chunks( $track ) );
+	}
+
+	public function test_other_boxes_beside_the_sample_tables_dont_stop_them_being_read(): void {
+		// Sample groups, which the format allows one of per kind of grouping: roll and prol here.
+		$track = self::track(
+			self::full_box( 'sgpd', 'roll' . pack( 'NNn', 2, 1, 0 ) ),
+			self::full_box( 'sgpd', 'prol' . pack( 'NNn', 2, 1, 0 ) ),
+			self::table( 'stsc', 1, 1, 1 ),
+			self::full_box( 'stsz', pack( 'NNN', 0, 1, 10 ) ),
+			self::table( 'stco', 100 )
+		);
+
+		$this->assertSame( array( array( 100, 110 ) ), Video_File::chunks( $track ) );
+	}
+
+	public function test_samples_of_one_size_and_64_bit_chunk_offsets_are_read(): void {
+		$one_size = self::track( self::table( 'stsc', 1, 3, 1 ), self::full_box( 'stsz', pack( 'NN', 8, 3 ) ), self::table( 'stco', 1000 ) );
+		$big_file = self::track( self::table( 'stsc', 1, 1, 1 ), self::full_box( 'stsz', pack( 'NNN', 0, 1, 10 ) ), self::full_box( 'co64', pack( 'NJ', 1, 5000000000 ) ) );
+		$empty    = self::track( self::table( 'stsc' ), self::full_box( 'stsz', pack( 'NN', 0, 0 ) ), self::table( 'stco' ) );
+
+		$this->assertSame( array( array( 1000, 1024 ) ), Video_File::chunks( $one_size ) );
+		$this->assertSame( array( array( 5000000000, 5000000010 ) ), Video_File::chunks( $big_file ) );
+		$this->assertSame( array(), Video_File::chunks( $empty ), 'A track with no samples has no chunks.' );
+	}
+
+	/**
+	 * Sample tables that don't add up.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function tables_that_dont_add_up(): array {
+		$stsc = self::table( 'stsc', 1, 1, 1 );
+		$stsz = self::full_box( 'stsz', pack( 'NNNN', 0, 2, 10, 20 ) );
+		$stco = self::table( 'stco', 100, 200 );
+
+		return array(
+			'more samples in the chunks than there are'  => array( self::track( self::table( 'stsc', 1, 2, 1 ), $stsz, $stco ) ),
+			'fewer samples in the chunks than there are' => array( self::track( $stsc, self::full_box( 'stsz', pack( 'NNNNN', 0, 3, 10, 20, 30 ) ), $stco ) ),
+			'chunks without samples'                     => array( self::track( self::table( 'stsc' ), $stsz, $stco ) ),
+			'runs not starting at the first chunk'       => array( self::track( self::table( 'stsc', 2, 1, 1 ), $stsz, $stco ) ),
+			'runs out of order'                          => array( self::track( self::table( 'stsc', 1, 1, 1, 1, 1, 1 ), $stsz, $stco ) ),
+			'a run past the last chunk'                  => array( self::track( self::table( 'stsc', 1, 1, 1, 3, 1, 1 ), $stsz, $stco ) ),
+			'a table counting past its end'              => array( self::track( $stsc, $stsz, self::full_box( 'stco', pack( 'NN', 3, 100 ) ) ) ),
+			'no chunk offsets'                           => array( self::track( $stsc, $stsz ) ),
+			'two tables of chunk offsets'                => array( self::track( $stsc, $stsz, $stco, self::full_box( 'co64', pack( 'NJJ', 2, 100, 200 ) ) ) ),
+			'compact sample sizes (stz2)'                => array( self::track( $stsc, self::full_box( 'stz2', pack( 'NNCCCC', 8, 2, 10, 20, 0, 0 ) ), $stco ) ),
+		);
+	}
+
+	/**
+	 * Tables that don't add up give no chunks.
+	 *
+	 * @dataProvider tables_that_dont_add_up
+	 *
+	 * @param string $track The track's box's contents.
+	 */
+	public function test_sample_tables_that_dont_add_up_give_no_chunks( string $track ): void {
+		$this->assertNull( Video_File::chunks( $track ) );
+	}
+
 	public function test_a_file_read_from_disk_says_the_same(): void {
 		$path = tempnam( sys_get_temp_dir(), 'creel' );
 		file_put_contents( $path, Sample_Video::skeleton()->recorded_until( '2026-06-14T11:32:15Z' )->at()->bytes() );
@@ -165,5 +234,45 @@ final class Video_File_Test extends TestCase {
 
 		$this->assertSame( gmmktime( 11, 32, 15, 6, 14, 2026 ), $video?->recorded_until );
 		$this->assertEqualsWithDelta( 12.3456, $video?->position?->latitude, 0.0000001 );
+	}
+
+	/**
+	 * A track's box's contents, with only its sample tables.
+	 *
+	 * @param string ...$tables The tables' boxes.
+	 */
+	private static function track( string ...$tables ): string {
+		return self::box( 'mdia', self::box( 'minf', self::box( 'stbl', implode( '', $tables ) ) ) );
+	}
+
+	/**
+	 * A sample table of 32-bit numbers after its count: stco's chunk offsets, or stsc's runs of
+	 * chunks (each its first chunk, samples in each and sample description, flattened).
+	 *
+	 * @param string $type       stco or stsc.
+	 * @param int    ...$numbers The numbers.
+	 */
+	private static function table( string $type, int ...$numbers ): string {
+		return self::full_box( $type, pack( 'N', 'stsc' === $type ? count( $numbers ) / 3 : count( $numbers ) ) . pack( 'N*', ...$numbers ) );
+	}
+
+	/**
+	 * A full box, version 0 with no flags.
+	 *
+	 * @param string $type     Its type.
+	 * @param string $contents Its contents after the version and flags.
+	 */
+	private static function full_box( string $type, string $contents ): string {
+		return self::box( $type, pack( 'N', 0 ) . $contents );
+	}
+
+	/**
+	 * A box.
+	 *
+	 * @param string $type     Its type.
+	 * @param string $contents Its contents.
+	 */
+	private static function box( string $type, string $contents ): string {
+		return pack( 'N', 8 + strlen( $contents ) ) . $type . $contents;
 	}
 }

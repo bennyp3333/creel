@@ -223,6 +223,46 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$this->assertFalse( Video_File::from_file( get_attached_file( $video_id ) )?->holds_position() );
 	}
 
+	public function test_without_ffmpeg_a_clip_with_extra_tracks_and_hidden_positions_is_taken_with_its_picture_and_sound(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$clip = Sample_Video::skeleton( 'hvc1', 'mp4a', 'qt' )
+			->as_iphone( '2026-06-14T07:32:10-0400' )
+			->with_track( 'soun', 'apac', Sample_Video::frame( 'apac' ) )
+			->with_apple_metadata_track()
+			->with_gopro_telemetry()
+			->with_dji_track()
+			->with_free_space()
+			->with_dashcam_gps()
+			->bytes();
+
+		$response = $this->upload_to_media_library( $clip, 'IMG_0002.MOV' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$file   = (string) get_attached_file( $response->get_data()['id'] );
+		$stored = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A stored file.
+		foreach ( Sample_Video::position_forms() as $what => $position ) {
+			$this->assertStringNotContainsString( $position, $stored, "The stored clip should say nothing of where it was made ({$what})." );
+		}
+		$this->assertSame( array( 'hvc1', 'mp4a' ), array_column( (array) Video_File::from_file( $file )?->tracks, 'codec' ), 'Only its picture and its AAC sound are kept.' );
+		foreach ( array( 'vide', 'soun' ) as $kept ) {
+			$this->assertSame( strpos( $clip, Sample_Video::frame( $kept ) ), strpos( $stored, Sample_Video::frame( $kept ) ), "Its {$kept} frame plays as uploaded." );
+		}
+		$this->assertStringNotContainsString( Sample_Video::frame( 'apac' ), $stored );
+	}
+
+	public function test_without_ffmpeg_a_clip_whose_sound_browsers_cant_play_is_taken_silent(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+
+		$response = $this->upload_to_media_library( Sample_Video::skeleton( 'avc1', 'lpcm', 'qt' )->at()->bytes(), 'clip.mov' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$file = (string) get_attached_file( $response->get_data()['id'] );
+		$this->assertSame( array( 'vide' ), array_column( (array) Video_File::from_file( $file )?->tracks, 'kind' ), 'Its sound is left out.' );
+		$this->assertStringNotContainsString( Sample_Video::frame( 'soun' ), (string) file_get_contents( $file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A stored file.
+	}
+
 	public function test_without_ffmpeg_creels_uploader_takes_mp4_and_mov_clips(): void {
 		$this->without_ffmpeg();
 		$this->sign_in_as( 'administrator' );
@@ -249,15 +289,17 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$cant_play  = 'This video wasn’t uploaded: browsers can’t play its picture. Export it from your phone or camera app as H.264, then upload it again.';
 		$webm       = "\x1A\x45\xDF\xA3" . str_repeat( "\0", 60 );
 		$with_trail = Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->bytes() . 'a made-up camera\'s trailer';
+		// A telemetry track whose sample tables say its frame is in the file's type box.
+		$astray = Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->with_track_said_at( 'meta', 'gpmd', 0, 16 )->bytes();
 
 		return array(
-			'a WebM clip'                    => array( $webm, 'clip.webm', $not_mp4 ),
-			'an AVI clip named as an MP4'    => array( "RIFF\0\0\0\0AVI LIST" . str_repeat( "\0", 60 ), 'clip.mp4', $not_mp4 ),
-			'a clip with a trailer'          => array( $with_trail, '20260614_073213.mp4', $unchecked ),
-			'a fragmented clip'              => array( Sample_Video::skeleton()->at()->with_box( 'moof', '' )->bytes(), 'clip.mp4', $unchecked ),
-			'a clip with a track beyond two' => array( Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->with_track( 'meta', 'mebx' )->bytes(), 'clip.mov', $unchecked ),
-			'an MPEG-4 Part 2 clip'          => array( Sample_Video::skeleton( 'mp4v', 'mp4a' )->at()->bytes(), 'clip.mp4', $cant_play ),
-			'a ProRes clip'                  => array( Sample_Video::skeleton( 'apcn', '', 'qt' )->bytes(), 'clip.mov', $cant_play ),
+			'a WebM clip'                 => array( $webm, 'clip.webm', $not_mp4 ),
+			'an AVI clip named as an MP4' => array( "RIFF\0\0\0\0AVI LIST" . str_repeat( "\0", 60 ), 'clip.mp4', $not_mp4 ),
+			'a clip with a trailer'       => array( $with_trail, '20260614_073213.mp4', $unchecked ),
+			'a fragmented clip'           => array( Sample_Video::skeleton()->at()->with_box( 'moof', '' )->bytes(), 'clip.mp4', $unchecked ),
+			'a clip with tables astray'   => array( $astray, 'clip.mov', $unchecked ),
+			'an MPEG-4 Part 2 clip'       => array( Sample_Video::skeleton( 'mp4v', 'mp4a' )->at()->bytes(), 'clip.mp4', $cant_play ),
+			'a ProRes clip'               => array( Sample_Video::skeleton( 'apcn', '', 'qt' )->bytes(), 'clip.mov', $cant_play ),
 		);
 	}
 

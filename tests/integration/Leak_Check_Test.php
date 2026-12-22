@@ -96,7 +96,9 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private array $placed_in_story = array();
 
 	/**
-	 * Where each seeded video says it was made, as its ISO 6709 text.
+	 * Where each seeded video says it was made, in each form it's written in: its latitude as its
+	 * ISO 6709 text writes it, and for the clip cleaned without ffmpeg, the binary forms of
+	 * telemetry too (see Sample_Video::position_forms()).
 	 *
 	 * @var string[]
 	 */
@@ -1802,21 +1804,29 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->secrets[ "the {$name} catch's photo" ] = $this->pattern_for( $photo_name );
 		// A clip too, saying where it was taken, wherever creel has ffmpeg to strip it. The Lone
 		// catch's is cleaned without ffmpeg on any server, saying where in every place the cleaner
-		// covers, and played as uploaded: visitors can download it as it's stored. Its poster's name
-		// starts with the clip's.
+		// covers (its tracks beyond the picture and sound, free space, and among its frames where no
+		// track points too), and played as uploaded: visitors can download it as it's stored. Its
+		// poster's name starts with the clip's.
 		$cleaned = 'Lone' === $name;
 		if ( $cleaned || Ffmpeg::available() || getenv( 'CREEL_TESTS_NEED_FFMPEG' ) ) {
 			$video_name              = sanitize_title( $name ) . '-catch-video';
 			$position                = sprintf( '%+08.4f%+09.4f/', $fields['position']->latitude, $fields['position']->longitude );
-			$this->video_positions[] = $position;
+			$this->video_positions[] = substr( $position, 0, 8 );
 			if ( $cleaned ) {
 				$this->without_ffmpeg();
+				array_push( $this->video_positions, ...array_values( Sample_Video::position_forms( $position ) ) );
 				$clip = Sample_Video::skeleton( 'avc1', 'mp4a' )
 					->at( $position )
 					->at_3gpp( $fields['position']->latitude, $fields['position']->longitude )
 					->as_iphone( '2025-06-14T06:32:10-0500', $position )
 					->with_xmp( $position )
 					->with_uuid( $position )
+					->with_track( 'soun', 'apac', Sample_Video::frame( 'apac' ) )
+					->with_apple_metadata_track( $position )
+					->with_gopro_telemetry( $position )
+					->with_dji_track( $position )
+					->with_free_space( $position )
+					->with_dashcam_gps( $position )
 					->bytes();
 			} else {
 				$clip = Sample_Video::clip()->at( $position )->turned( 90 )->bytes();
@@ -2069,7 +2079,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->assertFalse( $video->holds_position(), $file->getFilename() . ' says where it was made.' );
 			$bytes = (string) file_get_contents( $file->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A stored file.
 			foreach ( $this->video_positions as $position ) {
-				$this->assertStringNotContainsString( substr( $position, 0, 8 ), $bytes, $file->getFilename() . ' says where it was made.' );
+				$this->assertStringNotContainsString( $position, $bytes, $file->getFilename() . ' says where it was made.' );
 			}
 			$this->assertStringNotContainsString( 'GPSLatitude', $bytes, $file->getFilename() . ' says where it was made, in XMP.' );
 			++$videos;

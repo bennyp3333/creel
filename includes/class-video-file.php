@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * the movie's header, its user data (©xyz, 3GPP's loci) and its metadata keys.
  *
  * It also tells whether anything it knows of still says where the clip was made, which a stripped
- * clip must not, and what tracks the clip has: their kinds, codecs and where their data is, which
- * the cleaner goes by (see Video_Cleaner).
+ * clip must not, and what tracks the clip has: their kinds, codecs, where their data is and where
+ * their frames are, which the cleaner goes by (see Video_Cleaner).
  *
  * It reads only the boxes' headers and the movie's description, never the frames, so a big clip
  * isn't read into memory. This works on files alone, with no WordPress, so it's tested on its own.
@@ -66,6 +66,13 @@ final class Video_File {
 	 */
 	public const PICTURE = 'vide';
 	public const SOUND   = 'soun';
+
+	/**
+	 * The sample tables that say where a track's frames are: their chunks' offsets (stco, or co64
+	 * in a big file), which samples each holds (stsc) and the samples' sizes (stsz, or stz2's
+	 * compact ones).
+	 */
+	private const SAMPLE_TABLES = array( 'stco', 'co64', 'stsc', 'stsz', 'stz2' );
 
 	/**
 	 * Metadata keys whose names say they hold a position.
@@ -290,23 +297,93 @@ final class Video_File {
 	}
 
 	/**
+	 * What a track's box says of the track: its kind, codec, whether it's enabled and whether its
+	 * data is all in this file (see the constructor's tracks).
+	 *
+	 * @param string $contents The trak box's contents.
+	 * @return array{kind: string, codec: string, enabled: bool, self_contained: bool}
+	 */
+	public static function track( string $contents ): array {
+		$header  = self::child( $contents, 'tkhd' );
+		$media   = self::child( $contents, 'mdia' );
+		$entries = self::boxes( substr( self::child( $media, 'minf', 'stbl', 'stsd' ), 8 ) );
+		// A handler's version and flags, then QuickTime's component type (mhlr) or ISO's nothing,
+		// then the handler's own type.
+		return array(
+			'kind'           => substr( self::child( $media, 'hdlr' ), 8, 4 ),
+			'codec'          => $entries[0][0] ?? '',
+			'enabled'        => 1 === ( ord( $header[3] ?? "\0" ) & 1 ),
+			'self_contained' => self::self_contained( self::child( $media, 'minf', 'dinf', 'dref' ) ),
+		);
+	}
+
+	/**
+	 * Where a track's frames are in the file, as its sample tables say: in chunks, each starting
+	 * where stco (or co64, in a big file) says, holding the samples stsc says, as long as stsz says
+	 * they are.
+	 *
+	 * @param string $contents The trak box's contents.
+	 * @return array<int, array{0: int, 1: int}>|null Each chunk's start and end, in the tables'
+	 *         order; or null if the tables don't add up: one is missing, twice or cut short, stsc's
+	 *         runs of chunks are out of order or past the last, or its samples aren't stsz's. Compact
+	 *         sample sizes (stz2), which phones and cameras don't write, are refused too.
+	 */
+	public static function chunks( string $contents ): ?array {
+		$tables = array();
+		foreach ( self::boxes( self::child( $contents, 'mdia', 'minf', 'stbl' ) ) as list( $type, $table ) ) {
+			if ( ! in_array( $type, self::SAMPLE_TABLES, true ) ) {
+				continue;
+			}
+			if ( isset( $tables[ $type ] ) ) {
+				return null;
+			}
+			$tables[ $type ] = $table;
+		}
+		if ( isset( $tables['stz2'] ) || isset( $tables['stco'] ) === isset( $tables['co64'] ) || ! isset( $tables['stsc'], $tables['stsz'] ) ) {
+			return null;
+		}
+		$offsets = isset( $tables['co64'] ) ? self::numbers( $tables['co64'], 4, 1, 8 ) : self::numbers( $tables['stco'], 4, 1, 4 );
+		$runs    = self::numbers( $tables['stsc'], 4, 3, 4 );
+		// stsz: its version and flags, one size for every sample or 0, then how many there are and,
+		// with no one size, each sample's.
+		$one_size = strlen( $tables['stsz'] ) >= 12 ? unpack( 'N', substr( $tables['stsz'], 4, 4 ) )[1] : null;
+		$sizes    = 0 === $one_size ? self::numbers( $tables['stsz'], 8, 1, 4 ) : array();
+		if ( null === $offsets || null === $runs || null === $one_size || null === $sizes ) {
+			return null;
+		}
+		$samples = 0 === $one_size ? count( $sizes ) : unpack( 'N', substr( $tables['stsz'], 8, 4 ) )[1];
+
+		$chunks = array();
+		$sample = 0;
+		$runs   = array_chunk( $runs, 3 );
+		// Each run: its first chunk (counting from 1), how many samples each of its chunks holds, and
+		// their sample description. It runs to the next run's first chunk.
+		foreach ( $runs as $run => list( $first, $in_each ) ) {
+			$next = $runs[ $run + 1 ][0] ?? count( $offsets ) + 1;
+			if ( count( $chunks ) + 1 !== $first || $next <= $first || $next > count( $offsets ) + 1 ) {
+				return null;
+			}
+			for ( $chunk = $first; $chunk < $next; $chunk++ ) {
+				if ( $sample + $in_each > $samples ) {
+					return null;
+				}
+				$start    = $offsets[ $chunk - 1 ];
+				$chunks[] = array( $start, $start + ( $one_size ? $in_each * $one_size : (int) array_sum( array_slice( $sizes, $sample, $in_each ) ) ) );
+				$sample  += $in_each;
+			}
+		}
+
+		return count( $chunks ) === count( $offsets ) && $sample === $samples ? $chunks : null;
+	}
+
+	/**
 	 * Reads a track: its kind, codec, whether it's enabled and where its data is, then what it says
 	 * of where the clip was made.
 	 *
 	 * @param string $contents The trak box's contents.
 	 */
 	private function read_track( string $contents ): void {
-		$header  = self::child( $contents, 'tkhd' );
-		$media   = self::child( $contents, 'mdia' );
-		$entries = self::boxes( substr( self::child( $media, 'minf', 'stbl', 'stsd' ), 8 ) );
-		// A handler's version and flags, then QuickTime's component type (mhlr) or ISO's nothing,
-		// then the handler's own type.
-		$this->read['tracks'][] = array(
-			'kind'           => substr( self::child( $media, 'hdlr' ), 8, 4 ),
-			'codec'          => $entries[0][0] ?? '',
-			'enabled'        => 1 === ( ord( $header[3] ?? "\0" ) & 1 ),
-			'self_contained' => self::self_contained( self::child( $media, 'minf', 'dinf', 'dref' ) ),
-		);
+		$this->read['tracks'][] = self::track( $contents );
 
 		$this->walk( $contents );
 	}
@@ -432,6 +509,27 @@ final class Video_File {
 		}
 
 		return $boxes;
+	}
+
+	/**
+	 * A sample table's numbers: its count of entries, then each entry's numbers.
+	 *
+	 * @param string $table     The table box's contents.
+	 * @param int    $count_at  Where its count is (after its version and flags, and anything else).
+	 * @param int    $per_entry How many numbers each entry holds.
+	 * @param int    $width     How many bytes each number takes: 4, or 8 for 64-bit ones.
+	 * @return int[]|null The numbers, flattened, or null if the table is cut short.
+	 */
+	private static function numbers( string $table, int $count_at, int $per_entry, int $width ): ?array {
+		if ( strlen( $table ) < $count_at + 4 ) {
+			return null;
+		}
+		$count = unpack( 'N', substr( $table, $count_at, 4 ) )[1] * $per_entry;
+		if ( strlen( $table ) < $count_at + 4 + $count * $width ) {
+			return null;
+		}
+
+		return $count ? array_values( unpack( ( 8 === $width ? 'J' : 'N' ) . $count, substr( $table, $count_at + 4, $count * $width ) ) ) : array();
 	}
 
 	/**
