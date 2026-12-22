@@ -9,16 +9,20 @@
 use Creel\Catches;
 use Creel\Media_Pipeline;
 use Creel\Video_File;
+use Creel\Videos;
+use Creel\Web_Versions;
 
 /**
  * Every video uploaded to the site, through creel's uploader or WordPress's own, has its time and
  * position read from the file as uploaded, then is rewrapped by ffmpeg as an MP4 with only its
- * first video and audio tracks and none of its metadata, its rotation aside. Without ffmpeg,
- * videos are refused.
+ * first video and audio tracks and none of its metadata, its rotation aside. Without ffmpeg, an MP4
+ * or MOV clip is cleaned in place instead (see Video_Cleaner), stored named .mp4 and played as
+ * uploaded behind a placeholder poster; a clip it can't clean is refused, saying why.
  *
  * The clips are made up (see Sample_Video): a test pattern recorded on its side, with a made-up
- * position out at sea. The tests need ffmpeg with libx264 on the path; CI's Debian runs set
- * CREEL_TESTS_NEED_FFMPEG so they fail rather than skip without it.
+ * position out at sea, or without ffmpeg its boxes alone. The tests with ffmpeg need it with
+ * libx264 on the path; CI's Debian runs set CREEL_TESTS_NEED_FFMPEG so they fail rather than skip
+ * without it.
  */
 final class Video_Upload_Test extends Journal_Test_Case {
 
@@ -146,25 +150,172 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$this->assertSame( array( $video, $added['attachment'] ), Catches::get( $catch_id )->media );
 	}
 
-	public function test_without_ffmpeg_every_video_upload_is_refused_saying_why(): void {
+	public function test_without_ffmpeg_a_clip_is_cleaned_in_place_and_stored_as_an_mp4(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$clip = $this->samsung_clip_bytes();
+
+		$response = $this->upload_to_media_library( $clip, '20260614_073213.mp4' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$video_id = $response->get_data()['id'];
+		$file     = (string) get_attached_file( $video_id );
+		$stored   = (string) file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A stored file.
+		$this->assertSame( '20260614_073213.mp4', basename( $file ) );
+		$this->assertSame( 'video/mp4', get_post_mime_type( $video_id ) );
+		foreach ( array( '12.3456', '045.6789', 'GPSLatitude', 'samsung' ) as $left_out ) {
+			$this->assertStringNotContainsString( $left_out, $stored, 'The stored clip should hold none of its metadata.' );
+		}
+		$this->assertFalse( Video_File::from_file( $file )?->holds_position() );
+		$this->assertSame( Sample_Video::frames( $clip ), Sample_Video::frames( $stored ), 'Its frames are as uploaded.' );
+		$this->assertSame( strlen( $clip ), strlen( $stored ), 'It plays as uploaded: nothing moves.' );
+		$facts = Media_Pipeline::facts( $video_id );
+		$this->assertEqualsWithDelta( 12.3456, $facts?->position?->latitude, 0.0000001, 'creel keeps where it was made, read before cleaning.' );
+		$this->assertSame( '-04:00', $facts?->utc_offset );
+		$this->assertSame( hash( 'sha256', $clip ), $facts?->content_hash, 'The hash should be of the clip as uploaded.' );
+	}
+
+	public function test_without_ffmpeg_a_clip_plays_as_uploaded_at_once_with_no_job(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+
+		$video_id = $this->upload_to_media_library( $this->samsung_clip_bytes(), '20260614_073213.mp4' )->get_data()['id'] ?? 0;
+
+		$this->assertSame( Web_Versions::PLAYED_AS_UPLOADED, Web_Versions::status( $video_id ) );
+		$this->assertTrue( Web_Versions::is_ready( $video_id ), 'Visitors see it as they see a ready web version.' );
+		$this->assertFalse( Web_Versions::holds_back( $video_id ) );
+		$this->assertFalse( wp_next_scheduled( Web_Versions::JOB ), 'No web version is made.' );
+		$this->assertSame( '', Web_Versions::kept_original( $video_id ), 'No original is kept.' );
+	}
+
+	public function test_without_ffmpeg_a_clip_gets_a_copy_of_creels_placeholder_as_its_poster(): void {
 		$this->without_ffmpeg();
 		$this->sign_in_as( 'editor' );
 		$catch_id = Catches::create( array() );
-		$why      = 'Videos need ffmpeg on the server, so creel can remove their location.';
 
-		$to_media_library = $this->upload_to_media_library( $this->samsung_clip_bytes(), '20260614_073213.mp4' );
-		$with_creel       = $this->start_upload( $this->samsung_clip_bytes(), '20260614_073213.mp4', array( 'record' => $catch_id ) );
-		$as_bits          = wp_upload_bits( '20260614_073213.mp4', null, $this->samsung_clip_bytes() );
-		$renamed          = $this->upload_to_media_library( $this->samsung_clip_bytes(), 'clip.avi' );
-		$webm_with_creel  = $this->start_upload( $this->samsung_clip_bytes(), 'clip.webm', array( 'record' => $catch_id ) );
+		$video_id = $this->upload_file( $this->samsung_clip_bytes(), '20260614_073213.mp4', array( 'record' => $catch_id ) )->get_data()['added']['attachment'] ?? 0;
+
+		$poster_id = Videos::poster_of( $video_id );
+		$this->assertGreaterThan( 0, $poster_id, 'The video should have a poster.' );
+		$this->assertSame( 'image/jpeg', get_post_mime_type( $poster_id ) );
+		$this->assertSame( '20260614_073213-poster.jpg', basename( get_attached_file( $poster_id ) ) );
+		$this->assertFileEquals( CREEL_DIR . Videos::PLACEHOLDER_POSTER, get_attached_file( $poster_id ), 'It\'s a copy of creel\'s placeholder.' );
+		$this->assertSame( $poster_id, get_post_thumbnail_id( $catch_id ), 'A catch with only that video takes it as its cover.' );
+
+		wp_delete_attachment( $video_id, true );
+		$this->assertFileExists( CREEL_DIR . Videos::PLACEHOLDER_POSTER, 'Deleting the copy leaves creel\'s own.' );
+		$this->assertSame( array(), $this->files_in_uploads() );
+	}
+
+	public function test_without_ffmpeg_an_iphone_mov_is_stored_named_mp4_and_served_as_mp4(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$clip = Sample_Video::skeleton( 'hvc1', 'mp4a', 'qt' )->recorded_until( '2026-06-14T11:32:12Z' )->as_iphone( '2026-06-14T07:32:10-0400' )->bytes();
+
+		$response = $this->upload_to_media_library( $clip, 'IMG_0001.MOV' );
+
+		$this->assertSame( 201, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$video_id = $response->get_data()['id'];
+		$this->assertSame( 'IMG_0001.mp4', basename( get_attached_file( $video_id ) ) );
+		$this->assertSame( 'video/mp4', get_post_mime_type( $video_id ) );
+		$this->assertStringEndsWith( '/IMG_0001.mp4', (string) wp_get_attachment_url( $video_id ) );
+		$this->assertSame( '2026-06-14 07:32:10.00', Media_Pipeline::facts( $video_id )?->capture_moment );
+		$this->assertFalse( Video_File::from_file( get_attached_file( $video_id ) )?->holds_position() );
+	}
+
+	public function test_without_ffmpeg_creels_uploader_takes_mp4_and_mov_clips(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = Catches::create( array() );
+
+		$response = $this->upload_file( $this->samsung_clip_bytes(), '20260614_073213.mp4', array( 'record' => $catch_id ) );
+
+		$this->assertSame( 200, $response->get_status(), 'The clip should upload. ' . $this->refusal( $response ) );
+		$video_id = $response->get_data()['added']['attachment'];
+		$this->assertSame( array( $video_id ), Catches::get( $catch_id )->media );
+		$this->assertSame( Web_Versions::PLAYED_AS_UPLOADED, $response->get_data()['added']['web_version'] ?? '' );
+		$this->assertEqualsWithDelta( 12.3456, Catches::position( $catch_id )?->latitude, 0.0000001, 'It fills its catch\'s position.' );
+		$this->assertContains( 'video/quicktime', Creel\Uploads::types() );
+	}
+
+	/**
+	 * Clips a site without ffmpeg refuses, and what each refusal says.
+	 *
+	 * @return array<string, array{0: string, 1: string, 2: string}>
+	 */
+	public static function refused_without_ffmpeg(): array {
+		$not_mp4    = 'This video wasn’t uploaded: without ffmpeg on the server, creel takes only MP4 and MOV clips, as phones, GoPros and drones record.';
+		$unchecked  = 'This video wasn’t uploaded: creel couldn’t check every part of it, so it can’t be sure where it was filmed is gone. Saving it again from your phone or camera app may help.';
+		$cant_play  = 'This video wasn’t uploaded: browsers can’t play its picture. Export it from your phone or camera app as H.264, then upload it again.';
+		$webm       = "\x1A\x45\xDF\xA3" . str_repeat( "\0", 60 );
+		$with_trail = Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->bytes() . 'a made-up camera\'s trailer';
+
+		return array(
+			'a WebM clip'                    => array( $webm, 'clip.webm', $not_mp4 ),
+			'an AVI clip named as an MP4'    => array( "RIFF\0\0\0\0AVI LIST" . str_repeat( "\0", 60 ), 'clip.mp4', $not_mp4 ),
+			'a clip with a trailer'          => array( $with_trail, '20260614_073213.mp4', $unchecked ),
+			'a fragmented clip'              => array( Sample_Video::skeleton()->at()->with_box( 'moof', '' )->bytes(), 'clip.mp4', $unchecked ),
+			'a clip with a track beyond two' => array( Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->with_track( 'meta', 'mebx' )->bytes(), 'clip.mov', $unchecked ),
+			'an MPEG-4 Part 2 clip'          => array( Sample_Video::skeleton( 'mp4v', 'mp4a' )->at()->bytes(), 'clip.mp4', $cant_play ),
+			'a ProRes clip'                  => array( Sample_Video::skeleton( 'apcn', '', 'qt' )->bytes(), 'clip.mov', $cant_play ),
+		);
+	}
+
+	/**
+	 * Each refusal says why, wherever the clip's uploaded, and nothing is stored.
+	 *
+	 * @dataProvider refused_without_ffmpeg
+	 *
+	 * @param string $clip The clip's bytes.
+	 * @param string $name Its name.
+	 * @param string $why  What the refusal says.
+	 */
+	public function test_without_ffmpeg_a_clip_creel_cant_clean_is_refused_saying_why( string $clip, string $name, string $why ): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+
+		$to_media_library = $this->upload_to_media_library( $clip, $name );
 
 		$this->assertSame( $why, $this->refusal( $to_media_library ) );
-		$this->assertSame( $why, $this->refusal( $with_creel ), 'creel\'s uploader refuses it before it starts.' );
-		$this->assertSame( 415, $with_creel->get_status() );
-		$this->assertSame( $why, $as_bits['error'] );
-		$this->assertSame( $why, $this->refusal( $renamed ), 'Any kind of video is refused.' );
-		$this->assertSame( $why, $this->refusal( $webm_with_creel ), 'Any kind of video is refused by creel\'s uploader too.' );
 		$this->assertSame( array(), $this->files_in_uploads(), 'No video should be stored.' );
+	}
+
+	public function test_without_ffmpeg_creels_uploader_says_why_it_refuses_a_clip(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = Catches::create( array() );
+		$trailer  = Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->bytes() . 'a made-up camera\'s trailer';
+
+		$with_trailer = $this->upload_file( $trailer, '20260614_073213.mp4', array( 'record' => $catch_id ) );
+		$webm         = $this->start_upload( "\x1A\x45\xDF\xA3" . str_repeat( "\0", 60 ), 'clip.webm', array( 'record' => $catch_id ) );
+
+		$this->assertStringStartsWith( 'This video wasn’t uploaded: creel couldn’t check every part of it', $this->refusal( $with_trailer ) );
+		$this->assertSame( 'This video wasn’t uploaded: without ffmpeg on the server, creel takes only MP4 and MOV clips, as phones, GoPros and drones record.', $this->refusal( $webm ), 'creel\'s uploader refuses it before it starts.' );
+		$this->assertSame( 415, $webm->get_status() );
+		$this->assertSame( array(), Catches::get( $catch_id )->media );
+		$this->assertSame( array(), $this->files_in_uploads() );
+	}
+
+	public function test_without_ffmpeg_a_clip_over_the_size_limit_is_refused_as_with_it(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		update_option( 'creel_settings', Creel\Settings::to_save( array( 'video_size_limit' => '1' ) ) );
+		$big = $this->samsung_clip_bytes() . str_repeat( "\0", 1000000 );
+
+		$with_creel       = $this->start_upload( $big, '20260614_073213.mp4', array( 'record' => Catches::create( array() ) ) );
+		$to_media_library = $this->upload_to_media_library( $big, '20260614_073213.mp4' );
+
+		$this->assertSame( 'This clip is 2 MB. creel takes clips up to 1 MB: trim it on your phone, then upload it again.', $this->refusal( $with_creel ) );
+		$this->assertSame( 'This clip is 2 MB. creel takes clips up to 1 MB: trim it on your phone, then upload it again.', $this->refusal( $to_media_library ) );
+	}
+
+	public function test_without_ffmpeg_a_video_sent_as_bits_is_refused_saying_to_upload_it_in_the_media_library(): void {
+		$this->without_ffmpeg();
+
+		$upload = wp_upload_bits( '20260614_073213.mp4', null, $this->samsung_clip_bytes() );
+
+		$this->assertSame( 'This video wasn’t uploaded: creel removes where a video was made before storing it, and can’t for videos sent this way. Upload it in the Media Library instead.', $upload['error'] );
+		$this->assertSame( array(), $this->files_in_uploads() );
 	}
 
 	public function test_a_video_named_as_something_else_is_still_taken_for_a_video(): void {
@@ -180,9 +331,9 @@ final class Video_Upload_Test extends Journal_Test_Case {
 			)
 		);
 
-		$response = $this->upload_to_media_library( $this->samsung_clip_bytes(), 'clip.pdf' );
+		$response = $this->upload_to_media_library( Sample_Video::skeleton( 'mp4v' )->at()->bytes(), 'clip.pdf' );
 
-		$this->assertSame( 'Videos need ffmpeg on the server, so creel can remove their location.', $this->refusal( $response ) );
+		$this->assertStringStartsWith( 'This video wasn’t uploaded: browsers can’t play its picture.', $this->refusal( $response ) );
 	}
 
 	public function test_videos_already_stored_keep_working_without_ffmpeg(): void {
@@ -349,10 +500,10 @@ final class Video_Upload_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * A Samsung clip's bytes, even where there's no ffmpeg to encode one: its boxes alone, which
-	 * are all creel looks at before refusing it.
+	 * A Samsung clip's bytes, even where there's no ffmpeg to encode one: its boxes alone, with a
+	 * made-up frame for each track, saying where in each place the cleaner covers.
 	 */
 	private function samsung_clip_bytes(): string {
-		return Sample_Video::skeleton()->recorded_until( '2026-06-14T11:32:15Z' )->at()->as_samsung( '-0400' )->bytes();
+		return Sample_Video::skeleton( 'avc1', 'mp4a' )->recorded_until( '2026-06-14T11:32:15Z' )->at()->as_samsung( '-0400' )->with_xmp()->with_uuid()->bytes();
 	}
 }

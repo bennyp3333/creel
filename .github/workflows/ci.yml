@@ -333,7 +333,8 @@ jobs:
             creel/templates/taxonomy-creel_location.html creel/templates/taxonomy-creel_species.html \
             creel/templates/creel-map-page.html \
             creel/patterns/journal-home.php creel/patterns/creel-credit.php \
-            creel/data/species-list.json creel/data/standard-weights.json; do
+            creel/data/species-list.json creel/data/standard-weights.json \
+            creel/images/placeholder-poster.jpg; do
             grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
           done
           if grep -E '^creel/(bin|node_modules|src|tests|vendor)/|/(package(-lock)?|composer)\.(json|lock)$|/\.' zip-files.txt; then

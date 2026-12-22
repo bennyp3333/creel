@@ -170,7 +170,6 @@
 
 .creel-import-file.is-failed .creel-import-file-status,
 .creel-import-file.is-too-big .creel-import-file-status,
-.creel-import-file.is-no-videos .creel-import-file-status,
 .creel-import-file.is-no-heic .creel-import-file-status,
 .creel-import-file.is-refused .creel-import-file-status {
 	color: #b32d2e;

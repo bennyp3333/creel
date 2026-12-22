@@ -42,8 +42,7 @@ final class Uploads {
 
 	/**
 	 * The kinds of file creel's uploader takes: the photos the media pipeline strips, HEIC photos
-	 * where it converts them, and phones' MP4 and QuickTime videos where it has ffmpeg to strip
-	 * them.
+	 * where it converts them, and phones' MP4 and QuickTime videos.
 	 */
 	private const TYPES       = array( 'image/jpeg', 'image/png', 'image/gif', 'image/webp' );
 	private const HEIC_TYPES  = array( 'image/heic', 'image/heif' );
@@ -55,27 +54,16 @@ final class Uploads {
 	 * @return string[] Their types, such as image/jpeg.
 	 */
 	public static function types(): array {
-		return array_merge(
-			self::TYPES,
-			Heic_Converter::available() ? self::HEIC_TYPES : array(),
-			Videos::available() ? self::VIDEO_TYPES : array()
-		);
+		return array_merge( self::TYPES, Heic_Converter::available() ? self::HEIC_TYPES : array(), self::VIDEO_TYPES );
 	}
 
 	/**
 	 * What creel's uploader takes on this site, as the person uploading reads it.
 	 */
 	public static function types_taken(): string {
-		$heic   = Heic_Converter::available();
-		$videos = Videos::available();
-		if ( $heic && $videos ) {
-			return __( 'creel adds JPEG, PNG, GIF, WebP and HEIC photos and MP4 and MOV videos to catches.', 'creel' );
-		}
-		if ( $videos ) {
-			return __( 'creel adds JPEG, PNG, GIF and WebP photos and MP4 and MOV videos to catches.', 'creel' );
-		}
-
-		return $heic ? __( 'creel adds JPEG, PNG, GIF, WebP and HEIC photos to catches.', 'creel' ) : __( 'creel adds JPEG, PNG, GIF and WebP photos to catches.', 'creel' );
+		return Heic_Converter::available()
+			? __( 'creel adds JPEG, PNG, GIF, WebP and HEIC photos and MP4 and MOV videos to catches.', 'creel' )
+			: __( 'creel adds JPEG, PNG, GIF and WebP photos and MP4 and MOV videos to catches.', 'creel' );
 	}
 
 	/**
@@ -99,10 +87,10 @@ final class Uploads {
 		if ( $heic && ! $converts ) {
 			return new \WP_Error( 'creel_upload_type', Media_Pipeline::heic_refusal(), array( 'status' => 415 ) );
 		}
-		// Without ffmpeg, any video is refused for that, even a kind creel doesn't take.
+		// Without ffmpeg, a video creel doesn't take is refused for that.
 		$video = str_starts_with( (string) $kind, 'video/' );
-		if ( $video && ! Videos::available() ) {
-			return new \WP_Error( 'creel_upload_type', Videos::refusal(), array( 'status' => 415 ) );
+		if ( $video && ! in_array( $kind, self::VIDEO_TYPES, true ) && ! Ffmpeg::available() ) {
+			return new \WP_Error( 'creel_upload_type', Videos::format_refusal(), array( 'status' => 415 ) );
 		}
 		// A browser on a PC that can't show HEIC may not know a HEIC's type. The media pipeline
 		// goes by what the file holds anyway.

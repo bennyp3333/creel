@@ -41,7 +41,7 @@ final class Photo_Import_Test extends Journal_Test_Case {
 		$this->assertContains( 'image/jpeg', $settings['types'] );
 		$this->assertSame( 'America/Chicago', $settings['timeZone'] );
 		$this->assertSame( 500 * 1000 * 1000, $settings['videoLimit'] );
-		$this->assertIsBool( $settings['videos'] );
+		$this->assertContains( 'video/mp4', $settings['types'], 'It takes clips on any site.' );
 		$this->assertIsBool( $settings['heic'] );
 		$this->assertSame( admin_url( 'post.php' ), $settings['editUrl'] );
 		$this->assertTrue( wp_script_is( Assets::PHOTO_IMPORT, 'enqueued' ), 'Photo import\'s script should load.' );

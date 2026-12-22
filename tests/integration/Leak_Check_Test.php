@@ -30,8 +30,8 @@ use Creel\Web_Versions;
  * output, logged out and then signed in as the owner, and checks that none holds an exact
  * position (except the one Exact catch's own page), a private note, anything unpublished or a
  * location or species the public doesn't see, a river gauge or a Hidden catch's water, and that a catch's photos show only where the catch does. Its
- * videos, once their web versions are made, show only on its own page, and their kept originals
- * nowhere. Gear shows only on the Gear page, and only what's current: its shop links nowhere else.
+ * videos, once their web versions are made or as uploaded where a clip was cleaned without ffmpeg,
+ * show only on its own page, and their kept originals nowhere. Gear shows only on the Gear page, and only what's current: its shop links nowhere else.
  * No stored file may say where it was taken, and nothing of the private map leaves wp-admin.
  *
  * Later parts of creel extend it in two places: seed_journal() for a new kind of private data
@@ -80,7 +80,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private array $photos = array();
 
 	/**
-	 * Each seeded catch's video, by the catch's name, where creel has ffmpeg to strip it.
+	 * Each seeded catch's video, by the catch's name, where creel has ffmpeg to strip it, and the
+	 * Lone catch's, cleaned without ffmpeg and played as uploaded, everywhere.
 	 *
 	 * @var array<string, int>
 	 */
@@ -969,11 +970,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 
 	/**
 	 * Makes the seeded videos' web versions, as WP-Cron's job does, keeping their originals, whose
-	 * names are secrets: an original is never shown.
+	 * names are secrets: an original is never shown. The clip cleaned without ffmpeg has neither.
 	 */
 	private function make_web_versions(): void {
 		$this->run_background_jobs();
 		foreach ( $this->videos as $name => $video_id ) {
+			if ( 'Lone' === $name ) {
+				$this->assertSame( Web_Versions::PLAYED_AS_UPLOADED, Web_Versions::status( $video_id ), 'The Lone catch\'s video should play as uploaded.' );
+				$this->assertSame( '', Web_Versions::kept_original( $video_id ) );
+				continue;
+			}
 			$this->assertSame( Web_Versions::READY, Web_Versions::status( $video_id ), "The {$name} catch's video should have its web version." );
 			$kept = Web_Versions::kept_original( $video_id );
 			$this->assertNotSame( '', $kept, "The {$name} catch's video should keep its original." );
@@ -1794,16 +1800,29 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $uploaded->get_status(), "The {$name} catch's photo should upload." );
 		$this->photos[ $name ]                        = $uploaded->get_data()['added']['attachment'];
 		$this->secrets[ "the {$name} catch's photo" ] = $this->pattern_for( $photo_name );
-		// A clip too, saying where it was taken, wherever creel has ffmpeg to strip it. Its
-		// poster's name starts with the clip's.
-		if ( Ffmpeg::available() || getenv( 'CREEL_TESTS_NEED_FFMPEG' ) ) {
+		// A clip too, saying where it was taken, wherever creel has ffmpeg to strip it. The Lone
+		// catch's is cleaned without ffmpeg on any server, saying where in every place the cleaner
+		// covers, and played as uploaded: visitors can download it as it's stored. Its poster's name
+		// starts with the clip's.
+		$cleaned = 'Lone' === $name;
+		if ( $cleaned || Ffmpeg::available() || getenv( 'CREEL_TESTS_NEED_FFMPEG' ) ) {
 			$video_name              = sanitize_title( $name ) . '-catch-video';
-			$this->video_positions[] = sprintf( '%+08.4f%+09.4f/', $fields['position']->latitude, $fields['position']->longitude );
-			$uploaded                = $this->upload_file(
-				Sample_Video::clip()->at( end( $this->video_positions ) )->turned( 90 )->bytes(),
-				$video_name . '.mp4',
-				array( 'record' => $catch_id )
-			);
+			$position                = sprintf( '%+08.4f%+09.4f/', $fields['position']->latitude, $fields['position']->longitude );
+			$this->video_positions[] = $position;
+			if ( $cleaned ) {
+				$this->without_ffmpeg();
+				$clip = Sample_Video::skeleton( 'avc1', 'mp4a' )
+					->at( $position )
+					->at_3gpp( $fields['position']->latitude, $fields['position']->longitude )
+					->as_iphone( '2025-06-14T06:32:10-0500', $position )
+					->with_xmp( $position )
+					->with_uuid( $position )
+					->bytes();
+			} else {
+				$clip = Sample_Video::clip()->at( $position )->turned( 90 )->bytes();
+			}
+			$uploaded = $this->upload_file( $clip, $video_name . '.mp4', array( 'record' => $catch_id ) );
+			$this->with_ffmpeg_again();
 			$this->assertSame( 200, $uploaded->get_status(), "The {$name} catch's video should upload: " . $this->refusal( $uploaded ) );
 			$this->videos[ $name ]                        = $uploaded->get_data()['added']['attachment'];
 			$this->secrets[ "the {$name} catch's video" ] = $this->pattern_for( $video_name );
@@ -2032,11 +2051,12 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	/**
 	 * Asserts that no file in the uploads folder says where it was taken: creel strips every
 	 * stored copy of every photo, and every video, so a file someone finds by its address leaks
-	 * nothing either.
+	 * nothing either. A clip played as uploaded is downloaded as it's stored.
 	 */
 	private function assertNoStoredFileSaysWhereItWasTaken(): void {
-		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( wp_upload_dir()['basedir'], FilesystemIterator::SKIP_DOTS ) );
-		$found = 0;
+		$files  = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( wp_upload_dir()['basedir'], FilesystemIterator::SKIP_DOTS ) );
+		$found  = 0;
+		$videos = 0;
 		foreach ( $files as $file ) {
 			$exif = @exif_read_data( $file->getPathname(), null, true ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- It warns about files without EXIF.
 			$this->assertArrayNotHasKey( 'GPS', (array) $exif, $file->getFilename() . ' says where it was taken.' );
@@ -2051,7 +2071,10 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			foreach ( $this->video_positions as $position ) {
 				$this->assertStringNotContainsString( substr( $position, 0, 8 ), $bytes, $file->getFilename() . ' says where it was made.' );
 			}
+			$this->assertStringNotContainsString( 'GPSLatitude', $bytes, $file->getFilename() . ' says where it was made, in XMP.' );
+			++$videos;
 		}
+		$this->assertGreaterThanOrEqual( count( $this->videos ), $videos, 'The check has to reach every stored clip, and the kept originals.' );
 		$this->assertGreaterThanOrEqual( count( $this->photos ) + count( $this->videos ), $found, 'The check has to reach the stored files.' );
 	}
 

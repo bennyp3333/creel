@@ -107,10 +107,7 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 			$this->old_site = '';
 		}
 		array_map( 'unlink', $this->species_lists );
-		if ( false !== $this->path ) {
-			putenv( 'PATH=' . $this->path ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Gives back the path a test hid ffmpeg from.
-			$this->path = false;
-		}
+		$this->with_ffmpeg_again();
 		if ( $this->open_meteo ) {
 			$this->open_meteo->stop();
 			$this->open_meteo = null;
@@ -151,6 +148,16 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		$empty = get_temp_dir() . 'creel-no-ffmpeg';
 		wp_mkdir_p( $empty );
 		putenv( 'PATH=' . $empty ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Where creel looks for ffmpeg.
+	}
+
+	/**
+	 * Gives the server back the ffmpeg without_ffmpeg() hid, if it has one.
+	 */
+	protected function with_ffmpeg_again(): void {
+		if ( false !== $this->path ) {
+			putenv( 'PATH=' . $this->path ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Gives back the path a test hid ffmpeg from.
+			$this->path = false;
+		}
 	}
 
 	/**

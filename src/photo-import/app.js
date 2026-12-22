@@ -538,8 +538,6 @@ function statusOf( file, upload, settings ) {
 					Math.round( settings.videoLimit / 1000000 )
 				)
 			);
-		case 'no-videos':
-			return file.message || settings.refusals.noVideos;
 		case 'no-heic':
 			return file.message || settings.refusals.noHeic;
 		case 'refused':

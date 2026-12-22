@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * so it never keeps the HEIC as an original. Elsewhere HEIC photos are refused.
  *
  * A video is rewrapped as an MP4 without its metadata the same way, before WordPress looks at it,
- * and refused where creel has no ffmpeg (see Videos). Each one creel stores gets a poster.
+ * or cleaned in place where creel has no ffmpeg (see Videos). Each one creel stores gets a poster.
  *
  * Images already on the site before creel was installed are left alone. So, for now, are files
  * the WordPress Importer downloads into the uploads folder itself (see #77).
@@ -234,9 +234,7 @@ final class Media_Pipeline {
 		}
 
 		if ( wp_attachment_is( 'video', $attachment_id ) ) {
-			// A video without a poster is still stored: the angler can take one from it later.
-			Videos::make_poster( $attachment_id, Videos::POSTER_AT );
-			Web_Versions::start( $attachment_id );
+			Videos::after_storing( $attachment_id );
 		}
 	}
 

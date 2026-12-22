@@ -44,6 +44,25 @@ final class Video_Playback_Test extends Journal_Test_Case {
 		$this->assertNotEmpty( $player->get_attribute( 'aria-label' ) );
 	}
 
+	public function test_without_ffmpeg_a_catchs_clip_plays_on_its_page_at_once_behind_the_placeholder_poster(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = $this->published_catch();
+		$video_id = $this->add_file_to( Sample_Video::skeleton( 'avc1', 'mp4a' )->at()->bytes(), 'release.mp4', $catch_id );
+		wp_set_current_user( 0 );
+
+		$html   = $this->request_page( get_permalink( $catch_id ) )['html'];
+		$player = new WP_HTML_Tag_Processor( $this->section( 'photos-and-videos', $html ) );
+
+		$this->assertTrue( $player->next_tag( 'video' ), 'The clip should play on its catch\'s page with nothing to wait for.' );
+		$this->assertSame( wp_get_attachment_url( $video_id ), $player->get_attribute( 'src' ) );
+		$poster_id = Videos::poster_of( $video_id );
+		$this->assertSame( wp_get_attachment_image_url( $poster_id, 'large' ), $player->get_attribute( 'poster' ), 'It shows the placeholder until it plays.' );
+		$this->assertSame( 'none', $player->get_attribute( 'preload' ) );
+		$this->assertSame( $poster_id, get_post_thumbnail_id( $catch_id ), 'The placeholder is the catch\'s cover.' );
+		$this->assertSame( $poster_id, Creel\Public_View::listed_catch( $catch_id )?->cover, 'Visitors see it as the cover wherever the catch is listed.' );
+	}
+
 	public function test_videos_sit_with_the_photos_in_the_catchs_order(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );

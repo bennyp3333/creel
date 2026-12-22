@@ -239,16 +239,11 @@ export function createImport( {
 	 * Why a file is set aside before it's sent, if it is.
 	 *
 	 * @param {Object} file The import's file.
-	 * @return {string} too-big, no-videos, no-heic or refused; or '' if it's sent.
+	 * @return {string} too-big, no-heic or refused; or '' if it's sent.
 	 */
 	function setAside( file ) {
-		if ( 'video' === file.kind ) {
-			if ( ! site.videos ) {
-				return 'no-videos';
-			}
-			if ( file.size > site.videoLimit ) {
-				return 'too-big';
-			}
+		if ( 'video' === file.kind && file.size > site.videoLimit ) {
+			return 'too-big';
 		}
 		if ( isHeic( file ) && ! site.heic ) {
 			return 'no-heic';
@@ -268,13 +263,8 @@ export function createImport( {
 		if ( 'creel_upload_too_big' === code ) {
 			return 'too-big';
 		}
-		if ( 'creel_upload_type' === code ) {
-			if ( 'video' === file.kind ) {
-				return 'no-videos';
-			}
-			if ( isHeic( file ) ) {
-				return 'no-heic';
-			}
+		if ( 'creel_upload_type' === code && isHeic( file ) ) {
+			return 'no-heic';
 		}
 
 		return 'refused';

@@ -10,9 +10,8 @@ use Creel\Catches;
 use Creel\Videos;
 
 /**
- * The catch editor's photos take MP4 and MOV clips where creel has ffmpeg, and says why it doesn't
- * elsewhere. A video shows as a player with its poster, and "Use this frame" makes the frame the
- * video is paused at its poster.
+ * The catch editor's photos take MP4 and MOV clips, with ffmpeg or without. A video shows as a
+ * player with its poster, and "Use this frame" makes the frame the video is paused at its poster.
  */
 final class Catch_Videos_Test extends Journal_Test_Case {
 
@@ -22,22 +21,22 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 
 		$settings = $this->catch_editor_settings( Catches::create( array() ) );
 
-		$this->assertTrue( $settings['videos'] );
 		$this->assertContains( 'video/mp4', $settings['types'] );
 		$this->assertContains( 'video/quicktime', $settings['types'] );
 		$this->assertSame( 500000000, $settings['videoLimit'] );
 		$this->assertStringContainsString( 'MP4 and MOV videos', $settings['refusals']['refused'] );
 	}
 
-	public function test_without_ffmpeg_the_editor_takes_no_videos_and_says_why(): void {
+	public function test_without_ffmpeg_the_editor_takes_mp4_and_mov_clips_too(): void {
 		$this->without_ffmpeg();
 		$this->sign_in_as( 'editor' );
 
 		$settings = $this->catch_editor_settings( Catches::create( array() ) );
 
-		$this->assertFalse( $settings['videos'] );
-		$this->assertEmpty( preg_grep( '#^video/#', $settings['types'] ) );
-		$this->assertSame( 'Videos need ffmpeg on the server, so creel can remove their location.', $settings['refusals']['noVideos'] );
+		$this->assertContains( 'video/mp4', $settings['types'] );
+		$this->assertContains( 'video/quicktime', $settings['types'] );
+		$this->assertStringContainsString( 'MP4 and MOV videos', $settings['refusals']['refused'] );
+		$this->assertArrayNotHasKey( 'noVideos', $settings['refusals'] );
 	}
 
 	public function test_a_catchs_video_comes_to_the_editor_with_its_poster_as_the_cover(): void {
@@ -149,7 +148,7 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		$response = $this->rest( 'POST', "/creel/v1/videos/{$video_id}/poster", array( 'time' => 0.3 ) );
 
 		$this->assertSame( 503, $response->get_status() );
-		$this->assertSame( 'Videos need ffmpeg on the server, so creel can remove their location.', $this->refusal( $response ) );
+		$this->assertSame( 'creel needs ffmpeg on the server to take a frame from a video.', $this->refusal( $response ) );
 	}
 
 	public function test_visitors_see_a_catchs_photos_but_not_its_videos_until_their_web_versions_exist(): void {

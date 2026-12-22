@@ -208,6 +208,7 @@ foreach ( $journal['catches'] as $name => $made ) {
 	}
 
 	// The stored photos hold no GPS, and the stored videos no position. Each video has its poster.
+	$as_uploaded = 0;
 	foreach ( $catch->media as $attachment_id ) {
 		$file = get_attached_file( $attachment_id );
 		$exif = $file && function_exists( 'exif_read_data' ) ? @exif_read_data( $file, 'GPS' ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A file without the section warns.
@@ -223,6 +224,12 @@ foreach ( $journal['catches'] as $name => $made ) {
 		}
 		if ( ! Videos::poster_of( $attachment_id ) ) {
 			$problems[] = "The {$name} catch's video {$attachment_id} has no poster.";
+		}
+		// A clip played as uploaded, cleaned without ffmpeg, which loaders of releases before it
+		// didn't add: it stays so, with no web version or original.
+		if ( Web_Versions::PLAYED_AS_UPLOADED === Web_Versions::status( $attachment_id ) ) {
+			++$as_uploaded;
+			continue;
 		}
 
 		// Its web version and kept original, which loaders of releases before them didn't make. The
@@ -241,6 +248,7 @@ foreach ( $journal['catches'] as $name => $made ) {
 			$private[] = wp_basename( $original );
 		}
 	}
+	$expect( "The {$name} catch's clips played as uploaded", $made['as_uploaded'] ?? 0, $as_uploaded, $problems );
 }
 
 // Fishing sessions, which loaders of releases before them didn't make. All are published.
@@ -360,8 +368,8 @@ foreach ( $journal['catches'] as $made ) {
 			$shows[] = $journal['gear'][ $gear_name ]['name'];
 		}
 	}
-	// Its videos, once their web versions are made.
-	if ( isset( $made['kept_originals'] ) ) {
+	// Its videos, once their web versions are made, or played as uploaded.
+	if ( isset( $made['kept_originals'] ) || ! empty( $made['as_uploaded'] ) ) {
 		foreach ( Catches::get( (int) $made['id'] )?->media ?? array() as $attachment_id ) {
 			if ( wp_attachment_is( 'video', $attachment_id ) ) {
 				$shows[] = wp_basename( (string) wp_get_attachment_url( $attachment_id ) );

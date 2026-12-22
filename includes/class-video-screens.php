@@ -217,13 +217,14 @@ final class Video_Screens {
 	/**
 	 * A web version's status as the angler reads it.
 	 *
-	 * @param string $status Web_Versions::WAITING, READY or FAILED.
+	 * @param string $status Web_Versions::WAITING, READY, FAILED or PLAYED_AS_UPLOADED.
 	 */
 	public static function status_label( string $status ): string {
 		return match ( $status ) {
-			Web_Versions::READY  => __( 'Web version: ready', 'creel' ),
-			Web_Versions::FAILED => __( 'Couldn’t make web version', 'creel' ),
-			default              => __( 'Making web version…', 'creel' ),
+			Web_Versions::READY              => __( 'Web version: ready', 'creel' ),
+			Web_Versions::FAILED             => __( 'Couldn’t make web version', 'creel' ),
+			Web_Versions::PLAYED_AS_UPLOADED => __( 'Played as uploaded', 'creel' ),
+			default                          => __( 'Making web version…', 'creel' ),
 		};
 	}
 

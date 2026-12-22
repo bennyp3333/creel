@@ -97,8 +97,9 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-record-files.php  a record's files: add, order, cover, status, deletion
   class-media-pipeline.php  every upload refused or stripped before it's moved; Site Health
   class-heic-converter.php  HEIC to JPEG through Imagick, EXIF kept
-  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap, posters; ffmpeg on PATH, usual bins or CREEL_FFMPEG
-  class-web-versions.php  web versions (a WP-Cron job), kept originals (uploads/creel-originals/)
+  class-videos.php, class-ffmpeg.php   videos: refusals, size limit, rewrap or clean, posters; ffmpeg on PATH, usual bins or CREEL_FFMPEG
+  class-video-cleaner.php  without ffmpeg: a clip's position blanked in place, or refused (pure)
+  class-web-versions.php  web versions (a WP-Cron job) or played as uploaded, kept originals (uploads/creel-originals/)
   class-video-screens.php  their wp-admin side: Heartbeat, Download original, Remake, Delete originals
   class-video-{format,quality}.php   ffmpeg's report on a clip; a web version's limits and fits() (pure)
   class-{image,video}-file.php, class-file-facts.php, class-unreadable-image.php   format detection, stripping, facts (pure)
@@ -136,6 +137,7 @@ patterns/journal-home.php  the Journal home pattern (read lazily, once a request
 patterns/creel-credit.php  the creel credit pattern, a footer line
 data/species-list.json the species list, built by bin/species-list/, never by hand
 data/standard-weights.json  size estimates' formulas, by hand from FSA, checked yearly (README)
+images/placeholder-poster.jpg  the poster of a clip taken without ffmpeg (a copy each)
 src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
   map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js heat, squares
@@ -156,7 +158,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up images, fake EXIF and GPS at sea; iphone_heic(): a real MIT iPhone HEIC, no position
-  support/Sample_Video.php  made-up clips (ffmpeg, boxes-only skeletons), fake GPS
+  support/Sample_Video.php  made-up clips (ffmpeg; skeletons: tracks, a frame each), fake GPS where cameras hide it
   support/imagick-reads-heic.php  what Imagick reads from that HEIC (CI runs it first)
   integration/           WordPress's test suite on a real database, <Area>_<Topic>_Test.php per feature
     bootstrap.php          /%postname%/ addresses, the creel-test-block theme, creel loaded and activated
@@ -234,7 +236,7 @@ From the repo root, after `composer install` and `npm install`.
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
 - **A trashed post's files keep its old status;** `Record_Files::status_of_file()` trashes them. A file with no parent is public.
-- **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`.
+- **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`. Without ffmpeg it's played as uploaded at once (`without_ffmpeg()`).
 - **A poster is its video's attachment,** a level down (`Record_Files::record_of()`); Media Library lists hide it (`Videos::hide_posters()`).
 - **A session's `get_post_thumbnail_id()` is its cover after fallbacks** (`Public_View`); `Sessions::get()->cover` is as picked.
 - **Add New's catch is an `auto-draft`** (not derived, deleted in a week); `Record_Files::add()` drafts it.

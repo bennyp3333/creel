@@ -119,6 +119,43 @@ final class Video_File_Test extends TestCase {
 		$this->assertTrue( Video_File::is_iso_media( Sample_Video::skeleton()->bytes() ) );
 	}
 
+	public function test_each_tracks_kind_and_codec_are_read_in_the_movies_order(): void {
+		$clip = Sample_Video::skeleton( 'hvc1', 'mp4a' )->with_track( 'meta', 'mebx' )->bytes();
+
+		$tracks = Video_File::from_bytes( $clip )?->tracks;
+
+		$this->assertSame(
+			array(
+				array( 'vide', 'hvc1' ),
+				array( 'soun', 'mp4a' ),
+				array( 'meta', 'mebx' ),
+			),
+			array_map( static fn( array $track ): array => array( $track['kind'], $track['codec'] ), (array) $tracks )
+		);
+		$this->assertSame( array( true, true, true ), array_column( (array) $tracks, 'enabled' ) );
+	}
+
+	public function test_a_track_whose_data_is_kept_in_another_file_says_so(): void {
+		$here      = Video_File::from_bytes( Sample_Video::skeleton( 'avc1', 'mp4a' )->bytes() );
+		$elsewhere = Video_File::from_bytes( Sample_Video::skeleton( 'avc1', 'mp4a' )->stored_elsewhere()->bytes() );
+
+		$this->assertSame( array( true, true ), array_column( (array) $here?->tracks, 'self_contained' ) );
+		$this->assertSame( array( false, true ), array_column( (array) $elsewhere?->tracks, 'self_contained' ), 'Only the picture\'s data is elsewhere.' );
+	}
+
+	public function test_a_quicktime_clip_says_the_same_of_its_tracks(): void {
+		$tracks = Video_File::from_bytes( Sample_Video::skeleton( 'avc1', 'mp4a', 'qt' )->bytes() )?->tracks;
+
+		$this->assertSame( array( 'avc1', 'mp4a' ), array_column( (array) $tracks, 'codec' ) );
+	}
+
+	public function test_empty_boxes_are_read_as_empty(): void {
+		$video = Video_File::from_bytes( Sample_Video::skeleton()->at()->with_box( 'moof', '' )->bytes() );
+
+		$this->assertTrue( $video?->holds_position() );
+		$this->assertSame( array(), Video_File::from_bytes( "\0\0\0\x18ftypisom\0\0\0\0isommp41\0\0\0\x08moov" )?->tracks, 'An empty movie has no tracks.' );
+	}
+
 	public function test_a_file_read_from_disk_says_the_same(): void {
 		$path = tempnam( sys_get_temp_dir(), 'creel' );
 		file_put_contents( $path, Sample_Video::skeleton()->recorded_until( '2026-06-14T11:32:15Z' )->at()->bytes() );

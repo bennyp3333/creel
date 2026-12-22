@@ -14,7 +14,6 @@ import { fakeServer, madeUpFile } from '../uploader/test/fake-server';
 const SITE = {
 	types: [ 'image/jpeg', 'video/mp4' ],
 	heic: false,
-	videos: true,
 	videoLimit: 500 * 1000 * 1000,
 };
 

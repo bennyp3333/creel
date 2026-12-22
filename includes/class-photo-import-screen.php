@@ -93,8 +93,8 @@ final class Photo_Import_Screen {
 	 * What photo import needs to know of the site.
 	 *
 	 * @return array<string, mixed> uploadsUrl (creel's uploads route), types (the kinds of file it
-	 *                              takes), heic and videos (whether it converts HEIC photos and has
-	 *                              ffmpeg for videos), videoLimit (the biggest clip, in bytes),
+	 *                              takes), heic (whether it converts HEIC photos), videoLimit (the
+	 *                              biggest clip, in bytes),
 	 *                              timeZone (the site's), editUrl (wp-admin's post.php), finishUrl
 	 *                              (Finish catches, which the last catch's Next opens), unpublished
 	 *                              (the statuses Finish catches lists) and the reasons it gives for
@@ -114,16 +114,14 @@ final class Photo_Import_Screen {
 			'uploadsUrl'         => rest_url( Upload_Routes::REST_NAMESPACE . '/uploads' ),
 			'types'              => Uploads::types(),
 			'heic'               => Heic_Converter::available(),
-			'videos'             => Videos::available(),
 			'videoLimit'         => Settings::video_size_limit() * 1000000,
 			'timeZone'           => wp_timezone_string(),
 			'editUrl'            => admin_url( 'post.php' ),
 			'finishUrl'          => Finish_Catches_Screen::url(),
 			'unpublished'        => Catches::UNPUBLISHED,
 			'refusals'           => array(
-				'noVideos' => Videos::refusal(),
-				'noHeic'   => Media_Pipeline::heic_refusal(),
-				'refused'  => Uploads::types_taken(),
+				'noHeic'  => Media_Pipeline::heic_refusal(),
+				'refused' => Uploads::types_taken(),
 			),
 			'gear'               => array_map(
 				static fn( string $kind ): array => array_map(

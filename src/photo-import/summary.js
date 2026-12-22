@@ -1,8 +1,8 @@
 /**
  * How the Upload screen sorts the import's files: those that need a look come first (failed with
- * Retry, too big, already in creel, videos skipped without ffmpeg, HEIC refused, other kinds
- * refused), then those still on their way. The rest, the files added, fold into one line. And
- * where a file on its way stands, as its stage bar shows it (stage-bar.js).
+ * Retry, too big, already in creel, HEIC refused, other kinds refused), then those still on their
+ * way. The rest, the files added, fold into one line. And where a file on its way stands, as its
+ * stage bar shows it (stage-bar.js).
  *
  * License: GPL-2.0-or-later
  */
@@ -10,14 +10,7 @@
 /**
  * The statuses of files that need a look, in the order they're shown.
  */
-const NEEDS_A_LOOK = [
-	'failed',
-	'too-big',
-	'in-creel',
-	'no-videos',
-	'no-heic',
-	'refused',
-];
+const NEEDS_A_LOOK = [ 'failed', 'too-big', 'in-creel', 'no-heic', 'refused' ];
 
 /**
  * The statuses of files on their way.

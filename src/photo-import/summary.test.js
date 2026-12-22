@@ -29,7 +29,6 @@ describe( 'summarise', () => {
 		file( 'added-1.jpg', 'added' ),
 		file( 'heic.heic', 'no-heic' ),
 		file( 'in-creel.jpg', 'in-creel' ),
-		file( 'clip.mp4', 'no-videos' ),
 		file( 'sending.jpg', 'uploading', 5 ),
 		file( 'failed.jpg', 'failed' ),
 		file( 'notes.txt', 'refused' ),
@@ -44,7 +43,6 @@ describe( 'summarise', () => {
 			'failed.jpg',
 			'big.mp4',
 			'in-creel.jpg',
-			'clip.mp4',
 			'heic.heic',
 			'notes.txt',
 		] );
@@ -66,8 +64,8 @@ describe( 'summarise', () => {
 	} );
 
 	it( 'counts the files settled, with the part sent of the one on its way', () => {
-		// Eight of eleven are settled, and half of one more is sent.
-		expect( summarise( files ).progress ).toBeCloseTo( 8.5 / 11 );
+		// Seven of ten are settled, and half of one more is sent.
+		expect( summarise( files ).progress ).toBeCloseTo( 7.5 / 10 );
 	} );
 
 	it( 'is whole with no files', () => {

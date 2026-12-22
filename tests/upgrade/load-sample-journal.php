@@ -9,7 +9,8 @@
  * release adds to the journal goes here too, and into what's written.
  *
  * Everything is made up: the positions are out at sea, and the photos are drawn and the video made
- * by ffmpeg, which the loader needs, the catch's with fake GPS. As in
+ * by ffmpeg, which the loader needs, the catch's with fake GPS. A second clip, its boxes alone, is
+ * cleaned with ffmpeg hidden and played as uploaded, as a site without ffmpeg takes one. As in
  * the leak check, each position has a 1 as its fourth decimal, so check-journal.php finds it in a page
  * that rounds it to three decimals as well as one that cuts it there.
  *
@@ -174,16 +175,17 @@ $catches = array(
 		'video'    => '+12.3451789-045.6781123/',
 	),
 	'given_title' => array(
-		'fields'   => array(
+		'fields'             => array(
 			'species'       => 'Walleye',
 			'local_date'    => '2026-07-02',
 			'title'         => 'Sample given title',
 			'privacy_level' => 'hidden',
 			'private_note'  => 'Sample private note of a hidden catch',
 		),
-		'at'       => array( -20.5431101, 60.2461013 ),
-		'location' => 'hidden',
-		'publish'  => true,
+		'at'                 => array( -20.5431101, 60.2461013 ),
+		'location'           => 'hidden',
+		'publish'            => true,
+		'played_as_uploaded' => '-20.5431101+060.2461013/',
 	),
 	// The draft is the angler's pick for the Yellow Perch's personal best, which counts once it's
 	// published.
@@ -271,6 +273,37 @@ foreach ( $catches as $name => $sample ) {
 		++$video_count;
 	}
 
+	$played_as_uploaded = 0;
+	if ( isset( $sample['played_as_uploaded'] ) ) {
+		// ffmpeg hidden, as on a server without it.
+		$system_path = getenv( 'PATH' );
+		$none        = get_temp_dir() . 'creel-no-ffmpeg';
+		wp_mkdir_p( $none );
+		putenv( 'PATH=' . $none ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Where creel looks for ffmpeg.
+		$file = wp_tempnam( 'creel-sample.mov' );
+		file_put_contents( $file, Sample_Video::skeleton( 'hvc1', 'mp4a', 'qt' )->at( $sample['played_as_uploaded'] )->with_xmp( $sample['played_as_uploaded'] )->bytes() );
+		$attachment_id = media_handle_sideload(
+			array(
+				'name'     => 'creel-sample-clip.mov',
+				'tmp_name' => $file,
+			),
+			$catch_id
+		);
+		putenv( 'PATH=' . $system_path ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Gives back the path.
+		if ( is_wp_error( $attachment_id ) ) {
+			WP_CLI::error( "Couldn't add the {$name} catch's clip played as uploaded: " . $attachment_id->get_error_message() );
+		}
+		$added = Record_Files::add( $catch_id, $attachment_id );
+		if ( is_wp_error( $added ) ) {
+			WP_CLI::error( "Couldn't add the {$name} catch's clip played as uploaded: " . $added->get_error_message() );
+		}
+		if ( Web_Versions::PLAYED_AS_UPLOADED !== Web_Versions::status( $attachment_id ) ) {
+			WP_CLI::error( "The {$name} catch's clip isn't played as uploaded." );
+		}
+		++$video_count;
+		++$played_as_uploaded;
+	}
+
 	if ( $sample['publish'] ) {
 		$published = Catches::publish( $catch_id );
 		if ( is_wp_error( $published ) ) {
@@ -286,6 +319,7 @@ foreach ( $catches as $name => $sample ) {
 		'location'        => isset( $sample['location'] ) ? $made_locations[ $sample['location'] ]['name'] : null,
 		'photos'          => $photos,
 		'videos'          => $video_count,
+		'as_uploaded'     => $played_as_uploaded,
 		'first_published' => First_Published::of( $catch_id )?->format( DATE_ATOM ),
 		'conditions'      => Conditions::found( $catch_id ),
 	);

@@ -25,7 +25,6 @@ const SITE = {
 		'video/quicktime',
 	],
 	heic: true,
-	videos: true,
 	videoLimit: 500 * 1000 * 1000,
 };
 
@@ -229,12 +228,6 @@ describe( 'createImport', () => {
 			madeUpFile( 'big.mp4', 3, { type: 'video/mp4' } ),
 			{ videoLimit: 2 },
 			'too-big',
-		],
-		[
-			'a video without ffmpeg',
-			madeUpFile( 'clip.mp4', 3, { type: 'video/mp4' } ),
-			{ videos: false },
-			'no-videos',
 		],
 		[
 			"a HEIC the server can't convert",

@@ -19,6 +19,9 @@ defined( 'ABSPATH' ) || exit;
  * A video waits for its web version, then has it (ready), or creel couldn't make it (failed) and
  * the angler can try again. Visitors see a video only once it's ready.
  *
+ * Where the server has no ffmpeg, a clip is cleaned without it and played as uploaded: it has no
+ * web version, and visitors see it at once, as they see a ready one.
+ *
  * Where "Keep uploaded video originals" was on when a clip was uploaded, the upload as stored
  * (rewrapped, without its metadata) is kept as its original: in a private folder, never shown,
  * and not in the Media Library. Remaking web versions makes them again from the originals, such
@@ -36,9 +39,10 @@ final class Web_Versions {
 	/**
 	 * A video's web-version statuses.
 	 */
-	public const WAITING = 'waiting';
-	public const READY   = 'ready';
-	public const FAILED  = 'failed';
+	public const WAITING            = 'waiting';
+	public const READY              = 'ready';
+	public const FAILED             = 'failed';
+	public const PLAYED_AS_UPLOADED = 'played_as_uploaded';
 
 	/**
 	 * Where a video's status is kept: attachment meta, hidden from WordPress's Custom Fields box.
@@ -112,6 +116,16 @@ final class Web_Versions {
 			update_post_meta( $video_id, self::KEEPS_ORIGINAL_KEY, '1' );
 		}
 		self::keep_going();
+	}
+
+	/**
+	 * Sets a clip creel has just cleaned without ffmpeg played as uploaded, so visitors see it at
+	 * once. No web version is made, and no original kept.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 */
+	public static function play_as_uploaded( int $video_id ): void {
+		update_post_meta( $video_id, self::STATUS_KEY, self::PLAYED_AS_UPLOADED );
 	}
 
 	/**
@@ -303,32 +317,33 @@ final class Web_Versions {
 	 * Where a video's web version stands.
 	 *
 	 * @param int $video_id The video's attachment ID.
-	 * @return string WAITING, READY or FAILED, or '' for a video creel didn't store (on the site
-	 *                before creel) or that isn't a video.
+	 * @return string WAITING, READY, FAILED or PLAYED_AS_UPLOADED, or '' for a video creel didn't
+	 *                store (on the site before creel) or that isn't a video.
 	 */
 	public static function status( int $video_id ): string {
 		$status = (string) get_post_meta( $video_id, self::STATUS_KEY, true );
 
-		return in_array( $status, array( self::WAITING, self::READY, self::FAILED ), true ) ? $status : '';
+		return in_array( $status, array( self::WAITING, self::READY, self::FAILED, self::PLAYED_AS_UPLOADED ), true ) ? $status : '';
 	}
 
 	/**
-	 * Whether a video's web version is ready, so visitors may see it.
+	 * Whether a video is ready for visitors to see: its web version is ready, or it's played as
+	 * uploaded.
 	 *
 	 * @param int $video_id The video's attachment ID.
 	 */
 	public static function is_ready( int $video_id ): bool {
-		return self::READY === self::status( $video_id );
+		return in_array( self::status( $video_id ), array( self::READY, self::PLAYED_AS_UPLOADED ), true );
 	}
 
 	/**
-	 * Whether visitors don't see a video yet: creel stored it, and its web version isn't ready.
+	 * Whether visitors don't see a video yet: creel stored it, and it isn't ready (is_ready()).
 	 * Videos on the site before creel are seen as they were.
 	 *
 	 * @param int $video_id The video's attachment ID.
 	 */
 	public static function holds_back( int $video_id ): bool {
-		return ! in_array( self::status( $video_id ), array( '', self::READY ), true );
+		return '' !== self::status( $video_id ) && ! self::is_ready( $video_id );
 	}
 
 	/**
@@ -402,8 +417,9 @@ final class Web_Versions {
 		}
 		$made = $tries <= self::MOST_TRIES && self::make_file( $video_id );
 
-		// A video made again that was ready keeps the web version it had if the new one fails.
-		update_post_meta( $video_id, self::STATUS_KEY, $made || self::is_ready( $video_id ) ? self::READY : self::FAILED );
+		// A video made again that was ready keeps what it played if the new one fails.
+		$kept = self::is_ready( $video_id ) ? self::status( $video_id ) : self::FAILED;
+		update_post_meta( $video_id, self::STATUS_KEY, $made ? self::READY : $kept );
 		delete_post_meta( $video_id, self::TRIES_KEY );
 		delete_post_meta( $video_id, self::REMAKE_KEY );
 	}

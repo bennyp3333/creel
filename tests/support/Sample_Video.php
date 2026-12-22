@@ -77,6 +77,41 @@ final class Sample_Video {
 	private array $keys = array();
 
 	/**
+	 * Boxes to add at the top level, before moov.
+	 *
+	 * @var string[]
+	 */
+	private array $top_level = array();
+
+	/**
+	 * Boxes to add in moov, after its tracks.
+	 *
+	 * @var string[]
+	 */
+	private array $in_movie = array();
+
+	/**
+	 * Boxes to add in its first track.
+	 *
+	 * @var string[]
+	 */
+	private array $in_track = array();
+
+	/**
+	 * Boxes to add at the end of its first track's sample entry (its avc1 box, say).
+	 *
+	 * @var string[]
+	 */
+	private array $in_sample_entry = array();
+
+	/**
+	 * Whether the first track's data is kept in another file.
+	 *
+	 * @var bool
+	 */
+	private bool $elsewhere = false;
+
+	/**
 	 * Holds a clip's boxes.
 	 *
 	 * @param string $boxes The clip as ffmpeg (or skeleton()) wrote it, with moov last.
@@ -133,15 +168,115 @@ final class Sample_Video {
 	}
 
 	/**
-	 * Only the boxes creel reads from a clip: a two-second movie with one video track, no frames.
+	 * Only the boxes creel reads from a clip: a two-second movie with a picture track and a sound
+	 * track or not, each with its sample description and tables, and a made-up frame each in place
+	 * of the frames, for tests that run without ffmpeg.
+	 *
+	 * @param string $picture The picture's codec, such as avc1 (H.264) or hvc1 (HEVC), or '' for no
+	 *                        picture track.
+	 * @param string $sound   The sound's codec, such as mp4a (AAC) or lpcm, or '' for no sound track.
+	 * @param string $file    The file's type, as its ftyp box gives it: isom (MP4) or qt (QuickTime).
 	 */
-	public static function skeleton(): self {
+	public static function skeleton( string $picture = 'avc1', string $sound = '', string $file = 'isom' ): self {
+		$ftyp   = self::box( 'ftyp', str_pad( $file, 4 ) . pack( 'N', 512 ) . ( 'isom' === $file ? 'isomiso2mp41' : 'qt  ' ) );
+		$frames = '';
+		$tracks = '';
+		foreach ( array(
+			'vide' => $picture,
+			'soun' => $sound,
+		) as $kind => $codec ) {
+			if ( '' === $codec ) {
+				continue;
+			}
+			$frame   = str_repeat( "{$kind} frame ", 8 );
+			$tracks .= self::track( substr_count( $tracks, 'tkhd' ) + 1, $kind, $codec, strlen( $ftyp ) + 8 + strlen( $frames ), strlen( $frame ), 'qt' === $file );
+			$frames .= $frame;
+		}
 		$mvhd = self::full_box( 'mvhd', 0, pack( 'NNNN', 0, 0, 1000, 2000 ) . str_repeat( "\0", 80 ) );
-		$tkhd = self::full_box( 'tkhd', 0, pack( 'NNNNN', 0, 0, 1, 0, 2000 ) . str_repeat( "\0", 16 ) . self::matrix( 0 ) . pack( 'NN', 160 << 16, 90 << 16 ) );
-		$hdlr = self::full_box( 'hdlr', 0, pack( 'N', 0 ) . 'vide' . str_repeat( "\0", 12 ) . "VideoHandler\0" );
-		$trak = self::box( 'trak', $tkhd . self::box( 'mdia', $hdlr ) );
 
-		return new self( self::box( 'ftyp', 'isom' . pack( 'N', 512 ) . 'isomiso2mp41' ) . self::box( 'mdat', '' ) . self::box( 'moov', $mvhd . $trak ) );
+		return new self( $ftyp . self::box( 'mdat', $frames ) . self::box( 'moov', $mvhd . $tracks ) );
+	}
+
+	/**
+	 * Adds a track with no frames, such as a phone's metadata track (meta, mebx) or a second sound
+	 * track (soun, lpcm).
+	 *
+	 * @param string $kind  Its handler: vide, soun, meta, text...
+	 * @param string $codec Its sample description's type.
+	 */
+	public function with_track( string $kind, string $codec ): self {
+		$this->in_movie[] = self::track( 10 + count( $this->in_movie ), $kind, $codec, 0, 0 );
+
+		return $this;
+	}
+
+	/**
+	 * Has the first track's data kept in another file, as its data reference says.
+	 */
+	public function stored_elsewhere(): self {
+		$this->elsewhere = true;
+
+		return $this;
+	}
+
+	/**
+	 * Writes where it was made in XMP, as editing apps do, in the movie's user data (XMP_).
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public function with_xmp( string $iso6709 = self::ISO6709 ): self {
+		$this->user_data[] = self::box( 'XMP_', self::xmp( $iso6709 ) );
+
+		return $this;
+	}
+
+	/**
+	 * Writes where it was made in uuid boxes: XMP in one at the top level, as Adobe's tools write
+	 * it, and a camera maker's own in the first track.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	public function with_uuid( string $iso6709 = self::ISO6709 ): self {
+		$this->top_level[] = self::box( 'uuid', hex2bin( 'BE7ACFCB97A942E89C71999491E3AFAC' ) . self::xmp( $iso6709 ) );
+		$this->in_track[]  = self::box( 'uuid', 'made-up-camera--' . "where={$iso6709}" );
+
+		return $this;
+	}
+
+	/**
+	 * Adds a box at the end of the first track's sample entry, where a codec's own boxes go.
+	 *
+	 * @param string $type     Its type, such as uuid.
+	 * @param string $contents Its contents.
+	 */
+	public function with_in_sample_entry( string $type, string $contents ): self {
+		$this->in_sample_entry[] = self::box( $type, $contents );
+
+		return $this;
+	}
+
+	/**
+	 * Adds a box at the top level, before the movie's description.
+	 *
+	 * @param string $type     Its type, such as moof.
+	 * @param string $contents Its contents.
+	 */
+	public function with_box( string $type, string $contents ): self {
+		$this->top_level[] = self::box( $type, $contents );
+
+		return $this;
+	}
+
+	/**
+	 * Adds a box in the movie's description, after its tracks.
+	 *
+	 * @param string $type     Its type, such as mvex.
+	 * @param string $contents Its contents.
+	 */
+	public function with_in_movie( string $type, string $contents ): self {
+		$this->in_movie[] = self::box( $type, $contents );
+
+		return $this;
 	}
 
 	/**
@@ -223,6 +358,8 @@ final class Sample_Video {
 
 	/**
 	 * The clip's bytes.
+	 *
+	 * @throws LogicException If its data is to be elsewhere but it has no data reference to change.
 	 */
 	public function bytes(): string {
 		$at   = $this->moov_at();
@@ -233,6 +370,25 @@ final class Sample_Video {
 		if ( $this->rotation ) {
 			$moov = $this->with_rotation( $moov );
 		}
+		if ( $this->elsewhere ) {
+			$self_contained = self::full_box( 'url ', 0, '', 1 );
+			$at_url         = strpos( $moov, $self_contained );
+			if ( false === $at_url ) {
+				throw new LogicException( 'The sample has no data reference to this file.' );
+			}
+			$moov = substr_replace( $moov, self::full_box( 'url ', 0, '', 0 ), $at_url, strlen( $self_contained ) );
+		}
+		if ( $this->in_track ) {
+			$trak = self::child_at( $moov, 'trak' );
+			$size = unpack( 'N', substr( $moov, $trak, 4 ) )[1];
+			$more = implode( '', $this->in_track );
+			$moov = substr_replace( $moov, pack( 'N', $size + strlen( $more ) ), $trak, 4 );
+			$moov = substr_replace( $moov, $more, $trak + $size, 0 );
+		}
+		if ( $this->in_sample_entry ) {
+			$moov = self::with_in_first_entry( $moov, implode( '', $this->in_sample_entry ) );
+		}
+		$moov .= implode( '', $this->in_movie );
 		if ( $this->user_data ) {
 			$moov .= self::box( 'udta', implode( '', $this->user_data ) );
 		}
@@ -240,7 +396,20 @@ final class Sample_Video {
 			$moov .= $this->meta_box();
 		}
 
-		return substr( $this->boxes, 0, $at ) . self::box( 'moov', $moov );
+		return substr( $this->boxes, 0, $at ) . implode( '', $this->top_level ) . self::box( 'moov', $moov );
+	}
+
+	/**
+	 * The frames' bytes: the contents of the mdat box.
+	 *
+	 * @param string $clip A clip's bytes.
+	 * @throws LogicException If it has no mdat box.
+	 */
+	public static function frames( string $clip ): string {
+		$at   = self::child_at( $clip, 'mdat' );
+		$size = unpack( 'N', substr( $clip, $at, 4 ) )[1];
+
+		return substr( $clip, $at + 8, $size - 8 );
 	}
 
 	/**
@@ -477,8 +646,88 @@ final class Sample_Video {
 	 * @param string $type     Its type.
 	 * @param int    $version  Its version.
 	 * @param string $contents Its contents after the version and flags.
+	 * @param int    $flags    Its flags.
 	 */
-	private static function full_box( string $type, int $version, string $contents ): string {
-		return self::box( $type, pack( 'N', $version << 24 ) . $contents );
+	private static function full_box( string $type, int $version, string $contents, int $flags = 0 ): string {
+		return self::box( $type, pack( 'N', ( $version << 24 ) | $flags ) . $contents );
+	}
+
+	/**
+	 * A track, enabled, with its data in this file: its header, handler, sample description and
+	 * sample tables, which put its frames, if it has any, in one chunk.
+	 *
+	 * @param int    $id    Its ID.
+	 * @param string $kind  Its handler: vide, soun, meta...
+	 * @param string $codec Its sample description's type, such as avc1.
+	 * @param int    $at    Where its frames start in the file.
+	 * @param int    $size  How many bytes its frames take, or 0 for none.
+	 * @param bool   $qt    Whether it's QuickTime's: its media handler says it's one (mhlr), and a
+	 *                      data handler (dhlr) in its media information says where its data is.
+	 */
+	private static function track( int $id, string $kind, string $codec, int $at, int $size, bool $qt = false ): string {
+		$picture = 'vide' === $kind;
+		$tkhd    = self::full_box( 'tkhd', 0, pack( 'NNNNN', 0, 0, $id, 0, 2000 ) . str_repeat( "\0", 16 ) . self::matrix( 0 ) . ( $picture ? pack( 'NN', 160 << 16, 90 << 16 ) : pack( 'NN', 0, 0 ) ), 3 );
+		$mdhd    = self::full_box( 'mdhd', 0, pack( 'NNNNnn', 0, 0, 1000, 2000, 0x55C4, 0 ) );
+		$hdlr    = self::full_box( 'hdlr', 0, ( $qt ? 'mhlr' : pack( 'N', 0 ) ) . $kind . str_repeat( "\0", 12 ) . ucfirst( $kind ) . "Handler\0" );
+		$header  = match ( $kind ) {
+			'vide'  => self::full_box( 'vmhd', 0, pack( 'nnnn', 0, 0, 0, 0 ), 1 ),
+			'soun'  => self::full_box( 'smhd', 0, pack( 'nn', 0, 0 ) ),
+			default => self::full_box( 'nmhd', 0, '' ),
+		};
+		$dinf = self::box( 'dinf', self::full_box( 'dref', 0, pack( 'N', 1 ) . self::full_box( 'url ', 0, '', 1 ) ) );
+		if ( $qt ) {
+			$dinf = self::full_box( 'hdlr', 0, 'dhlralis' . str_repeat( "\0", 12 ) . "AliasHandler\0" ) . $dinf;
+		}
+		// A sample entry's reserved bytes and data reference, then what a picture or sound says of itself.
+		$entry = str_repeat( "\0", 6 ) . pack( 'n', 1 ) . match ( $kind ) {
+			'vide'  => str_repeat( "\0", 16 ) . pack( 'nnNNNn', 160, 90, 0x00480000, 0x00480000, 0, 1 ) . str_repeat( "\0", 32 ) . pack( 'nn', 0x18, 0xFFFF ),
+			'soun'  => str_repeat( "\0", 8 ) . pack( 'nnnnN', 2, 16, 0, 0, 44100 << 16 ),
+			default => '',
+		};
+		$samples = $size ? 1 : 0;
+		$stbl    = self::box(
+			'stbl',
+			self::full_box( 'stsd', 0, pack( 'N', 1 ) . self::box( $codec, $entry ) )
+				. self::full_box( 'stts', 0, pack( 'N', $samples ) . ( $samples ? pack( 'NN', 1, 2000 ) : '' ) )
+				. self::full_box( 'stsc', 0, pack( 'N', $samples ) . ( $samples ? pack( 'NNN', 1, 1, 1 ) : '' ) )
+				. self::full_box( 'stsz', 0, pack( 'NN', 0, $samples ) . ( $samples ? pack( 'N', $size ) : '' ) )
+				. self::full_box( 'stco', 0, pack( 'N', $samples ) . ( $samples ? pack( 'N', $at ) : '' ) )
+		);
+
+		return self::box( 'trak', $tkhd . self::box( 'mdia', $mdhd . $hdlr . self::box( 'minf', $header . $dinf . $stbl ) ) );
+	}
+
+	/**
+	 * The moov box's contents with boxes added at the end of its first track's first sample entry,
+	 * and each box holding it grown to match.
+	 *
+	 * @param string $moov  The moov box's contents.
+	 * @param string $boxes The boxes.
+	 */
+	private static function with_in_first_entry( string $moov, string $boxes ): string {
+		$from = 0;
+		$at   = 0;
+		foreach ( array( 'trak', 'mdia', 'minf', 'stbl', 'stsd', '' ) as $type ) {
+			// The sample entry is the box after stsd's version, flags and count.
+			$at   = '' === $type ? $from + 8 : self::child_at( substr( $moov, $from ), $type ) + $from;
+			$size = unpack( 'N', substr( $moov, $at, 4 ) )[1];
+			$moov = substr_replace( $moov, pack( 'N', $size + strlen( $boxes ) ), $at, 4 );
+			$from = $at + 8;
+		}
+
+		return substr_replace( $moov, $boxes, $at + $size, 0 );
+	}
+
+	/**
+	 * An XMP packet saying where a clip was made.
+	 *
+	 * @param string $iso6709 The position, such as +12.3456-045.6789/.
+	 */
+	private static function xmp( string $iso6709 ): string {
+		preg_match( '/^([+-][\d.]+)([+-][\d.]+)/', $iso6709, $degrees );
+
+		return '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+			. '<rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="' . $degrees[1] . '" exif:GPSLongitude="' . $degrees[2] . '"/>'
+			. '</rdf:RDF></x:xmpmeta>';
 	}
 }

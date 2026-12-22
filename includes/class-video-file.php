@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * the movie's header, its user data (©xyz, 3GPP's loci) and its metadata keys.
  *
  * It also tells whether anything it knows of still says where the clip was made, which a stripped
- * clip must not.
+ * clip must not, and what tracks the clip has: their kinds, codecs and where their data is, which
+ * the cleaner goes by (see Video_Cleaner).
  *
  * It reads only the boxes' headers and the movie's description, never the frames, so a big clip
  * isn't read into memory. This works on files alone, with no WordPress, so it's tested on its own.
@@ -32,7 +33,7 @@ final class Video_File {
 	/**
 	 * The biggest movie description creel reads: a clip's, even an hour long, is a few MB.
 	 */
-	private const LONGEST_DESCRIPTION = 64 * 1024 * 1024;
+	public const LONGEST_DESCRIPTION = 64 * 1024 * 1024;
 
 	/**
 	 * The biggest other box creel reads to look for a position in (XMP, say).
@@ -60,6 +61,13 @@ final class Video_File {
 	private const CONTAINERS = array( 'moov', 'trak', 'mdia', 'minf', 'udta', 'edts' );
 
 	/**
+	 * Tracks' kinds, as their media handlers name them: a picture (video) and a sound (audio).
+	 * Others hold data, such as timecode or a phone's metadata.
+	 */
+	public const PICTURE = 'vide';
+	public const SOUND   = 'soun';
+
+	/**
 	 * Metadata keys whose names say they hold a position.
 	 */
 	private const POSITION_KEY = '/location|iso6709|gps/i';
@@ -81,6 +89,7 @@ final class Video_File {
 		'apple_creation_date' => '',
 		'samsung_utc_offset'  => '',
 		'says_where'          => false,
+		'tracks'              => array(),
 	);
 
 	/**
@@ -99,6 +108,13 @@ final class Video_File {
 	 *                                           -0400), or ''.
 	 * @param bool          $says_where          Whether anything creel knows of says where it was
 	 *                                           made, read or not.
+	 * @param array[]       $tracks              The movie's tracks, in its order, each with its
+	 *                                           kind (PICTURE, SOUND or another handler's name,
+	 *                                           such as meta), its codec as its sample description
+	 *                                           names it (such as avc1 for H.264, hvc1 for HEVC,
+	 *                                           mp4a for AAC), whether it's enabled, and whether
+	 *                                           its data is self_contained: all in this file, as
+	 *                                           its data references say.
 	 */
 	private function __construct(
 		public readonly ?int $recorded_until,
@@ -107,6 +123,7 @@ final class Video_File {
 		public readonly string $apple_creation_date,
 		public readonly string $samsung_utc_offset,
 		private readonly bool $says_where,
+		public readonly array $tracks,
 	) {}
 
 	/**
@@ -171,7 +188,7 @@ final class Video_File {
 	 *                   creel can read.
 	 */
 	private static function read( $file ): ?self {
-		$reader = new self( null, 0.0, null, '', '', false );
+		$reader = new self( null, 0.0, null, '', '', false, array() );
 		$found  = false;
 		$first  = true;
 		// phpcs:disable WordPress.WP.AlternativeFunctions -- A local file or memory, read in parts.
@@ -207,14 +224,14 @@ final class Video_File {
 				if ( $contents_size > self::LONGEST_DESCRIPTION ) {
 					return null;
 				}
-				$moov = (string) fread( $file, $contents_size );
+				$moov = $contents_size > 0 ? (string) fread( $file, $contents_size ) : '';
 				if ( strlen( $moov ) < $contents_size ) {
 					return null;
 				}
 				$reader->walk( $moov );
 				$reader->look_for_text( $moov );
 				$found = true;
-			} elseif ( ! in_array( $type, self::UNREAD_BOXES, true ) && $contents_size <= self::LONGEST_OTHER_BOX ) {
+			} elseif ( ! in_array( $type, self::UNREAD_BOXES, true ) && $contents_size > 0 && $contents_size <= self::LONGEST_OTHER_BOX ) {
 				$reader->look_for_text( (string) fread( $file, $contents_size ) );
 			}
 			if ( 0 !== fseek( $file, $at + $size ) ) {
@@ -241,6 +258,7 @@ final class Video_File {
 				"\xA9xyz" === $type                      => $this->read_position( self::user_data_text( $contents ) ),
 				'loci' === $type                         => $this->read_3gpp_location( $contents ),
 				'meta' === $type                         => $this->read_metadata( $contents ),
+				'trak' === $type                         => $this->read_track( $contents ),
 				in_array( $type, self::CONTAINERS, true ) => $this->walk( $contents ),
 				default                                  => null,
 			};
@@ -269,6 +287,28 @@ final class Video_File {
 		$since_1970                   = $made - self::SINCE_1904;
 		$this->read['recorded_until'] = $made > 0 && $since_1970 > 0 ? $since_1970 : null;
 		$this->read['length']         = $timescale > 0 ? $duration / $timescale : 0.0;
+	}
+
+	/**
+	 * Reads a track: its kind, codec, whether it's enabled and where its data is, then what it says
+	 * of where the clip was made.
+	 *
+	 * @param string $contents The trak box's contents.
+	 */
+	private function read_track( string $contents ): void {
+		$header  = self::child( $contents, 'tkhd' );
+		$media   = self::child( $contents, 'mdia' );
+		$entries = self::boxes( substr( self::child( $media, 'minf', 'stbl', 'stsd' ), 8 ) );
+		// A handler's version and flags, then QuickTime's component type (mhlr) or ISO's nothing,
+		// then the handler's own type.
+		$this->read['tracks'][] = array(
+			'kind'           => substr( self::child( $media, 'hdlr' ), 8, 4 ),
+			'codec'          => $entries[0][0] ?? '',
+			'enabled'        => 1 === ( ord( $header[3] ?? "\0" ) & 1 ),
+			'self_contained' => self::self_contained( self::child( $media, 'minf', 'dinf', 'dref' ) ),
+		);
+
+		$this->walk( $contents );
 	}
 
 	/**
@@ -373,6 +413,42 @@ final class Video_File {
 		}
 
 		return $boxes;
+	}
+
+	/**
+	 * The contents of the first box at a path among boxes, such as a track's mdia, then its minf.
+	 *
+	 * @param string $boxes The boxes.
+	 * @param string ...$path Each box's type, from the outside in.
+	 * @return string Its contents, or '' if there's no such box.
+	 */
+	private static function child( string $boxes, string ...$path ): string {
+		foreach ( $path as $type ) {
+			$found = array_values( array_filter( self::boxes( $boxes ), static fn( array $box ): bool => $type === $box[0] ) );
+			if ( ! $found ) {
+				return '';
+			}
+			$boxes = $found[0][1];
+		}
+
+		return $boxes;
+	}
+
+	/**
+	 * Whether a track's data is all in this file: it has data references, and each says so (its
+	 * flags' self-contained bit, in a url, urn or QuickTime alias entry).
+	 *
+	 * @param string $contents The dref box's contents.
+	 */
+	private static function self_contained( string $contents ): bool {
+		$entries = self::boxes( substr( $contents, 8 ) );
+		foreach ( $entries as list( , $entry ) ) {
+			if ( 1 !== ( ord( $entry[3] ?? "\0" ) & 1 ) ) {
+				return false;
+			}
+		}
+
+		return (bool) $entries;
 	}
 
 	/**
