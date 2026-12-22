@@ -1,8 +1,8 @@
 /**
  * The public look every one of creel's card blocks shares (see Look):
- * the cards in their card styles, and lists' Load more in them, creel's icons
- * in the icon style, the rows the gear blocks draw their gear in, and size
- * estimates.
+ * the cards in their card styles, and lists' Load more in them, fact cards'
+ * tiles, creel's icons in the icon style, the rows the gear blocks draw their
+ * gear in, and size estimates.
  *
  * Every tint, line and hairline is mixed from the text colour, so a card
  * reads on light and dark styles alike. The block's own colour, border,
@@ -53,6 +53,119 @@
  */
 .creel-card.is-style-accent:not([class*="wp-elements-"]) .creel-card-head a {
 	color: inherit;
+}
+
+/*
+ * A fact card's tiles (Fact_Tiles), such as Catch facts': each fact its icon,
+ * about two lines tall, beside its label, small and muted, over its value in
+ * bold, sized from the card's text. The tiles sit in bands across the card, a
+ * band's tiles sharing its width: the list is six columns, and each tile spans
+ * its band's share. A hairline is drawn above and left of every tile and the
+ * list clips those at its edges, so lines fall only between tiles, however
+ * they wrap. Under a header heading the list, which draws its own line, the
+ * first band draws none above it.
+ *
+ * Under 30rem, as on a phone or in a sidebar, two tiles sit across, a band of
+ * three wrapping its third across the card, and the icon goes small beside the
+ * label, with the value under both.
+ */
+.creel-fact-tiles {
+	--creel-tile-line: color-mix(in srgb, currentcolor 14%, transparent);
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	border-radius: inherit;
+}
+
+.creel-fact-tiles > .creel-card-head {
+	grid-column: 1 / -1;
+}
+
+.creel-fact-tiles > .creel-fact {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	grid-column: span 3;
+	gap: 0.15rem;
+	min-width: 0;
+	padding: 0.7rem 0.85rem 0.75rem;
+	box-shadow: -1px -1px 0 var(--creel-tile-line);
+}
+
+.creel-fact-tiles > .creel-band-of-1 {
+	grid-column: 1 / -1;
+}
+
+/* The first band under a header: as many tiles as it says it has. */
+.creel-fact-tiles > :is(
+	.creel-card-head + .creel-fact,
+	.creel-card-head + .creel-band-of-2 + .creel-band-of-2,
+	.creel-card-head + .creel-band-of-3 + .creel-band-of-3,
+	.creel-card-head + .creel-band-of-3 + .creel-band-of-3 + .creel-band-of-3
+) {
+	box-shadow: -1px 0 0 var(--creel-tile-line);
+}
+
+/*
+ * Under 30rem, a band of three's third tile goes across the card, under the
+ * other two, with a hairline above it even in the first band.
+ */
+@container not (min-width: 30rem) {
+
+	.creel-fact-tiles > :nth-child(3n of .creel-band-of-3) {
+		grid-column: 1 / -1;
+	}
+
+	.creel-fact-tiles > .creel-card-head + .creel-band-of-3 + .creel-band-of-3 + .creel-band-of-3 {
+		box-shadow: -1px -1px 0 var(--creel-tile-line);
+	}
+}
+
+.creel-fact-tiles > .creel-fact > dt {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.creel-fact-tiles > .creel-fact > dt > span {
+	font-size: 0.72em;
+	line-height: 1.3;
+	opacity: 0.72;
+}
+
+.creel-fact-tiles > .creel-fact > dt > .creel-icon {
+	font-size: 1.05em;
+}
+
+.creel-fact-tiles > .creel-fact > dd {
+	min-width: 0;
+	margin: 0;
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+}
+
+@container (min-width: 30rem) {
+
+	.creel-fact-tiles > .creel-fact {
+		justify-content: center;
+		padding: 0.8rem 1rem 0.85rem;
+		padding-inline-start: calc(1.9rem + 1.55em);
+	}
+
+	.creel-fact-tiles > .creel-band-of-3 {
+		grid-column: span 2;
+	}
+
+	.creel-fact-tiles > .creel-fact > dt > .creel-icon {
+		position: absolute;
+		top: 50%;
+		inset-inline-start: 1.25rem;
+		font-size: 1.55em;
+		transform: translateY(-50%);
+	}
 }
 
 /*

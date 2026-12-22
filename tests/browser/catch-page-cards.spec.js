@@ -2,13 +2,15 @@
  * The catch page's cards in the public look, Catch facts and Gear used, on WordPress's default
  * block theme at a phone's width: in each card style and icon style, in the theme's light style
  * and each of its dark ones, nothing spills sideways, and Gear used's rows line up, its combo's
- * parts folded and open. The full catch is its species' personal best: its Catch facts' ribbon
- * hangs from the card's top edge at the right, clear of the species, in the icon style's colours,
- * or the page's on an Accent header; in the theme's accent, but the page's on an Accent header; or
- * in a Custom ribbon colour, on every card.
+ * parts folded and open. Catch facts' tiles keep their bands, there and at a PC's width, each
+ * band's tiles sharing its width and no label wrapping. The full catch is its species' personal
+ * best: its Catch facts' ribbon hangs from the card's top edge at the right, clear of the species,
+ * in the icon style's colours, or the page's on an Accent header; in the theme's accent, but the
+ * page's on an Accent header; or in a Custom ribbon colour, on every card. A catch with three facts
+ * has them in one band, on a phone and a PC.
  *
  * The icon style is saved in Settings › creel, as is a ribbon colour picked there, so the tests
- * run on the phone alone, one after the other. Otherwise a ribbon colour, like a card style, is put
+ * that save them run on the phone alone, one after the other. Otherwise a ribbon colour, like a card style, is put
  * on the page in the browser. A card style is the class WordPress prints for a style picked on the
  * block, and a dark style is its palette, which is all a colour style changes: both are put on the
  * page in the browser, so the site's layouts and styles, which other tests look at, stay as they
@@ -16,16 +18,19 @@
  *
  * License: GPL-2.0-or-later
  */
+import { devices } from '@playwright/test';
 import { test, expect } from './fixtures';
 import {
 	COLOUR_INK,
 	CUSTOM_RIBBON,
 	CUSTOM_RIBBON_PICKED,
 	RIBBON_COLOURS,
+	factTileRows,
 	loadWholePage,
 	ribbonIn,
 	ribbonShape,
 	spillingSideways,
+	tilesOutOfShape,
 } from './layout';
 
 // Signed in as the site's admin, with the sign-in tests/browser/global-setup.js saved.
@@ -33,6 +38,24 @@ test.use( { storageState: process.env.STORAGE_STATE_PATH } );
 
 const ICON_STYLES = { line: /^Line$/, 'two-tone': /^Two-tone/, colour: /^Colour/ };
 const CARD_STYLES = [ 'tint', 'outline', 'accent' ];
+
+// A PC's window, as the PC's tests have it.
+const PC_WINDOW = devices[ 'Desktop Chrome' ].viewport;
+
+/*
+ * The full catch's facts, row by row: the fish, then when and where, a band each; under 30rem, as
+ * on a phone, two tiles across, a band of three wrapping its third across the card.
+ */
+const WIDE_ROWS = [
+	[ 'Length', 'Weight', 'Kept or released' ],
+	[ 'Date', 'Time', 'Location' ],
+];
+const NARROW_ROWS = [
+	[ 'Length', 'Weight' ],
+	[ 'Kept or released' ],
+	[ 'Date', 'Time' ],
+	[ 'Location' ],
+];
 
 /**
  * The theme's dark styles: its style variations whose base colour is dark.
@@ -179,13 +202,14 @@ function rowsOutOfLine( page ) {
 }
 
 test.describe( 'The catch page\'s cards', () => {
-	test( 'spill nothing sideways in any card style or icon style, light or dark, and gear rows line up @phone', async ( {
+	test( 'spill nothing sideways in any card style or icon style, light or dark, gear rows line up, and fact tiles keep their bands @phone', async ( {
 		page,
 		admin,
 		press,
 		journal,
 		requestUtils,
 	} ) => {
+		const phoneWindow = page.viewportSize();
 		const dark = await darkStyles( requestUtils );
 		expect( dark.length, 'The theme should have a dark style.' ).toBeGreaterThan( 0 );
 		const styles = [ { title: 'light', palette: {} }, ...dark ];
@@ -222,6 +246,17 @@ test.describe( 'The catch page\'s cards', () => {
 								expect( await rowsOutOfLine( page ), open ? 'open' : 'folded' ).toEqual( [] );
 							}
 							await fold.evaluate( ( details ) => ( details.open = false ) );
+
+							// Catch facts' tiles, on the phone and on a PC.
+							for ( const [ viewport, rows ] of [ [ phoneWindow, NARROW_ROWS ], [ PC_WINDOW, WIDE_ROWS ] ] ) {
+								await page.setViewportSize( viewport );
+								const where = `${ viewport.width } px wide`;
+								const tiles = await factTileRows( page.locator( '.wp-block-creel-catch-facts' ) );
+								expect( tiles.rows.map( ( row ) => row.map( ( tile ) => tile.label ) ), where ).toEqual( rows );
+								expect( tilesOutOfShape( tiles ), where ).toEqual( [] );
+								expect( await spillingSideways( page, 'main' ), where ).toEqual( [] );
+							}
+							await page.setViewportSize( phoneWindow );
 
 							const { box, ribbon, clearOf: species, shape, lines, look } = await ribbonIn(
 								page.locator( '.wp-block-creel-catch-facts' ),
@@ -319,5 +354,20 @@ test.describe( 'The catch page\'s cards', () => {
 			await press( page.getByRole( 'button', { name: 'Save Changes' } ) );
 			await expect( page.getByText( 'Settings saved.' ) ).toBeVisible();
 		}
+	} );
+
+	// The other catch has a date, a time and a location: three facts, one band.
+	test( 'lay three facts or fewer in one band, two across on a phone', async ( {
+		page,
+		journal,
+		isMobile,
+	} ) => {
+		await page.goto( journal.catches.other.url );
+		const tiles = await factTileRows( page.locator( '.wp-block-creel-catch-facts' ) );
+
+		expect( tiles.rows.map( ( row ) => row.map( ( tile ) => tile.label ) ) ).toEqual(
+			isMobile ? [ [ 'Date', 'Time' ], [ 'Location' ] ] : [ [ 'Date', 'Time', 'Location' ] ],
+		);
+		expect( tilesOutOfShape( tiles ) ).toEqual( [] );
 	} );
 } );

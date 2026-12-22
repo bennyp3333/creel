@@ -62,6 +62,132 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 		$this->assertContains( array( 'kept', 'Kept or released', 'Kept' ), $facts );
 	}
 
+	/**
+	 * The cases of a catch's facts, from the fullest to the sparsest (decided in #177).
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: array<int, array<int, string>>}> Each
+	 *     case's fields, as Catches::create() takes them, and the labels of its tiles, band by band.
+	 */
+	public static function band_cases(): array {
+		// Largemouth Bass has a size formula, Coho Salmon none.
+		$bass = array(
+			'species'    => 'Largemouth Bass',
+			'local_date' => '2026-10-12',
+		);
+		$coho = array(
+			'species'    => 'Coho Salmon',
+			'local_date' => '2026-10-12',
+		);
+		$size = array( 'Length', 'Weight', 'Kept or released' );
+
+		return array(
+			'with a size'                            => array(
+				$bass + array(
+					'length_cm'        => 50.8,
+					'weight_kg'        => 2.0865,
+					'kept_or_released' => 'released',
+					'local_time'       => '07:42',
+					'location'         => 'Upper River',
+				),
+				array( $size, array( 'Date', 'Time', 'Location' ) ),
+			),
+			'a weight alone, its length an estimate' => array(
+				$bass + array(
+					'weight_kg'        => 2.1273,
+					'kept_or_released' => 'released',
+					'local_time'       => '07:42',
+					'location'         => 'Upper River',
+				),
+				array( $size, array( 'Date', 'Time', 'Location' ) ),
+			),
+			'a length with no estimate'              => array(
+				$coho + array(
+					'length_cm'        => 60,
+					'kept_or_released' => 'kept',
+					'local_time'       => '07:42',
+					'location'         => 'Upper River',
+				),
+				array( array( 'Length', 'Kept or released' ), array( 'Date', 'Time', 'Location' ) ),
+			),
+			'no size'                                => array(
+				$coho + array(
+					'kept_or_released' => 'kept',
+					'local_time'       => '07:42',
+					'location'         => 'Upper River',
+				),
+				array( array( 'Date', 'Time' ), array( 'Location', 'Kept or released' ) ),
+			),
+			'no time'                                => array(
+				$bass + array(
+					'length_cm'        => 50.8,
+					'kept_or_released' => 'released',
+					'location'         => 'Upper River',
+				),
+				array( $size, array( 'Date', 'Location' ) ),
+			),
+			'a Hidden location'                      => array(
+				$bass + array(
+					'length_cm'        => 50.8,
+					'kept_or_released' => 'released',
+					'local_time'       => '07:42',
+					'location'         => 'Upper River',
+					'privacy_level'    => 'hidden',
+				),
+				array( $size, array( 'Date', 'Time' ) ),
+			),
+			'no size, a Hidden location'             => array(
+				$coho + array(
+					'kept_or_released' => 'released',
+					'local_time'       => '07:42',
+					'location'         => 'Upper River',
+					'privacy_level'    => 'hidden',
+				),
+				array( array( 'Date', 'Time', 'Kept or released' ) ),
+			),
+			'no size or time'                        => array(
+				$coho + array(
+					'kept_or_released' => 'kept',
+					'location'         => 'Upper River',
+				),
+				array( array( 'Date', 'Location', 'Kept or released' ) ),
+			),
+			'no size or time, a Hidden location'     => array(
+				$coho + array(
+					'kept_or_released' => 'released',
+					'location'         => 'Upper River',
+					'privacy_level'    => 'hidden',
+				),
+				array( array( 'Date', 'Kept or released' ) ),
+			),
+			'a length and a date alone'              => array(
+				$coho + array( 'length_cm' => 60 ),
+				array( array( 'Length', 'Date' ) ),
+			),
+		);
+	}
+
+	/**
+	 * Each fact is a tile, in bands: with a size, the fish then when and where; without one, Date
+	 * and Time then Location and Kept or released; three facts or fewer share one band, in the
+	 * same order. A missing fact leaves no tile.
+	 *
+	 * @dataProvider band_cases
+	 *
+	 * @param array<string, mixed>           $fields The catch's fields.
+	 * @param array<int, array<int, string>> $bands  The labels of its tiles, band by band.
+	 */
+	public function test_catch_facts_lays_its_tiles_out_in_bands( array $fields, array $bands ): void {
+		$catch_id = $this->publish_catch( $fields );
+
+		$this->assertSame(
+			$bands,
+			array_map(
+				fn( array $band ): array => array_map( fn( DOMElement $tile ): string => $this->fact( $tile )[1], $band ),
+				$this->bands( $this->card( $this->page_as_visitor( $catch_id ) ) )
+			)
+		);
+	}
+
 	public function test_catch_facts_offers_tint_outline_and_accent_with_tint_the_default(): void {
 		$styles = WP_Block_Styles_Registry::get_instance()->get_registered_styles_for_block( 'creel/catch-facts' );
 
@@ -213,6 +339,28 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 		}
 
 		return $groups;
+	}
+
+	/**
+	 * A card's tiles, band by band. Each tile says how many share its band (creel-band-of-N), so
+	 * the bands are runs of that many tiles.
+	 *
+	 * @param DOMElement $card The card.
+	 * @return array<int, array<int, DOMElement>> Its tiles, band by band.
+	 */
+	private function bands( DOMElement $card ): array {
+		$tiles = array_values( array_filter( $this->groups( $card ), fn( DOMElement $group ): bool => in_array( 'creel-fact', $this->classes( $group ), true ) ) );
+		$bands = array();
+		while ( $tiles ) {
+			$this->assertSame( 1, preg_match( '/\bcreel-band-of-([1-3])\b/', $tiles[0]->getAttribute( 'class' ), $found ), 'Each tile should say how many share its band.' );
+			$band = array_splice( $tiles, 0, (int) $found[1] );
+			foreach ( $band as $tile ) {
+				$this->assertContains( $found[0], $this->classes( $tile ), 'A band\'s tiles should all say so.' );
+			}
+			$bands[] = $band;
+		}
+
+		return $bands;
 	}
 
 	/**

@@ -103,6 +103,25 @@ export function fittingColumns( width, gap, set ) {
 }
 
 /**
+ * Boxes as they're laid out in rows: each row the boxes level with its first, in order.
+ *
+ * @param {Array<{top: number}>} boxes The boxes, each with its top edge.
+ * @return {Array<Array<Object>>} The boxes, in rows.
+ */
+function inRows( boxes ) {
+	const rows = [];
+	for ( const box of boxes ) {
+		const row = rows.find( ( [ first ] ) => Math.abs( first.top - box.top ) < 1 );
+		if ( row ) {
+			row.push( box );
+		} else {
+			rows.push( [ box ] );
+		}
+	}
+	return rows;
+}
+
+/**
  * A list of cards as it's laid out: its width, its gap, and its cards in rows, each card's box
  * with the boxes of its text over the photo: its top corners, and each line of its foot.
  *
@@ -129,19 +148,7 @@ export async function cardRows( list, card ) {
 		};
 	}, card );
 
-	const rows = [];
-	for ( const item of cards ) {
-		const row = rows.find(
-			( [ first ] ) => Math.abs( first.top - item.top ) < 1,
-		);
-		if ( row ) {
-			row.push( item );
-		} else {
-			rows.push( [ item ] );
-		}
-	}
-
-	return { width, gap, rows };
+	return { width, gap, rows: inRows( cards ) };
 }
 
 /**
@@ -171,6 +178,67 @@ export function cardsOutOfLine( rows ) {
 			}
 			if ( card.lines.length && card.lines[ 0 ].top < card.corner.bottom - 1 ) {
 				found.push( `${ where }: its foot runs over its top corners` );
+			}
+		}
+	}
+	return found;
+}
+
+/**
+ * A fact card's tiles (Fact_Tiles) as they're laid out, row by row: each its label, its width, and
+ * how many lines its label runs to.
+ *
+ * @param {import('@playwright/test').Locator} card The card.
+ * @return {Promise<{width: number, rows: Array<Array<{top: number, label: string, width: number, lines: number}>>}>} How wide its list of tiles is, and the rows.
+ */
+export async function factTileRows( card ) {
+	const { width, tiles } = await card.evaluate( ( element ) => {
+		const list = element.querySelector( '.creel-fact-tiles' );
+		// A label's lines: its height over its line height.
+		const lines = ( label ) =>
+			Math.round(
+				label.getBoundingClientRect().height /
+					parseFloat( window.getComputedStyle( label ).lineHeight ),
+			);
+		return {
+			width: list.clientWidth,
+			tiles: [ ...list.querySelectorAll( ':scope > .creel-fact' ) ].map(
+				( tile ) => {
+					const { top, width: tileWidth } = tile.getBoundingClientRect();
+					const label = tile.querySelector( 'dt > span' );
+					return {
+						top,
+						label: label.textContent.trim(),
+						width: tileWidth,
+						lines: lines( label ),
+					};
+				},
+			),
+		};
+	} );
+
+	return { width, rows: inRows( tiles ) };
+}
+
+/**
+ * What's wrong with fact tiles' rows: a row whose tiles don't share its width equally, or a tile
+ * whose label runs onto a second line. An empty list means nothing.
+ *
+ * @param {{width: number, rows: Object[][]}} layout The tiles' rows (see factTileRows()).
+ * @return {string[]} What's wrong, such as "Kept or released: its label runs to 2 lines".
+ */
+export function tilesOutOfShape( { width, rows } ) {
+	const found = [];
+	for ( const [ number, row ] of rows.entries() ) {
+		const share = width / row.length;
+		if ( row.some( ( tile ) => Math.abs( tile.width - share ) > 1 ) ) {
+			found.push(
+				`row ${ number + 1 }: its tiles are ${ row.map( ( tile ) => Math.round( tile.width ) ).join( ', ' ) } px wide, not ${ Math.round( share ) } px each`,
+			);
+		}
+		for ( const tile of row ) {
+			if ( tile.lines > 1 ) {
+				found.push( `${ tile.label }: its label runs to ${ tile.lines } lines` );
 			}
 		}
 	}
