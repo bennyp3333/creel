@@ -139,12 +139,21 @@
 	font-size: 1.05em;
 }
 
+/*
+ * A value stays on one line: one too long for its tile is cut with "…". The
+ * tiles' script (src/fact-tiles.js) first shrinks it, down to 70%, and gives a
+ * cut one its whole text as its tooltip. Its box reaches 3px past its text on
+ * every side, so a focused link's outline shows inside the clip.
+ */
 .creel-fact-tiles > .creel-fact > dd {
 	min-width: 0;
-	margin: 0;
+	margin: -3px;
+	padding: 3px;
+	overflow: hidden;
 	font-weight: 600;
 	line-height: 1.35;
-	overflow-wrap: anywhere;
+	white-space: nowrap;
+	text-overflow: ellipsis;
 }
 
 /*

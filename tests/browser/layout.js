@@ -246,6 +246,84 @@ export function tilesOutOfShape( { width, rows } ) {
 }
 
 /**
+ * A fact card's values as they're shown: each its tile's label, its text, its size as a
+ * percentage of its tile's, whether it's cut (too wide for its room, so it ends in "…" where CSS
+ * says so), its tooltip, and how many lines it runs to.
+ *
+ * @param {import('@playwright/test').Locator} card The card.
+ * @return {Promise<Array<{label: string, text: string, percent: number, cut: boolean, ellipsis: boolean, title: string, lines: number}>>} The values, in order.
+ */
+export function factValues( card ) {
+	return card.evaluate( ( element ) =>
+		[ ...element.querySelectorAll( '.creel-fact-tiles > .creel-fact' ) ].map(
+			( tile ) => {
+				const value = tile.querySelector( ':scope > dd' );
+				const style = window.getComputedStyle( value );
+				const inner = ( length, start, end ) =>
+					length - parseFloat( style[ start ] ) - parseFloat( style[ end ] );
+				const text = document.createRange();
+				text.selectNodeContents( value );
+				return {
+					label: tile.querySelector( 'dt > span' ).textContent.trim(),
+					text: value.textContent.replace( /\s+/g, ' ' ).trim(),
+					percent: Math.round(
+						( 100 * parseFloat( style.fontSize ) ) /
+							parseFloat( window.getComputedStyle( tile ).fontSize ),
+					),
+					// To the fraction of a pixel, as a text a fraction too wide is cut.
+					cut:
+						text.getBoundingClientRect().width >
+						inner(
+							value.getBoundingClientRect().width,
+							'paddingLeft',
+							'paddingRight',
+						) + 0.01,
+					ellipsis: 'ellipsis' === style.textOverflow,
+					title: value.title,
+					lines: Math.round(
+						inner( value.clientHeight, 'paddingTop', 'paddingBottom' ) /
+							parseFloat( style.lineHeight ),
+					),
+				};
+			},
+		),
+	);
+}
+
+/**
+ * What's wrong with how fact card values fit their tiles: a value that runs onto a second line,
+ * shrinks below 70% of its size, is cut before it's shrunk that far, is cut with no "…" or without
+ * its whole text as its tooltip, or has a tooltip though it's whole. An empty list means nothing.
+ *
+ * @param {Object[]} values The values (see factValues()).
+ * @return {string[]} What's wrong, such as "Location: cut at 100%, not shrunk to 70% first".
+ */
+export function valuesOutOfFit( values ) {
+	const found = [];
+	for ( const { label, text, percent, cut, ellipsis, title, lines } of values ) {
+		if ( lines > 1 ) {
+			found.push( `${ label }: it runs to ${ lines } lines` );
+		}
+		if ( percent < 70 ) {
+			found.push( `${ label }: shrunk to ${ percent }%, below 70%` );
+		}
+		if ( cut && percent > 70 ) {
+			found.push( `${ label }: cut at ${ percent }%, not shrunk to 70% first` );
+		}
+		if ( cut && ! ellipsis ) {
+			found.push( `${ label }: cut with no "…"` );
+		}
+		if ( cut && title !== text ) {
+			found.push( `${ label }: cut, its tooltip "${ title }" rather than "${ text }"` );
+		}
+		if ( ! cut && title ) {
+			found.push( `${ label }: whole, yet with the tooltip "${ title }"` );
+		}
+	}
+	return found;
+}
+
+/**
  * Whether one box sits to the left of another, level with it.
  *
  * @param {{x: number, y: number, width: number, height: number}} left  The box on the left.

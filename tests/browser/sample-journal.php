@@ -974,6 +974,22 @@ $long_row_catch_id = creel_sample_made(
 	"the catch rows' long-located catch"
 );
 creel_sample_made( Catches::publish( $long_row_catch_id ), "the catch rows' long-located catch public" );
+
+// A catch at that long location with a date and a time: three facts in one band, so its location
+// shares the band at a PC's size, and goes across the card under the other two on a phone.
+$long_located_id = creel_sample_made(
+	Catches::create(
+		array(
+			'species'    => 'Warmouth',
+			'local_date' => '2016-08-12',
+			'local_time' => '19:40',
+			'utc_offset' => '-05:00',
+			'location'   => $card_places['shown'],
+		)
+	),
+	'the long-located catch'
+);
+creel_sample_made( Catches::publish( $long_located_id ), 'the long-located catch public' );
 $row_catches = array( $long_row_catch_id, ...$card_catches );
 $row_lists   = array();
 foreach ( array( array(), array( 'align' => 'wide' ) ) as $row_width ) {
@@ -1016,7 +1032,7 @@ file_put_contents(
 	wp_json_encode(
 		array(
 			'catches'       => array(
-				'full'  => creel_sample_page( $full_id ) + array(
+				'full'        => creel_sample_page( $full_id ) + array(
 					'species'  => $full['species'],
 					'location' => $location_name,
 					'photos'   => count( $photos ),
@@ -1025,7 +1041,12 @@ file_put_contents(
 					// Its first paragraph.
 					'notes'    => strtok( $full['notes'], "\n" ),
 				),
-				'other' => creel_sample_page( $other_id ),
+				'other'       => creel_sample_page( $other_id ),
+				// A catch with a date, a time and a long location, and that location's page.
+				'longLocated' => creel_sample_page( $long_located_id ) + array(
+					'location'    => get_term( $card_places['shown'] )->name,
+					'locationUrl' => (string) get_term_link( $card_places['shown'], Locations::TAXONOMY ),
+				),
 			),
 			// The fishing session, whose story places the full catch's cover, then a gallery, then
 			// the full catch's video.

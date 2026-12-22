@@ -126,6 +126,12 @@ final class Assets {
 	public const LOCATION_SCREEN = 'creel-location-screen';
 
 	/**
+	 * Fact cards' script, Catch facts' and Session details' (Fact_Tiles), on the site: it fits each
+	 * value to its tile, shrinking a long one, then cutting it.
+	 */
+	public const FACT_TILES = 'creel-fact-tiles';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -149,6 +155,7 @@ final class Assets {
 		self::DATA_SETTINGS   => 'data-settings',
 		self::LOOK_SETTINGS   => 'look-settings',
 		self::LOCATION_SCREEN => 'location-screen',
+		self::FACT_TILES      => 'fact-tiles',
 	);
 
 	/**

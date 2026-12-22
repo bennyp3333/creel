@@ -138,7 +138,7 @@ patterns/creel-credit.php  the creel credit pattern, a footer line
 data/species-list.json the species list, built by bin/species-list/, never by hand
 data/standard-weights.json  size estimates' formulas, by hand from FSA, checked yearly (README)
 images/placeholder-poster.jpg  a clip's poster without ffmpeg until the browser draws one (a copy each)
-src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);
+src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
   map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js heat, squares
                          (squares.js merges cells), popup.js a popup's catch; legend.js the legend's (i) button; catch-map.js draws the Map block, map-block.js its sidebar
@@ -153,7 +153,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
-  like.js, gear-folds.js, stats.js, photo-viewer.js   Like (like/); Gear page folds; Stats' year; photo strip, viewer, stories, can't-play line
+  like.js, gear-folds.js, stats.js, photo-viewer.js, fact-tiles.js   Like; Gear page folds; Stats' year; photo strip, viewer, stories, can't-play line; fact values' fit
   data-settings.js, look-settings.js, location-screen.js   Settings › creel › Data's confirmation, Ribbon colour; a location's Gauge field
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
@@ -179,7 +179,7 @@ webpack.config.js      the build, plus each bundled package's licence into build
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, *.config.mjs, .nvmrc   tools and settings
 readme.txt             WordPress-format readme, shipped (its Stable tag matches the plugin Version)
 README.md, LICENSE, next-steps.md, CLAUDE.md, GLOSSARY.md
-docs/agents/           this overview, its archive, CHANGELOG.md, issue-tracker.md, triage-labels.md, domain.md
+docs/agents/           this overview, its archive, CHANGELOG.md, {issue-tracker,triage-labels,domain}.md
 docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 0003 cell grid
 research/, prototype/  unmerged branches, linked from tickets
 ```

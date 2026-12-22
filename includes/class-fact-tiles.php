@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * its term the icon and label, its description the value.
  *
  * Each tile says how many share its band (creel-band-of-N), which is all blocks/look.css needs to
- * share a band's width among them and lay them out under 30rem.
+ * share a band's width among them and lay them out under 30rem. Each value stays on one line: the
+ * tiles bring their script (Assets::FACT_TILES) to the site, which shrinks a long one, then cuts it.
  */
 final class Fact_Tiles {
 
@@ -39,6 +40,10 @@ final class Fact_Tiles {
 		$bands = count( $first_band ) + count( $second_band ) <= self::MOST_IN_ONE_BAND
 			? array( array_merge( $first_band, $second_band ) )
 			: array( $first_band, $second_band );
+
+		if ( ! Output_Context::is_editor_preview() ) {
+			wp_enqueue_script( Assets::FACT_TILES );
+		}
 
 		$html = '';
 		foreach ( array_filter( $bands ) as $band ) {

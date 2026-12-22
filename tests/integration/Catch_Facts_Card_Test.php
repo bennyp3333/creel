@@ -7,6 +7,8 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Assets;
+
 /**
  * A catch page's Catch facts is a card: a valid description list, each icon inside its term.
  */
@@ -219,6 +221,22 @@ final class Catch_Facts_Card_Test extends Journal_Test_Case {
 			$this->assertContains( 'is-style-accent', $classes );
 			$this->assertContains( 'creel-card', $classes );
 		}
+	}
+
+	public function test_catch_facts_alone_loads_the_script_that_fits_its_values(): void {
+		$catch_id = $this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2026-10-12',
+			)
+		);
+
+		$this->customise_catch_layout( '<!-- wp:creel/catch-facts /-->' );
+
+		wp_dequeue_script( Assets::FACT_TILES );
+		$this->page_as_visitor( $catch_id );
+
+		$this->assertTrue( wp_script_is( Assets::FACT_TILES, 'enqueued' ) );
 	}
 
 	public function test_wordpress_colour_border_padding_and_type_controls_go_on_top_of_the_card_style(): void {

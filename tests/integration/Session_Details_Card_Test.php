@@ -7,6 +7,7 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Assets;
 use Creel\Catches;
 use Creel\Locations;
 use Creel\Privacy_Rules;
@@ -227,6 +228,17 @@ final class Session_Details_Card_Test extends Journal_Test_Case {
 		$this->customise_layout( 'single-creel_session', '<!-- wp:creel/session-details /-->' );
 
 		$this->assertMatchesRegularExpression( '#id=[\'"]creel-look-(?:inline-)?css[\'"]#', $this->page_as_visitor( $session_id ) );
+	}
+
+	public function test_session_details_alone_loads_the_script_that_fits_its_values(): void {
+		$session_id = $this->publish_session( array( 'local_date' => '2026-11-28' ) );
+
+		$this->customise_layout( 'single-creel_session', '<!-- wp:creel/session-details /-->' );
+
+		wp_dequeue_script( Assets::FACT_TILES );
+		$this->page_as_visitor( $session_id );
+
+		$this->assertTrue( wp_script_is( Assets::FACT_TILES, 'enqueued' ) );
 	}
 
 	public function test_in_the_site_editor_session_details_shows_what_goes_in_each_tile(): void {
