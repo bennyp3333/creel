@@ -300,7 +300,7 @@ final class Plugin {
 		// A session's story: its galleries as square grids, and every photo opening the photo viewer.
 		add_filter( 'post_gallery', array( Story_Html::class, 'gallery' ), 10, 2 );
 		add_filter( 'wp_video_shortcode_library', array( Story_Html::class, 'video_player' ) );
-		add_filter( 'wp_video_shortcode', array( Story_Html::class, 'link_video' ), 15, 2 );
+		add_filter( 'wp_video_shortcode', array( Story_Html::class, 'prepare_video' ), 15, 2 );
 
 		// Feeds: fishing sessions and lone catches in the main feed when first published, each with its
 		// cover and summary, a session with its catches and a catch with its facts, and videos as their

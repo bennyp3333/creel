@@ -4,6 +4,7 @@
  * phone and stepped with the keyboard on a PC, which closes back at the same place on the page.
  * And a fishing session's story: its gallery as a square grid, and every photo in it opening the
  * viewer on every photo and video in the story, a photo or video of a catch linking to it.
+ * Wherever a video plays, a browser that can't play it shows its poster saying so.
  *
  * The full catch has a wide photo (its cover), a tall one, then a video. The fishing session's
  * story places the full catch's wide photo, then a gallery of its own photos past nine, then the
@@ -323,6 +324,103 @@ test.describe( 'A fishing session\'s story', () => {
 		} );
 	} );
 } );
+
+test.describe( 'A video the browser can\'t play', () => {
+	test( 'shows its poster saying so in the frame and the photo viewer, where the browser can\'t play its type', async ( {
+		page,
+		press,
+		journal,
+	} ) => {
+		// As a browser that plays no MP4 says.
+		await page.addInitScript( () => {
+			window.HTMLMediaElement.prototype.canPlayType = () => '';
+		} );
+		await page.goto( journal.catches.full.url );
+		const media = page.locator( '.wp-block-creel-photos-and-videos' );
+		const squares = media.locator( '.creel-media-strip' ).getByRole( 'button' );
+
+		await test.step( 'Its square swaps it into the frame: its poster, saying so, with no controls', async () => {
+			await press( squares.last() );
+			await expectCantPlay( media.locator( '.creel-media-frame .creel-media-item' ).last() );
+		} );
+
+		await test.step( 'In the photo viewer too', async () => {
+			const viewer = page.getByRole( 'dialog', { name: 'Photos and videos' } );
+			await press( squares.first() );
+			await press( media.locator( '.creel-media-frame' ).getByRole( 'button', { name: /full screen/ } ).first() );
+			await expect( viewer ).toBeVisible();
+			await viewer
+				.locator( '.creel-viewer-track' )
+				.evaluate( ( track ) => track.scrollTo( { left: track.scrollWidth, behavior: 'instant' } ) );
+			const last = viewer.locator( '.creel-viewer-slide' ).last();
+			await expect( last ).toBeInViewport( { ratio: 0.99 } );
+			await expectCantPlay( last );
+		} );
+	} );
+
+	test( 'shows its poster saying so in a story, once its file fails to play', async ( {
+		page,
+		journal,
+	} ) => {
+		// The video's file as a browser that can't decode it finds it.
+		await page.route( /\.mp4(\?.*)?$/, ( route ) =>
+			route.fulfill( { contentType: 'video/mp4', body: 'Not a video.' } ),
+		);
+		await page.goto( journal.session.url );
+		const player = page.locator( '.creel-story .wp-video' );
+		const video = player.locator( 'video' );
+		await expect( video ).toHaveAttribute( 'controls' );
+		await expect( player.locator( '.creel-cant-play-line' ) ).toHaveCount( 0 );
+
+		await video.evaluate( ( played ) => played.play().catch( () => {} ) );
+
+		await expectCantPlay( player );
+	} );
+
+	test( 'shows its poster saying so in the frame, once it plays with no picture', async ( {
+		page,
+		press,
+		journal,
+	} ) => {
+		// As a browser lacking HEVC plays an iPhone clip's sound alone, with no error.
+		await page.addInitScript( () => {
+			Object.defineProperty( window.HTMLVideoElement.prototype, 'videoWidth', {
+				get: () => 0,
+			} );
+		} );
+		await page.goto( journal.catches.full.url );
+		const media = page.locator( '.wp-block-creel-photos-and-videos' );
+		await press( media.locator( '.creel-media-strip' ).getByRole( 'button' ).last() );
+		const item = media.locator( '.creel-media-frame .creel-media-item' ).last();
+		await expect( item.locator( 'video' ) ).toHaveAttribute( 'controls' );
+
+		await item.locator( 'video' ).evaluate( ( played ) => played.play().catch( () => {} ) );
+
+		await expectCantPlay( item );
+	} );
+} );
+
+/**
+ * Checks that a video in a box shows its poster with "This browser can't play this video." over
+ * it, and no controls to play it with.
+ *
+ * @param {import('@playwright/test').Locator} box The box holding the video.
+ */
+async function expectCantPlay( box ) {
+	const video = box.locator( 'video' );
+	const line = box.getByText( 'This browser can’t play this video.' );
+	await expect( line ).toBeVisible();
+	await expect( video ).toBeVisible();
+	await expect( video ).toHaveAttribute( 'poster', /\S/ );
+	await expect( video ).not.toHaveAttribute( 'controls' );
+	expect( await video.evaluate( ( player ) => player.paused ) ).toBe( true );
+	const videoBox = await video.boundingBox();
+	const lineBox = await line.boundingBox();
+	expect( lineBox.y ).toBeGreaterThan( videoBox.y );
+	expect( lineBox.y + lineBox.height ).toBeLessThan( videoBox.y + videoBox.height );
+	expect( lineBox.x ).toBeGreaterThanOrEqual( videoBox.x );
+	expect( lineBox.x + lineBox.width ).toBeLessThanOrEqual( videoBox.x + videoBox.width );
+}
 
 /**
  * The last square a story's grid shows, which says how many more there are.

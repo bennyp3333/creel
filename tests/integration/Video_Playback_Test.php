@@ -6,6 +6,7 @@
  * @license GPL-2.0-or-later
  */
 
+use Creel\Assets;
 use Creel\Catches;
 use Creel\Videos;
 use Creel\Web_Versions;
@@ -61,6 +62,30 @@ final class Video_Playback_Test extends Journal_Test_Case {
 		$this->assertSame( 'none', $player->get_attribute( 'preload' ) );
 		$this->assertSame( $poster_id, get_post_thumbnail_id( $catch_id ), 'The placeholder is the catch\'s cover.' );
 		$this->assertSame( $poster_id, Creel\Public_View::listed_catch( $catch_id )?->cover, 'Visitors see it as the cover wherever the catch is listed.' );
+	}
+
+	public function test_a_clip_brings_what_a_browser_that_cant_play_it_says_on_its_catchs_page_and_in_a_story(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id   = $this->published_catch();
+		$video_id   = $this->add_file_to( Sample_Video::skeleton( 'hvc1', 'mp4a' )->at()->bytes(), 'release.mp4', $catch_id );
+		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
+		$this->assertTrue( Creel\Sessions::update( $session_id, array( 'story' => "Let her go.\n\n" . $this->placed_in_story( $session_id, $video_id ) ) ) );
+		wp_set_current_user( 0 );
+		wp_dequeue_script( Assets::PHOTO_VIEWER );
+		wp_dequeue_style( Assets::PHOTO_VIEWER );
+
+		$on_catch = new WP_HTML_Tag_Processor( $this->section( 'photos-and-videos', $this->request_page( get_permalink( $catch_id ) )['html'] ) );
+		$story    = $this->section( 'notes', $this->request_page( get_permalink( $session_id ) )['html'] );
+		$in_story = new WP_HTML_Tag_Processor( $story );
+
+		$this->assertTrue( $on_catch->next_tag( 'video' ) );
+		$this->assertSame( 'This browser can’t play this video.', $on_catch->get_attribute( 'data-creel-cant-play' ), 'The photo-viewer script shows it over the poster where the browser can\'t play the clip.' );
+		$this->assertTrue( $in_story->next_tag( 'video' ) );
+		$this->assertSame( 'This browser can’t play this video.', $in_story->get_attribute( 'data-creel-cant-play' ) );
+		$this->assertTrue( wp_script_is( Assets::PHOTO_VIEWER, 'enqueued' ), 'A story with a video and no photo loads the script that shows it.' );
+		$this->assertTrue( wp_style_is( Assets::PHOTO_VIEWER, 'enqueued' ), 'And its look.' );
+		$this->assertStringNotContainsString( 'creel-viewer', $story, 'With no photo to open it, it brings no photo viewer.' );
 	}
 
 	public function test_videos_sit_with_the_photos_in_the_catchs_order(): void {

@@ -7,10 +7,11 @@
  * The page prints the viewer closed, with every word it shows (Photos_Html::viewer()). Each photo
  * or video is copied in as it opens, a photo picking the size that fits the whole screen. A video
  * plays where it sits, with the browser's controls, and nothing of it downloads until play is
- * pressed.
+ * pressed; one the browser can't play shows its poster saying so (see cant-play.js).
  *
  * License: GPL-2.0-or-later
  */
+import { watchVideo } from './cant-play';
 import { countOf, keyStep, shownAt, stepFrom } from './steps';
 
 /**
@@ -74,6 +75,9 @@ function slideOf( media, loadNow ) {
 	const slide = document.createElement( 'div' );
 	slide.className = 'creel-viewer-slide';
 	slide.append( copy );
+	if ( copy instanceof window.HTMLVideoElement ) {
+		watchVideo( copy );
+	}
 
 	const { creelCatchLink: link, creelCatchText: text } = media.dataset;
 	if ( link ) {

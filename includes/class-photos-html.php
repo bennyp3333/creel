@@ -20,7 +20,8 @@ defined( 'ABSPATH' ) || exit;
  * and video's poster in the strip.
  *
  * Every video shows its poster with the browser's controls and plays in place with its sound:
- * nothing plays by itself, and nothing of it downloads until play is pressed.
+ * nothing plays by itself, and nothing of it downloads until play is pressed. Where the browser
+ * can't play it, the script shows its poster with "This browser can't play this video." instead.
  */
 final class Photos_Html {
 
@@ -33,6 +34,11 @@ final class Photos_Html {
 	 * The widest shape a frame takes, as width over height: 16:9.
 	 */
 	private const WIDEST = 16 / 9;
+
+	/**
+	 * The attribute a video holds cant_play()'s words in, for the photo-viewer script.
+	 */
+	public const CANT_PLAY_ATTRIBUTE = 'data-creel-cant-play';
 
 	/**
 	 * A catch's photos and videos: the frame, showing the catch's cover, the strip under it when it
@@ -81,6 +87,16 @@ final class Photos_Html {
 			. '<button type="button" class="creel-viewer-previous" aria-label="' . esc_attr__( 'Previous', 'creel' ) . '">&lsaquo;</button>'
 			. '<button type="button" class="creel-viewer-next" aria-label="' . esc_attr__( 'Next', 'creel' ) . '">&rsaquo;</button>'
 			. '</dialog>';
+	}
+
+	/**
+	 * What the photo-viewer script shows over a video's poster where the browser can't play it,
+	 * wherever creel plays videos. A video holds it as this attribute.
+	 *
+	 * @return string The words.
+	 */
+	public static function cant_play(): string {
+		return __( 'This browser can’t play this video.', 'creel' );
 	}
 
 	/**
@@ -139,7 +155,7 @@ final class Photos_Html {
 		if ( $is_video ) {
 			$inside = '<video src="' . esc_url( (string) wp_get_attachment_url( $file ) ) . '"'
 				. ( $poster ? ' poster="' . esc_url( (string) wp_get_attachment_image_url( $poster, 'large' ) ) . '"' : '' )
-				. ' preload="none" controls playsinline aria-label="' . esc_attr( $alt ) . '"></video>';
+				. ' preload="none" controls playsinline aria-label="' . esc_attr( $alt ) . '" ' . self::CANT_PLAY_ATTRIBUTE . '="' . esc_attr( self::cant_play() ) . '"></video>';
 		} else {
 			$inside = '<button type="button" class="creel-media-open" aria-haspopup="dialog" aria-label="'
 				/* translators: %s: what the photo shows, such as Smallmouth Bass · 17.25 in, photo 2 of 7. */

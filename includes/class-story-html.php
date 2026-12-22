@@ -36,7 +36,8 @@ final class Story_Html {
 	/**
 	 * A fishing session's story as a page shows it, filtered as any post's content is (paragraphs,
 	 * embeds, shortcodes and blocks), as the Notes block draws it. With a photo to open it, it
-	 * brings the photo viewer, closed, and loads its script and look.
+	 * brings the photo viewer, closed. With a photo or a video, it loads the photo viewer's script
+	 * and look, which also say where the browser can't play a video.
 	 *
 	 * @param Public_Session $session The session.
 	 * @return string The story's HTML, or '' with no story, or inside itself.
@@ -53,8 +54,9 @@ final class Story_Html {
 			unset( self::$being_drawn[ $session->id ] );
 		}
 
-		$html = self::placed_photos_open_viewer( $html );
-		if ( ! str_contains( $html, 'creel-story-open' ) ) {
+		$html         = self::placed_photos_open_viewer( $html );
+		$opens_viewer = str_contains( $html, 'creel-story-open' );
+		if ( ! $opens_viewer && ! str_contains( $html, Photos_Html::CANT_PLAY_ATTRIBUTE ) ) {
 			return $html;
 		}
 		if ( ! Output_Context::is_editor_preview() ) {
@@ -62,7 +64,7 @@ final class Story_Html {
 			wp_enqueue_style( Assets::PHOTO_VIEWER );
 		}
 
-		return $html . Photos_Html::viewer();
+		return $opens_viewer ? $html . Photos_Html::viewer() : $html;
 	}
 
 	/**
@@ -115,18 +117,24 @@ final class Story_Html {
 	}
 
 	/**
-	 * Gives a video in a session's story its link to the catch it's of, for the photo viewer to
-	 * show under it. Hooked to wp_video_shortcode.
+	 * Gives a video in a session's story what the photo-viewer script shows over its poster where
+	 * the browser can't play it, and its link to the catch it's of, for the photo viewer to show
+	 * under it. Hooked to wp_video_shortcode.
 	 *
 	 * @param string               $output The video's HTML.
 	 * @param array<string, mixed> $atts   The shortcode's attributes.
 	 * @return string The video's HTML.
 	 */
-	public static function link_video( string $output, array $atts ): string {
-		$video_id = self::$being_drawn ? ( Videos::in_shortcode( $atts )[0] ?? 0 ) : 0;
-		$video    = new \WP_HTML_Tag_Processor( $output );
-		if ( ! $video_id || ! $video->next_tag( 'video' ) || ! self::link_to_catch( $video, $video_id ) ) {
+	public static function prepare_video( string $output, array $atts ): string {
+		$video = new \WP_HTML_Tag_Processor( $output );
+		if ( ! self::$being_drawn || ! $video->next_tag( 'video' ) ) {
 			return $output;
+		}
+
+		$video->set_attribute( Photos_Html::CANT_PLAY_ATTRIBUTE, Photos_Html::cant_play() );
+		$video_id = Videos::in_shortcode( $atts )[0] ?? 0;
+		if ( $video_id ) {
+			self::link_to_catch( $video, $video_id );
 		}
 
 		return $video->get_updated_html();

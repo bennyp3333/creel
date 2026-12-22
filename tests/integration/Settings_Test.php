@@ -207,6 +207,29 @@ final class Settings_Test extends Journal_Test_Case {
 		$this->assertSame( 500, Settings::video_size_limit() );
 	}
 
+	public function test_with_ffmpeg_videos_offers_quality_size_limit_and_originals(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+
+		$videos = $this->videos_section( $this->settings_screen() );
+
+		$this->assertSame( array( 'Quality', 'Size limit', 'Originals' ), $this->row_labels( $videos ) );
+		$this->assertStringNotContainsString( 'no ffmpeg', $videos );
+		$this->assertSame( 'The biggest clip creel\'s uploader takes, checked before a clip is sent. A longer clip can be trimmed on the phone first.', $this->description( $videos, 'creel-video-size-limit-help' ) );
+	}
+
+	public function test_without_ffmpeg_videos_says_clips_play_as_uploaded_and_offers_only_the_size_limit(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+
+		$videos = $this->videos_section( $this->settings_screen() );
+
+		$this->assertStringContainsString( '<p>This server has no ffmpeg, so clips play as uploaded: creel removes where each was filmed, but makes no smaller web version.</p>', $videos, 'The section opens with it.' );
+		$this->assertSame( array( 'Size limit' ), $this->row_labels( $videos ), 'Quality and Originals are left out.' );
+		$this->assertSame( array( '500' ), $this->choices( $videos, 'creel_settings[video_size_limit]' )['picked'] );
+		$this->assertSame( 'The biggest clip creel\'s uploader takes, checked before a clip is sent. A longer clip can be trimmed on the phone first. Clips play as uploaded here, so a clip\'s size is what visitors download.', $this->description( $videos, 'creel-video-size-limit-help' ) );
+	}
+
 	public function test_saving_settings_keeps_only_a_size_limit_creel_accepts(): void {
 		$this->sign_in_as( 'administrator' );
 		$this->settings_screen();
@@ -221,6 +244,7 @@ final class Settings_Test extends Journal_Test_Case {
 	}
 
 	public function test_videos_are_1080p_by_default_or_720p_and_keep_no_originals(): void {
+		$this->needs_ffmpeg();
 		$this->activate_fresh_install_in( 'en_US' );
 		$this->sign_in_as( 'administrator' );
 
@@ -254,6 +278,7 @@ final class Settings_Test extends Journal_Test_Case {
 	}
 
 	public function test_keeping_video_originals_is_turned_on_and_off_by_its_tick(): void {
+		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
 		$this->settings_screen();
 
@@ -439,6 +464,44 @@ final class Settings_Test extends Journal_Test_Case {
 		}
 
 		return $choices;
+	}
+
+	/**
+	 * Settings › creel's Videos section: from its heading to the next.
+	 *
+	 * @param string $screen The screen's HTML.
+	 * @return string The section's HTML.
+	 */
+	private function videos_section( string $screen ): string {
+		$found = preg_match( '#<h2[^>]*>Videos</h2>(.*?)(?=<h2|$)#s', $screen, $section );
+		$this->assertSame( 1, $found, 'Settings › creel should have a Videos section.' );
+
+		return $section[1];
+	}
+
+	/**
+	 * The labels of a settings section's rows, in order.
+	 *
+	 * @param string $section The section's HTML.
+	 * @return string[]
+	 */
+	private function row_labels( string $section ): array {
+		preg_match_all( '#<th\b[^>]*>(.*?)</th>#s', $section, $labels );
+
+		return array_map( static fn( string $label ): string => trim( wp_strip_all_tags( $label ) ), $labels[1] );
+	}
+
+	/**
+	 * A field's description, as a person reads it.
+	 *
+	 * @param string $html The form's HTML.
+	 * @param string $id   The description's ID.
+	 * @return string Its text, or '' if there's none.
+	 */
+	private function description( string $html, string $id ): string {
+		$found = preg_match( '#<p[^>]*\bid="' . preg_quote( $id, '#' ) . '"[^>]*>(.*?)</p>#s', $html, $description );
+
+		return $found ? trim( html_entity_decode( wp_strip_all_tags( $description[1] ), ENT_QUOTES ) ) : '';
 	}
 
 	/**

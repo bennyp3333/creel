@@ -507,7 +507,8 @@ final class Videos {
 	}
 
 	/**
-	 * creel's Site Health test of videos: whether creel strips them or refuses them.
+	 * creel's Site Health test of videos: whether ffmpeg makes their web versions, or they're
+	 * cleaned without it and played as uploaded, a recommended improvement.
 	 *
 	 * @return array<string, mixed> The result, as Site Health takes it.
 	 */
@@ -517,7 +518,7 @@ final class Videos {
 		return array(
 			'test'        => self::SITE_HEALTH_TEST,
 			'status'      => $ffmpeg ? 'good' : 'recommended',
-			'label'       => $ffmpeg ? __( 'Video: ready (ffmpeg found)', 'creel' ) : __( 'Video: off (no ffmpeg)', 'creel' ),
+			'label'       => $ffmpeg ? __( 'Video: ready (ffmpeg found)', 'creel' ) : __( 'Videos: played as uploaded (no ffmpeg)', 'creel' ),
 			'badge'       => array(
 				'label' => 'creel',
 				'color' => 'blue',
@@ -530,7 +531,8 @@ final class Videos {
 						$ffmpeg
 					)
 				) . '</p>'
-				: '<p>' . esc_html__( 'creel refuses every video upload on this site, so no video can show where it was made. It needs ffmpeg with libx264 on the server: install it (on Debian, the ffmpeg package), or name it in wp-config.php with the CREEL_FFMPEG constant. Videos already stored keep working.', 'creel' ) . '</p>',
+				: '<p>' . esc_html__( 'creel removes where each video was filmed, then plays it as uploaded. Clips are bigger than the web versions creel makes with ffmpeg, and an iPhone’s HEVC clips don’t play in some browsers on Windows. creel refuses clips it can’t check, in formats browsers can’t play, or over the size limit (Settings › creel › Videos): GoPro and drone clips are often too big.', 'creel' ) . '</p>'
+				. '<p>' . esc_html__( 'With ffmpeg with libx264 on the server (on Debian, the ffmpeg package, or named in wp-config.php with CREEL_FFMPEG), creel makes a smaller web version of each clip that plays in every browser.', 'creel' ) . '</p>',
 			'actions'     => '',
 		);
 	}

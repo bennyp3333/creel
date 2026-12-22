@@ -469,18 +469,30 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$this->assertSame( wp_get_attachment_url( $video_id ), $files[0]['url'], 'The editor still shows it.' );
 	}
 
-	public function test_site_health_says_whether_creel_has_ffmpeg_for_videos(): void {
+	public function test_with_ffmpeg_site_health_says_creel_runs_it_on_every_video(): void {
 		$this->needs_ffmpeg();
 
 		$ready = $this->site_health( 'creel_videos' );
-		$this->without_ffmpeg();
-		$off = $this->site_health( 'creel_videos' );
 
 		$this->assertSame( 'Video: ready (ffmpeg found)', $ready['label'] );
 		$this->assertSame( 'good', $ready['status'] );
-		$this->assertSame( 'Video: off (no ffmpeg)', $off['label'] );
-		$this->assertSame( 'recommended', $off['status'] );
-		$this->assertStringContainsString( 'CREEL_FFMPEG', $off['description'], 'It should say how to give creel ffmpeg.' );
+		$this->assertStringContainsString( Creel\Ffmpeg::path(), $ready['description'], 'It names the ffmpeg creel runs.' );
+	}
+
+	public function test_without_ffmpeg_site_health_recommends_it_saying_how_clips_are_played_as_uploaded(): void {
+		$this->without_ffmpeg();
+
+		$played = $this->site_health( 'creel_videos' );
+
+		$this->assertSame( 'Videos: played as uploaded (no ffmpeg)', $played['label'] );
+		$this->assertSame( 'recommended', $played['status'], 'It\'s a recommended improvement.' );
+		$this->assertSame(
+			array(
+				'creel removes where each video was filmed, then plays it as uploaded. Clips are bigger than the web versions creel makes with ffmpeg, and an iPhone’s HEVC clips don’t play in some browsers on Windows. creel refuses clips it can’t check, in formats browsers can’t play, or over the size limit (Settings › creel › Videos): GoPro and drone clips are often too big.',
+				'With ffmpeg with libx264 on the server (on Debian, the ffmpeg package, or named in wp-config.php with CREEL_FFMPEG), creel makes a smaller web version of each clip that plays in every browser.',
+			),
+			$this->paragraphs( $played['description'] )
+		);
 	}
 
 	public function test_a_clip_over_the_size_limit_is_refused_before_it_starts(): void {
@@ -623,5 +635,17 @@ final class Video_Upload_Test extends Journal_Test_Case {
 	 */
 	private function samsung_clip_bytes(): string {
 		return Sample_Video::skeleton( 'avc1', 'mp4a' )->recorded_until( '2026-06-14T11:32:15Z' )->at()->as_samsung( '-0400' )->with_xmp()->with_uuid()->bytes();
+	}
+
+	/**
+	 * The paragraphs of some HTML, as a person reads them.
+	 *
+	 * @param string $html The HTML.
+	 * @return string[] Each paragraph's text.
+	 */
+	private function paragraphs( string $html ): array {
+		preg_match_all( '#<p\b[^>]*>(.*?)</p>#s', $html, $found );
+
+		return array_map( static fn( string $inside ): string => trim( html_entity_decode( wp_strip_all_tags( $inside ), ENT_QUOTES ) ), $found[1] );
 	}
 }

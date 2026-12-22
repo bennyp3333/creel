@@ -306,6 +306,39 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 		}
 	}
 
+	public function test_without_ffmpeg_originals_kept_with_it_keep_their_download_and_delete(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$this->keep_originals( true );
+		$video_id = $this->add_clip( Sample_Video::encoded( rate: 60 ) );
+		$this->run_background_jobs();
+		$kept = Web_Versions::kept_original( $video_id );
+
+		// As on a site without ffmpeg that the journal was copied to.
+		$this->without_ffmpeg();
+		$link = $this->download_link( $video_id );
+
+		$this->assertNotNull( $link, 'The video\'s edit screen still offers Download original.' );
+		$this->assertSame( file_get_contents( $kept ), $this->follow_download_link( $link ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A stored file.
+		$this->assertMatchesRegularExpression( '#<th\b[^>]*>Kept originals</th>.*1 original kept, taking \d+(\.\d+)? (KB|MB)#s', $this->settings_screen() );
+		$this->assertNull( $this->videos_setting_link( 'creel-remake-web-versions', false ), 'Remaking needs ffmpeg.' );
+		$this->follow_admin_link( $this->videos_setting_link( 'creel-delete-kept-originals' ) );
+		$this->assertFileDoesNotExist( $kept );
+		$this->assertStringNotContainsString( 'Kept originals', $this->settings_screen(), 'With none kept, the row goes.' );
+	}
+
+	public function test_without_ffmpeg_no_original_is_kept_even_with_originals_on(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$this->keep_originals( true );
+
+		$video_id = $this->add_clip( Sample_Video::skeleton( 'avc1', 'mp4a' )->at() );
+
+		$this->assertSame( Web_Versions::PLAYED_AS_UPLOADED, Web_Versions::status( $video_id ) );
+		$this->assertSame( '', Web_Versions::kept_original( $video_id ) );
+		$this->assertSame( 0, Web_Versions::originals()['count'] );
+	}
+
 	public function test_a_clip_creel_cant_make_a_web_version_of_fails_and_try_again_makes_it(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );

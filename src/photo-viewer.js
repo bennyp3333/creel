@@ -10,14 +10,22 @@
  * viewer closed (Story_Html). Without this script, the cover shows in the frame and every photo
  * and video's poster in the strip, and a story's photos where they were placed.
  *
+ * Wherever it plays a video, in the frame, a story or the viewer, a browser that can't play it
+ * shows its poster saying so (see photo-viewer/cant-play.js).
+ *
  * Plain JavaScript with no WordPress scripts, as the site's visitors load it: every word it shows
  * comes from the page.
  *
  * License: GPL-2.0-or-later
  */
+import { watchVideo } from './photo-viewer/cant-play';
 import { countOf } from './photo-viewer/steps';
 import { openViewer } from './photo-viewer/viewer';
 import './photo-viewer.css';
+
+document
+	.querySelectorAll( 'video[data-creel-cant-play]' )
+	.forEach( watchVideo );
 
 for ( const block of document.querySelectorAll(
 	'.wp-block-creel-photos-and-videos'

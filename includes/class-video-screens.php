@@ -83,13 +83,15 @@ final class Video_Screens {
 
 	/**
 	 * Prints how many originals are kept and the space they take, with Remake web versions and
-	 * Delete kept originals, in Settings › creel › Videos › Originals.
+	 * Delete kept originals, in Settings › creel › Videos › Originals. Without ffmpeg, which
+	 * remaking needs, Delete kept originals alone, in Settings › creel › Videos › Kept originals.
 	 */
 	public static function render_originals(): void {
 		$originals = Web_Versions::originals();
 		if ( ! $originals['count'] ) {
 			return;
 		}
+		$remakes = Ffmpeg::available();
 		?>
 		<p>
 			<?php
@@ -104,10 +106,14 @@ final class Video_Screens {
 			?>
 		</p>
 		<p>
-			<a class="button creel-remake-web-versions" href="<?php echo esc_url( self::action_url( self::REMAKE ) ); ?>"><?php esc_html_e( 'Remake web versions', 'creel' ); ?></a>
+			<?php if ( $remakes ) : ?>
+				<a class="button creel-remake-web-versions" href="<?php echo esc_url( self::action_url( self::REMAKE ) ); ?>"><?php esc_html_e( 'Remake web versions', 'creel' ); ?></a>
+			<?php endif; ?>
 			<a class="button button-link-delete creel-delete-kept-originals" href="<?php echo esc_url( self::action_url( self::DELETE_ORIGINALS ) ); ?>" onclick="return window.confirm( <?php echo esc_attr( (string) wp_json_encode( __( 'Delete every kept original for good? Each video keeps its web version.', 'creel' ) ) ); ?> );"><?php esc_html_e( 'Delete kept originals', 'creel' ); ?></a>
 		</p>
-		<p class="description"><?php esc_html_e( 'Remake web versions makes each clip with a kept original again, at the quality saved above, in the background. Save a new quality first.', 'creel' ); ?></p>
+		<?php if ( $remakes ) : ?>
+			<p class="description"><?php esc_html_e( 'Remake web versions makes each clip with a kept original again, at the quality saved above, in the background. Save a new quality first.', 'creel' ); ?></p>
+		<?php endif; ?>
 		<?php
 	}
 

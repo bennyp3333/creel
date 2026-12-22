@@ -175,3 +175,31 @@ html:has(.creel-viewer[open]) {
 		display: none;
 	}
 }
+
+/*
+ * A video the browser can't play (photo-viewer/cant-play.js): its poster, with
+ * "This browser can't play this video." over its middle, in the frame, a
+ * story or the viewer.
+ */
+.creel-story .wp-video,
+.creel-viewer-slide {
+	position: relative;
+}
+
+.creel-cant-play-line {
+	box-sizing: border-box;
+	position: absolute;
+	top: 50%;
+	right: 12px;
+	left: 12px;
+	width: fit-content;
+	margin: 0 auto;
+	padding: 8px 14px;
+	border-radius: 6px;
+	background: rgb(0 0 0 / 75%);
+	color: #fff;
+	font: 15px/1.3 system-ui, sans-serif;
+	text-align: center;
+	translate: 0 -50%;
+	pointer-events: none;
+}

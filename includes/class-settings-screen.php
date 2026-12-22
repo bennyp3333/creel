@@ -79,10 +79,17 @@ final class Settings_Screen {
 		add_settings_field( 'creel-paid-link-label', __( 'Paid link label', 'creel' ), array( self::class, 'render_paid_link_label_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-paid-link-label' ) );
 		add_settings_field( 'creel-disclosure', __( 'Disclosure', 'creel' ), array( self::class, 'render_disclosure_field' ), self::PAGE, 'creel-gear', array( 'label_for' => 'creel-disclosure' ) );
 
-		add_settings_section( 'creel-videos', __( 'Videos', 'creel' ), '__return_null', self::PAGE );
-		add_settings_field( 'creel-video-quality', __( 'Quality', 'creel' ), array( self::class, 'render_video_quality_field' ), self::PAGE, 'creel-videos' );
+		// Without ffmpeg, clips play as uploaded: no web version's quality, and no originals kept
+		// (render_page() adds those kept before, on a server with ffmpeg).
+		$ffmpeg = Ffmpeg::available();
+		add_settings_section( 'creel-videos', __( 'Videos', 'creel' ), $ffmpeg ? '__return_null' : array( self::class, 'render_videos_intro' ), self::PAGE );
+		if ( $ffmpeg ) {
+			add_settings_field( 'creel-video-quality', __( 'Quality', 'creel' ), array( self::class, 'render_video_quality_field' ), self::PAGE, 'creel-videos' );
+		}
 		add_settings_field( 'creel-video-size-limit', __( 'Size limit', 'creel' ), array( self::class, 'render_video_size_limit_field' ), self::PAGE, 'creel-videos', array( 'label_for' => 'creel-video-size-limit' ) );
-		add_settings_field( 'creel-video-originals', __( 'Originals', 'creel' ), array( self::class, 'render_video_originals_field' ), self::PAGE, 'creel-videos' );
+		if ( $ffmpeg ) {
+			add_settings_field( 'creel-video-originals', __( 'Originals', 'creel' ), array( self::class, 'render_video_originals_field' ), self::PAGE, 'creel-videos' );
+		}
 
 		add_settings_section( 'creel-data', __( 'Data', 'creel' ), '__return_null', self::PAGE );
 		add_settings_field( 'creel-delete-data', __( 'Deleting creel', 'creel' ), array( self::class, 'render_delete_data_field' ), self::PAGE, 'creel-data' );
@@ -92,6 +99,11 @@ final class Settings_Screen {
 	 * Prints Settings › creel.
 	 */
 	public static function render_page(): void {
+		// Without ffmpeg, originals kept on a server with it, before the journal moved here, keep
+		// Delete in a row of their own. Looked for here alone, as it reads every video's notes.
+		if ( ! Ffmpeg::available() && Web_Versions::originals()['count'] ) {
+			add_settings_field( 'creel-video-originals', __( 'Kept originals', 'creel' ), array( Video_Screens::class, 'render_originals' ), self::PAGE, 'creel-videos' );
+		}
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html( get_admin_page_title() ); ?></h1>
@@ -504,6 +516,16 @@ final class Settings_Screen {
 	}
 
 	/**
+	 * Prints the line the Videos section opens with on a server without ffmpeg, where clips play
+	 * as uploaded.
+	 */
+	public static function render_videos_intro(): void {
+		?>
+		<p><?php esc_html_e( 'This server has no ffmpeg, so clips play as uploaded: creel removes where each was filmed, but makes no smaller web version.', 'creel' ); ?></p>
+		<?php
+	}
+
+	/**
 	 * Prints the videos' Quality field: 1080p or 720p web versions.
 	 */
 	public static function render_video_quality_field(): void {
@@ -620,13 +642,18 @@ final class Settings_Screen {
 	}
 
 	/**
-	 * Prints the videos' Size limit field: a number of MB.
+	 * Prints the videos' Size limit field: a number of MB. Without ffmpeg, its description adds
+	 * that visitors download clips at that size.
 	 */
 	public static function render_video_size_limit_field(): void {
+		$help = __( 'The biggest clip creel\'s uploader takes, checked before a clip is sent. A longer clip can be trimmed on the phone first.', 'creel' );
+		if ( ! Ffmpeg::available() ) {
+			$help .= ' ' . __( 'Clips play as uploaded here, so a clip\'s size is what visitors download.', 'creel' );
+		}
 		?>
 		<input type="number" id="creel-video-size-limit" name="<?php echo esc_attr( Settings::OPTION ); ?>[video_size_limit]" value="<?php echo esc_attr( (string) Settings::video_size_limit() ); ?>" min="1" max="<?php echo esc_attr( (string) Settings::BIGGEST_VIDEO_SIZE_LIMIT ); ?>" step="1" class="small-text" aria-describedby="creel-video-size-limit-help">
 		<?php esc_html_e( 'MB', 'creel' ); ?>
-		<p class="description" id="creel-video-size-limit-help"><?php esc_html_e( 'The biggest clip creel\'s uploader takes, checked before a clip is sent. A longer clip can be trimmed on the phone first.', 'creel' ); ?></p>
+		<p class="description" id="creel-video-size-limit-help"><?php echo esc_html( $help ); ?></p>
 		<?php
 	}
 

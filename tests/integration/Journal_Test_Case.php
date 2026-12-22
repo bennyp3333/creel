@@ -1114,6 +1114,10 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		// A test can't send HTTP headers, and these two do on every wp-admin screen.
 		remove_action( 'admin_init', 'wp_admin_headers' );
 		remove_action( 'admin_init', 'send_frame_options_header' );
+		// A request starts with no sections or fields: an earlier test's, such as one with ffmpeg,
+		// mustn't show.
+		$GLOBALS['wp_settings_sections'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As a new request has it.
+		$GLOBALS['wp_settings_fields']   = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As a new request has it.
 
 		try {
 			do_action( 'admin_menu' );
