@@ -25,7 +25,9 @@ defined( 'ABSPATH' ) || exit;
  * Where "Keep uploaded video originals" was on when a clip was uploaded, the upload as stored
  * (rewrapped, without its metadata) is kept as its original: in a private folder, never shown,
  * and not in the Media Library. Remaking web versions makes them again from the originals, such
- * as after a change of quality.
+ * as after a change of quality. Once the server has ffmpeg, it also makes the first web version
+ * of each clip played as uploaded, which stays as it is until then; the clip as uploaded is kept
+ * as its original if originals are kept then.
  *
  * Only this class writes a video's web-version status and its original.
  */
@@ -69,8 +71,9 @@ final class Web_Versions {
 	private const TRIES_KEY = '_creel_web_version_tries';
 
 	/**
-	 * Where a ready video is marked to have its web version made again from its kept original. It
-	 * stays ready, playing the web version it has, until the new one takes its place.
+	 * Where a ready video is marked to have its web version made again from its kept original, or a
+	 * clip played as uploaded to have its first made from itself. It plays on as it is, until the
+	 * new web version takes its place.
 	 */
 	private const REMAKE_KEY = '_creel_remake_web_version';
 
@@ -120,7 +123,8 @@ final class Web_Versions {
 
 	/**
 	 * Sets a clip creel has just cleaned without ffmpeg played as uploaded, so visitors see it at
-	 * once. No web version is made, and no original kept.
+	 * once. No web version is made, and no original kept, until web versions are remade on a
+	 * server with ffmpeg.
 	 *
 	 * @param int $video_id The video's attachment ID.
 	 */
@@ -193,25 +197,36 @@ final class Web_Versions {
 	}
 
 	/**
-	 * Has the job make every video with a kept original again from it, at the quality set now. A
-	 * ready video plays on as it is meanwhile, and keeps its web version should the new one fail.
+	 * Has the job make every video with a kept original again from it, and a web version of every
+	 * clip played as uploaded, at the quality set now. A ready video plays on as it is meanwhile,
+	 * and keeps its web version should the new one fail; a clip played as uploaded plays on as
+	 * uploaded. Each clip played as uploaded becomes its kept original if originals are kept now.
+	 * Only a server with ffmpeg makes them.
 	 *
 	 * @return int How many videos it will make.
 	 */
-	public static function remake_from_originals(): int {
-		$count = 0;
-		foreach ( self::with_originals() as $video_id ) {
-			if ( '' === self::kept_original( $video_id ) ) {
-				continue;
-			}
+	public static function remake(): int {
+		if ( ! Ffmpeg::available() ) {
+			return 0;
+		}
+		$from_originals = array_filter( self::with_originals(), static fn( int $video_id ): bool => '' !== self::kept_original( $video_id ) );
+		// A clip played as uploaded with an original kept already (its first web version failed) is
+		// made from that.
+		$played = array_diff( self::videos_played_as_uploaded(), $from_originals );
+		foreach ( array_merge( $from_originals, $played ) as $video_id ) {
 			if ( self::is_ready( $video_id ) ) {
 				update_post_meta( $video_id, self::REMAKE_KEY, '1' );
 				delete_post_meta( $video_id, self::TRIES_KEY );
 			} else {
 				self::set_waiting( $video_id );
 			}
-			++$count;
 		}
+		if ( Settings::keeps_video_originals() ) {
+			foreach ( $played as $video_id ) {
+				update_post_meta( $video_id, self::KEEPS_ORIGINAL_KEY, '1' );
+			}
+		}
+		$count = count( $from_originals ) + count( $played );
 		if ( $count ) {
 			self::keep_going();
 		}
@@ -234,8 +249,13 @@ final class Web_Versions {
 			delete_post_meta( $video_id, self::KEPT_ORIGINAL_KEY );
 		}
 		delete_metadata( 'post', 0, self::KEEPS_ORIGINAL_KEY, '', true );
-		// With no original to make it from, a ready video isn't made again.
-		delete_metadata( 'post', 0, self::REMAKE_KEY, '', true );
+		// With no original to make it from, a ready video isn't made again. A clip played as uploaded
+		// is made from itself, so it still gets its web version.
+		foreach ( self::videos_with( self::REMAKE_KEY ) as $video_id ) {
+			if ( self::PLAYED_AS_UPLOADED !== self::status( $video_id ) ) {
+				delete_post_meta( $video_id, self::REMAKE_KEY );
+			}
+		}
 
 		return $count;
 	}
@@ -633,19 +653,39 @@ final class Web_Versions {
 	 * @return int[] Their attachment IDs.
 	 */
 	private static function with_originals(): array {
-		return array_map(
-			'intval',
-			get_posts(
-				array(
-					'post_type'      => 'attachment',
-					'post_status'    => 'inherit',
-					'posts_per_page' => -1,
-					'fields'         => 'ids',
-					'no_found_rows'  => true,
-					'meta_key'       => self::KEPT_ORIGINAL_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only on Settings › creel and its actions.
-				)
-			)
+		return self::videos_with( self::KEPT_ORIGINAL_KEY );
+	}
+
+	/**
+	 * The clips played as uploaded, cleaned without ffmpeg.
+	 *
+	 * @return int[] Their attachment IDs.
+	 */
+	public static function videos_played_as_uploaded(): array {
+		return self::videos_with( self::STATUS_KEY, self::PLAYED_AS_UPLOADED );
+	}
+
+	/**
+	 * The videos with one of creel's notes, or with it at one value.
+	 *
+	 * @param string $key   The note's meta key.
+	 * @param string $value The value, or '' for any.
+	 * @return int[] Their attachment IDs.
+	 */
+	private static function videos_with( string $key, string $value = '' ): array {
+		$query = array(
+			'post_type'      => 'attachment',
+			'post_status'    => 'inherit',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_key'       => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only on Settings › creel and its actions.
 		);
+		if ( '' !== $value ) {
+			$query['meta_value'] = $value; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
+		}
+
+		return array_map( 'intval', get_posts( $query ) );
 	}
 
 	/**

@@ -339,6 +339,80 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 		$this->assertSame( 0, Web_Versions::originals()['count'] );
 	}
 
+	public function test_with_ffmpeg_added_remake_makes_a_web_version_of_a_clip_played_as_uploaded_in_its_place(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$video_id = $this->add_clip_without_ffmpeg( Sample_Video::encoded( rate: 60 ) );
+		$uploaded = $this->stored_bytes( $video_id );
+		$address  = wp_get_attachment_url( $video_id );
+		$this->with_ffmpeg_again();
+
+		$back = $this->follow_admin_link( $this->videos_setting_link( 'creel-remake-web-versions' ) );
+
+		$this->assertStringContainsString( '1 web version', $this->settings_notice( $back ) );
+		$this->assertSame( Web_Versions::PLAYED_AS_UPLOADED, Web_Versions::status( $video_id ), 'It plays as uploaded until its web version is ready.' );
+		$this->assertFalse( Web_Versions::holds_back( $video_id ), 'Visitors keep seeing it meanwhile.' );
+		$this->assertSame( $uploaded, $this->stored_bytes( $video_id ) );
+		$this->run_background_jobs();
+		$this->assertSame( Web_Versions::READY, Web_Versions::status( $video_id ) );
+		$this->assertEqualsWithDelta( 30.0, $this->format_of( $video_id )->frame_rate, 0.01, 'It\'s its web version now.' );
+		$this->assertSame( $address, wp_get_attachment_url( $video_id ), 'The web version takes the clip\'s place, at its address.' );
+		$this->assertSame( '', Web_Versions::kept_original( $video_id ), 'With Originals off, no original is kept.' );
+	}
+
+	public function test_with_ffmpeg_added_and_originals_on_remake_keeps_each_clip_as_uploaded_as_its_original(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$video_id = $this->add_clip_without_ffmpeg( Sample_Video::encoded( rate: 60 ) );
+		$uploaded = $this->stored_bytes( $video_id );
+		$this->with_ffmpeg_again();
+		$this->keep_originals( true );
+
+		$this->follow_admin_link( $this->videos_setting_link( 'creel-remake-web-versions' ) );
+		$this->run_background_jobs();
+
+		$this->assertSame( Web_Versions::READY, Web_Versions::status( $video_id ) );
+		$this->assertEqualsWithDelta( 30.0, $this->format_of( $video_id )->frame_rate, 0.01 );
+		$kept = Web_Versions::kept_original( $video_id );
+		$this->assertFileExists( $kept, 'The clip as uploaded is kept as its original.' );
+		$this->assertSame( $uploaded, file_get_contents( $kept ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A stored file.
+		$this->assertNotNull( $this->download_link( $video_id ), 'Its edit screen offers it to download.' );
+	}
+
+	public function test_deleting_kept_originals_after_a_remake_still_makes_web_versions_of_clips_played_as_uploaded(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$video_id = $this->add_clip_without_ffmpeg( Sample_Video::encoded( rate: 60 ) );
+		$this->with_ffmpeg_again();
+		$this->keep_originals( true );
+		$this->add_clip( Sample_Video::encoded( rate: 60 ) );
+		$this->run_background_jobs();
+		$this->follow_admin_link( $this->videos_setting_link( 'creel-remake-web-versions' ) );
+
+		$this->follow_admin_link( $this->videos_setting_link( 'creel-delete-kept-originals' ) );
+		$this->run_background_jobs();
+
+		$this->assertSame( Web_Versions::READY, Web_Versions::status( $video_id ) );
+		$this->assertEqualsWithDelta( 30.0, $this->format_of( $video_id )->frame_rate, 0.01, 'It needs no original to be made from.' );
+		$this->assertSame( 0, Web_Versions::originals()['count'], 'None is kept after all.' );
+	}
+
+	public function test_clips_played_as_uploaded_stay_as_they_are_when_ffmpeg_is_added(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$this->keep_originals( true );
+		$video_id = $this->add_clip_without_ffmpeg( Sample_Video::encoded( rate: 60 ) );
+		$uploaded = $this->stored_bytes( $video_id );
+		$this->with_ffmpeg_again();
+
+		$this->settings_screen();
+		$this->run_background_jobs();
+
+		$this->assertSame( Web_Versions::PLAYED_AS_UPLOADED, Web_Versions::status( $video_id ), 'It gets a web version only when the angler asks.' );
+		$this->assertSame( $uploaded, $this->stored_bytes( $video_id ) );
+		$this->assertSame( 0, Web_Versions::originals()['count'] );
+	}
+
 	public function test_a_clip_creel_cant_make_a_web_version_of_fails_and_try_again_makes_it(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
@@ -523,6 +597,21 @@ final class Video_Web_Version_Test extends Journal_Test_Case {
 	 */
 	private function add_clip( Sample_Video $clip, string $name = 'clip.mp4' ): int {
 		return $this->add_file_to( $clip->bytes(), $name, Catches::create( array() ) );
+	}
+
+	/**
+	 * Adds a clip to a new catch through creel's uploader on a server without ffmpeg, so it plays
+	 * as uploaded. ffmpeg stays hidden until with_ffmpeg_again(), as on a server that gains it later.
+	 *
+	 * @param Sample_Video $clip The clip, made while ffmpeg was there.
+	 * @return int The video's attachment ID.
+	 */
+	private function add_clip_without_ffmpeg( Sample_Video $clip ): int {
+		$this->without_ffmpeg();
+		$video_id = $this->add_clip( $clip );
+		$this->assertSame( Web_Versions::PLAYED_AS_UPLOADED, Web_Versions::status( $video_id ), 'Without ffmpeg, the clip plays as uploaded.' );
+
+		return $video_id;
 	}
 
 	/**

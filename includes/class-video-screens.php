@@ -83,38 +83,59 @@ final class Video_Screens {
 
 	/**
 	 * Prints how many originals are kept and the space they take, with Remake web versions and
-	 * Delete kept originals, in Settings › creel › Videos › Originals. Without ffmpeg, which
-	 * remaking needs, Delete kept originals alone, in Settings › creel › Videos › Kept originals.
+	 * Delete kept originals, in Settings › creel › Videos › Originals, and Remake web versions
+	 * wherever clips play as uploaded too. Without ffmpeg, which remaking needs, Delete kept
+	 * originals alone, in Settings › creel › Videos › Kept originals.
 	 */
 	public static function render_originals(): void {
 		$originals = Web_Versions::originals();
-		if ( ! $originals['count'] ) {
+		$ffmpeg    = Ffmpeg::available();
+		$played    = $ffmpeg && array() !== Web_Versions::videos_played_as_uploaded();
+		$remakes   = $ffmpeg && ( $originals['count'] || $played );
+		if ( ! $originals['count'] && ! $remakes ) {
 			return;
 		}
-		$remakes = Ffmpeg::available();
 		?>
-		<p>
-			<?php
-			echo esc_html(
-				sprintf(
-					/* translators: 1: how many originals are kept. 2: the space they take, such as 1.2 GB. */
-					_n( '%1$s original kept, taking %2$s.', '%1$s originals kept, taking %2$s.', $originals['count'], 'creel' ),
-					number_format_i18n( $originals['count'] ),
-					size_format( $originals['bytes'], 1 )
-				)
-			);
-			?>
-		</p>
+		<?php if ( $originals['count'] ) : ?>
+			<p>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: 1: how many originals are kept. 2: the space they take, such as 1.2 GB. */
+						_n( '%1$s original kept, taking %2$s.', '%1$s originals kept, taking %2$s.', $originals['count'], 'creel' ),
+						number_format_i18n( $originals['count'] ),
+						size_format( $originals['bytes'], 1 )
+					)
+				);
+				?>
+			</p>
+		<?php endif; ?>
 		<p>
 			<?php if ( $remakes ) : ?>
 				<a class="button creel-remake-web-versions" href="<?php echo esc_url( self::action_url( self::REMAKE ) ); ?>"><?php esc_html_e( 'Remake web versions', 'creel' ); ?></a>
 			<?php endif; ?>
-			<a class="button button-link-delete creel-delete-kept-originals" href="<?php echo esc_url( self::action_url( self::DELETE_ORIGINALS ) ); ?>" onclick="return window.confirm( <?php echo esc_attr( (string) wp_json_encode( __( 'Delete every kept original for good? Each video keeps its web version.', 'creel' ) ) ); ?> );"><?php esc_html_e( 'Delete kept originals', 'creel' ); ?></a>
+			<?php if ( $originals['count'] ) : ?>
+				<a class="button button-link-delete creel-delete-kept-originals" href="<?php echo esc_url( self::action_url( self::DELETE_ORIGINALS ) ); ?>" onclick="return window.confirm( <?php echo esc_attr( (string) wp_json_encode( __( 'Delete every kept original for good? Each video keeps its web version.', 'creel' ) ) ); ?> );"><?php esc_html_e( 'Delete kept originals', 'creel' ); ?></a>
+			<?php endif; ?>
 		</p>
 		<?php if ( $remakes ) : ?>
-			<p class="description"><?php esc_html_e( 'Remake web versions makes each clip with a kept original again, at the quality saved above, in the background. Save a new quality first.', 'creel' ); ?></p>
+			<p class="description"><?php echo esc_html( self::remake_help( (bool) $originals['count'], $played ) ); ?></p>
 		<?php endif; ?>
 		<?php
+	}
+
+	/**
+	 * What Remake web versions does, by what there is to make.
+	 *
+	 * @param bool $kept_originals Whether originals are kept.
+	 * @param bool $played         Whether clips play as uploaded.
+	 */
+	private static function remake_help( bool $kept_originals, bool $played ): string {
+		return match ( true ) {
+			$kept_originals && $played => __( 'Remake web versions makes each clip with a kept original again, and a web version of each clip played as uploaded, at the quality saved above, in the background. Keep uploaded video originals applies to clips played as uploaded too: each is kept as its original. Save any change above first.', 'creel' ),
+			$played                    => __( 'Remake web versions makes a web version of each clip played as uploaded, at the quality saved above, in the background. Keep uploaded video originals applies to them too: each is kept as its original. Save any change above first.', 'creel' ),
+			default                    => __( 'Remake web versions makes each clip with a kept original again, at the quality saved above, in the background. Save a new quality first.', 'creel' ),
+		};
 	}
 
 	/**
@@ -127,7 +148,7 @@ final class Video_Screens {
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 		$message = match ( $done ) {
 			/* translators: %s: how many web versions. */
-			'remade'  => sprintf( _n( 'Making %s web version again, in the background.', 'Making %s web versions again, in the background.', $count, 'creel' ), number_format_i18n( $count ) ),
+			'remade'  => sprintf( _n( 'Making %s web version, in the background.', 'Making %s web versions, in the background.', $count, 'creel' ), number_format_i18n( $count ) ),
 			/* translators: %s: how many originals. */
 			'deleted' => sprintf( _n( 'Deleted %s original.', 'Deleted %s originals.', $count, 'creel' ), number_format_i18n( $count ) ),
 			default   => '',
@@ -144,13 +165,14 @@ final class Video_Screens {
 	}
 
 	/**
-	 * Has every video with a kept original made again, then goes back to Settings › creel. Hooked
-	 * to admin_post_creel_remake_web_versions.
+	 * Has every video with a kept original made again, and every clip played as uploaded made a
+	 * web version, then goes back to Settings › creel. Hooked to
+	 * admin_post_creel_remake_web_versions.
 	 */
 	public static function remake(): void {
 		self::check_settings_action( self::REMAKE );
 
-		self::back_to_settings( 'remade', Web_Versions::remake_from_originals() );
+		self::back_to_settings( 'remade', Web_Versions::remake() );
 	}
 
 	/**
