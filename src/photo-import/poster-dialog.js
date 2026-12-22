@@ -8,6 +8,9 @@
  * say is taken to play 30 frames a second. The frames to tap are drawn in the browser from the
  * copy the video plays from: its web version, once that's made.
  *
+ * Without ffmpeg, the frame saved is drawn in the browser too, as it shows, and sent to creel. A
+ * browser that can't show the video can't draw it: the poster stays as it was.
+ *
  * It's the browser's own dialog rather than WordPress's Modal, whose white frame and header don't
  * suit a video filling the window on a dark ground (ADR 0002: creel's own controls where
  * WordPress's look wrong).
@@ -22,6 +25,7 @@ import {
 	useState,
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import { frameOf } from '../uploader/poster-frame';
 import {
 	frameTimes,
 	guessedStart,
@@ -39,16 +43,16 @@ const DRAWN_HEIGHT = 128;
 /**
  * The poster dialog.
  *
- * @param {Object}                           props
- * @param {string}                           props.url      The address the video plays from.
- * @param {number}                           props.startAt  Where the frame it opens at starts, in
- *                                                          seconds.
- * @param {(start: number) => Promise<void>} props.onUse    Makes the frame that starts at a time
- *                                                          the poster, then shuts the dialog.
- * @param {() => void}                       props.onCancel Shuts the dialog.
+ * @param {Object}                                         props
+ * @param {string}                                         props.url       The address the video plays from.
+ * @param {number}                                         props.startAt   Where the frame it opens at starts, in seconds.
+ * @param {boolean}                                        props.inBrowser Whether the poster is the frame drawn in the browser, as without ffmpeg.
+ * @param {(start: number, frame?: Blob) => Promise<void>} props.onUse     Makes the frame that starts at a time the poster, given as a JPEG
+ *                                                                         if it was drawn in the browser, then shuts the dialog.
+ * @param {() => void}                                     props.onCancel  Shuts the dialog.
  * @return {Element} The dialog.
  */
-export function PosterDialog( { url, startAt, onUse, onCancel } ) {
+export function PosterDialog( { url, startAt, inBrowser, onUse, onCancel } ) {
 	const dialog = useRef();
 	const video = useRef();
 	const scrubber = useRef();
@@ -130,7 +134,20 @@ export function PosterDialog( { url, startAt, onUse, onCancel } ) {
 		setBusy( true );
 		setFailure( '' );
 		try {
-			await onUse( start );
+			const frame = inBrowser
+				? await frameOf( video.current )
+				: undefined;
+			if ( null === frame ) {
+				setFailure(
+					__(
+						'This browser couldn’t draw this frame. Pick the poster in a browser that plays this video.',
+						'creel'
+					)
+				);
+				setBusy( false );
+				return;
+			}
+			await onUse( start, frame );
 		} catch ( error ) {
 			setFailure(
 				error?.message ?? __( 'The poster couldn’t be set.', 'creel' )
@@ -190,10 +207,15 @@ export function PosterDialog( { url, startAt, onUse, onCancel } ) {
 				/>
 				{ unplayable && (
 					<p className="creel-poster-unplayable">
-						{ __(
-							'This browser can’t play the video until its web version is made.',
-							'creel'
-						) }
+						{ inBrowser
+							? __(
+									'This browser can’t play this video. Pick its poster in a browser that can.',
+									'creel'
+								)
+							: __(
+									'This browser can’t play the video until its web version is made.',
+									'creel'
+								) }
 					</p>
 				) }
 			</div>

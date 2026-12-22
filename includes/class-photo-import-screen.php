@@ -94,7 +94,8 @@ final class Photo_Import_Screen {
 	 *
 	 * @return array<string, mixed> uploadsUrl (creel's uploads route), types (the kinds of file it
 	 *                              takes), heic (whether it converts HEIC photos), videoLimit (the
-	 *                              biggest clip, in bytes),
+	 *                              biggest clip, in bytes), postersInBrowser (whether a video's
+	 *                              poster is a frame drawn in the browser, as without ffmpeg),
 	 *                              timeZone (the site's), editUrl (wp-admin's post.php), finishUrl
 	 *                              (Finish catches, which the last catch's Next opens), unpublished
 	 *                              (the statuses Finish catches lists) and the reasons it gives for
@@ -115,6 +116,7 @@ final class Photo_Import_Screen {
 			'types'              => Uploads::types(),
 			'heic'               => Heic_Converter::available(),
 			'videoLimit'         => Settings::video_size_limit() * 1000000,
+			'postersInBrowser'   => Videos::posters_in_browser(),
 			'timeZone'           => wp_timezone_string(),
 			'editUrl'            => admin_url( 'post.php' ),
 			'finishUrl'          => Finish_Catches_Screen::url(),

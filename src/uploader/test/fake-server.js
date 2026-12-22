@@ -24,6 +24,11 @@
  *                                                                      file once it arrives, by its
  *                                                                      name, such as that some
  *                                                                      browsers can't play a clip.
+ * @param {(name: string) => (number|null)}      [options.posterAtFor]  Where the browser is to take
+ *                                                                      a file's poster once it
+ *                                                                      arrives, by its name, as a
+ *                                                                      server without ffmpeg says
+ *                                                                      for a clip: null for none.
  * @return {Object} The server, as the uploader takes it, with what the tests look at.
  */
 export function fakeServer( {
@@ -31,6 +36,7 @@ export function fakeServer( {
 	progressStep = Infinity,
 	readFile = () => undefined,
 	noticesFor = () => [],
+	posterAtFor = () => null,
 } = {} ) {
 	const uploads = new Map();
 	const stored = [];
@@ -164,9 +170,27 @@ export function fakeServer( {
 				filled: {},
 				...( facts ? { facts } : {} ),
 				notices: noticesFor( held.name ),
+				...posterOf( photo ),
 			},
 		};
 	}
+
+	/**
+	 * A clip's poster as the server tells it, with where the browser is to take it, if it is to.
+	 *
+	 * @param {Object} file The file stored.
+	 * @return {Object} poster and poster_at, or nothing.
+	 */
+	const posterOf = ( file ) => {
+		const at = posterAtFor( file.name );
+
+		return null === at
+			? {}
+			: {
+					poster: `https://example.test/${ file.attachment }-poster.jpg`,
+					poster_at: at,
+				};
+	};
 
 	const server = {
 		async check( target, files ) {
@@ -216,6 +240,16 @@ export function fakeServer( {
 							: null,
 					};
 				} ),
+			};
+		},
+
+		async poster( video, time, frame ) {
+			calls.push( [ 'poster', video, time, frame ] );
+			failIfAsked( 'poster' );
+
+			return {
+				poster: nextAttachment++,
+				url: `https://example.test/${ video }-poster-1.jpg`,
 			};
 		},
 

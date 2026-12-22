@@ -15,7 +15,8 @@
  * - finishSamples: the drafts the sample journal made for this device's Finish catches test, by
  *   the day they were caught on, with the species of the one that has no date.
  * - withoutFfmpegSamples: the files it made for this device's tests of a site without ffmpeg: the
- *   day they were taken, and the path of an iPhone's HEVC clip.
+ *   day they were taken, and the paths of an iPhone's HEVC clip and of an upright H.264 clip that
+ *   browsers play.
  * - press(): presses a link or button as the device would: a tap on a touch screen, else a click.
  * - ffmpeg: an option, true unless a test says `test.use( { ffmpeg: false } )`, which runs it on a
  *   site without ffmpeg: its pages' requests carry NO_FFMPEG, for which bin/check-browser.sh's
@@ -134,14 +135,12 @@ export const test = wordPressTest.extend( {
 	},
 
 	withoutFfmpegSamples: async ( { journal }, use, testInfo ) => {
-		const { day, hevc } = journal.withoutFfmpeg[ testInfo.project.name ];
+		const { day, hevc, clip } = journal.withoutFfmpeg[ testInfo.project.name ];
+		const folder = path.join( importSamplesFolder(), `Without ffmpeg ${ testInfo.project.name }` );
 		await use( {
 			day,
-			hevc: path.join(
-				importSamplesFolder(),
-				`Without ffmpeg ${ testInfo.project.name }`,
-				hevc,
-			),
+			hevc: path.join( folder, hevc ),
+			clip: path.join( folder, clip ),
 		} );
 	},
 

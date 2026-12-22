@@ -422,8 +422,9 @@ foreach ( $import_days as $device => $day ) {
 	}
 }
 
-// For each device's tests of a site without ffmpeg, in a folder of their own: an iPhone's HEVC
-// clip, its boxes alone with a made-up frame each, taken on a day of its own.
+// For each device's tests of a site without ffmpeg, in a folder of their own, taken on a day of
+// their own: an iPhone's HEVC clip, its boxes alone with a made-up frame each; and a real H.264
+// clip that browsers play, standing upright, whose poster the browser draws.
 $without_ffmpeg = array();
 foreach ( array(
 	'PC'         => '2026-07-01',
@@ -436,6 +437,7 @@ foreach ( array(
 	$without_ffmpeg[ $device ] = array(
 		'day'  => $day,
 		'hevc' => basename( Sample_Video::skeleton( 'hvc1', 'mp4a', 'qt' )->as_iphone( "{$day}T07:32:10-0500" )->save_in( $folder, 'creel-import-hevc.mov' ) ),
+		'clip' => basename( Sample_Video::encoded( '240x320', 10, seconds: 2 )->as_iphone( "{$day}T09:05:00-0500" )->save_in( $folder, 'creel-import-clip.mp4' ) ),
 	);
 }
 

@@ -25,8 +25,10 @@ defined( 'ABSPATH' ) || exit;
  * Each video creel stores gets a poster: a frame, as a JPEG attachment whose parent is the video
  * and which is the video's own featured image (WordPress's thumbnail for a video). The poster is
  * taken at 1 second, and the angler can take it from elsewhere ("Use this frame"). Without ffmpeg,
- * a copy of creel's placeholder (a plain dark image with a play symbol) stands in. A catch with no
- * photo has its first video's poster as its cover.
+ * the frame is drawn in the browser: creel's uploader sends the frame at 1 second as it uploads a
+ * clip, and "Use this frame" the frame picked. Until one comes, a copy of creel's placeholder (a
+ * plain dark image with a play symbol) stands in, as it does for a clip uploaded in the Media
+ * Library. A catch with no photo has its first video's poster as its cover.
  *
  * Videos already on the site before creel was installed are left alone.
  */
@@ -195,9 +197,9 @@ final class Videos {
 	 * @return int|\WP_Error The poster's attachment ID, or why it couldn't be made.
 	 */
 	public static function make_poster( int $video_id, float $seconds ): int|\WP_Error {
-		$video = (string) get_attached_file( $video_id );
-		if ( ! wp_attachment_is( 'video', $video_id ) || ! is_file( $video ) ) {
-			return new \WP_Error( 'creel_no_such_video', __( 'There is no such video.', 'creel' ), array( 'status' => 404 ) );
+		$video = self::file_of( $video_id );
+		if ( is_wp_error( $video ) ) {
+			return $video;
 		}
 		if ( ! Ffmpeg::available() ) {
 			return new \WP_Error( 'creel_no_ffmpeg', __( 'creel needs ffmpeg on the server to take a frame from a video.', 'creel' ), array( 'status' => 503 ) );
@@ -206,20 +208,81 @@ final class Videos {
 		$frame = (string) tempnam( get_temp_dir(), 'creel-poster' );
 		$taken = '' !== $frame && ( Ffmpeg::frame( $video, $seconds, $frame ) || ( $seconds > 0 && Ffmpeg::frame( $video, 0.0, $frame ) ) );
 		// ffmpeg writes a plain JPEG; stripping it as an upload is stripped keeps it so.
-		$jpeg = $taken ? Image_File::from_bytes( (string) file_get_contents( $frame ) ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file ffmpeg just wrote.
+		$bytes = $taken ? self::stripped_jpeg( (string) file_get_contents( $frame ) ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file ffmpeg just wrote.
 		if ( '' !== $frame ) {
 			wp_delete_file( $frame );
-		}
-		try {
-			$bytes = $jpeg?->stripped();
-		} catch ( Unreadable_Image $unreadable ) {
-			$bytes = null;
 		}
 		if ( null === $bytes ) {
 			return new \WP_Error( 'creel_no_frame', __( 'creel couldn’t take a frame from this video.', 'creel' ), array( 'status' => 500 ) );
 		}
 
 		return self::store_poster( $video_id, $bytes );
+	}
+
+	/**
+	 * Whether a video's poster is a frame drawn in the browser, as on a server without ffmpeg:
+	 * creel's uploader sends one as it uploads a clip, and "Use this frame" sends the frame picked.
+	 */
+	public static function posters_in_browser(): bool {
+		return ! Ffmpeg::available();
+	}
+
+	/**
+	 * Makes a frame drawn in the browser a video's poster, in place of the poster it had, as a site
+	 * without ffmpeg takes posters. The frame is checked and stripped as an uploaded image is. A
+	 * catch whose cover was the old poster takes the new one.
+	 *
+	 * @param int    $video_id The video's attachment ID.
+	 * @param string $bytes    The frame, a JPEG.
+	 * @return int|\WP_Error The poster's attachment ID, or why it couldn't be made.
+	 */
+	public static function use_frame( int $video_id, string $bytes ): int|\WP_Error {
+		$video = self::file_of( $video_id );
+		if ( is_wp_error( $video ) ) {
+			return $video;
+		}
+
+		$jpeg = self::stripped_jpeg( $bytes );
+		if ( null === $jpeg ) {
+			return new \WP_Error( 'creel_not_a_frame', __( 'This frame isn’t a JPEG image, so it can’t be the video’s poster.', 'creel' ), array( 'status' => 400 ) );
+		}
+
+		return self::store_poster( $video_id, $jpeg );
+	}
+
+	/**
+	 * A video's stored file.
+	 *
+	 * @param int $video_id The video's attachment ID.
+	 * @return string|\WP_Error Its path, or that there's no such video.
+	 */
+	private static function file_of( int $video_id ): string|\WP_Error {
+		$video = (string) get_attached_file( $video_id );
+		if ( ! wp_attachment_is( 'video', $video_id ) || ! is_file( $video ) ) {
+			return new \WP_Error( 'creel_no_such_video', __( 'There is no such video.', 'creel' ), array( 'status' => 404 ) );
+		}
+
+		return $video;
+	}
+
+	/**
+	 * A JPEG for a poster, checked as WordPress checks an uploaded image (its size can be read) and
+	 * stripped as creel strips one (see Media_Pipeline).
+	 *
+	 * @param string $bytes The JPEG.
+	 * @return string|null The JPEG stripped, or null if it isn't a JPEG image creel can read.
+	 */
+	private static function stripped_jpeg( string $bytes ): ?string {
+		$image = Image_File::from_bytes( $bytes );
+		if ( 'jpeg' !== $image?->format() || false === getimagesizefromstring( $bytes ) ) {
+			return null;
+		}
+
+		try {
+			return $image->stripped();
+		} catch ( Unreadable_Image $unreadable ) {
+			return null;
+		}
 	}
 
 	/**

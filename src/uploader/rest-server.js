@@ -17,7 +17,7 @@ const ROUTE = '/creel/v1/uploads';
  *
  * @param {Object} options
  * @param {string} options.uploadsUrl The uploads route's full address, as rest_url() gives it.
- * @return {Object} The server: check, start, send and cancel.
+ * @return {Object} The server: check, start, send, cancel and poster.
  */
 export function createRestServer( { uploadsUrl } ) {
 	return {
@@ -95,6 +95,33 @@ export function createRestServer( { uploadsUrl } ) {
 
 		cancel: ( upload ) =>
 			call( { path: `${ ROUTE }/${ upload }`, method: 'DELETE' } ),
+
+		poster: ( video, time, frame ) =>
+			call( posterRequest( video, time, frame ) ),
+	};
+}
+
+/**
+ * The request that makes a frame a video's poster ("Use this frame"): its time, which ffmpeg takes
+ * it at, and on a site without ffmpeg the frame drawn in the browser too, a JPEG, as the poster
+ * route's body. A server that has gained ffmpeg since the page opened takes the time.
+ *
+ * @param {number}    video   The video's attachment ID.
+ * @param {number}    time    Where the frame is, in seconds from the start.
+ * @param {Blob|null} [frame] The frame drawn in the browser, or none.
+ * @return {Object} The request, as api-fetch takes it.
+ */
+export function posterRequest( video, time, frame = null ) {
+	const path = `/creel/v1/videos/${ video }/poster`;
+	if ( ! frame ) {
+		return { path, method: 'POST', data: { time } };
+	}
+
+	return {
+		path: `${ path }?time=${ encodeURIComponent( time ) }`,
+		method: 'POST',
+		headers: { 'Content-Type': 'image/jpeg' },
+		body: frame,
 	};
 }
 

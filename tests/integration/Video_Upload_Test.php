@@ -207,6 +207,17 @@ final class Video_Upload_Test extends Journal_Test_Case {
 		$this->assertSame( array(), $this->files_in_uploads() );
 	}
 
+	public function test_without_ffmpeg_creels_uploader_is_told_to_take_a_clips_poster_at_1_second(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$catch_id = Catches::create( array() );
+
+		$added = $this->upload_file( $this->samsung_clip_bytes(), '20260614_073213.mp4', array( 'record' => $catch_id ) )->get_data()['added'] ?? array();
+
+		$this->assertSame( 1.0, $added['poster_at'] ?? null, 'The browser takes the frame Videos::POSTER_AT.' );
+		$this->assertSame( Videos::poster_url( $added['attachment'] ?? 0 ), $added['poster'] ?? null, 'The placeholder stands in meanwhile.' );
+	}
+
 	public function test_without_ffmpeg_an_iphone_mov_is_stored_named_mp4_and_served_as_mp4(): void {
 		$this->without_ffmpeg();
 		$this->sign_in_as( 'editor' );

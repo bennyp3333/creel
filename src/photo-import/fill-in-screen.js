@@ -769,8 +769,8 @@ export function FillInScreen( {
 			);
 		}
 	};
-	const makePoster = async ( file, time ) => {
-		const made = await server.makePoster( file.id, time );
+	const makePoster = async ( file, time, frame ) => {
+		const made = await server.makePoster( file.id, time, frame );
 		// The poster's address may stay the same, so the new frame is asked for by its own.
 		const poster = `${ made.url }${
 			made.url.includes( '?' ) ? '&' : '?'
@@ -1015,6 +1015,9 @@ export function FillInScreen( {
 							videos={ videos }
 							onRemove={ removeFile }
 							onMakePoster={ makePoster }
+							postersInBrowser={ Boolean(
+								settings.postersInBrowser
+							) }
 							uploads={ uploads }
 						/>
 						<WhenLine

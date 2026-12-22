@@ -12,7 +12,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The route Fill in's poster dialog sets a video's poster through ("Use this frame"):
- * POST /wp-json/creel/v1/videos/<id>/poster, with the time of the frame picked.
+ * POST /wp-json/creel/v1/videos/<id>/poster, with the time of the frame picked, which ffmpeg takes.
+ * Without ffmpeg, the frame comes too, as a JPEG drawn in the browser, as the request's body: the
+ * poster dialog's, or the one creel's uploader takes as it uploads a clip.
  *
  * It answers only creel's editors who may upload files and edit the catch or fishing session the
  * video belongs to, and needs WordPress's REST nonce, as creel's uploads routes do.
@@ -42,7 +44,7 @@ final class Video_Routes {
 						'required'    => true,
 					),
 					'time'  => array(
-						'description' => __( 'Where the frame is, in seconds from the start of the video.', 'creel' ),
+						'description' => __( 'Where the frame is, in seconds from the start of the video. Without ffmpeg, the frame itself is the request\'s body, a JPEG drawn in the browser.', 'creel' ),
 						'type'        => 'number',
 						'required'    => true,
 						'minimum'     => 0,
@@ -77,7 +79,7 @@ final class Video_Routes {
 	}
 
 	/**
-	 * Makes the frame at the time given the video's poster.
+	 * Makes the frame at the time given the video's poster, or without ffmpeg the JPEG sent.
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return array{poster: int, url: string}|\WP_Error The new poster and its address, or why it
@@ -85,7 +87,9 @@ final class Video_Routes {
 	 */
 	public static function set_poster( \WP_REST_Request $request ): array|\WP_Error {
 		$video  = (int) $request['video'];
-		$poster = Videos::make_poster( $video, (float) $request['time'] );
+		$poster = Videos::posters_in_browser()
+			? Videos::use_frame( $video, $request->get_body() )
+			: Videos::make_poster( $video, (float) $request['time'] );
 		if ( is_wp_error( $poster ) ) {
 			return $poster;
 		}

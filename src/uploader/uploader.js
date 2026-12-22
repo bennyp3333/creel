@@ -3,14 +3,16 @@
  * sending a file it asks the server whether creel already has it, and skips it if so; and whether
  * an unfinished upload of it can resume, and from where. A failed piece is tried again by itself,
  * pausing longer each time, from the last piece the server holds; after that the file waits for
- * Retry.
+ * Retry. On a site without ffmpeg, it draws a clip's poster in the browser once the clip is in,
+ * and sends it before it says the clip is done; where the browser can't, creel's placeholder stays.
  *
- * It knows nothing of the page or of HTTP: it's given the server as four calls (see the server
- * option), so it's tested against a fake one.
+ * It knows nothing of the page or of HTTP: it's given the server as five calls (see the server
+ * option) and the drawing of a frame, so it's tested against fakes.
  *
  * License: GPL-2.0-or-later
  */
 import { readFactsOfFile } from './file-facts';
+import { frameOfFile } from './poster-frame';
 
 /**
  * The size of the pieces the server takes, used when resuming an upload started on an earlier
@@ -30,13 +32,14 @@ export const isUnderway = ( item ) =>
 	[ 'waiting', 'checking', 'uploading' ].includes( item.state );
 
 /**
- * Whether a file can be cancelled: it's on its way, or it failed and waits for Retry.
+ * Whether a file can be cancelled: it's on its way, or it failed and waits for Retry. A clip that
+ * is in, whose poster is on its way, can't be.
  *
  * @param {Object} item The file's item.
  * @return {boolean} Whether it can be cancelled.
  */
 export const mayCancel = ( item ) =>
-	isUnderway( item ) || 'failed' === item.state;
+	( isUnderway( item ) && ! item.added ) || 'failed' === item.state;
 
 /**
  * Pauses before a try: 2, 4, then 8 seconds.
@@ -46,6 +49,15 @@ export const mayCancel = ( item ) =>
  */
 const pause = ( attempt ) =>
 	new Promise( ( resolve ) => setTimeout( resolve, 1000 * 2 ** attempt ) );
+
+/**
+ * Draws a clip's frame in the browser, as a JPEG (see frameOfFile()).
+ *
+ * @callback DrawFrame
+ * @param {File}   file The clip.
+ * @param {number} at   Where the frame is, in seconds from the start.
+ * @return {Promise<Blob|null>} The frame, or null if the browser can't show the clip.
+ */
 
 /**
  * Makes an uploader.
@@ -60,7 +72,9 @@ const pause = ( attempt ) =>
  *                                                                 start( target, { name, size, type, modified } ) answers { upload, received, piece_size };
  *                                                                 send( upload, offset, piece, { signal, onProgress } ) answers { upload, received, size, added? },
  *                                                                 telling onProgress( bytes ) how much of the piece has left;
- *                                                                 cancel( upload ) gives up an unfinished upload.
+ *                                                                 cancel( upload ) gives up an unfinished upload;
+ *                                                                 poster( video, time, frame ) makes a frame drawn in the browser, a JPEG, a video's poster,
+ *                                                                 and answers { poster, url }.
  * @param {Object|((item: Object) => Object)}  options.target      What files join: { record } for a catch, or
  *                                                                 { new_catch: true } for a new draft catch for each;
  *                                                                 import: true as well for photo import, which skips
@@ -69,6 +83,7 @@ const pause = ( attempt ) =>
  *                                                                 each try.
  * @param {(file: File) => Promise<Object>}    [options.readFacts] Reads a file's facts:
  *                                                                 { capture_moment, image_id, has_position }.
+ * @param {DrawFrame}                          [options.drawFrame] Draws a clip's frame at a time, as a JPEG.
  * @param {number}                             [options.retries]   How many times a file is tried again by itself.
  * @param {(attempt: number) => Promise<void>} [options.wait]      Pauses before a try.
  * @param {(item: Object) => void}             [options.onChange]  Called with a file's item whenever it changes.
@@ -78,6 +93,7 @@ export function createUploader( {
 	server,
 	target,
 	readFacts = readFactsOfFile,
+	drawFrame = frameOfFile,
 	retries = 3,
 	wait = pause,
 	onChange = () => {},
@@ -270,11 +286,42 @@ export function createUploader( {
 			item.received = answered.received;
 			item.sent = item.received;
 			if ( answered.added ) {
-				item.added = answered.added;
 				item.upload = null;
+				item.added = answered.added;
+				item.added = await withPoster( item.file, item.added );
 				item.state = 'done';
 			}
 			changed( item );
+		}
+	};
+
+	/**
+	 * Sends a clip's poster, drawn in the browser, where the server asks for one, as a site
+	 * without ffmpeg does. The clip is in all the same: without a frame, creel's placeholder stays,
+	 * and the angler can pick one with Change poster.
+	 *
+	 * @param {File}   file  The clip.
+	 * @param {Object} added What the server added (see send).
+	 * @return {Promise<Object>} The same, with the new poster's address once it's sent.
+	 */
+	const withPoster = async ( file, added ) => {
+		if ( ! Number.isFinite( added.poster_at ) ) {
+			return added;
+		}
+		try {
+			const frame = await drawFrame( file, added.poster_at );
+			if ( ! frame ) {
+				return added;
+			}
+			const made = await server.poster(
+				added.attachment,
+				added.poster_at,
+				frame
+			);
+
+			return { ...added, poster: made.url };
+		} catch {
+			return added;
 		}
 	};
 

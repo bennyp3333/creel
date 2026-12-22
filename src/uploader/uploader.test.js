@@ -4,7 +4,7 @@
  * License: GPL-2.0-or-later
  */
 import { describe, expect, it, vi } from 'vitest';
-import { createUploader } from './uploader';
+import { createUploader, mayCancel } from './uploader';
 import { fakeServer, madeUpFile } from './test/fake-server';
 
 const CATCH = 12;
@@ -417,6 +417,119 @@ describe( 'createUploader', () => {
 			'creel adds JPEG, PNG, GIF and WebP photos to catches.'
 		);
 		expect( fake.callsTo( 'send' ) ).toHaveLength( 0 );
+	} );
+
+	it( "sends a clip's frame drawn in the browser, where the server says, as its poster before it's done", async () => {
+		const fake = fakeServer( {
+			posterAtFor: ( name ) => ( name.endsWith( '.mp4' ) ? 1 : null ),
+		} );
+		const frame = new Blob( [ 'a frame' ], { type: 'image/jpeg' } );
+		const drawn = [];
+		const postersWhenDone = [];
+		const uploader = uploaderFor( fake, {
+			drawFrame: async ( file, at ) => {
+				drawn.push( [ file.name, at ] );
+				return frame;
+			},
+			onChange: ( item ) => {
+				if ( 'done' === item.state ) {
+					postersWhenDone.push( fake.callsTo( 'poster' ).length );
+				}
+			},
+		} );
+
+		const [ clip, photo ] = uploader.add( [
+			madeUpFile( 'clip.mp4', 3, { type: 'video/mp4' } ),
+			madeUpFile( 'pike.jpg', 3 ),
+		] );
+		await uploader.idle();
+
+		expect( drawn ).toEqual( [ [ 'clip.mp4', 1 ] ] );
+		expect( fake.callsTo( 'poster' ) ).toEqual( [ [ 100, 1, frame ] ] );
+		expect( clip.state ).toBe( 'done' );
+		expect( clip.added.poster ).toBe(
+			'https://example.test/100-poster-1.jpg'
+		);
+		expect( photo.state ).toBe( 'done' );
+		expect(
+			postersWhenDone[ 0 ],
+			'The clip is done once its poster is in, so a screen reading its catch again finds it.'
+		).toBe( 1 );
+	} );
+
+	it( 'leaves the placeholder where the browser drew no frame', async () => {
+		const fake = fakeServer( { posterAtFor: () => 1 } );
+		const uploader = uploaderFor( fake, { drawFrame: async () => null } );
+
+		const [ clip ] = uploader.add( [
+			madeUpFile( 'IMG_0003.mov', 3, { type: 'video/quicktime' } ),
+		] );
+		await uploader.idle();
+
+		expect( fake.callsTo( 'poster' ) ).toEqual( [] );
+		expect( clip.state ).toBe( 'done' );
+		expect( clip.added.poster ).toBe(
+			'https://example.test/100-poster.jpg'
+		);
+	} );
+
+	it( "still adds a clip whose poster couldn't be drawn or sent, without sending it again", async () => {
+		const fake = fakeServer( { posterAtFor: () => 1 } );
+		fake.fail( 'poster', NO_ANSWER );
+		const uploader = uploaderFor( fake, {
+			drawFrame: async ( file ) => {
+				if ( 'broken.mp4' === file.name ) {
+					throw new Error( 'The canvas was lost.' );
+				}
+				return new Blob( [ 'a frame' ], { type: 'image/jpeg' } );
+			},
+		} );
+
+		const clips = uploader.add( [
+			madeUpFile( 'clip.mp4', 3, { type: 'video/mp4' } ),
+			madeUpFile( 'broken.mp4', 3, { type: 'video/mp4' } ),
+		] );
+		await uploader.idle();
+
+		expect( clips.map( ( clip ) => clip.state ) ).toEqual( [
+			'done',
+			'done',
+		] );
+		expect( clips.map( ( clip ) => clip.message ) ).toEqual( [ '', '' ] );
+		expect( fake.callsTo( 'send' ) ).toHaveLength( 2 );
+		expect( fake.callsTo( 'poster' ) ).toHaveLength( 1 );
+	} );
+
+	it( 'offers no Cancel once a clip is in, while its poster is drawn and sent', async () => {
+		const fake = fakeServer( { posterAtFor: () => 1 } );
+		let draw;
+		const drawing = new Promise( ( resolve ) => {
+			draw = resolve;
+		} );
+		let asked;
+		const askedToDraw = new Promise( ( resolve ) => {
+			asked = resolve;
+		} );
+		const uploader = uploaderFor( fake, {
+			drawFrame: () => {
+				asked();
+				return drawing;
+			},
+		} );
+
+		const [ clip ] = uploader.add( [
+			madeUpFile( 'clip.mp4', 3, { type: 'video/mp4' } ),
+		] );
+		await askedToDraw;
+		const offered = mayCancel( clip );
+		uploader.cancel( clip );
+		draw( new Blob( [ 'a frame' ], { type: 'image/jpeg' } ) );
+		await uploader.idle();
+
+		expect( offered ).toBe( false );
+		expect( clip.state ).toBe( 'done' );
+		expect( fake.callsTo( 'cancel' ) ).toEqual( [] );
+		expect( fake.callsTo( 'poster' ) ).toHaveLength( 1 );
 	} );
 
 	it( 'is idle at once when given no files', async () => {

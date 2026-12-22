@@ -25,6 +25,7 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		$this->assertContains( 'video/quicktime', $settings['types'] );
 		$this->assertSame( 500000000, $settings['videoLimit'] );
 		$this->assertStringContainsString( 'MP4 and MOV videos', $settings['refusals']['refused'] );
+		$this->assertFalse( $settings['postersInBrowser'], 'ffmpeg takes "Use this frame"\'s frame.' );
 	}
 
 	public function test_without_ffmpeg_the_editor_takes_mp4_and_mov_clips_too(): void {
@@ -37,6 +38,7 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		$this->assertContains( 'video/quicktime', $settings['types'] );
 		$this->assertStringContainsString( 'MP4 and MOV videos', $settings['refusals']['refused'] );
 		$this->assertArrayNotHasKey( 'noVideos', $settings['refusals'] );
+		$this->assertTrue( $settings['postersInBrowser'], '"Use this frame" sends the frame drawn in the browser.' );
 	}
 
 	public function test_a_catchs_video_comes_to_the_editor_with_its_poster_as_the_cover(): void {
@@ -63,6 +65,8 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 
 		$this->assertSame( wp_get_attachment_image_url( get_post_thumbnail_id( $added['attachment'] ?? 0 ), 'medium' ), $added['poster'] ?? null );
 		$this->assertSame( 'waiting', $added['web_version'] ?? null );
+		$this->assertArrayHasKey( 'poster_at', $added );
+		$this->assertNull( $added['poster_at'], 'ffmpeg took the poster: the browser needn\'t.' );
 	}
 
 	public function test_a_video_waiting_for_its_web_version_plays_the_upload_meanwhile(): void {
@@ -139,16 +143,74 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		$this->assertSame( 404, $response->get_status() );
 	}
 
-	public function test_use_this_frame_without_ffmpeg_says_why(): void {
+	public function test_without_ffmpeg_use_this_frame_takes_the_frame_drawn_in_the_browser_as_the_poster_and_the_catchs_cover(): void {
+		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$catch_id = Catches::create( array() );
+		$video_id = $this->add_file_to( Sample_Video::skeleton( 'avc1', 'mp4a' )->bytes(), 'clip.mp4', $catch_id );
+		$old      = Videos::poster_of( $video_id );
+
+		// A JPEG holding a camera's EXIF and a position, which the poster mustn't keep.
+		$response = $this->send_frame( $video_id, $this->catch_photo() );
+
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+		$poster_id = Videos::poster_of( $video_id );
+		$this->assertNotSame( $old, $poster_id );
+		$this->assertSame( $poster_id, $response->get_data()['poster'] );
+		$this->assertSame( wp_get_attachment_image_url( $poster_id, 'medium' ), $response->get_data()['url'] );
+		$this->assertNull( get_post( $old ), 'The placeholder\'s copy goes.' );
+		$this->assertSame( 'image/jpeg', get_post_mime_type( $poster_id ) );
+		$this->assertFileNotEquals( CREEL_DIR . Videos::PLACEHOLDER_POSTER, get_attached_file( $poster_id ) );
+		$this->assert_no_metadata( get_attached_file( $poster_id ) );
+		$this->assertSame( $poster_id, get_post_thumbnail_id( $catch_id ), 'The catch\'s cover follows.' );
+	}
+
+	public function test_with_ffmpeg_use_this_frame_takes_the_frame_at_the_time_sent_not_a_frame_drawn_in_the_browser(): void {
 		$this->needs_ffmpeg();
 		$this->sign_in_as( 'administrator' );
 		$video_id = $this->add_clip( Catches::create( array() ) );
+
+		// As a page opened before the server had ffmpeg sends it.
+		$response = $this->send_frame( $video_id, $this->catch_photo(), 0.3 );
+
+		$this->assertSame( 200, $response->get_status(), $this->refusal( $response ) );
+		$size = wp_getimagesize( get_attached_file( Videos::poster_of( $video_id ) ) );
+		$this->assertNotSame( array( 400, 200 ), array( $size[0] ?? 0, $size[1] ?? 0 ), 'ffmpeg took the frame, not the 400 × 200 photo sent.' );
+	}
+
+	/**
+	 * Without ffmpeg, the frame must be a JPEG: anything else leaves the poster as it was.
+	 *
+	 * @dataProvider not_frames
+	 *
+	 * @param string $bytes What's sent as the frame.
+	 */
+	public function test_without_ffmpeg_use_this_frame_refuses_what_isnt_a_jpeg( string $bytes ): void {
 		$this->without_ffmpeg();
+		$this->sign_in_as( 'administrator' );
+		$video_id = $this->add_file_to( Sample_Video::skeleton( 'avc1', 'mp4a' )->bytes(), 'clip.mp4', Catches::create( array() ) );
+		$poster   = Videos::poster_of( $video_id );
 
-		$response = $this->rest( 'POST', "/creel/v1/videos/{$video_id}/poster", array( 'time' => 0.3 ) );
+		$response = $this->send_frame( $video_id, $bytes );
 
-		$this->assertSame( 503, $response->get_status() );
-		$this->assertSame( 'creel needs ffmpeg on the server to take a frame from a video.', $this->refusal( $response ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'This frame isn’t a JPEG image, so it can’t be the video’s poster.', $this->refusal( $response ) );
+		$this->assertSame( $poster, Videos::poster_of( $video_id ), 'The poster stays as it was.' );
+	}
+
+	/**
+	 * What a browser might send that isn't a frame: text, a PNG, a JPEG's first bytes, or only the
+	 * frame's time.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function not_frames(): array {
+		return array(
+			'text'            => array( 'Not a picture.' ),
+			'a PNG'           => array( (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- A made-up one-pixel PNG.
+			'a JPEG\'s start' => array( substr( Sample_Image::jpeg()->bytes(), 0, 20 ) ),
+			'only its time'   => array( '' ),
+		);
 	}
 
 	public function test_visitors_see_a_catchs_photos_but_not_its_videos_until_their_web_versions_exist(): void {
@@ -203,6 +265,23 @@ final class Catch_Videos_Test extends Journal_Test_Case {
 		wp_set_current_user( 0 );
 
 		$this->assertStringNotContainsString( 'wp-block-creel-photos-and-videos', $this->request_page( get_permalink( $catch_id ) )['html'] );
+	}
+
+	/**
+	 * Sends "Use this frame" a frame drawn in the browser and its time, as Fill in does without
+	 * ffmpeg.
+	 *
+	 * @param int    $video_id The video's attachment ID.
+	 * @param string $bytes    The frame.
+	 * @param float  $time     Where the frame is.
+	 */
+	private function send_frame( int $video_id, string $bytes, float $time = 1.0 ): WP_REST_Response {
+		$request = new WP_REST_Request( 'POST', "/creel/v1/videos/{$video_id}/poster" );
+		$request->set_query_params( array( 'time' => $time ) );
+		$request->set_header( 'Content-Type', 'image/jpeg' );
+		$request->set_body( $bytes );
+
+		return rest_do_request( $request );
 	}
 
 	/**

@@ -9,6 +9,7 @@
  * License: GPL-2.0-or-later
  */
 import apiFetch from '@wordpress/api-fetch';
+import { posterRequest } from '../uploader/rest-server';
 import { takenAt } from './poster-frames';
 
 /**
@@ -89,13 +90,10 @@ export function createImportRoutes() {
 			} ),
 		prefill: ( catchId ) =>
 			apiFetch( { path: `${ ROUTE }/prefill?catch=${ catchId }` } ),
-		// The frame that starts at a time, which ffmpeg takes when asked a hair before it.
-		makePoster: ( videoId, start ) =>
-			apiFetch( {
-				path: `/creel/v1/videos/${ videoId }/poster`,
-				method: 'POST',
-				data: { time: takenAt( start ) },
-			} ),
+		// The frame that starts at a time, which ffmpeg takes when asked a hair before it; without
+		// ffmpeg, the frame drawn in the browser.
+		makePoster: ( videoId, start, frame = null ) =>
+			apiFetch( posterRequest( videoId, takenAt( start ), frame ) ),
 		deleteFile: ( attachmentId ) =>
 			apiFetch( {
 				path: `/wp/v2/media/${ attachmentId }?force=true`,

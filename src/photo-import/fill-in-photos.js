@@ -52,14 +52,16 @@ const MOUSE_SLIP = 4;
 /**
  * The photos and videos.
  *
- * @param {Object}                                        props
- * @param {Object[]}                                      props.files        The catch's files, as the route gives them.
- * @param {number[]}                                      props.order        Their order in the form, by attachment ID.
- * @param {(order: number[]) => void}                     props.onReorder    Takes a new order.
- * @param {Object}                                        props.videos       The web versions (see useWebVersions()).
- * @param {(file: Object) => void}                        props.onRemove     Removes a photo or video.
- * @param {(file: Object, time: number) => Promise<void>} props.onMakePoster Makes the frame that starts at a time a video's poster.
- * @param {Object}                                        props.uploads      The files being added (see useUploads()).
+ * @param {Object}                                                      props
+ * @param {Object[]}                                                    props.files            The catch's files, as the route gives them.
+ * @param {number[]}                                                    props.order            Their order in the form, by attachment ID.
+ * @param {(order: number[]) => void}                                   props.onReorder        Takes a new order.
+ * @param {Object}                                                      props.videos           The web versions (see useWebVersions()).
+ * @param {(file: Object) => void}                                      props.onRemove         Removes a photo or video.
+ * @param {(file: Object, time: number, frame?: Blob) => Promise<void>} props.onMakePoster     Makes the frame that starts at a time a video's poster,
+ *                                                                                             given as a JPEG if it was drawn in the browser.
+ * @param {boolean}                                                     props.postersInBrowser Whether a poster is the frame drawn in the browser, as without ffmpeg.
+ * @param {Object}                                                      props.uploads          The files being added (see useUploads()).
  * @return {Element} The photos.
  */
 export function Photos( {
@@ -69,6 +71,7 @@ export function Photos( {
 	videos,
 	onRemove,
 	onMakePoster,
+	postersInBrowser,
 	uploads,
 } ) {
 	const shown = order
@@ -268,8 +271,9 @@ export function Photos( {
 					key={ picked.id }
 					url={ videos.urlOf( picked ) }
 					startAt={ posterAt( picked ) }
-					onUse={ async ( start ) => {
-						await onMakePoster( picked, start );
+					inBrowser={ postersInBrowser }
+					onUse={ async ( start, frame ) => {
+						await onMakePoster( picked, start, frame );
 						setPosterTimes( ( now ) => ( {
 							...now,
 							[ picked.id ]: start,

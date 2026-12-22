@@ -296,8 +296,9 @@ final class Upload_Routes {
 	 * Takes one piece of an upload, from the request's body. Once the file has arrived, the answer
 	 * says what was added (see Uploads::receive()), with its record's title, whether that's a draft
 	 * catch, what creel read from the file (see facts_as_told()), and what to tell the angler of it
-	 * (notices). Once a video has arrived, it also gives its poster's address (poster) and where its
-	 * web version stands (web_version).
+	 * (notices). Once a video has arrived, it also gives its poster's address (poster), where its
+	 * web version stands (web_version) and, on a site without ffmpeg, where in the clip the uploader
+	 * is to take its poster, in seconds (poster_at; null where the server took one).
 	 *
 	 * @param \WP_REST_Request $request The request.
 	 * @return array<string, mixed>|\WP_Error
@@ -315,6 +316,8 @@ final class Upload_Routes {
 				// The screen shows a video with its poster, and whether it's still being made.
 				$answer['added']['poster']      = Videos::poster_url( $video );
 				$answer['added']['web_version'] = Web_Versions::status( $video );
+				// Without ffmpeg, a new clip's poster is drawn in the browser: a placeholder stands in.
+				$answer['added']['poster_at'] = Videos::posters_in_browser() && ! $answer['added']['duplicate'] ? Videos::POSTER_AT : null;
 			}
 		}
 

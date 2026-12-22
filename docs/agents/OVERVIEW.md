@@ -108,7 +108,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-finish-catches-screen.php  Catches › Finish catches (count bubble), on photo import's app
   class-private-map-screen.php  Catches › Private map, for "see exact positions" only
   class-import-routes.php  creel/v1/import/: merge, split, move, delete, sessions, Fill in's prefill
-  class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame"
+  class-video-routes.php creel/v1/videos/<id>/poster: "Use this frame" (a time; no ffmpeg: a JPEG)
   -- upgrades
   class-upgrades.php     the data version (creel_data_version), steps(), WP-Cron batches, failure, try_again(), status()
   class-{,catch-}upgrade-step.php, class-upgrade-{status,notices}.php   a step, one through every catch; the status; the notice
@@ -137,7 +137,7 @@ patterns/journal-home.php  the Journal home pattern (read lazily, once a request
 patterns/creel-credit.php  the creel credit pattern, a footer line
 data/species-list.json the species list, built by bin/species-list/, never by hand
 data/standard-weights.json  size estimates' formulas, by hand from FSA, checked yearly (README)
-images/placeholder-poster.jpg  the poster of a clip taken without ffmpeg (a copy each)
+images/placeholder-poster.jpg  a clip's poster without ffmpeg until the browser draws one (a copy each)
 src/                   JavaScript built by @wordpress/scripts into build/ (entries: package.json's build and start);
                        a screen's script is src/<name>.js, its pure modules in src/<name>/ with *.test.js beside them
   map/                   the shared Leaflet map (buttons, pin, gestures), look.js base maps, overview.js heat, squares
@@ -149,7 +149,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
   catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
-  photo-import.js        photo import (React; photo-import/: uploader/, catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js, conditions{,-box}.js, personal-best.js)
+  photo-import.js        photo import (React; photo-import/: uploader/ (poster-frame.js), catch-photos/, location-picker/, species-picker/; poster-dialog.js, combo-line.js, new-session{,-form}.js, conditions{,-box}.js, personal-best.js)
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
