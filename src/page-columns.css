@@ -1,0 +1,67 @@
+/**
+ * A page layout's two columns (Page_Columns): WordPress's Columns block with
+ * creel's class.
+ *
+ * From 1024 px they're side by side, as WordPress draws them, and the shorter
+ * stays in view: each column is sticky, holding where its script says
+ * (--creel-holds-at). Below 1024 px they fold into one column at the content
+ * width, in today's order (each block's --creel-place), rather than WordPress's
+ * fold at 782 px, the left column then the right; so does a page whose column
+ * has nothing to show (creel-one-column). Columns the angler set not to stack
+ * on a phone don't fold, and a column the angler aligned doesn't move.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+@media (min-width: 1024px) {
+
+	.creel-page-columns:not(.creel-one-column):not([class*="are-vertically-aligned-"]) > .wp-block-column:not([class*="is-vertically-aligned-"]) {
+		position: sticky;
+		top: var(--creel-holds-at);
+		align-self: flex-start;
+	}
+}
+
+/* One column: the columns' blocks laid out by the Columns block itself, by
+   place, the theme's block gap apart. On one flex line, not WordPress's
+   wrapping lines below 782 px, each as wide as its widest block. */
+@media (max-width: 1023.98px) {
+
+	.creel-page-columns.wp-block-columns:not(.is-not-stacked-on-mobile) {
+		flex-direction: column;
+		flex-wrap: nowrap !important;
+		gap: var(--wp--style--block-gap, 1.5rem);
+	}
+
+	.creel-page-columns.wp-block-columns.alignwide:not(.is-not-stacked-on-mobile) {
+		max-width: var(--wp--style--global--content-size, 100%);
+	}
+
+	.creel-page-columns:not(.is-not-stacked-on-mobile) > .wp-block-column {
+		display: contents;
+	}
+
+	.creel-page-columns:not(.is-not-stacked-on-mobile) > .wp-block-column > * {
+		order: var(--creel-place);
+		margin-block: 0;
+	}
+}
+
+.creel-page-columns.wp-block-columns.creel-one-column {
+	flex-direction: column;
+	flex-wrap: nowrap !important;
+	gap: var(--wp--style--block-gap, 1.5rem);
+}
+
+.creel-page-columns.wp-block-columns.alignwide.creel-one-column {
+	max-width: var(--wp--style--global--content-size, 100%);
+}
+
+.creel-page-columns.creel-one-column > .wp-block-column {
+	display: contents;
+}
+
+.creel-page-columns.creel-one-column > .wp-block-column > * {
+	order: var(--creel-place);
+	margin-block: 0;
+}

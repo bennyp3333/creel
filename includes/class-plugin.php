@@ -294,6 +294,11 @@ final class Plugin {
 		add_filter( 'block_type_metadata', array( Blocks::class, 'label_settings' ) );
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );
+		// A page layout's two columns: each block's place in one column, and one column when a
+		// column has nothing to show.
+		add_filter( 'render_block_data', array( Page_Columns::class, 'place_blocks' ) );
+		add_filter( 'render_block', array( Page_Columns::class, 'mark_place' ), 10, 2 );
+		add_filter( 'render_block_core/columns', array( Page_Columns::class, 'mark_one_column' ), 10, 2 );
 		add_action( 'init', array( Patterns::class, 'register' ) );
 		add_filter( 'display_post_states', array( Journal_Pages::class, 'add_states' ), 10, 2 );
 		add_filter( 'the_content', array( Plain_Text::class, 'catch_content' ), 0 );

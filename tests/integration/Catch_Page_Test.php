@@ -100,11 +100,12 @@ final class Catch_Page_Test extends Journal_Test_Case {
 		$this->assertSame( 'creel', $catch_layout['plugin'] );
 	}
 
-	public function test_the_catch_layout_runs_catch_facts_notes_the_photos_conditions_the_map_gear_used_the_fishing_session_posts_and_like(): void {
+	public function test_the_catch_layout_runs_the_photos_notes_and_the_map_then_catch_facts_conditions_gear_used_and_the_fishing_session_then_posts_and_like(): void {
 		$this->sign_in_as( 'administrator' );
 
+		// The first seven in two columns (see Catch_Page_Columns_Test).
 		$this->assertSame(
-			array( 'catch-facts', 'notes', 'photos-and-videos', 'conditions', 'map', 'gear-used', 'fishing-session', 'posts', 'like' ),
+			array( 'photos-and-videos', 'notes', 'map', 'catch-facts', 'conditions', 'gear-used', 'fishing-session', 'posts', 'like' ),
 			$this->layout_blocks( 'single-creel_catch' )
 		);
 	}

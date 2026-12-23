@@ -1,13 +1,21 @@
 /**
  * A catch's page, as a visitor sees it on WordPress's default block theme, at a PC's size and a
  * phone's: every section shows, Gear used's combo folds its parts, its map leaves room around the
- * catch, nothing spills sideways, and its links work. The page is measured, never compared with
- * screenshots.
+ * catch, nothing spills sideways, and its links work. On a computer its blocks sit in two columns,
+ * the shorter staying in view; below 1024 px they fold into one, in today's order. The page is
+ * measured, never compared with screenshots.
  *
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { loadWholePage, spillingSideways } from './layout';
+import {
+	factTileRows,
+	loadWholePage,
+	spillingSideways,
+	squaresOutOfLine,
+	stripRows,
+	tilesOutOfShape,
+} from './layout';
 
 test.describe( 'A catch page', () => {
 	test.beforeEach( async ( { page, journal } ) => {
@@ -316,5 +324,155 @@ test.describe( 'A catch page', () => {
 				await expect( page ).toHaveURL( address );
 			} );
 		}
+	} );
+} );
+
+// Two columns on a computer, folding below 1024 px (decided in #184).
+test.describe( 'A catch page\'s columns', () => {
+	/**
+	 * The page's blocks in today's order, the order they take in one column.
+	 */
+	const TODAYS_ORDER = [
+		'h1.wp-block-post-title',
+		'.wp-block-creel-catch-facts',
+		'.wp-block-creel-notes',
+		'.wp-block-creel-photos-and-videos',
+		'.wp-block-creel-conditions',
+		'.wp-block-creel-map',
+		'.wp-block-creel-gear-used',
+		'.wp-block-creel-fishing-session',
+		'.wp-block-creel-like',
+		'.wp-block-comments',
+	];
+
+	/**
+	 * Where a part of the page is on it, scrolled or not.
+	 *
+	 * @param {import('@playwright/test').Locator} part The part.
+	 * @return {Promise<{x: number, y: number, width: number, height: number}>} Its box, from the page's top.
+	 */
+	const onThePage = ( part ) =>
+		part.evaluate( ( element ) => {
+			const box = element.getBoundingClientRect();
+			return { x: box.x, y: box.y + window.scrollY, width: box.width, height: box.height };
+		} );
+
+	test.describe( 'at a computer\'s width', () => {
+		test.use( { viewport: { width: 1440, height: 900 } } );
+
+		test( 'sit side by side across the wide width, the shorter staying in view @pc', async ( {
+			page,
+			journal,
+		} ) => {
+			await page.goto( journal.catches.full.url );
+			await loadWholePage( page );
+			const columns = page.locator( '.creel-page-columns' );
+			const [ left, right ] = await columns.locator( '> .wp-block-column' ).all();
+
+			await test.step( 'Two even halves, 48 px apart, across the wide width', async () => {
+				const both = await columns.boundingBox();
+				const wide = await columns.evaluate( ( element ) =>
+					parseFloat( window.getComputedStyle( element ).maxWidth ),
+				);
+				const room = await page.getByRole( 'main' ).evaluate( ( element ) => {
+					const style = window.getComputedStyle( element );
+					return element.clientWidth - parseFloat( style.paddingLeft ) - parseFloat( style.paddingRight );
+				} );
+				expect( both.width ).toBeCloseTo( Math.min( wide, room ), 0 );
+				const [ one, other ] = [ await left.boundingBox(), await right.boundingBox() ];
+				expect( Math.abs( one.width - other.width ) ).toBeLessThanOrEqual( 1 );
+				expect( other.x - ( one.x + one.width ) ).toBeCloseTo( 48, 0 );
+				expect( one.y ).toBeCloseTo( other.y, 0 );
+				await expect( left.locator( '.wp-block-creel-photos-and-videos' ) ).toBeVisible();
+				await expect( right.getByRole( 'heading', { level: 1 } ) ).toBeVisible();
+			} );
+
+			await test.step( 'Like and the comments under both, at the content width in the middle', async () => {
+				const both = await onThePage( columns );
+				for ( const under of [ '.wp-block-creel-like', '.wp-block-comments' ] ) {
+					const box = await onThePage( page.locator( under ) );
+					expect( box.y ).toBeGreaterThan( both.y + both.height );
+					expect( box.width ).toBeLessThan( ( both.width / 2 ) + 100 );
+					expect( box.x + ( box.width / 2 ) ).toBeCloseTo( both.x + ( both.width / 2 ), 0 );
+				}
+			} );
+
+			await test.step( 'The shorter column stays in view until the longer ends', async () => {
+				const [ shorter, longer ] = (
+					await Promise.all(
+						[ left, right ].map( async ( column ) => ( { column, box: await onThePage( column ) } ) ),
+					)
+				).sort( ( one, other ) => one.box.height - other.box.height );
+				expect( longer.box.height - shorter.box.height ).toBeGreaterThan( 200 );
+				const view = page.viewportSize().height;
+				const longerFoot = longer.box.y + longer.box.height;
+
+				// Scrolled until the longer column's foot is just under the window's: the shorter
+				// holds 24 px from the window's top, or, taller than the window, its foot 24 px above
+				// the window's.
+				const scrolled = longerFoot - view - 20;
+				await page.evaluate( ( top ) => window.scrollTo( 0, top ), scrolled );
+				const held = await shorter.column.boundingBox();
+				expect( held.y + held.height ).toBeCloseTo( Math.min( 24 + held.height, view - 24 ), 0 );
+				// Below where it would be, gone up with the page.
+				expect( held.y ).toBeGreaterThan( shorter.box.y - scrolled + 100 );
+
+				// Past the longer column's foot, it goes with the page, its foot at the columns'.
+				await page.evaluate( ( top ) => window.scrollTo( 0, top ), longerFoot - view + 200 );
+				const [ gone, end ] = [ await shorter.column.boundingBox(), await columns.boundingBox() ];
+				expect( gone.y + gone.height ).toBeCloseTo( end.y + end.height, 0 );
+			} );
+
+			await test.step( 'Nothing spills sideways', async () => {
+				expect( await spillingSideways( page ) ).toEqual( [] );
+			} );
+		} );
+	} );
+
+	// About 460 px each, where the blocks take round 3's narrow looks.
+	test( 'at their narrowest, at 1024 px, sit side by side with nothing out of shape @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		await page.setViewportSize( { width: 1024, height: 800 } );
+		await page.goto( journal.catches.full.url );
+		await loadWholePage( page );
+
+		const [ left, right ] = await page.locator( '.creel-page-columns > .wp-block-column' ).all();
+		const [ one, other ] = [ await left.boundingBox(), await right.boundingBox() ];
+		expect( one.y ).toBeCloseTo( other.y, 0 );
+		expect( other.x ).toBeGreaterThan( one.x + one.width );
+		expect( one.width ).toBeLessThan( 480 );
+		expect( tilesOutOfShape( await factTileRows( page.locator( '.wp-block-creel-catch-facts' ) ) ) ).toEqual( [] );
+		expect( squaresOutOfLine( await stripRows( page.locator( '.creel-media-strip' ) ), 3 ) ).toEqual( [] );
+		expect( await spillingSideways( page ) ).toEqual( [] );
+	} );
+
+	test( 'fold below 1024 px into today\'s order, at the content width', async ( {
+		page,
+		journal,
+	} ) => {
+		// A phone as it is, a PC's window narrowed.
+		await page.setViewportSize( { ...page.viewportSize(), width: Math.min( page.viewportSize().width, 1000 ) } );
+		await page.goto( journal.catches.full.url );
+		await loadWholePage( page );
+
+		const boxes = [];
+		for ( const block of TODAYS_ORDER ) {
+			boxes.push( await onThePage( page.locator( block ).first() ) );
+		}
+		for ( let index = 1; index < boxes.length; index++ ) {
+			expect(
+				boxes[ index ].y,
+				`${ TODAYS_ORDER[ index ] } should be under ${ TODAYS_ORDER[ index - 1 ] }.`,
+			).toBeGreaterThanOrEqual( boxes[ index - 1 ].y + boxes[ index - 1 ].height );
+		}
+		// The like button's width is the content width, as every block's is.
+		const like = boxes.at( -2 );
+		for ( const [ index, box ] of boxes.entries() ) {
+			expect( box.x, `${ TODAYS_ORDER[ index ] } should start where Like does.` ).toBeCloseTo( like.x, 0 );
+			expect( box.width, `${ TODAYS_ORDER[ index ] } should be as wide as Like.` ).toBeCloseTo( like.width, 0 );
+		}
+		expect( await spillingSideways( page ) ).toEqual( [] );
 	} );
 } );

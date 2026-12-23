@@ -2,21 +2,33 @@
 
 <!-- wp:group {"tagName":"main","layout":{"type":"constrained"}} -->
 <main class="wp-block-group">
-	<!-- wp:post-title {"level":1} /-->
+	<!-- wp:columns {"align":"wide","className":"creel-page-columns","style":{"spacing":{"blockGap":{"left":"48px"}}}} -->
+	<div class="wp-block-columns alignwide creel-page-columns">
+		<!-- wp:column -->
+		<div class="wp-block-column">
+			<!-- wp:creel/photos-and-videos /-->
 
-	<!-- wp:creel/catch-facts /-->
+			<!-- wp:creel/notes /-->
 
-	<!-- wp:creel/notes /-->
+			<!-- wp:creel/map {"source":"catch"} /-->
+		</div>
+		<!-- /wp:column -->
 
-	<!-- wp:creel/photos-and-videos /-->
+		<!-- wp:column -->
+		<div class="wp-block-column">
+			<!-- wp:post-title {"level":1} /-->
 
-	<!-- wp:creel/conditions /-->
+			<!-- wp:creel/catch-facts /-->
 
-	<!-- wp:creel/map {"source":"catch"} /-->
+			<!-- wp:creel/conditions /-->
 
-	<!-- wp:creel/gear-used /-->
+			<!-- wp:creel/gear-used /-->
 
-	<!-- wp:creel/fishing-session /-->
+			<!-- wp:creel/fishing-session /-->
+		</div>
+		<!-- /wp:column -->
+	</div>
+	<!-- /wp:columns -->
 
 	<!-- wp:creel/posts /-->
 

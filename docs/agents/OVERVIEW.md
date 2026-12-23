@@ -7,7 +7,7 @@ A map, not documentation: where things are, not how they behave. Under 25 KB; a 
 creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's sessions, catches, gear and catch maps. Not multi-user or social.
 
 ## Where the truth lives
-- **What to build:** spec #36 (first release), built as tickets #37 to #77; round 2: spec #122 (map #86).
+- **What to build:** specs #36, #122 (map #86), #191: rounds 1 to 3.
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not those it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour and history:** the code, its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
@@ -115,7 +115,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-lock.php         the options-table lock that upgrade batches and web versions take
   class-updater.php      updates from GitHub releases
   -- output
-  class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
+  class-{blocks,layouts,patterns,page-columns}.php   register blocks/, templates/, patterns/; columns
   class-{look,fact-tiles}.php, class-{,menu-,site-menu-}icons.php  card styles, chips, fact tiles, icon style, ribbon colour, gear rows (blocks/look.css); wp-admin's, the site's menu icons
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php, class-first-published.php  the main feed, its dates
@@ -153,7 +153,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
-  like.js, gear-folds.js, stats.js, photo-viewer.js, fact-tiles.js   Like; Gear page folds; Stats' year; big photo, viewer, stories, can't-play line; fact values' fit
+  like.js, gear-folds.js, stats.js, photo-viewer.js, fact-tiles.js, page-columns.js   Like; Gear page folds; Stats' year; big photo, viewer, stories, can't-play line; fact values' fit; columns held
   data-settings.js, look-settings.js, location-screen.js, menu-icons.js   Settings › creel › Data's confirm, Ribbon colour; a location's Gauge field; menus' Icon(s) panels
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
@@ -207,7 +207,7 @@ From the repo root, after `composer install` and `npm install`.
 
 ## Workflow
 - **Pipeline:** mattpocock-skills ([`next-steps.md`](../../next-steps.md)); `/dispatch <spec>` builds all, `/mattpocock-skills:implement` one.
-- **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one after #122.
+- **Next ticket:** in dependency order, the lowest-numbered open `ready-for-agent` one.
 - **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close on push); close it on green CI.
 
 ## Gotchas

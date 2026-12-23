@@ -138,6 +138,12 @@ final class Assets {
 	public const MENU_ICONS = 'creel-menu-icons';
 
 	/**
+	 * Page layouts' two columns on the site (Page_Columns): the style that sets them side by side,
+	 * or folds them into one column in today's order, and the script that keeps the shorter in view.
+	 */
+	public const PAGE_COLUMNS = 'creel-page-columns';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -163,6 +169,7 @@ final class Assets {
 		self::LOCATION_SCREEN => 'location-screen',
 		self::FACT_TILES      => 'fact-tiles',
 		self::MENU_ICONS      => 'menu-icons',
+		self::PAGE_COLUMNS    => 'page-columns',
 	);
 
 	/**
