@@ -92,7 +92,10 @@ test.describe( 'Menu icons', () => {
 				'Envelope',
 				'Person',
 			] );
-			// Each drawn by creel, in the site's icon style.
+			// Each drawn by creel, in the icon style. Two-tone is put on the page rather than read from
+			// Settings › creel, where the phone's catch page tests (catch-page-cards.spec.js) may have
+			// saved another style meanwhile. Menu_Icons_Editor_Test checks the saved style reaches it.
+			await putInIconStyle( page, 'two-tone' );
 			expect(
 				await iconsOutOfStyle(
 					groups.first().getByRole( 'button', { name: 'Fish' } ),

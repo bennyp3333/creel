@@ -155,6 +155,28 @@ final class Menu_Icons_Editor_Test extends Journal_Test_Case {
 		$this->assertTrue( wp_style_is( Creel\Look::STYLE ), 'The sidebar draws them in creel\'s look.' );
 	}
 
+	public function test_the_icons_listed_come_in_the_icon_style_saved_in_settings(): void {
+		$this->sign_in_as( 'administrator' );
+
+		// The browser test puts an icon style on the Site Editor's page, as the phone's tests may
+		// be saving another meanwhile, so the saved one reaching the page is checked here.
+		$fill = array(
+			'line'     => 'none',
+			'two-tone' => 'color-mix(in srgb,currentColor 24%,transparent)',
+			'colour'   => 'initial',
+		);
+		foreach ( $fill as $style => $its_fill ) {
+			update_option( Creel\Settings::OPTION, array( 'icon_style' => $style ) );
+			$this->icon_list();
+
+			$this->assertStringContainsString(
+				"--creel-icon-fill:{$its_fill};",
+				implode( '', (array) wp_styles()->get_data( Creel\Look::STYLE, 'after' ) ),
+				"{$style}: the Site Editor's page should carry the icon style saved in Settings › creel."
+			);
+		}
+	}
+
 	public function test_the_four_drawings_for_other_pages_take_each_icon_style(): void {
 		$this->sign_in_as( 'administrator' );
 		$drawn = array_column( array_merge( ...array_column( $this->icon_list(), 'icons' ) ), 'svg', 'name' );
