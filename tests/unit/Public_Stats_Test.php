@@ -1,7 +1,7 @@
 <?php
 /**
  * Tests for the Stats page's totals: catches, species, fishing sessions and days fished, for all
- * time or one year, and the years a visitor picks from.
+ * time or one year, and the years a visitor picks from; its catches by month and species table.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -11,9 +11,9 @@ use Creel\Public_Stats;
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 
 /**
- * A catch counts in the year of its local date, and a fishing session on its start date, blank
- * ones too. A day fished is a local date with a session or a catch, counted once. In one year's
- * view, a new species is one whose earliest catch falls in that year.
+ * A catch counts in the year and month of its local date, and a fishing session on its start
+ * date, blank ones too. A day fished is a local date with a session or a catch, counted once. In
+ * one year's view, a new species is one whose earliest catch falls in that year.
  */
 final class Public_Stats_Test extends TestCase {
 
@@ -93,6 +93,45 @@ final class Public_Stats_Test extends TestCase {
 			),
 			$this->journal()->totals( 2031 ),
 			'A post\'s year still to come counts nothing yet.'
+		);
+	}
+
+	public function test_a_years_months_count_its_catches_each_in_the_month_of_its_local_date(): void {
+		$months = $this->journal()->months( 2026, '2026-12-22' );
+
+		$this->assertSame( range( 1, 12 ), array_column( $months, 'month' ), 'Twelve months, January first.' );
+		$this->assertSame( array( 1, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0 ), $this->caught_by_month( $months ) );
+		$this->assertSame( array( 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 ), $this->caught_by_month( $this->journal()->months( 2025, '2026-12-22' ) ) );
+	}
+
+	public function test_all_time_sums_each_calendar_month_over_every_year(): void {
+		$this->assertSame(
+			array( 1, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 1 ),
+			$this->caught_by_month( $this->journal()->months( 0, '2026-12-22' ) ),
+			'2026\'s January and June, 2025\'s July, and 2024\'s May and December.'
+		);
+	}
+
+	public function test_the_months_after_todays_in_its_year_are_still_to_come(): void {
+		$this->assertSame(
+			array( 1, 0, 0, 0, 0, 2, null, null, null, null, null, null ),
+			$this->caught_by_month( $this->journal()->months( 2026, '2026-06-14' ) ),
+			'Today\'s month has come.'
+		);
+		$this->assertSame( array( 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 ), $this->caught_by_month( $this->journal()->months( 2025, '2026-06-14' ) ), 'A year gone has none to come.' );
+		$this->assertSame( array( 1, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 1 ), $this->caught_by_month( $this->journal()->months( 0, '2026-06-14' ) ), 'All time has none to come.' );
+		$this->assertSame( array_fill( 0, 12, null ), $this->caught_by_month( $this->journal()->months( 2031, '2026-06-14' ) ), 'A post\'s year still to come is all to come.' );
+
+		$ahead = new Public_Stats(
+			personal_bests: array(),
+			catches: array( $this->caught( 1, self::WALLEYE, '2026-09-01' ) ),
+			session_dates: array(),
+			species_names: array( self::WALLEYE => 'Walleye' ),
+		);
+		$this->assertSame(
+			array( 0, 0, 0, 0, 0, 0, null, null, 1, null, null, null ),
+			$this->caught_by_month( $ahead->months( 2026, '2026-06-14' ) ),
+			'A catch dated ahead of today still shows.'
 		);
 	}
 
@@ -196,6 +235,16 @@ final class Public_Stats_Test extends TestCase {
 			$stats->species_figures( 99 ),
 			'A species with no published catch.'
 		);
+	}
+
+	/**
+	 * How many were caught in each month, January first.
+	 *
+	 * @param array[] $months The months, as months() gives them.
+	 * @return array<int, ?int> Each one's count, or null for a month still to come.
+	 */
+	private function caught_by_month( array $months ): array {
+		return array_map( static fn( array $month ): ?int => $month['to_come'] ? null : $month['caught'], $months );
 	}
 
 	/**

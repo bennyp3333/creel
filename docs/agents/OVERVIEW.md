@@ -122,7 +122,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
   class-mentions.php     a post's mentions, worked out on save; posts mentioning a record
   class-like{s,-routes,-allowance}.php  counts; public routes; 30/min/IP
-  class-{catch-list,photos,stats}-html.php  Catch list cards, rows; cover and strip, photo viewer; best fish
+  class-{catch-list,photos,stats}-html.php  Catch list cards, rows; cover, strip, viewer; best fish, month graph
   class-session-list-html.php, class-sessions-page.php   the Session list's cards; the Sessions page's Load more
   class-map-{data,html,picture}.php   a Map's printed cells and newest four; its frame and legend; its editor picture
   class-map-look.php     a map's look: class-map-settings.php's under a block's; class-base-map{,s}.php, class-base-map-filters.php

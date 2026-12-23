@@ -4,7 +4,7 @@
 	"name": "creel/stats",
 	"title": "Stats",
 	"category": "widgets",
-	"description": "Your published catches counted, for all time or one year: a card of how many catches, species, fishing sessions and days fished, headed by a year drop-down for visitors, or by the one year you set, as in a season recap, then a table of each species with how many were caught and its best fish.",
+	"description": "Your published catches counted, for all time or one year: a card of how many catches, species, fishing sessions and days fished, headed by a year drop-down for visitors, or by the one year you set, as in a season recap, then a graph of catches by month, then a table of each species with how many were caught and its best fish.",
 	"keywords": [ "fishing", "stats", "statistics", "totals", "year", "species" ],
 	"textdomain": "creel",
 	"attributes": {

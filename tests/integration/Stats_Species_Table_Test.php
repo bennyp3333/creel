@@ -252,7 +252,8 @@ final class Stats_Species_Table_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * The species table on a page, checking it's in a card of its own after the totals card.
+	 * The species table on a page, checking it's in a card of its own after the totals card and
+	 * the graph of catches by month.
 	 *
 	 * @param string $html The page.
 	 */
@@ -260,10 +261,11 @@ final class Stats_Species_Table_Test extends Journal_Test_Case {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$cards = ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-card' ) . ']' );
-		$this->assertSame( 2, $cards->length, 'The block should hold the totals card, then the table\'s.' );
+		$this->assertSame( 3, $cards->length, 'The block should hold the totals card, the graph\'s, then the table\'s.' );
 		$this->assertContains( 'creel-stats-totals', $this->classes( $cards->item( 0 ) ) );
-		$this->assertContains( 'creel-stats-species-table', $this->classes( $cards->item( 1 ) ) );
-		$tables = $this->find( $cards->item( 1 ), './table' );
+		$this->assertContains( 'creel-stats-months', $this->classes( $cards->item( 1 ) ) );
+		$this->assertContains( 'creel-stats-species-table', $this->classes( $cards->item( 2 ) ) );
+		$tables = $this->find( $cards->item( 2 ), './table' );
 		$this->assertCount( 1, $tables, 'The card should hold the table.' );
 
 		return $tables[0];

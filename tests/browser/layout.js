@@ -464,6 +464,11 @@ export const FISH = 'rgb(79, 179, 191)';
 export const CALENDAR = 'rgb(255, 255, 255)';
 
 /**
+ * The colour of Colour's bar graph (Icons::DRAWINGS), as the browser gives it: its outer columns.
+ */
+export const BAR_GRAPH = 'rgb(100, 181, 246)';
+
+/**
  * The colours of Colour's heart (Icons::DRAWINGS), as the browser gives them: not liked yet, pale
  * pink, and liked, red.
  */

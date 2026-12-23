@@ -12,14 +12,14 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What the public may see of the journal's stats, as Public_View gives them, of its published
- * catches and fishing sessions only: each species' personal best, the Stats page's totals and
- * species table for all time or one year, and a species' page's figures. Pure: Public_View reads
- * what it counts.
+ * catches and fishing sessions only: each species' personal best, the Stats page's totals, catches
+ * by month and species table for all time or one year, and a species' page's figures. Pure:
+ * Public_View reads what it counts.
  *
- * A catch counts in the year of its local date, and a session on its start date, blank ones too.
- * A day fished is a local date with a session or a catch, counted once. In one year's view, a new
- * species is one whose earliest catch falls in that year, and a species' best is the first of
- * that year's catches in the Biggest sort, never the angler's pick (see Catch_Filters).
+ * A catch counts in the year and month of its local date, and a session on its start date, blank
+ * ones too. A day fished is a local date with a session or a catch, counted once. In one year's
+ * view, a new species is one whose earliest catch falls in that year, and a species' best is the
+ * first of that year's catches in the Biggest sort, never the angler's pick (see Catch_Filters).
  */
 final class Public_Stats {
 
@@ -84,6 +84,32 @@ final class Public_Stats {
 			'days_fished' => count( array_unique( array_filter( array( ...array_column( $catches, 'local_date' ), ...$sessions ) ) ) ),
 			'new_species' => 0 === $year ? 0 : count( array_intersect( $species, array_keys( $this->first_years(), $year, true ) ) ),
 		);
+	}
+
+	/**
+	 * The Stats page's catches by month for all time or one year, January first: a year's twelve
+	 * months, or in all time each calendar month summed over every year, so there are always
+	 * twelve. A catch counts in the month of its local date. In one year's view, a month after
+	 * today's with no catches is still to come; all time has none.
+	 *
+	 * @param int    $year  The year, or 0 for all time.
+	 * @param string $today The site's local date, as YYYY-MM-DD.
+	 * @return array[] Twelve rows, each an array{month: int, caught: int, to_come: bool}: the month,
+	 *                 1 for January; how many were caught then; and whether it's still to come.
+	 */
+	public function months( int $year, string $today ): array {
+		$caught = array_count_values( array_map( array( self::class, 'month_of' ), array_column( $this->catches_in( $year ), 'local_date' ) ) );
+
+		$months = array();
+		foreach ( range( 1, 12 ) as $month ) {
+			$months[] = array(
+				'month'   => $month,
+				'caught'  => $caught[ $month ] ?? 0,
+				'to_come' => 0 !== $year && ! isset( $caught[ $month ] ) && sprintf( '%04d-%02d', $year, $month ) > substr( $today, 0, 7 ),
+			);
+		}
+
+		return $months;
 	}
 
 	/**
@@ -194,5 +220,15 @@ final class Public_Stats {
 	 */
 	private static function year_of( string $date ): int {
 		return (int) substr( $date, 0, 4 );
+	}
+
+	/**
+	 * A date's month.
+	 *
+	 * @param string $date The date, as YYYY-MM-DD, or ''.
+	 * @return int The month, 1 for January, or 0 for no date.
+	 */
+	private static function month_of( string $date ): int {
+		return (int) substr( $date, 5, 2 );
 	}
 }

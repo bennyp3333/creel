@@ -1,7 +1,7 @@
 <?php
 /**
  * Tests for the Stats page's totals card: what it counts, the year drop-down, a fixed year in a
- * post, and the Stats page itself.
+ * post, and the Stats page itself; and the graph of catches by month under it.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -69,6 +69,7 @@ final class Stats_Page_Test extends Journal_Test_Case {
 			Public_View::stats()->totals( 0 )
 		);
 		$this->assertSame( array( 2026, 2019 ), Public_View::stats()->years() );
+		$this->assertSame( array( 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 ), array_column( Public_View::stats()->months( 2026, '2026-12-31' ), 'caught' ), 'September\'s draft and trashed catch count in no month.' );
 	}
 
 	public function test_a_catch_counts_in_its_local_dates_year_and_a_session_on_its_start_date(): void {
@@ -92,6 +93,7 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		$this->assertSame( 1, Public_View::stats()->totals( 2025 )['sessions'] );
 		$this->assertSame( 1, Public_View::stats()->totals( 2025 )['days_fished'], 'The session\'s night is one day fished, its start date.' );
 		$this->assertSame( array( 0, 0 ), array( Public_View::stats()->totals( 2026 )['catches'], Public_View::stats()->totals( 2026 )['sessions'] ) );
+		$this->assertSame( array( 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 ), array_column( Public_View::stats()->months( 2025, '2026-12-31' ), 'caught' ), 'It counts in December.' );
 	}
 
 	public function test_each_part_is_counted_in_as_many_queries_for_a_big_journal_as_for_a_small_one(): void {
@@ -101,6 +103,7 @@ final class Stats_Page_Test extends Journal_Test_Case {
 			wp_cache_flush();
 			$before = $wpdb->num_queries;
 			Public_View::stats()->totals( 2026 );
+			Public_View::stats()->months( 0, '2026-12-31' );
 
 			return $wpdb->num_queries - $before;
 		};
@@ -284,6 +287,155 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		$this->assertCount( 1, $this->find( $card, './*[' . $this->has_class( 'creel-card-head' ) . ']' ), 'Its header is the card\'s, which Accent fills.' );
 	}
 
+	public function test_a_card_of_its_own_between_the_totals_and_the_species_table_graphs_a_years_catches_by_month(): void {
+		$this->activate_fresh_journal();
+		$this->journal();
+		$page_id = $this->stats_page( '<!-- wp:creel/stats /-->' );
+
+		$card = $this->months_card( $this->request_page( get_permalink( $page_id ) . '?year=2026' )['html'] );
+
+		$this->assertSame( array( 'creel-card', 'is-style-tint', 'creel-stats-months' ), $this->classes( $card ), 'It\'s a card in the block\'s card style.' );
+		$this->assertSame( array( 'bar-graph', 'Catches by month' ), $this->heading( $card ) );
+		$this->assertSame(
+			array(
+				'1' => '50%',
+				'2' => '100%',
+			),
+			$this->scale_lines( $card ),
+			'With two the most caught, a line at each catch, the top one at the graph\'s top.'
+		);
+		$no_catches = static fn( string $month ): string => "No catches / {$month} 2026, a stub";
+		$this->assertSame(
+			array(
+				'Jan' => $no_catches( 'January' ),
+				'Feb' => $no_catches( 'February' ),
+				'Mar' => $no_catches( 'March' ),
+				'Apr' => $no_catches( 'April' ),
+				'May' => $no_catches( 'May' ),
+				'Jun' => '2 catches / June 2026, 100% high',
+				'Jul' => '1 catch / July 2026, 50% high',
+				'Aug' => $no_catches( 'August' ),
+				'Sep' => $no_catches( 'September' ),
+				'Oct' => $no_catches( 'October' ),
+				'Nov' => $no_catches( 'November' ),
+				'Dec' => $no_catches( 'December' ),
+			),
+			$this->columns( $card ),
+			'The year\'s twelve months, each with its count and month for the pointer, the keyboard and screen readers.'
+		);
+		$this->assertSame( 'JFMAMJJASOND', implode( '', $this->initials( $card ) ), 'On a phone, the months are initials.' );
+		$this->assertSame( array(), $this->find( $card, './/a' ), 'Bars link nowhere.' );
+	}
+
+	public function test_in_all_time_each_calendar_month_sums_every_years_catches(): void {
+		$this->activate_fresh_journal();
+		$this->journal();
+		$this->publish_catch(
+			array(
+				'species'    => 'Walleye',
+				'local_date' => '2025-06-02',
+			)
+		);
+
+		$card = $this->months_card( $this->page_holding( '<!-- wp:creel/stats /-->' ) );
+
+		$this->assertSame( array( 'bar-graph', 'Catches by month · all years together' ), $this->heading( $card ) );
+		$this->assertSame(
+			array(
+				'1' => '33.33%',
+				'2' => '66.67%',
+				'3' => '100%',
+			),
+			$this->scale_lines( $card )
+		);
+		$columns = $this->columns( $card );
+		$this->assertSame( 'No catches / January, 2025–2026, a stub', $columns['Jan'] );
+		$this->assertSame( '1 catch / May, 2025–2026, 33.33% high', $columns['May'] );
+		$this->assertSame( '3 catches / June, 2025–2026, 100% high', $columns['Jun'], 'June 2025\'s and June 2026\'s, together.' );
+		$this->assertSame( '1 catch / July, 2025–2026, 33.33% high', $columns['Jul'] );
+		$this->assertSame( 'No catches / December, 2025–2026, a stub', $columns['Dec'], 'All time has no months still to come.' );
+
+		// Fixed to a year, as in a season recap: the year's own months.
+		$card = $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"year":"2025"} /-->' ) );
+		$this->assertSame( array( 'bar-graph', 'Catches by month' ), $this->heading( $card ) );
+		$this->assertSame( '1 catch / May 2025, 100% high', $this->columns( $card )['May'] );
+	}
+
+	public function test_months_still_to_come_show_nothing_their_labels_faded(): void {
+		$this->activate_fresh_journal();
+		$this_year = (int) wp_date( 'Y' );
+		$month     = (int) wp_date( 'n' );
+		foreach ( array( $this_year, $this_year + 1 ) as $year ) {
+			// Dated ahead, the next year's has its month too.
+			$this->publish_catch(
+				array(
+					'species'    => 'Walleye',
+					'local_date' => "{$year}-01-01",
+				)
+			);
+		}
+
+		$columns = array_values( $this->columns( $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"year":"' . $this_year . '"} /-->' ) ) ) );
+		$this->assertSame( "1 catch / January {$this_year}, 100% high", $columns[0] );
+		foreach ( array( 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December' ) as $at => $name ) {
+			$this->assertSame(
+				$at + 2 > $month ? 'still to come, faded' : "No catches / {$name} {$this_year}, a stub",
+				$columns[ $at + 1 ],
+				'Months after this one, in the site\'s own time, are still to come.'
+			);
+		}
+
+		$columns = $this->columns( $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"year":"' . ( $this_year + 1 ) . '"} /-->' ) ) );
+		$this->assertSame( '1 catch / January ' . ( $this_year + 1 ) . ', 100% high', array_shift( $columns ) );
+		$this->assertSame( array_fill( 0, 11, 'still to come, faded' ), array_values( $columns ), 'A month to come shows nothing, and isn\'t for the keyboard or screen readers.' );
+
+		$card = $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"year":"' . ( $this_year + 2 ) . '"} /-->' ) );
+		$this->assertSame( array_fill( 0, 12, 'still to come, faded' ), array_values( $this->columns( $card ) ), 'A year with none caught yet is all to come.' );
+		$this->assertSame( array(), $this->scale_lines( $card ), 'With none caught, there\'s no scale.' );
+	}
+
+	public function test_with_none_caught_each_month_is_a_stub(): void {
+		$this->activate_fresh_journal();
+
+		$card = $this->months_card( $this->page_holding( '<!-- wp:creel/stats /-->' ) );
+
+		$this->assertSame( array( 'bar-graph', 'Catches by month · all years together' ), $this->heading( $card ) );
+		$this->assertSame( array(), $this->scale_lines( $card ) );
+		$this->assertSame( 'No catches / January, a stub', $this->columns( $card )['Jan'], 'With no years to name, the month alone.' );
+		$this->assertSame( array( 'a stub' ), array_values( array_unique( array_map( static fn( string $column ): string => (string) preg_replace( '/^.*, /', '', $column ), $this->columns( $card ) ) ) ) );
+	}
+
+	public function test_the_graphs_card_takes_the_blocks_card_style_accent_filling_its_header(): void {
+		$this->activate_fresh_journal();
+		$this->journal();
+
+		$card = $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"className":"is-style-accent"} /-->' ) );
+
+		$this->assertContains( 'is-style-accent', $this->classes( $card ) );
+		$this->assertCount( 1, $this->find( $card, './h2[' . $this->has_class( 'creel-card-head' ) . ']' ), 'Its header is the card\'s, which Accent fills.' );
+	}
+
+	public function test_a_feed_or_a_rest_answer_leaves_the_graph_out(): void {
+		$this->activate_fresh_journal();
+		$this->journal();
+		$post_id = self::factory()->post->create(
+			array(
+				'post_title'   => 'The season so far',
+				'post_content' => '<!-- wp:creel/stats /-->',
+			)
+		);
+
+		$feed = $this->request_feed( get_feed_link() );
+		$this->assertStringContainsString( 'creel-stats-totals', $feed, 'The feed should hold the post\'s stats.' );
+		$this->assertStringNotContainsString( 'creel-stats-months', $feed );
+
+		wp_set_current_user( 0 );
+		$answer = $this->rest( 'GET', "/wp/v2/posts/{$post_id}" );
+		$this->assertSame( 200, $answer->get_status() );
+		$this->assertStringContainsString( 'creel-stats-totals', $answer->get_data()['content']['rendered'] );
+		$this->assertStringNotContainsString( 'creel-stats-months', $answer->get_data()['content']['rendered'] );
+	}
+
 	/**
 	 * Publishes a made-up journal: walleye in 2025, then walleye, perch and pike in 2026, two of
 	 * them on a day with a fishing session, and a blank session later that summer.
@@ -334,6 +486,100 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		$this->assertInstanceOf( DOMElement::class, $card, 'The block should hold the totals card.' );
 
 		return $card;
+	}
+
+	/**
+	 * The catches-by-month graph's card on a page, checking it's between the totals card and the
+	 * species table's, when there's one.
+	 *
+	 * @param string $html The page.
+	 */
+	private function months_card( string $html ): DOMElement {
+		$document = new DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
+		$cards = iterator_to_array( ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-card' ) . ']' ) );
+		$names = array_map( static fn( DOMElement $card ): string => (string) preg_replace( '/^.*\bcreel-stats-(totals|months|species-table)\b.*$/', '$1', $card->getAttribute( 'class' ) ), $cards );
+		$this->assertContains( $names, array( array( 'totals', 'months' ), array( 'totals', 'months', 'species-table' ) ), 'The graph\'s card should follow the totals card, before the species table\'s.' );
+
+		return $cards[1];
+	}
+
+	/**
+	 * A card's header: its icon and its words.
+	 *
+	 * @param DOMElement $card The card.
+	 * @return array{0: string, 1: string}
+	 */
+	private function heading( DOMElement $card ): array {
+		$heading = $this->find( $card, './*[' . $this->has_class( 'creel-card-head' ) . ']' );
+		$this->assertCount( 1, $heading, 'The card should have a header.' );
+		$icon = $this->find( $heading[0], './/*[local-name()="svg"]' );
+
+		return array( $icon ? (string) preg_replace( '/^.*\bcreel-icon-(\S+).*$/', '$1', $icon[0]->getAttribute( 'class' ) ) : '', $this->text_of( $heading[0] ) );
+	}
+
+	/**
+	 * The graph's faint lines, which screen readers skip, as the columns give their counts.
+	 *
+	 * @param DOMElement $card The graph's card.
+	 * @return array<string, string> Each one's height up the graph, by its number.
+	 */
+	private function scale_lines( DOMElement $card ): array {
+		$lines = array();
+		foreach ( $this->find( $card, './/*[' . $this->has_class( 'creel-stats-line' ) . ']' ) as $line ) {
+			$this->assertSame( 'true', $line->getAttribute( 'aria-hidden' ) );
+			$lines[ $this->text_of( $line ) ] = (string) preg_replace( '/^--creel-stats-at:\s*/', '', $line->getAttribute( 'style' ) );
+		}
+
+		return $lines;
+	}
+
+	/**
+	 * The graph's twelve columns, each under its month's name, which only shows.
+	 *
+	 * @param DOMElement $card The graph's card.
+	 * @return array<string, string> Each one as "<count> / <month>, <its height> high", or ", a
+	 *         stub" for none caught; as "still to come, faded" for a month that's still to come; by
+	 *         its month's short name.
+	 */
+	private function columns( DOMElement $card ): array {
+		$columns = $this->find( $card, './/ol/li[' . $this->has_class( 'creel-stats-column' ) . ']' );
+		$names   = $this->find( $card, './/*[' . $this->has_class( 'creel-stats-month-names' ) . ']/span' );
+		$this->assertCount( 12, $columns );
+		$this->assertCount( 12, $names );
+		$this->assertSame( 'true', $names[0]->parentNode->getAttribute( 'aria-hidden' ), 'Screen readers get each month from its column.' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
+
+		$drawn = array();
+		foreach ( $columns as $at => $column ) {
+			$name    = $this->text_of( $this->find( $names[ $at ], './*[' . $this->has_class( 'creel-stats-month-name' ) . ']' )[0] );
+			$faded   = in_array( 'is-to-come', $this->classes( $names[ $at ] ), true );
+			$to_come = in_array( 'is-to-come', $this->classes( $column ), true );
+			if ( $to_come ) {
+				$this->assertSame( array( 'true', '', '' ), array( $column->getAttribute( 'aria-hidden' ), $column->getAttribute( 'tabindex' ), $this->text_of( $column ) ), 'A month to come should be hidden from screen readers and the keyboard.' );
+				$drawn[ $name ] = 'still to come' . ( $faded ? ', faded' : '' );
+				continue;
+			}
+			$this->assertFalse( $faded, "{$name}'s name should be faded only when it's still to come." );
+			$this->assertSame( '0', $column->getAttribute( 'tabindex' ), "{$name} should be for the keyboard." );
+			$tip = $this->find( $column, './*[' . $this->has_class( 'creel-stats-tip' ) . ']/*' );
+			$this->assertCount( 2, $tip, 'The tooltip should hold a count, then a month.' );
+			$height = (string) preg_replace( '/^--creel-stats-height:\s*/', '', $column->getAttribute( 'style' ) );
+
+			$drawn[ $name ] = $this->text_of( $tip[0] ) . ' / ' . $this->text_of( $tip[1] ) . ', '
+				. ( in_array( 'is-empty', $this->classes( $column ), true ) ? 'a stub' : "{$height} high" );
+		}
+
+		return $drawn;
+	}
+
+	/**
+	 * The graph's months' initials, which show in place of their names on a phone.
+	 *
+	 * @param DOMElement $card The graph's card.
+	 * @return string[]
+	 */
+	private function initials( DOMElement $card ): array {
+		return array_map( array( $this, 'text_of' ), $this->find( $card, './/*[' . $this->has_class( 'creel-stats-month-names' ) . ']/span/*[' . $this->has_class( 'creel-stats-month-initial' ) . ']' ) );
 	}
 
 	/**

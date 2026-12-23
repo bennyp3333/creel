@@ -1735,16 +1735,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// The Stats page counts the published catches and sessions, a Hidden catch like any other,
 		// with no location. Its totals, for all time and this year, are theirs alone: any other
 		// figure counts a catch or session that isn't published, in a page or a feed (or in JSON).
-		// So are its species table's counts, and each Best links to a published catch: a draft's
-		// address, as the hand-picked walleye's, is a secret.
+		// So are its graph's months and its species table's counts, and each Best links to a
+		// published catch: a draft's address, as the hand-picked walleye's, is a secret.
 		$this_year                                = (int) wp_date( 'Y' );
 		$outputs['the Stats page']                = array(
 			'page'  => get_permalink( $this->stats_page ),
-			'shows' => array( 'creel-stats-totals', '<select name="year">', 'creel-stats-table' ),
+			'shows' => array( 'creel-stats-totals', '<select name="year">', 'creel-stats-months', 'creel-stats-table' ),
 		);
 		$outputs['the Stats page, for this year'] = array(
 			'page'  => get_permalink( $this->stats_page ) . '?year=' . $this_year,
-			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-table' ),
+			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-months', 'creel-stats-table' ),
 		);
 
 		$catches        = array_map( array( Catches::class, 'get' ), $this->published );
@@ -1772,6 +1772,17 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		$gap = '(?:\s|\\\\[nt])*';
 		foreach ( $figures as $figure => $counts ) {
 			$this->secrets[ "a draft in the Stats page's {$figure}" ] = '@creel-stats-' . $figure . '\\\\?">' . $gap . '<dt>(?:(?!</dt>).)*+</dt>' . $gap . '<dd>(?:<a [^>]*>)?+(?!(?:' . implode( '|', array_unique( $counts ) ) . ')<)@s';
+		}
+		// So are its graph's months, for all time and this year: each month's count, before its name.
+		foreach ( range( 1, 12 ) as $month ) {
+			$name   = gmdate( 'F', gmmktime( 0, 0, 0, $month, 1 ) );
+			$counts = array();
+			foreach ( array( 0, $this_year ) as $year ) {
+				$counts[] = count( array_filter( $catches, static fn( Catch_Fields $fields ): bool => ( 0 === $year || (int) substr( $fields->local_date, 0, 4 ) === $year ) && (int) substr( $fields->local_date, 5, 2 ) === $month ) );
+			}
+			$words = array_map( static fn( int $count ): string => 0 === $count ? 'No catches' : ( 1 === $count ? '1 catch' : "{$count} catches" ), array_unique( $counts ) );
+
+			$this->secrets[ "a draft in the Stats page's catches in {$name}" ] = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,]@';
 		}
 		// A species' page counts its published catches of all time: the walleye's, the only species
 		// seen, as Caught. Any other count holds a draft, as the hand-picked walleye.

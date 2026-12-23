@@ -1,12 +1,24 @@
 /**
  * The Stats page: its year drop-down, with JavaScript and without, its totals card, four
- * across on a PC and two by two on a phone, and its species table, whose bars go on a phone. Its
+ * across on a PC and two by two on a phone, its graph of catches by month, each bar's tooltip
+ * shown to the pointer and the keyboard, and its species table, whose bars go on a phone. Its
  * tests look at the sample journal's catches of the Catches page's year, which no other test's
- * catches share.
+ * catches share: all in May.
  *
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
+import {
+	BAR_GRAPH,
+	CARD_STYLES,
+	ICON_STYLE_PROPERTIES,
+	darkStyles,
+	iconsOutOfStyle,
+	pickCardStyle,
+	putInIconStyle,
+	putInPalette,
+	spillingSideways,
+} from './layout';
 
 /**
  * The totals card's catches total.
@@ -88,10 +100,9 @@ test.describe( 'The Stats page', () => {
 			.locator( '.creel-stats-name' )
 			.first()
 			.getAttribute( 'href' );
-		const picture = await table
-			.locator( '.creel-stats-picture' )
-			.first()
-			.boundingBox();
+		const pictureAt = table.locator( '.creel-stats-picture' ).first();
+		await pictureAt.scrollIntoViewIfNeeded();
+		const picture = await pictureAt.boundingBox();
 		await page.mouse.click(
 			picture.x + ( picture.width / 2 ),
 			picture.y + ( picture.height / 2 ),
@@ -126,6 +137,125 @@ test.describe( 'The Stats page', () => {
 	} );
 } );
 
+test.describe( 'The Stats page\'s graph of catches by month', () => {
+	test( 'pointing at a bar shows its count, then its month, and so does tabbing to it @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		const { year, count } = journal.catchesPage;
+		await page.goto( `${ journal.statsPage.url }?year=${ year }` );
+		const columns = monthColumns( page );
+		await expect( columns ).toHaveCount( 12 );
+		const may = columns.nth( 4 );
+		const tip = may.locator( '.creel-stats-tip' );
+		await expect(
+			may,
+			'Screen readers get each month and its count as text.',
+		).toHaveText( `${ count } catches May ${ year }` );
+		expect( await isShown( tip ), 'No count shows on the bars.' ).toBe( false );
+
+		await may.hover();
+		await expect.poll( () => isShown( tip ) ).toBe( true );
+		await expect( tip.locator( '> *' ) ).toHaveText( [
+			`${ count } catches`,
+			`May ${ year }`,
+		] );
+		const [ shown, bar ] = await Promise.all( [
+			tip.boundingBox(),
+			may.locator( '.creel-stats-column-bar' ).boundingBox(),
+		] );
+		expect( shown.y + shown.height, 'It shows over the bar.' ).toBeLessThanOrEqual( bar.y );
+
+		await page.mouse.move( 0, 0 );
+		await expect.poll( () => isShown( tip ) ).toBe( false );
+
+		// From the catches total, the card's last link.
+		await catchesTotal( page ).getByRole( 'link' ).focus();
+		for ( let month = 1; month <= 5; month++ ) {
+			await page.keyboard.press( 'Tab' );
+		}
+		await expect( may, 'Each month is a step for the keyboard.' ).toBeFocused();
+		await expect.poll( () => isShown( tip ) ).toBe( true );
+
+		await page.keyboard.press( 'Tab' );
+		const june = columns.nth( 5 ).locator( '.creel-stats-tip' );
+		await expect.poll( () => isShown( june ) ).toBe( true );
+		await expect( june.locator( '> *' ) ).toHaveText( [
+			'No catches',
+			`June ${ year }`,
+		] );
+		expect( await isShown( tip ) ).toBe( false );
+	} );
+
+	test( 'tapping a bar shows its count, then its month @phone', async ( {
+		page,
+		journal,
+	} ) => {
+		const { year, count } = journal.catchesPage;
+		await page.goto( `${ journal.statsPage.url }?year=${ year }` );
+		const may = monthColumns( page ).nth( 4 );
+
+		await may.tap();
+
+		const tip = may.locator( '.creel-stats-tip' );
+		await expect.poll( () => isShown( tip ) ).toBe( true );
+		await expect( tip.locator( '> *' ) ).toHaveText( [
+			`${ count } catches`,
+			`May ${ year }`,
+		] );
+	} );
+
+	test( 'is drawn in each card style and icon style, light and dark, its bars in the theme\'s accent colour, spilling nothing sideways with a tooltip shown', async ( {
+		page,
+		journal,
+		requestUtils,
+	} ) => {
+		const dark = await darkStyles( requestUtils );
+		expect( dark.length, 'The theme should have a dark style.' ).toBeGreaterThan( 0 );
+
+		await page.goto( `${ journal.statsPage.url }?year=${ journal.catchesPage.year }` );
+		const graph = page.locator( '.wp-block-creel-stats .creel-stats-months' );
+		await graph.scrollIntoViewIfNeeded();
+		const columns = monthColumns( page );
+
+		for ( const { title, palette } of [ { title: 'light', palette: {} }, ...dark ] ) {
+			await putInPalette( page, palette );
+			const [ bar, accent ] = await columns.nth( 4 ).evaluate( ( column ) => {
+				const probe = document.createElement( 'span' );
+				probe.style.color = 'var(--creel-accent)';
+				column.append( probe );
+				const colour = window.getComputedStyle( probe ).color;
+				probe.remove();
+
+				return [
+					window.getComputedStyle( column.querySelector( '.creel-stats-column-bar' ) ).backgroundColor,
+					colour,
+				];
+			} );
+			expect( bar, `In the ${ title } style.` ).toBe( accent );
+
+			for ( const cardStyle of CARD_STYLES ) {
+				await pickCardStyle( graph, cardStyle );
+				for ( const iconStyle of Object.keys( ICON_STYLE_PROPERTIES ) ) {
+					await putInIconStyle( page, iconStyle );
+					const where = `${ cardStyle } with ${ iconStyle } icons, in the ${ title } style`;
+					expect(
+						await iconsOutOfStyle( graph, '.creel-stats-months-head .creel-icon', iconStyle, BAR_GRAPH, cardStyle === 'accent' ),
+						where,
+					).toEqual( [] );
+					expect( await spillingSideways( page, 'main' ), where ).toEqual( [] );
+				}
+				for ( const at of [ 0, 11 ] ) {
+					await columns.nth( at ).hover();
+					await expect.poll( () => isShown( columns.nth( at ).locator( '.creel-stats-tip' ) ) ).toBe( true );
+					expect( await spillingSideways( page, 'main' ), `${ cardStyle }, month ${ at + 1 }'s tooltip shown, in the ${ title } style` ).toEqual( [] );
+				}
+				await page.mouse.move( 0, 0 );
+			}
+		}
+	} );
+} );
+
 test.describe( 'The Stats page without JavaScript', () => {
 	test.use( { javaScriptEnabled: false } );
 
@@ -143,6 +273,28 @@ test.describe( 'The Stats page without JavaScript', () => {
 		await expect( catchesTotal( page ) ).toHaveText( String( count ) );
 	} );
 } );
+
+/**
+ * The graph's twelve columns, January first.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ * @return {import('@playwright/test').Locator} The columns.
+ */
+function monthColumns( page ) {
+	return page.locator( '.wp-block-creel-stats .creel-stats-months .creel-stats-column' );
+}
+
+/**
+ * Whether a bar's tooltip shows. Hidden, it's a box of a pixel, as screen reader text is, so
+ * screen readers still read it.
+ *
+ * @param {import('@playwright/test').Locator} tip The tooltip.
+ * @return {Promise<boolean>} Whether it shows.
+ */
+async function isShown( tip ) {
+	const box = await tip.boundingBox();
+	return box !== null && box.width > 1 && box.height > 1;
+}
 
 /**
  * How many of the totals card's four totals sit in each of its rows, top to bottom.

@@ -18,7 +18,12 @@
  * In one year's view, a line at the card's foot says how many species were new that year, when
  * any was.
  *
- * Under it, a card holds the species table (decided in #117, #120 and #121; see
+ * Under it, a card of its own holds a graph of catches by month, headed "Catches by month" (see
+ * Stats_Html::months_graph()): the year's twelve months, or in All time each calendar month summed
+ * over every year, a stub for each month with none caught. It's left out in a feed or a REST
+ * answer.
+ *
+ * Then a card holds the species table (decided in #117, #120 and #121; see
  * Public_Stats::species_table()): each species caught in the year in view, the most caught first,
  * then A to Z. Its photo, or the fish icon, and its name link to its page, with "New" under the
  * name in a year's view when it was first caught that year. Its count links to the Catches page
@@ -67,6 +72,9 @@ $creel_figures = array(
 	array( 'creel-stats-sessions', 'dawn', _n( 'fishing session', 'fishing sessions', $creel_totals['sessions'], 'creel' ), $creel_number( $creel_totals['sessions'] ) ),
 	array( 'creel-stats-days', 'calendar', _n( 'day fished', 'days fished', $creel_totals['days_fished'], 'creel' ), $creel_number( $creel_totals['days_fished'] ) ),
 );
+
+// The graph of catches by month, but in a feed or a REST answer.
+$creel_graph = ! Creel\Output_Context::is_feed_or_rest();
 
 // The species table's rows, each with the species as the public sees it, and the most caught,
 // which each count's bar is a share of. The personal best's trophy, which a feed or a REST
@@ -130,6 +138,18 @@ if ( $creel_drop_down ) {
 			</p>
 		<?php endif; ?>
 	</div>
+	<?php if ( $creel_graph ) : ?>
+		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-months' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
+			<h2 class="creel-card-head creel-stats-months-head">
+				<?php echo Creel\Icons::svg( 'bar-graph' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
+				<span><?php esc_html_e( 'Catches by month', 'creel' ); ?></span>
+				<?php if ( ! $creel_year ) : ?>
+					<span class="creel-stats-months-note"><span aria-hidden="true">·</span> <?php esc_html_e( 'all years together', 'creel' ); ?></span>
+				<?php endif; ?>
+			</h2>
+			<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+		</div>
+	<?php endif; ?>
 	<?php if ( $creel_rows ) : ?>
 		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-species-table' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
 			<table class="creel-stats-table">

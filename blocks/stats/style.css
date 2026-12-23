@@ -2,7 +2,9 @@
  * The Stats block: the totals card (blocks/look.css), headed by the year
  * drop-down or a fixed year, then four big numbers, each with its icon and
  * label, four across, or two by two when the card is narrow, as on a phone,
- * and the new species' line at its foot. Under it, the species table in a card
+ * and the new species' line at its foot. Under it, the graph of catches by
+ * month in a card of its own: twelve columns over the months' names, or their
+ * initials on a phone, each with its tooltip. Then the species table in a card
  * of its own: each species' photo and name, its count beside a bar, and its
  * Best. When the card is narrow, as on a phone, the photo shrinks and the bars
  * go.
@@ -164,12 +166,263 @@
 	font-size: 1.25rem;
 }
 
+/* Each card after the totals: the graph's, then the species table's. */
+.wp-block-creel-stats > .creel-card + .creel-card {
+	margin-top: var(--wp--style--block-gap, 1.5rem);
+}
+
 /*
- * The species table, in a card of its own under the totals. The card clips
- * the heading row's fill, which Accent gives it, to its corners.
+ * The graph's header and the species table's headings: small capitals over a
+ * hairline, faded, but on an Accent header.
+ */
+.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-table th) {
+	color: color-mix(in srgb, currentcolor 75%, transparent);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+}
+
+.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-table thead tr) {
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-stats .creel-card.is-style-accent :is(.creel-stats-months-head, .creel-stats-table thead tr) {
+	border-bottom-color: transparent;
+}
+
+/* The graph of catches by month, in a card of its own under the totals. */
+.wp-block-creel-stats .creel-stats-months-head {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0.7rem 1.1rem;
+	line-height: 1.4;
+}
+
+.wp-block-creel-stats .creel-stats-months-head .creel-icon {
+	font-size: 1.35em;
+}
+
+/* In All time: "· all years together", as written. */
+.wp-block-creel-stats .creel-stats-months-note {
+	font-weight: 500;
+	letter-spacing: 0.03em;
+	text-transform: none;
+}
+
+/*
+ * The graph: its plot from the baseline up to the top line, with room above
+ * for that line's number, and the months' names under it. Its numbers sit at
+ * the left, the columns to their right.
+ */
+.wp-block-creel-stats .creel-stats-graph {
+	--creel-stats-numbers: 1.9rem;
+	padding: 0.9rem 1.1rem 0.8rem;
+}
+
+.wp-block-creel-stats .creel-stats-plot {
+	position: relative;
+	height: 7.25rem;
+	margin-top: 1.25rem;
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 26%, transparent);
+}
+
+/* The faint lines at round numbers, each with its number over it, at left. */
+.wp-block-creel-stats .creel-stats-line {
+	position: absolute;
+	right: 0;
+	bottom: var(--creel-stats-at);
+	left: 0;
+	padding-bottom: 3px;
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+	color: color-mix(in srgb, currentcolor 62%, transparent);
+	font-size: 0.7rem;
+	line-height: 1;
+}
+
+/*
+ * The columns, each a slot as tall as the plot, which the pointer and the
+ * keyboard find, holding its bar: at most 24px wide, rounded at its top only,
+ * 2px apart.
+ */
+.wp-block-creel-stats .creel-stats-columns {
+	position: absolute;
+	inset: 0 0 0 var(--creel-stats-numbers);
+	display: flex;
+	gap: 2px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wp-block-creel-stats .creel-stats-column {
+	position: relative;
+	display: flex;
+	flex: 1 1 0;
+	align-items: flex-end;
+	justify-content: center;
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border-radius: 6px 6px 0 0;
+}
+
+.wp-block-creel-stats .creel-stats-column-bar {
+	position: relative;
+	display: block;
+	width: min(24px, 100%);
+	height: var(--creel-stats-height);
+	min-height: 3px;
+	border-radius: 4px 4px 0 0;
+	background-color: var(--creel-accent, currentcolor);
+}
+
+/* A month with no catches: a stub, a thin grey line on the baseline. */
+.wp-block-creel-stats .creel-stats-column.is-empty .creel-stats-column-bar {
+	height: 2px;
+	min-height: 0;
+	border-radius: 1px;
+	background-color: color-mix(in srgb, currentcolor 26%, transparent);
+}
+
+/* Pointed at or focused, the column's slot tints and its bar lightens. */
+.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible)::before {
+	content: "";
+	position: absolute;
+	inset: 0 -1px;
+	border-radius: inherit;
+	background-color: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible) .creel-stats-column-bar {
+	filter: brightness(1.15) saturate(1.1);
+}
+
+.wp-block-creel-stats .creel-stats-column:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: -2px;
+}
+
+/*
+ * The tooltip: the count, then the month, over the column's bar. Screen
+ * readers read it as the column's text; it shows only to the pointer or the
+ * keyboard. The first and last three months' tooltips keep to the plot's
+ * sides.
+ */
+.wp-block-creel-stats .creel-stats-tip {
+	position: absolute;
+	bottom: calc(var(--creel-stats-height) + 0.4rem);
+	left: 50%;
+	z-index: 1;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	border-radius: 8px;
+	background-color: var(--creel-on-accent, canvas);
+	box-shadow: 0 0 0 1px color-mix(in srgb, currentcolor 18%, transparent), 0 6px 18px rgb(0 0 0 / 18%);
+	font-size: 0.8rem;
+	line-height: 1.3;
+	text-align: center;
+	white-space: nowrap;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible) .creel-stats-tip {
+	width: auto;
+	height: auto;
+	overflow: visible;
+	clip-path: none;
+	padding: 0.4rem 0.65rem;
+}
+
+.wp-block-creel-stats .creel-stats-column:nth-child(-n + 3) .creel-stats-tip {
+	left: 0;
+	transform: none;
+}
+
+.wp-block-creel-stats .creel-stats-column:nth-last-child(-n + 3) .creel-stats-tip {
+	right: 0;
+	left: auto;
+	transform: none;
+}
+
+.wp-block-creel-stats .creel-stats-tip > * {
+	display: block;
+}
+
+.wp-block-creel-stats .creel-stats-tip strong {
+	font-size: 0.95rem;
+	font-weight: 700;
+}
+
+.wp-block-creel-stats .creel-stats-tip span {
+	color: color-mix(in srgb, currentcolor 75%, transparent);
+}
+
+/* The months' names, under their columns; those still to come faded. */
+.wp-block-creel-stats .creel-stats-month-names {
+	display: flex;
+	gap: 2px;
+	margin-top: 0.35rem;
+	padding-left: var(--creel-stats-numbers);
+	font-size: 0.75rem;
+	line-height: 1.2;
+}
+
+.wp-block-creel-stats .creel-stats-month-names > span {
+	flex: 1 1 0;
+	min-width: 0;
+	color: color-mix(in srgb, currentcolor 72%, transparent);
+	text-align: center;
+	white-space: nowrap;
+}
+
+.wp-block-creel-stats .creel-stats-month-names > .is-to-come {
+	color: color-mix(in srgb, currentcolor 32%, transparent);
+}
+
+.wp-block-creel-stats .creel-stats-month-initial {
+	display: none;
+}
+
+/* On a phone: the months' initials, and a shorter graph. */
+@container (max-width: 30rem) {
+
+	.wp-block-creel-stats .creel-stats-graph {
+		--creel-stats-numbers: 1.6rem;
+	}
+
+	.wp-block-creel-stats .creel-stats-plot {
+		height: 5.75rem;
+	}
+
+	.wp-block-creel-stats .creel-stats-month-name {
+		display: none;
+	}
+
+	.wp-block-creel-stats .creel-stats-month-initial {
+		display: inline;
+	}
+}
+
+/* With forced colours, which drop fills, the bars take the text's colour. */
+@media (forced-colors: active) {
+
+	.wp-block-creel-stats .creel-stats-column:not(.is-empty) .creel-stats-column-bar {
+		background-color: canvastext;
+		forced-color-adjust: none;
+	}
+}
+
+/*
+ * The species table, in a card of its own under the graph. The card clips the
+ * heading row's fill, which Accent gives it, to its corners.
  */
 .wp-block-creel-stats .creel-stats-species-table {
-	margin-top: var(--wp--style--block-gap, 1.5rem);
 	overflow: hidden;
 }
 
@@ -195,22 +448,9 @@
 	white-space: normal;
 }
 
-/* The headings: small capitals, faded but on an Accent header. */
-.wp-block-creel-stats .creel-stats-table thead tr {
-	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
-}
-
+/* The headings (see the graph's header), on Accent in its header's colour. */
 .wp-block-creel-stats .creel-stats-table th {
 	padding-block: 0.7rem;
-	color: color-mix(in srgb, currentcolor 75%, transparent);
-	font-size: 0.75rem;
-	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
-}
-
-.wp-block-creel-stats .creel-card.is-style-accent .creel-stats-table thead tr {
-	border-bottom-color: transparent;
 }
 
 .wp-block-creel-stats .creel-card.is-style-accent .creel-stats-table th {
