@@ -250,6 +250,7 @@ main>p{margin-bottom:0}
     <li><b>Outline blocks</b> marks each block: one Stats block (A, B, D) or two in a Columns block (C).</li>
     <li>The pink dashed line is the foot of the first screen: what a visitor sees before scrolling.</li>
     <li>Mix and match freely: "B's year bar with D's totals" is a fine answer.</li>
+    <li><b>Picked</b> (it opens on them): A in even halves, the shorter column in view, the title as the theme draws it. A post at the content width stays one column; set to Wide or Full, it's two. With a side empty, one column at the content width. Details in the ticket.</li>
   </ul>
   <p id="state"></p>
 </aside>
@@ -503,7 +504,7 @@ function speciesTable(J, y, lead = '') {
 
 // ---- State, kept in the address ----
 const VARIANTS = {
-  A: ['A', 'Its own two columns',
+  A: ['A', 'Its own two columns (picked)',
     'The Stats block, set to Wide in the Stats page\'s pattern, lays out its own parts: the totals (headed by the year), Catches by month and Catches by moon phase on the left; Species on the right. One block, so one year drop-down, top left, where it is today.',
     'How: the block gets WordPress\'s Wide and Full alignments, and its style puts the species table beside the rest when it has the room. In a post at the content width it stays one column, as today. Nothing changes in the page editor: still one Stats block with its Show switches.'],
   B: ['B', 'The year above both',
