@@ -127,7 +127,7 @@ final class Public_Stats_Test extends TestCase {
 		$ahead = new Public_Stats(
 			personal_bests: array(),
 			catches: array( $this->caught( 1, self::WALLEYE, '2026-09-01' ) ),
-			session_dates: array(),
+			sessions: array(),
 			species_names: array( self::WALLEYE => 'Walleye' ),
 		);
 		$this->assertSame(
@@ -147,7 +147,7 @@ final class Public_Stats_Test extends TestCase {
 				$this->caught( 4, self::PERCH, '2025-06-02' ),
 				$this->caught( 5, self::PERCH, '' ),
 			),
-			session_dates: array( '2026-06-14', '2026-06-14', '2026-06-28', '2025-06-02', '2024-07-04' ),
+			sessions: array( $this->fished( '2026-06-14' ), $this->fished( '2026-06-14' ), $this->fished( '2026-06-28' ), $this->fished( '2025-06-02' ), $this->fished( '2024-07-04' ) ),
 			species_names: array(),
 		);
 
@@ -199,11 +199,60 @@ final class Public_Stats_Test extends TestCase {
 				$this->caught( 1, self::WALLEYE, '2026-06-29', moon_phase: 'full-moon' ),
 				$this->caught( 2, self::WALLEYE, '', moon_phase: '' ),
 			),
-			session_dates: array(),
+			sessions: array(),
 			species_names: array( self::WALLEYE => 'Walleye' ),
 		);
 
 		$this->assertSame( array( 0, 0, 0, 0, 1, 0, 0, 0 ), array_column( $stats->moon_phases( 0 ), 'caught' ), 'A catch with no date has no moon phase.' );
+		$this->assertSame( array( 0, 0, 0, 0, 1, 0, 0, 0 ), array_column( $stats->moon_phases( 0 ), 'days_fished' ), 'Nor a day.' );
+	}
+
+	public function test_a_day_fished_counts_toward_each_moon_phase_its_catches_were_caught_in(): void {
+		$stats = new Public_Stats(
+			personal_bests: array(),
+			catches: array(
+				$this->caught( 1, self::WALLEYE, '2026-06-16', moon_phase: 'new-moon' ),
+				$this->caught( 2, self::PERCH, '2026-06-16', moon_phase: 'waxing-crescent' ),
+				$this->caught( 3, self::WALLEYE, '2026-06-16', moon_phase: 'waxing-crescent' ),
+				$this->caught( 4, self::PIKE, '2026-06-14', moon_phase: 'new-moon' ),
+			),
+			sessions: array( $this->fished( '2026-06-16', 'new-moon' ), $this->fished( '2026-06-16', 'new-moon' ) ),
+			species_names: array(),
+		);
+
+		$this->assertSame( array( 2, 2, 0, 0, 0, 0, 0, 0 ), array_column( $stats->moon_phases( 0 ), 'caught' ) );
+		$this->assertSame(
+			array( 2, 1, 0, 0, 0, 0, 0, 0 ),
+			array_column( $stats->moon_phases( 0 ), 'days_fished' ),
+			'June 16\'s catches fall either side of the new moon\'s edge, so it counts in both phases, once in each however many catches and sessions it held; June 14 in New moon alone.'
+		);
+	}
+
+	public function test_a_day_fished_with_no_published_catch_counts_toward_its_midday_phase(): void {
+		$stats = new Public_Stats(
+			personal_bests: array(),
+			catches: array( $this->caught( 1, self::WALLEYE, '2026-06-29', moon_phase: 'full-moon' ) ),
+			sessions: array(
+				$this->fished( '2026-06-28', 'full-moon' ),
+				$this->fished( '2026-06-29', 'waning-gibbous' ),
+				$this->fished( '2026-07-03', 'waning-gibbous' ),
+				$this->fished( '2026-07-03', 'waning-gibbous' ),
+			),
+			species_names: array(),
+		);
+
+		$this->assertSame( array( 0, 0, 0, 0, 1, 0, 0, 0 ), array_column( $stats->moon_phases( 0 ), 'caught' ), 'A blank day adds no catch.' );
+		$this->assertSame(
+			array( 0, 0, 0, 0, 2, 1, 0, 0 ),
+			array_column( $stats->moon_phases( 0 ), 'days_fished' ),
+			'The blank June 28 at Full moon and July 3 at Waning gibbous, once; June 29 at its catch\'s phase alone, whatever its midday\'s.'
+		);
+	}
+
+	public function test_a_years_days_fished_by_moon_phase_are_its_own(): void {
+		$this->assertSame( array( 2, 0, 1, 0, 1, 1, 1, 1 ), array_column( $this->journal()->moon_phases( 0 ), 'days_fished' ), 'June 14, 2026 and December 31, 2024 at New moon; each other day in one phase, the blank ones at their midday\'s.' );
+		$this->assertSame( array( 1, 0, 0, 0, 1, 1, 0, 0 ), array_column( $this->journal()->moon_phases( 2026 ), 'days_fished' ) );
+		$this->assertSame( array( 0, 0, 1, 0, 0, 0, 0, 0 ), array_column( $this->journal()->moon_phases( 2023 ), 'days_fished' ), 'A year of blank sessions has days but no catches.' );
 	}
 
 	public function test_the_species_go_most_caught_first_then_a_to_z(): void {
@@ -216,7 +265,7 @@ final class Public_Stats_Test extends TestCase {
 				$this->caught( 4, self::PIKE, '2026-06-12' ),
 				$this->caught( 5, self::PERCH, '2026-06-11' ),
 			),
-			session_dates: array(),
+			sessions: array(),
 			species_names: array(
 				self::WALLEYE => 'Walleye',
 				self::PERCH   => 'Yellow Perch',
@@ -344,7 +393,8 @@ final class Public_Stats_Test extends TestCase {
 	 * in 2026, the pike on a walleye's day, each in its date's moon phase. Fishing sessions on two of
 	 * those days, and blank ones in 2026 and 2023. The 2024 walleye is the biggest walleye and its
 	 * personal best. The angler picked the 2024 perch, never measured, as the perch's; the pike was
-	 * never measured.
+	 * never measured. Each session's day has its midday's moon phase: the blank days', a waning
+	 * gibbous moon in 2026 and a first quarter in 2023.
 	 */
 	private function journal(): Public_Stats {
 		return new Public_Stats(
@@ -360,7 +410,7 @@ final class Public_Stats_Test extends TestCase {
 				$this->caught( 5, self::WALLEYE, '2024-12-31', length_cm: 61.0, weight_kg: 2.5, moon_phase: 'new-moon' ),
 				$this->caught( 6, self::PERCH, '2024-05-01', moon_phase: 'last-quarter' ),
 			),
-			session_dates: array( '2026-06-14', '2026-08-30', '2025-07-20', '2023-09-09' ),
+			sessions: array( $this->fished( '2026-06-14', 'new-moon' ), $this->fished( '2026-08-30', 'waning-gibbous' ), $this->fished( '2025-07-20', 'waning-crescent' ), $this->fished( '2023-09-09', 'first-quarter' ) ),
 			species_names: array(
 				self::WALLEYE => 'Walleye',
 				self::PERCH   => 'Yellow Perch',
@@ -392,6 +442,20 @@ final class Public_Stats_Test extends TestCase {
 			'estimated_length_cm' => $estimated_length_cm,
 			'estimated_weight_kg' => $estimated_weight_kg,
 			'moon_phase'          => $moon_phase,
+		);
+	}
+
+	/**
+	 * A published fishing session's day as Public_Stats takes it.
+	 *
+	 * @param string $local_date   Its start date, as YYYY-MM-DD.
+	 * @param string $midday_phase The moon phase at that day's midday, one of Sun_Moon::MOON_PHASES.
+	 * @return array<string, string>
+	 */
+	private function fished( string $local_date, string $midday_phase = 'new-moon' ): array {
+		return array(
+			'local_date'   => $local_date,
+			'midday_phase' => $midday_phase,
 		);
 	}
 }

@@ -18,9 +18,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * A catch counts in the year and month of its local date, and in its moon phase, and a session on
  * its start date, blank ones too. A day fished is a local date with a session or a catch, counted
- * once. In one year's view, a new species is one whose earliest catch falls in that year, and a
- * species' best is the first of that year's catches in the Biggest sort, never the angler's pick
- * (see Catch_Filters).
+ * once: in its date's month, and in each moon phase its catches were caught in, or with none, as
+ * a blank session's day has, in the phase at its midday (decided in #225). In one year's view, a
+ * new species is one whose earliest catch falls in that year, and a species' best is the first of
+ * that year's catches in the Biggest sort, never the angler's pick (see Catch_Filters).
  */
 final class Public_Stats {
 
@@ -36,13 +37,16 @@ final class Public_Stats {
 	 *                                           YYYY-MM-DD, its sizes taken and estimated, each null for none, and its
 	 *                                           moon phase, one of Sun_Moon::MOON_PHASES, as the Moon filter matches it
 	 *                                           ('' for none, as a catch with no date has).
-	 * @param string[]           $session_dates  Each published fishing session's start date, as YYYY-MM-DD.
+	 * @param array[]            $sessions       Each published fishing session's day, as an array{local_date: string,
+	 *                                           midday_phase: string}: its start date, as YYYY-MM-DD, and the moon
+	 *                                           phase at that day's midday by the session's clock, one of
+	 *                                           Sun_Moon::MOON_PHASES ('' for none, as a session with no date has).
 	 * @param array<int, string> $species_names  Each species' name, as plain text, by its term ID.
 	 */
 	public function __construct(
 		public readonly array $personal_bests,
 		private readonly array $catches,
-		private readonly array $session_dates,
+		private readonly array $sessions,
 		private readonly array $species_names,
 	) {}
 
@@ -123,17 +127,37 @@ final class Public_Stats {
 	 * filter matches it on, so a phase's count is what its link lists; one with no phase, as a catch
 	 * with no date has, counts in none.
 	 *
+	 * A day fished counts once in each phase its catches were caught in, so a day whose catches
+	 * fall either side of a phase's edge counts in both. A day with none, such as a blank session's,
+	 * counts in the phase at its midday, so a phase with catches always has days behind it.
+	 *
 	 * @param int $year The year, or 0 for all time.
-	 * @return array[] Eight rows, each an array{phase: string, caught: int}: the phase, and how many
-	 *                 were caught in it.
+	 * @return array[] Eight rows, each an array{phase: string, caught: int, days_fished: int}: the
+	 *                 phase, how many were caught in it, and its days fished.
 	 */
 	public function moon_phases( int $year ): array {
-		$caught = array_count_values( array_column( $this->catches_in( $year ), 'moon_phase' ) );
+		$catches = $this->catches_in( $year );
+		$caught  = array_count_values( array_column( $catches, 'moon_phase' ) );
+
+		// Each day fished's phases, by its date: its catches', or else its first session's midday's.
+		$phases_of = array();
+		foreach ( $catches as $one ) {
+			if ( '' !== $one['local_date'] && '' !== $one['moon_phase'] ) {
+				$phases_of[ $one['local_date'] ][ $one['moon_phase'] ] = true;
+			}
+		}
+		foreach ( $this->sessions_in( $year ) as $session ) {
+			if ( '' !== $session['local_date'] && '' !== $session['midday_phase'] && ! isset( $phases_of[ $session['local_date'] ] ) ) {
+				$phases_of[ $session['local_date'] ] = array( $session['midday_phase'] => true );
+			}
+		}
+		$days = array_count_values( array_merge( ...array_map( 'array_keys', array_values( $phases_of ) ) ) );
 
 		return array_map(
 			static fn( string $phase ): array => array(
-				'phase'  => $phase,
-				'caught' => $caught[ $phase ] ?? 0,
+				'phase'       => $phase,
+				'caught'      => $caught[ $phase ] ?? 0,
+				'days_fished' => $days[ $phase ] ?? 0,
 			),
 			Sun_Moon::MOON_PHASES
 		);
@@ -213,13 +237,13 @@ final class Public_Stats {
 	}
 
 	/**
-	 * The published fishing sessions' start dates in all time or one year.
+	 * The published fishing sessions' days in all time or one year.
 	 *
 	 * @param int $year The year, or 0 for all time.
-	 * @return string[] Each session's start date, as YYYY-MM-DD.
+	 * @return array[] Each session's day, as the constructor takes them.
 	 */
 	private function sessions_in( int $year ): array {
-		return array_values( array_filter( $this->session_dates, static fn( string $date ): bool => self::is_in( $date, $year ) ) );
+		return array_values( array_filter( $this->sessions, static fn( array $session ): bool => self::is_in( $session['local_date'], $year ) ) );
 	}
 
 	/**
@@ -229,7 +253,7 @@ final class Public_Stats {
 	 * @return string[] The dates, as YYYY-MM-DD.
 	 */
 	private function days_fished_in( int $year ): array {
-		return array_values( array_unique( array_filter( array( ...array_column( $this->catches_in( $year ), 'local_date' ), ...$this->sessions_in( $year ) ) ) ) );
+		return array_values( array_unique( array_filter( array( ...array_column( $this->catches_in( $year ), 'local_date' ), ...array_column( $this->sessions_in( $year ), 'local_date' ) ) ) ) );
 	}
 
 	/**

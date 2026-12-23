@@ -214,8 +214,8 @@
 	font-size: 1.35em;
 }
 
-/* In All time: "· all years together", as written. */
-.wp-block-creel-stats .creel-stats-months-note {
+/* "· all years together" or "· a day fished", as written. */
+.wp-block-creel-stats :is(.creel-stats-months-note, .creel-stats-moon-phases-note) {
 	font-weight: 500;
 	letter-spacing: 0.03em;
 	text-transform: none;

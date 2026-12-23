@@ -28,7 +28,9 @@
  * Then a card holds a graph of catches by moon phase, headed "Catches by moon phase" (decided in
  * #225; see Stats_Html::moon_phases_graph()): the eight phases in the moon's order, each counting
  * the year's catches in it, or in All time every year's, a stub for each phase with none caught.
- * Each phase with catches opens them on the Catches page, for the year in view.
+ * Each phase with catches opens them on the Catches page, for the year in view. Its own Count
+ * setting, under its Show switch, can show catches a day fished instead, which the header adds:
+ * "· a day fished".
  *
  * Then a card holds the species table (decided in #117, #120 and #121; see
  * Public_Stats::species_table()): each species caught in the year in view, the most caught first,
@@ -106,8 +108,10 @@ $creel_figures = $creel_show_totals ? array(
 	array( 'creel-stats-days', 'calendar', _n( 'day fished', 'days fished', $creel_totals['days_fished'], 'creel' ), $creel_number( $creel_totals['days_fished'] ) ),
 ) : array();
 
-// The month graph's Count: catches, or catches a day fished; and the words its header adds.
+// Each graph's Count, set on its own: catches, or catches a day fished; and the words the month
+// graph's header adds.
 $creel_months_a_day_fished = 'catches-a-day-fished' === ( $attributes['catchesByMonthCount'] ?? '' );
+$creel_moon_a_day_fished   = 'catches-a-day-fished' === ( $attributes['catchesByMoonPhaseCount'] ?? '' );
 $creel_months_note         = match ( true ) {
 	! $creel_year && $creel_months_a_day_fished => __( 'all years together, a day fished', 'creel' ),
 	! $creel_year                               => __( 'all years together', 'creel' ),
@@ -218,8 +222,11 @@ $creel_year_row = (string) ob_get_clean();
 			<h2 class="<?php echo 'moon' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-moon-phases-head">
 				<?php echo Creel\Icons::svg( 'first-quarter' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
 				<span><?php esc_html_e( 'Catches by moon phase', 'creel' ); ?></span>
+				<?php if ( $creel_moon_a_day_fished ) : ?>
+					<span class="creel-stats-moon-phases-note"><span aria-hidden="true">·</span> <?php esc_html_e( 'a day fished', 'creel' ); ?></span>
+				<?php endif; ?>
 			</h2>
-			<?php echo Creel\Stats_Html::moon_phases_graph( $creel_stats->moon_phases( $creel_year ), $creel_year, $creel_years, $creel_catches_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+			<?php echo Creel\Stats_Html::moon_phases_graph( $creel_stats->moon_phases( $creel_year ), $creel_year, $creel_years, $creel_catches_page, $creel_moon_a_day_fished ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
 		</div>
 	<?php endif; ?>
 	<?php if ( $creel_rows ) : ?>

@@ -12,6 +12,7 @@ use Creel\Conditions;
 use Creel\Ffmpeg;
 use Creel\Gear;
 use Creel\Journal_Export;
+use Creel\Local_Time;
 use Creel\Locations;
 use Creel\Long_Story;
 use Creel\Position;
@@ -241,7 +242,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $stats_page;
 
 	/**
-	 * A page holding a Stats block whose month graph counts catches a day fished.
+	 * A page holding a Stats block whose graphs count catches a day fished.
 	 *
 	 * @var int
 	 */
@@ -847,12 +848,12 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'post_content' => implode( '', array_map( static fn( array $map ): string => '<!-- wp:creel/map ' . wp_json_encode( $map ) . ' /-->', $maps ) ),
 			)
 		);
-		// The Stats page, its month graph counting catches a day fished.
+		// The Stats page, its graphs counting catches a day fished.
 		$this->a_day_fished_page = self::factory()->post->create(
 			array(
 				'post_type'    => 'page',
 				'post_title'   => 'Statscheck: catches a day fished',
-				'post_content' => '<!-- wp:creel/stats {"catchesByMonthCount":"catches-a-day-fished"} /-->',
+				'post_content' => '<!-- wp:creel/stats {"catchesByMonthCount":"catches-a-day-fished","catchesByMoonPhaseCount":"catches-a-day-fished"} /-->',
 			)
 		);
 
@@ -1805,14 +1806,15 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'page'  => get_permalink( $this->stats_page ) . '?year=' . $this_year,
 			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-months', 'creel-stats-moon-phases', 'creel-stats-table' ),
 		);
-		// And counting catches a day fished by month, each month's catches over its days fished.
+		// And counting catches a day fished by month and by moon phase, each one's catches over its
+		// days fished.
 		$outputs['the Stats page, a day fished']                = array(
 			'page'  => get_permalink( $this->a_day_fished_page ),
-			'shows' => array( 'creel-stats-totals', 'all years together, a day fished', 'catches a day fished</strong>' ),
+			'shows' => array( 'creel-stats-totals', 'all years together, a day fished', 'creel-stats-moon-phases-note', 'catches a day fished</strong>' ),
 		);
 		$outputs['the Stats page, a day fished, for this year'] = array(
 			'page'  => get_permalink( $this->a_day_fished_page ) . '?year=' . $this_year,
-			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'catches a day fished</strong>' ),
+			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-moon-phases-note', 'catches a day fished</strong>' ),
 		);
 
 		$catches        = array_map( array( Catches::class, 'get' ), $this->published );
@@ -1870,19 +1872,48 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$this->secrets[ "a draft in the Stats page's catches in {$name}" ]                 = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,]@';
 			$this->secrets[ "a draft in the Stats page's catches and days fished in {$name}" ] = '@</strong> <span>' . $name . '[^<]*? · (?!(?:' . implode( '|', $behind ) . ')</span>)@';
 		}
-		// And its moon phases, for all time and this year: each phase's count, before its name. The
-		// Draft catch shares a published catch's day and phase, so a count of more holds it.
+		// And its moon phases, for all time and this year: each phase's count, before its name, or
+		// counting catches a day fished, its catches over its days fished, then after its name its
+		// catches and days fished, or a stub's days fished. The Draft catch shares a published
+		// catch's day and phase, so a count of more holds it. A day fished counts in each phase its
+		// published catches were caught in, or with none in the phase at its session's midday, as the
+		// draft session's would.
 		$phase_of = static fn( int $catch_id ): string => Conditions::found( $catch_id )[ Conditions::MOON_PHASE ] ?? '';
 		$this->assertContains( $phase_of( $this->unpublished['Draft'] ), array_map( $phase_of, $this->published ), 'The Draft catch should share a published catch\'s moon phase: the check has to reach it.' );
 		$this->assertContains( Catches::get( $this->unpublished['Draft'] )->local_date, array_column( $catches, 'local_date' ), 'And its day.' );
+		$midday_of = static fn( Session_Fields $fields ): string => Sun_Moon::moon_phase( Local_Time::moment( $fields->local_date, '12:00', $fields->utc_offset_given ? $fields->utc_offset : '', $fields->time_zone ) );
 		foreach ( Conditions::moon_phases() as $phase => $name ) {
-			$counts = array();
+			$words  = array();
+			$behind = array();
 			foreach ( array( 0, $this_year ) as $year ) {
-				$counts[] = count( array_filter( $this->published, static fn( int $catch_id ): bool => ( 0 === $year || (int) substr( Catches::get( $catch_id )->local_date, 0, 4 ) === $year ) && $phase_of( $catch_id ) === $phase ) );
-			}
-			$words = array_map( static fn( int $count ): string => 0 === $count ? 'No catches' : ( 1 === $count ? '1 catch' : "{$count} catches" ), array_unique( $counts ) );
+				$in_year = static fn( string $date ): bool => 0 === $year || (int) substr( $date, 0, 4 ) === $year;
+				$at_days = array();
+				foreach ( $this->published as $seeded => $catch_id ) {
+					if ( $in_year( $catches[ $seeded ]->local_date ) ) {
+						$at_days[ $catches[ $seeded ]->local_date ][ $phase_of( $catch_id ) ] = true;
+					}
+				}
+				foreach ( $fished as $fields ) {
+					if ( $in_year( $fields->local_date ) && ! isset( $at_days[ $fields->local_date ] ) ) {
+						$at_days[ $fields->local_date ] = array( $midday_of( $fields ) => true );
+					}
+				}
+				$caught = count( array_filter( $this->published, static fn( int $catch_id ): bool => $in_year( Catches::get( $catch_id )->local_date ) && $phase_of( $catch_id ) === $phase ) );
+				$days   = count( array_filter( $at_days, static fn( array $phases ): bool => isset( $phases[ $phase ] ) ) );
 
-			$this->secrets[ "a draft in the Stats page's catches at {$name}" ] = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,<]@';
+				$words[] = 0 === $caught ? 'No catches' : $plural( $caught, 'catch', 'catches' );
+				if ( $caught ) {
+					$words[]  = number_format_i18n( $caught / $days, 1 ) . ' catches a day fished';
+					$behind[] = $plural( $caught, 'catch', 'catches' ) . ' in ' . $plural( $days, 'day', 'days' );
+				} elseif ( $days ) {
+					$behind[] = $plural( $days, 'day fished', 'days fished' );
+				}
+			}
+			$words  = array_map( static fn( string $word ): string => preg_quote( $word, '@' ), array_unique( $words ) );
+			$behind = array_map( static fn( string $word ): string => preg_quote( $word, '@' ), array_unique( $behind ) );
+
+			$this->secrets[ "a draft in the Stats page's catches at {$name}" ]                 = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,<]@';
+			$this->secrets[ "a draft in the Stats page's catches and days fished at {$name}" ] = '@</strong> <span>' . $name . '[^<]*? · (?!(?:' . implode( '|', $behind ) . ')</span>)@';
 		}
 		// A species' page counts its published catches of all time: the walleye's, the only species
 		// seen, as Caught. Any other count holds a draft, as the hand-picked walleye.

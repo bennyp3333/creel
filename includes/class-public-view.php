@@ -876,8 +876,8 @@ final class Public_View {
 	 * - each species' personal best: the published catch the angler picked by hand, or else the
 	 *   first of its published catches in the Biggest sort (see Catch_Filters::personal_bests());
 	 * - each catch's species, local date, sizes, taken and estimated, and moon phase, as the Moon
-	 *   filter matches it, each species' name, and each session's start date, which the Stats page
-	 *   counts (see Public_Stats).
+	 *   filter matches it, each species' name, and each session's start date with the moon phase at
+	 *   that day's midday by the session's clock, which the Stats page counts (see Public_Stats).
 	 *
 	 * They're worked out for the whole journal at once, in the few queries that read every
 	 * published catch and session, and again only once a post or term has changed since, as every
@@ -917,7 +917,15 @@ final class Public_View {
 					),
 					$summaries
 				),
-				session_dates: array_values( Sessions::local_dates( array_map( 'intval', $session_ids ) ) ),
+				sessions: array_values(
+					array_map(
+						static fn( ?\DateTimeImmutable $midday ): array => array(
+							'local_date'   => $midday ? $midday->format( 'Y-m-d' ) : '',
+							'midday_phase' => $midday ? Sun_Moon::moon_phase( $midday ) : '',
+						),
+						Sessions::middays( array_map( 'intval', $session_ids ) )
+					)
+				),
 				species_names: $names,
 			);
 			self::$stats_as_of = $as_of;

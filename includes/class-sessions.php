@@ -533,19 +533,29 @@ final class Sessions {
 	}
 
 	/**
-	 * Sessions' dates, their start dates, read at once.
+	 * Sessions' middays, read at once: 12:00 on each one's start date by its clock, its offset from
+	 * UTC as given, or else its time zone's at that hour.
 	 *
 	 * @param int[] $session_ids The sessions' IDs.
-	 * @return array<int, string> Each one's date, as YYYY-MM-DD, or '' for none, by its ID.
+	 * @return array<int, \DateTimeImmutable|null> Each one's midday, whose date is its start date,
+	 *         or null for a session with no date, by its ID.
 	 */
-	public static function local_dates( array $session_ids ): array {
+	public static function middays( array $session_ids ): array {
 		update_meta_cache( 'post', $session_ids );
-		$dates = array();
+		$middays = array();
 		foreach ( $session_ids as $session_id ) {
-			$dates[ $session_id ] = (string) get_post_meta( $session_id, self::META_KEYS['local_date'], true );
+			$local_date = (string) get_post_meta( $session_id, self::META_KEYS['local_date'], true );
+			$time_zone  = (string) get_post_meta( $session_id, self::TIME_ZONE_KEY, true );
+
+			$middays[ $session_id ] = '' === $local_date ? null : Local_Time::moment(
+				$local_date,
+				'12:00',
+				(string) get_post_meta( $session_id, self::META_KEYS['utc_offset'], true ),
+				'' !== $time_zone ? $time_zone : wp_timezone_string()
+			);
 		}
 
-		return $dates;
+		return $middays;
 	}
 
 	/**

@@ -45,11 +45,8 @@ final class Stats_Html {
 	public static function months_graph( array $months, int $year, array $years, string $catches_page, bool $a_day_fished ): string {
 		global $wp_locale;
 
-		// Each month's days fished, counting catches a day fished, or null to count catches.
-		$days    = array_map( static fn( array $month ): ?int => $a_day_fished ? $month['days_fished'] : null, $months );
-		$heights = array_map( array( self::class, 'value_of' ), array_column( $months, 'caught' ), $days );
-		$lines   = self::scale_lines( max( 0, ...$heights ), $a_day_fished );
-		$span    = self::span_of( $years );
+		list( $days, $heights, $lines ) = self::values_of( $months, $a_day_fished );
+		$span                           = self::span_of( $years );
 
 		$columns = '';
 		$names   = '';
@@ -100,19 +97,24 @@ final class Stats_Html {
 	 * A column with catches opens them on the Catches page, through its Moon filter, with the year
 	 * in view (see column_address()). A stub and, with no Catches page, every column stay plain.
 	 *
+	 * With the block's Count on Catches a day fished (decided in #225), set apart from the month
+	 * graph's, each column is its phase's catches over its days fished instead, and its tooltip
+	 * gives both numbers (see column()). A phase with no catches is still a stub.
+	 *
 	 * @param array[] $phases       The moon phases, as Public_Stats::moon_phases() gives them.
 	 * @param int     $year         The year in view, or 0 for all time.
 	 * @param int[]   $years        Each year with catches, as Public_Stats::years() gives them.
 	 * @param string  $catches_page The Catches page's address, or '' for none.
+	 * @param bool    $a_day_fished Whether the columns are catches a day fished, not catches.
 	 */
-	public static function moon_phases_graph( array $phases, int $year, array $years, string $catches_page ): string {
-		$lines  = self::scale_lines( max( 0, ...array_column( $phases, 'caught' ) ) );
-		$span   = $year ? (string) $year : self::span_of( $years );
-		$titles = Conditions::moon_phases();
+	public static function moon_phases_graph( array $phases, int $year, array $years, string $catches_page, bool $a_day_fished ): string {
+		list( $days, $heights, $lines ) = self::values_of( $phases, $a_day_fished );
+		$span                           = $year ? (string) $year : self::span_of( $years );
+		$titles                         = Conditions::moon_phases();
 
 		$columns = '';
 		$names   = '';
-		foreach ( $phases as $phase ) {
+		foreach ( $phases as $at => $phase ) {
 			$name   = $titles[ $phase['phase'] ];
 			$words  = explode( ' ', $name, 2 );
 			$names .= '<span>' . Icons::svg( $phase['phase'] )
@@ -120,9 +122,9 @@ final class Stats_Html {
 				. '</span>';
 
 			$columns .= self::column(
-				self::share( $phase['caught'], $lines ),
+				self::share( $heights[ $at ], $lines ),
 				$phase['caught'],
-				null,
+				$days[ $at ],
 				'' === $span
 					? $name
 					/* translators: 1: a moon phase's name, 2: the year in view, or the years its catches are summed over, such as Full moon and 2025, or Full moon and 2023–2026. */
@@ -151,6 +153,23 @@ final class Stats_Html {
 		}
 
 		return '<div class="creel-stats-plot">' . $plot . '<ol class="creel-stats-columns">' . $columns . '</ol></div>';
+	}
+
+	/**
+	 * A graph's columns' values and its scale, by its Count.
+	 *
+	 * @param array[] $rows         Its months or moon phases, each with how many were caught and
+	 *                              its days fished, as Public_Stats gives them.
+	 * @param bool    $a_day_fished Whether the columns are catches a day fished, not catches.
+	 * @return array{0: array<int|null>, 1: float[], 2: array<int|float>} Each column's days fished,
+	 *         or null to count catches; each one's value (see value_of()); and the graph's lines
+	 *         (see scale_lines()).
+	 */
+	private static function values_of( array $rows, bool $a_day_fished ): array {
+		$days    = array_map( static fn( array $row ): ?int => $a_day_fished ? $row['days_fished'] : null, $rows );
+		$heights = array_map( array( self::class, 'value_of' ), array_column( $rows, 'caught' ), $days );
+
+		return array( $days, $heights, self::scale_lines( max( 0, ...$heights ), $a_day_fished ) );
 	}
 
 	/**
@@ -244,7 +263,7 @@ final class Stats_Html {
 	 *
 	 * @param int      $caught      How many catches it counts.
 	 * @param int|null $days_fished Its days fished, or null to count catches.
-	 * @param string   $when        What it counts, such as "June 2026".
+	 * @param string   $when        What it counts, such as "June 2026" or "Full moon, 2025".
 	 */
 	private static function tip_counts( int $caught, ?int $days_fished, string $when ): string {
 		if ( null === $days_fished || ( 0 === $caught && 0 === $days_fished ) ) {
@@ -262,8 +281,8 @@ final class Stats_Html {
 				sprintf( _n( '%s day', '%s days', $days_fished, 'creel' ), number_format_i18n( $days_fished ) )
 			);
 
-		/* translators: 1: what a graph's column counts, such as June 2026. 2: its catches and days fished, such as 12 catches in 5 days. */
-		return sprintf( _x( '%1$s · %2$s', 'a graph column\'s month, then its catches and days fished', 'creel' ), $when, $counts );
+		/* translators: 1: what a graph's column counts, such as June 2026, or Full moon, 2025. 2: its catches and days fished, such as 12 catches in 5 days. */
+		return sprintf( _x( '%1$s · %2$s', 'a graph column\'s month or moon phase, then its catches and days fished', 'creel' ), $when, $counts );
 	}
 
 	/**

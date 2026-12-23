@@ -29,6 +29,11 @@
 			"type": "boolean",
 			"default": true
 		},
+		"catchesByMoonPhaseCount": {
+			"type": "string",
+			"enum": [ "catches", "catches-a-day-fished" ],
+			"default": "catches"
+		},
 		"showSpecies": {
 			"type": "boolean",
 			"default": true

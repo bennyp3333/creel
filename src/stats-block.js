@@ -1,8 +1,8 @@
 /**
  * The Stats block in the block editor and the Site Editor: the server draws its preview, and this
  * sidebar sets its settings in words, which can be translated. Its Year, then a Show switch for
- * each of its parts in their order, the month graph's Count right under its switch, shown only
- * while that switch is on (decided in #225). WordPress's own sidebar for a block's settings, which
+ * each of its parts in their order, each graph's Count right under its switch, shown only while
+ * that switch is on (decided in #225). WordPress's own sidebar for a block's settings, which
  * the block had before, can't hide one setting by another.
  *
  * It uses the editors' own scripts, which WordPress loads (Assets lists them).
@@ -32,6 +32,7 @@ const SETTINGS = [
 	'showCatchesByMonth',
 	'catchesByMonthCount',
 	'showCatchesByMoonPhase',
+	'catchesByMoonPhaseCount',
 	'showSpecies',
 ];
 
@@ -60,6 +61,29 @@ function Settings( { attributes, setAttributes } ) {
 		/>
 	);
 
+	/**
+	 * A graph's Count: Catches, or Catches a day fished.
+	 *
+	 * @param {string} name The setting.
+	 * @return {Element} The drop-down.
+	 */
+	const countSetting = ( name ) => (
+		<SelectControl
+			__next40pxDefaultSize
+			__nextHasNoMarginBottom
+			label={ __( 'Count', 'creel' ) }
+			value={ attributes[ name ] }
+			options={ [
+				{ value: 'catches', label: __( 'Catches', 'creel' ) },
+				{
+					value: 'catches-a-day-fished',
+					label: __( 'Catches a day fished', 'creel' ),
+				},
+			] }
+			onChange={ ( count ) => setAttributes( { [ name ]: count } ) }
+		/>
+	);
+
 	return (
 		<PanelBody title={ __( 'Settings', 'creel' ) }>
 			<TextControl
@@ -77,28 +101,14 @@ function Settings( { attributes, setAttributes } ) {
 				'showCatchesByMonth',
 				__( 'Show catches by month', 'creel' )
 			) }
-			{ attributes.showCatchesByMonth && (
-				<SelectControl
-					__next40pxDefaultSize
-					__nextHasNoMarginBottom
-					label={ __( 'Count', 'creel' ) }
-					value={ attributes.catchesByMonthCount }
-					options={ [
-						{ value: 'catches', label: __( 'Catches', 'creel' ) },
-						{
-							value: 'catches-a-day-fished',
-							label: __( 'Catches a day fished', 'creel' ),
-						},
-					] }
-					onChange={ ( count ) =>
-						setAttributes( { catchesByMonthCount: count } )
-					}
-				/>
-			) }
+			{ attributes.showCatchesByMonth &&
+				countSetting( 'catchesByMonthCount' ) }
 			{ showSwitch(
 				'showCatchesByMoonPhase',
 				__( 'Show catches by moon phase', 'creel' )
 			) }
+			{ attributes.showCatchesByMoonPhase &&
+				countSetting( 'catchesByMoonPhaseCount' ) }
 			{ showSwitch( 'showSpecies', __( 'Show species', 'creel' ) ) }
 		</PanelBody>
 	);
