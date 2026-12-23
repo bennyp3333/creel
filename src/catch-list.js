@@ -79,7 +79,7 @@ function Settings( { attributes, setAttributes } ) {
 						__nextHasNoMarginBottom
 						label={ __( 'Filters, sorts and Load more', 'creel' ) }
 						help={ __(
-							'Visitors filter the catches by species, location, year, sun stage and moon phase, sort them, and load more, all kept in the page’s address, as on the Catches page.',
+							'Visitors filter the catches by species, location, year, month, sun stage and moon phase, sort them, and load more, all kept in the page’s address, as on the Catches page.',
 							'creel'
 						) }
 						checked={ !! showFilters }

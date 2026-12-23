@@ -137,7 +137,7 @@ final class Catch_Filters_Html {
 	 */
 	private static function form_start( Filtered_Catches $found, string $base, string $title, string $close ): string {
 		$filters = $found->filters;
-		$picked  = count( $filters->species ) + count( $filters->locations ) + count( $filters->years ) + count( $filters->sun_stages ) + count( $filters->moon_phases ) + ( $filters->square ? 1 : 0 );
+		$picked  = count( $filters->species ) + count( $filters->locations ) + count( $filters->years ) + count( $filters->months ) + count( $filters->sun_stages ) + count( $filters->moon_phases ) + ( $filters->square ? 1 : 0 );
 		$sheet   = wp_unique_id( 'creel-catch-filters-' );
 
 		$html  = self::form_tag_to( $base, 'creel-catch-filters', __( 'Filters', 'creel' ) );
@@ -197,8 +197,8 @@ final class Catch_Filters_Html {
 	}
 
 	/**
-	 * The dropdowns of the species, locations, years, sun stages and moon phases the public sees,
-	 * with their counts.
+	 * The dropdowns of the species, locations, years, months, sun stages and moon phases the public
+	 * sees, with their counts. Months go January first, named in the site's language.
 	 *
 	 * @param Filtered_Catches $found The catches, through the filters.
 	 */
@@ -216,6 +216,15 @@ final class Catch_Filters_Html {
 					array_map( static fn( int $year, int $count ): array => array( (string) $year, $count ), array_keys( $found->years ), $found->years )
 				),
 				$filters->years
+			)
+			. self::dropdown(
+				'month',
+				__( 'Month', 'creel' ),
+				array_combine(
+					array_map( 'strval', array_keys( $found->months ) ),
+					array_map( static fn( int $month, int $count ): array => array( self::month_name( $month ), $count ), array_keys( $found->months ), $found->months )
+				),
+				$filters->months
 			)
 			. self::dropdown( 'sun', __( 'Sun', 'creel' ), array_combine( array_keys( $found->sun_stages ), $with_names( $found->sun_stages, Conditions::sun_stages() ) ), $filters->sun_stages )
 			. self::dropdown( 'moon', __( 'Moon', 'creel' ), array_combine( array_keys( $found->moon_phases ), $with_names( $found->moon_phases, Conditions::moon_phases() ) ), $filters->moon_phases );
@@ -289,6 +298,9 @@ final class Catch_Filters_Html {
 		foreach ( $filters->years as $year ) {
 			$chips[] = array( 'year', (string) $year, (string) $year );
 		}
+		foreach ( $filters->months as $month ) {
+			$chips[] = array( 'month', (string) $month, self::month_name( $month ) );
+		}
 		foreach ( $filters->sun_stages as $stage ) {
 			$chips[] = array( 'sun', $stage, Conditions::sun_stages()[ $stage ] );
 		}
@@ -303,7 +315,7 @@ final class Catch_Filters_Html {
 		foreach ( $chips as list( $filter, $value, $label ) ) {
 			$html .= '<a class="creel-catch-chip" href="' . esc_url( $filters->without( $filter, $value )->address( $base ) ) . '" aria-label="' . esc_attr(
 				sprintf(
-					/* translators: %s: a filter's value, such as Walleye, 2025, Dawn, Full moon or In one map square. */
+					/* translators: %s: a filter's value, such as Walleye, 2025, June, Dawn, Full moon or In one map square. */
 					__( 'Remove filter: %s', 'creel' ),
 					$label
 				)
@@ -312,6 +324,17 @@ final class Catch_Filters_Html {
 		$html .= '<a class="creel-catch-chips-clear" href="' . esc_url( $filters->cleared()->address( $base ) ) . '">' . esc_html__( 'Clear all', 'creel' ) . '</a>';
 
 		return $html . '</p>';
+	}
+
+	/**
+	 * A month's name in the site's language, such as June.
+	 *
+	 * @param int $month The month, 1 to 12.
+	 */
+	private static function month_name( int $month ): string {
+		global $wp_locale;
+
+		return $wp_locale->get_month( $month );
 	}
 
 	/**

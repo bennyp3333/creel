@@ -15,7 +15,7 @@ use Creel\Starting_Content;
 
 /**
  * The Catches page, /catches/, lists every published catch as photo cards, which visitors filter
- * by species, location, year, sun stage and moon phase, sort newest first, oldest first or
+ * by species, location, year, month, sun stage and moon phase, sort newest first, oldest first or
  * biggest, and page through with Load more, all kept in its address.
  *
  * The positions are made up, out at sea: the Pacific off Oregon, where on June 21, 2026 by its
@@ -156,7 +156,7 @@ final class Catches_Page_Test extends Journal_Test_Case {
 			'A catch with no time has the moon at noon.'
 		);
 		preg_match_all( '#class="creel-catch-(?:filter creel-catch-filter-([a-z]+)|(sort))"#', $page, $filters );
-		$this->assertSame( array( 'species', 'year', 'sun', 'moon', 'sort' ), array_values( array_filter( array_map( static fn( string $filter, string $sort ): string => $filter . $sort, $filters[1], $filters[2] ) ) ) );
+		$this->assertSame( array( 'species', 'year', 'month', 'sun', 'moon', 'sort' ), array_values( array_filter( array_map( static fn( string $filter, string $sort ): string => $filter . $sort, $filters[1], $filters[2] ) ) ) );
 		$this->assertMatchesRegularExpression( '#<summary>Sun</summary>#', $page );
 		$this->assertMatchesRegularExpression( '#<summary>Moon</summary>#', $page );
 	}
@@ -228,6 +228,134 @@ final class Catches_Page_Test extends Journal_Test_Case {
 		$this->assertSame( array( 'dawn', 'day', 'dusk' ), array_keys( $this->offered( 'sun', $map ) ), 'The map offers what the Catches page does.' );
 		$this->assertStringContainsString( '<a class="creel-chip creel-map-list-link" href="' . esc_url( $catches_page . '?year=2026&sun=dusk&moon=full-moon' ) . '">', $map );
 		$this->assertStringContainsString( '<span class="creel-catch-total-count">' . esc_html( '1 catch on the map · 1 isn\'t' ) . '</span>', $map, 'The Hidden catch at dusk under a full moon isn\'t on the map.' );
+	}
+
+	public function test_a_month_alone_lists_that_month_of_every_year_and_with_a_year_that_month_of_that_year(): void {
+		$c = $this->seed_months();
+
+		$this->assertSame( array( $c['june 2026'], $c['hidden june 2025'], $c['june 2025'], $c['june 2024'] ), $this->listed( $this->catches_page( 'month=6' ) ), 'A Hidden catch is in its month like any other.' );
+		$this->assertSame( array( $c['june 2026'] ), $this->listed( $this->catches_page( 'year=2026&month=6' ) ) );
+		$this->assertSame( array( $c['july 2026'], $c['june 2026'], $c['july 2025'], $c['hidden june 2025'], $c['june 2025'] ), $this->listed( $this->catches_page( 'year=2025&year=2026&month=6&month=7' ) ), 'June and July of both years.' );
+		$this->assertSame( array( $c['june 2026'], $c['june 2024'] ), $this->listed( $this->catches_page( 'month=6&species=walleye&location=breakwater-light' ) ), 'Every filter must match.' );
+		$this->assertStringContainsString( '<span class="creel-catch-total-count">4 catches</span>', $this->catches_page( 'month=6' ) );
+	}
+
+	public function test_a_month_with_no_catches_or_that_isnt_1_to_12_is_dropped_as_if_it_werent_picked(): void {
+		$c   = $this->seed_months();
+		$all = $this->listed( $this->catches_page() );
+
+		$this->assertSame( $all, $this->listed( $this->catches_page( 'month=2' ) ), 'No published catch is from February: the draft isn\'t counted.' );
+		$this->assertSame( $all, $this->listed( $this->catches_page( 'month=13&month=0&month=june' ) ) );
+		$this->assertSame( array(), $this->chips( $this->catches_page( 'month=2&month=13' ) ) );
+		$this->assertSame( array( $c['july 2026'], $c['july 2025'] ), $this->listed( $this->catches_page( 'month=2&month=7' ) ) );
+	}
+
+	public function test_the_month_filter_comes_right_after_year_listing_its_months_january_first_with_their_counts(): void {
+		$this->seed_months();
+
+		$page = $this->catches_page();
+
+		$this->assertSame(
+			array(
+				'1' => array( 'January', 1 ),
+				'6' => array( 'June', 4 ),
+				'7' => array( 'July', 2 ),
+			),
+			$this->offered( 'month', $page ),
+			'A Hidden catch counts like any other, a draft never, and a month no catch is from isn\'t offered.'
+		);
+		$this->assertMatchesRegularExpression( '#<summary>Month</summary>#', $page );
+		preg_match_all( '#class="creel-catch-(?:filter creel-catch-filter-([a-z]+)|(sort))"#', $page, $filters );
+		$this->assertSame( array( 'species', 'location', 'year', 'month', 'moon', 'sort' ), array_values( array_filter( array_map( static fn( string $filter, string $sort ): string => $filter . $sort, $filters[1], $filters[2] ) ) ) );
+	}
+
+	public function test_month_names_come_from_the_sites_language(): void {
+		$this->seed_months();
+		global $wp_locale;
+		$june = $wp_locale->month['06'];
+		// June in German, as a translation of WordPress names it.
+		$wp_locale->month['06']          = 'Juni';
+		$wp_locale->month_abbrev['Juni'] = 'Juni';
+
+		try {
+			$page = $this->catches_page( 'month=6' );
+		} finally {
+			$wp_locale->month['06'] = $june;
+			unset( $wp_locale->month_abbrev['Juni'] );
+		}
+
+		$this->assertSame( array( 'Juni', 4 ), $this->offered( 'month', $page )['6'] );
+		$this->assertArrayHasKey( 'Juni', $this->chips( $page ) );
+	}
+
+	public function test_a_picked_month_is_ticked_and_has_its_own_chip_beside_the_years(): void {
+		$this->seed_months();
+		$catches_page = get_permalink( Starting_Content::catches_page() );
+
+		$page = $this->catches_page( 'year=2026&month=6&month=7&sort=oldest&pages=2' );
+
+		$this->assertSame(
+			array(
+				'year'  => array( '2026' ),
+				'month' => array( '6', '7' ),
+			),
+			$this->ticked( $page )
+		);
+		$this->assertSame(
+			array(
+				'2026'      => $catches_page . '?month=6&month=7&sort=oldest',
+				'June'      => $catches_page . '?year=2026&month=7&sort=oldest',
+				'July'      => $catches_page . '?year=2026&month=6&sort=oldest',
+				'Clear all' => $catches_page . '?sort=oldest',
+			),
+			$this->chips( $page )
+		);
+		$this->assertStringContainsString( 'aria-label="Remove filter: June"', $page );
+		$this->assertMatchesRegularExpression( '#<summary>Month <span class="creel-catch-filter-picked"><span class="screen-reader-text">picked: </span>2</span></summary>#', $page );
+	}
+
+	public function test_sort_and_load_more_keep_the_month(): void {
+		$c       = $this->seed_months();
+		$page_id = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_content' => '<!-- wp:creel/catch-list {"source":"all","count":2,"showFilters":true} /-->',
+			)
+		);
+		$address = get_permalink( $page_id );
+
+		$first = $this->page_at( $address . '?month=6&sort=oldest' );
+		$this->assertSame( array( $c['june 2024'], $c['june 2025'] ), $this->listed( $first ) );
+		$this->assertSame( $address . '?month=6&sort=oldest&pages=2#creel-catch-' . $c['hidden june 2025'], $this->load_more( $first ) );
+
+		$second = $this->page_at( $address . '?month=6&sort=oldest&pages=2' );
+		$this->assertSame( array( $c['june 2024'], $c['june 2025'], $c['hidden june 2025'], $c['june 2026'] ), $this->listed( $second ) );
+		$this->assertSame( '', $this->load_more( $second ) );
+	}
+
+	public function test_a_picked_month_carries_to_and_from_the_map_page(): void {
+		$this->seed_months();
+		$catches_page = get_permalink( Starting_Content::catches_page() );
+		$map_page     = get_permalink( Starting_Content::map_page() );
+
+		$this->assertStringContainsString(
+			'<a class="creel-chip creel-catch-map-link" href="' . esc_url( $map_page . '?year=2026&month=6' ) . '">',
+			$this->catches_page( 'month=6&year=2026&sort=biggest' )
+		);
+
+		$map = $this->page_at( $map_page . '?year=2026&month=6' );
+		$this->assertSame(
+			array(
+				'year'  => array( '2026' ),
+				'month' => array( '6' ),
+			),
+			$this->ticked( $map )
+		);
+		$this->assertSame( array( 1, 6, 7 ), array_keys( $this->offered( 'month', $map ) ), 'The map offers what the Catches page does.' );
+		preg_match_all( '#class="creel-catch-filter creel-catch-filter-([a-z]+)"#', $map, $filters );
+		$this->assertSame( array( 'species', 'location', 'year', 'month', 'moon' ), $filters[1], 'Right after Year.' );
+		$this->assertStringContainsString( '<a class="creel-chip creel-map-list-link" href="' . esc_url( $catches_page . '?year=2026&month=6' ) . '">', $map );
+		$this->assertStringContainsString( '<span class="creel-catch-total-count">1 catch on the map</span>', $map );
 	}
 
 	public function test_the_filters_picked_are_ticked(): void {
@@ -475,6 +603,52 @@ final class Catches_Page_Test extends Journal_Test_Case {
 			'dawn first quarter'    => $this->publish_catch( $at_sea( '2026-06-21', '05:10' ) ),
 		);
 		Catches::create( $at_sea( '2026-06-29', '05:10' ) );
+
+		return $catches;
+	}
+
+	/**
+	 * Seeds a journal of catches in June and July of 2025 and 2026, June 2024 and January 2026, at
+	 * a public location and none, one Hidden, and a draft from February, whose month counts nowhere.
+	 * Only June 2026's catch is on the map.
+	 *
+	 * @return array<string, int> The published catches, by name.
+	 */
+	private function seed_months(): array {
+		$breakwater = Locations::create( 'Breakwater Light' );
+		$caught     = static fn( string $species, string $local_date, array $fields = array() ): array => $fields + array(
+			'species'    => $species,
+			'local_date' => $local_date,
+		);
+
+		$catches = array(
+			'june 2024'        => $this->publish_catch( $caught( 'Walleye', '2024-06-30', array( 'location' => $breakwater ) ) ),
+			'june 2025'        => $this->publish_catch( $caught( 'Yellow Perch', '2025-06-02' ) ),
+			'hidden june 2025' => $this->publish_catch(
+				$caught(
+					'Walleye',
+					'2025-06-21',
+					array(
+						'location'      => $breakwater,
+						'privacy_level' => Privacy_Rules::HIDDEN,
+					)
+				)
+			),
+			'july 2025'        => $this->publish_catch( $caught( 'Yellow Perch', '2025-07-20' ) ),
+			'january 2026'     => $this->publish_catch( $caught( 'Yellow Perch', '2026-01-10' ) ),
+			'june 2026'        => $this->publish_catch(
+				$caught(
+					'Walleye',
+					'2026-06-14',
+					array(
+						'location' => $breakwater,
+						'position' => new Position( ...self::AT_SEA ),
+					)
+				)
+			),
+			'july 2026'        => $this->publish_catch( $caught( 'Walleye', '2026-07-04' ) ),
+		);
+		Catches::create( $caught( 'Walleye', '2026-02-03' ) );
 
 		return $catches;
 	}

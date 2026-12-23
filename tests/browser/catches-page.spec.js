@@ -2,9 +2,9 @@
  * The Catches page: its filters, chips, sorts and Load more, with JavaScript and without, at a
  * PC's size and a phone's, the filters and Load more in each card style. Its tests look at the
  * sample journal's catches of one year, which no other test's catches share, so they hold however
- * many catches the other tests publish. The Sun and Moon filters' tests look at the map's six
- * trout, of another year: three caught at dawn, two by day and one at night; four under a waning
- * gibbous moon and two in its last quarter, the one at night among them.
+ * many catches the other tests publish. The Sun, Moon and Month filters' tests look at the map's
+ * six trout, of another year, all caught in July: three at dawn, two by day and one at night; four
+ * under a waning gibbous moon and two in its last quarter, the one at night among them.
  *
  * License: GPL-2.0-or-later
  */
@@ -273,6 +273,55 @@ test.describe( 'The Catches page', () => {
 		await expect( cards ).toHaveCount( 1 );
 	} );
 
+	test( 'filters by month, with a chip of its own beside the years’, and carries it to the Map page and back', async ( {
+		page,
+		journal,
+		isMobile,
+		press,
+	} ) => {
+		const { url, year: may, perPage } = journal.catchesPage;
+		const { year: july, url: mapUrl } = journal.map;
+		const years = `year=${ may }&year=${ july }`;
+		const cards = cardsOf( page );
+		// The Catches page's catches, all from May, and the map's trout, all from July.
+		await page.goto( `${ url }?${ years }` );
+		await expect( cards ).toHaveCount( perPage );
+
+		await openFilters( page, isMobile, press );
+		await pick( page, press, 'Month', 'July' );
+		await expect( page ).toHaveURL( new RegExp( `\\?${ years }&month=7$` ) );
+		await expect( cards ).toHaveCount( 6 );
+		await closeFilters( page, isMobile, press );
+		await expect(
+			page.getByRole( 'link', { name: `Remove filter: ${ july }` } ),
+		).toBeVisible();
+		await expect(
+			page.getByRole( 'link', { name: 'Remove filter: July' } ),
+		).toBeVisible();
+
+		await press( page.getByRole( 'link', { name: 'See these on the map' } ) );
+		await expect( page ).toHaveURL( `${ mapUrl }?${ years }&month=7` );
+		await expect( page.locator( '.creel-catch-total-count' ) ).toHaveText(
+			'6 catches on the map',
+		);
+		await openFilters( page, isMobile, press );
+		const month = page
+			.locator( 'details.creel-catch-filter' )
+			.filter( { has: page.locator( 'summary', { hasText: 'Month' } ) } );
+		await press( month.locator( 'summary' ) );
+		await expect(
+			month.getByRole( 'checkbox', { name: /^July/ } ),
+		).toBeChecked();
+
+		await press( page.getByRole( 'link', { name: 'List them' } ) );
+		await expect( page ).toHaveURL( `${ url }?${ years }&month=7` );
+		await expect( cards ).toHaveCount( 6 );
+
+		await press( page.getByRole( 'link', { name: 'Remove filter: July' } ) );
+		await expect( page ).toHaveURL( new RegExp( `\\?${ years }$` ) );
+		await expect( cards ).toHaveCount( perPage );
+	} );
+
 	test( 'on a phone, opens the filters as a full-screen sheet with “Show N catches”', {
 		tag: '@phone',
 	}, async ( { page, journal, press } ) => {
@@ -311,7 +360,7 @@ test.describe( 'The Catches page', () => {
 		tag: '@pc',
 	}, async ( { page } ) => {
 		await expect( page.getByRole( 'link', { name: /^Filters/ } ) ).toBeHidden();
-		for ( const filter of [ 'Species', 'Location', 'Year', 'Sun', 'Moon' ] ) {
+		for ( const filter of [ 'Species', 'Location', 'Year', 'Month', 'Sun', 'Moon' ] ) {
 			await expect(
 				page.locator( 'details.creel-catch-filter summary', { hasText: filter } ),
 			).toBeVisible();

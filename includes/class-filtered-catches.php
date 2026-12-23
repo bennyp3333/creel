@@ -30,6 +30,8 @@ final class Filtered_Catches {
 	 * @param array              $locations   The locations the public sees, by slug, in name order, each with
 	 *                                        its name and the published catches that show they were made there.
 	 * @param array<int, int>    $years       The years of published catches, newest first, each with its catches.
+	 * @param array<int, int>    $months      The months of published catches, 1 to 12, January first,
+	 *                                        each with its catches of every year.
 	 * @param array<string, int> $sun_stages  The sun stages of published catches, in the day's order
 	 *                                        from first light, each with its catches.
 	 * @param array<string, int> $moon_phases The moon phases of published catches, in the moon's order
@@ -43,6 +45,7 @@ final class Filtered_Catches {
 		public readonly array $species,
 		public readonly array $locations,
 		public readonly array $years,
+		public readonly array $months,
 		public readonly array $sun_stages,
 		public readonly array $moon_phases,
 	) {}

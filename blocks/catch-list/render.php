@@ -61,7 +61,7 @@ if ( ! $creel_catches ) {
 			'session' === $creel_source  => __( 'The catches of a fishing session show here: the session chosen in this block\'s settings, or on a session\'s page, that session.', 'creel' ),
 			'species' === $creel_source  => __( 'The catches of a species show here: the species chosen in this block\'s settings, or on a species\' page, that species.', 'creel' ),
 			'location' === $creel_source => __( 'The catches made at a location show here: the location chosen in this block\'s settings, or on a location\'s page, that location. Catches that hide where they were made aren\'t listed.', 'creel' ),
-			$creel_filtered              => __( 'Every published catch shows here, which visitors filter by species, location, year, sun stage and moon phase, sort, and page through with Load more.', 'creel' ),
+			$creel_filtered              => __( 'Every published catch shows here, which visitors filter by species, location, year, month, sun stage and moon phase, sort, and page through with Load more.', 'creel' ),
 			'all' === $creel_source      => __( 'Every published catch shows here, newest, oldest or biggest first.', 'creel' ),
 			1 === $creel_count           => __( 'The catch you choose shows here. Search for it in this block\'s settings.', 'creel' ),
 			default                      => __( 'The catches you choose show here. Search for them in this block\'s settings.', 'creel' ),

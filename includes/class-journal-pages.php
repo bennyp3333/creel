@@ -78,7 +78,7 @@ final class Journal_Pages {
 				'layout'        => '',
 				'label'         => __( 'Catches Page', 'creel' ),
 				'pattern_title' => __( 'Catches page', 'creel' ),
-				'pattern_about' => __( 'Every published catch, which visitors filter by species, location, year, sun stage and moon phase, sort, and page through with Load more. A published page holding this list is the Catches page.', 'creel' ),
+				'pattern_about' => __( 'Every published catch, which visitors filter by species, location, year, month, sun stage and moon phase, sort, and page through with Load more. A published page holding this list is the Catches page.', 'creel' ),
 			),
 			self::SESSIONS => array(
 				'title'         => __( 'Sessions', 'creel' ),

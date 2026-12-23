@@ -12,14 +12,15 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The filters of a Catch list of every catch, such as the Catches page's, as its address holds them:
- * the species, locations, years, sun stages and moon phases picked, the map square a map's popup
- * sent (see Square), the sort, and how many pages of catches are shown. A map of every catch takes
- * all but the square (see for_map()).
+ * the species, locations, years, months, sun stages and moon phases picked, the map square a map's
+ * popup sent (see Square), the sort, and how many pages of catches are shown. A map of every catch
+ * takes all but the square (see for_map()).
  *
  * A plain form sends each value picked as its own field, so the address repeats a name for each
- * one: /catches/?species=walleye&species=yellow-perch&year=2025&moon=full-moon. Pure: it knows
- * nothing of the journal, so a value may name a species or location that isn't there (see
- * among()).
+ * one: /catches/?species=walleye&species=yellow-perch&year=2025&month=6&moon=full-moon. Unlike
+ * year, month isn't one of WordPress's query vars (its own is monthnum), so it needs no care in
+ * Catches_Page. Pure: it knows nothing of the journal, so a value may name a species or location
+ * that isn't there (see among()).
  */
 final class Catch_Filters {
 
@@ -49,6 +50,8 @@ final class Catch_Filters {
 	 * @param string[]    $species     The species picked, by slug.
 	 * @param string[]    $locations   The locations picked, by slug.
 	 * @param int[]       $years       The years picked.
+	 * @param int[]       $months      The months picked, each 1 to 12: a month alone is that month of
+	 *                                 every year, with a year that month of that year.
 	 * @param string[]    $sun_stages  The sun stages picked, each one of Sun_Moon::SUN_STAGES.
 	 * @param string[]    $moon_phases The moon phases picked, each one of Sun_Moon::MOON_PHASES.
 	 * @param Square|null $square      The map square picked, or null for none.
@@ -59,6 +62,7 @@ final class Catch_Filters {
 		public readonly array $species = array(),
 		public readonly array $locations = array(),
 		public readonly array $years = array(),
+		public readonly array $months = array(),
 		public readonly array $sun_stages = array(),
 		public readonly array $moon_phases = array(),
 		public readonly ?Square $square = null,
@@ -77,6 +81,7 @@ final class Catch_Filters {
 			'species'  => array(),
 			'location' => array(),
 			'year'     => array(),
+			'month'    => array(),
 			'sun'      => array(),
 			'moon'     => array(),
 			'square'   => array(),
@@ -99,6 +104,7 @@ final class Catch_Filters {
 			species: self::slugs( $given['species'] ),
 			locations: self::slugs( $given['location'] ),
 			years: array_slice( array_values( array_unique( array_map( 'intval', preg_grep( '/^\d{4}$/', $given['year'] ) ) ) ), 0, self::MOST_VALUES ),
+			months: array_values( array_unique( array_map( 'intval', preg_grep( '/^(?:[1-9]|1[0-2])$/', $given['month'] ) ) ) ),
 			sun_stages: self::only( $given['sun'], Sun_Moon::SUN_STAGES ),
 			moon_phases: self::only( $given['moon'], Sun_Moon::MOON_PHASES ),
 			square: is_string( $square ) ? Square::from_id( $square ) : null,
@@ -108,22 +114,23 @@ final class Catch_Filters {
 	}
 
 	/**
-	 * Whether any species, location, year, sun stage, moon phase or square is picked.
+	 * Whether any species, location, year, month, sun stage, moon phase or square is picked.
 	 */
 	public function is_filtered(): bool {
-		return $this->species || $this->locations || $this->years || $this->sun_stages || $this->moon_phases || $this->square;
+		return $this->species || $this->locations || $this->years || $this->months || $this->sun_stages || $this->moon_phases || $this->square;
 	}
 
 	/**
 	 * The catches these filters list, in their sort. A catch matches a filter when it has any value
-	 * picked in it, and is listed when it matches every filter picked: one without a sun stage or
-	 * moon phase never matches that filter.
+	 * picked in it, and is listed when it matches every filter picked: one without a date, sun stage
+	 * or moon phase never matches that filter.
 	 *
-	 * Each catch is an array{id: int, species: string, location: string, year: int, sun_stage: string,
-	 * moon_phase: string, length_cm: ?float, weight_kg: ?float, estimated_weight_kg: ?float, cell:
-	 * ?Cell}: its ID, its species' slug, the slug of the location it shows ('' for none), the year
-	 * it was caught, its sun stage and moon phase ('' for none), its size (see biggest_first()),
-	 * and the cell it shows (null for none), which a square holds or not.
+	 * Each catch is an array{id: int, species: string, location: string, year: int, month: int,
+	 * sun_stage: string, moon_phase: string, length_cm: ?float, weight_kg: ?float,
+	 * estimated_weight_kg: ?float, cell: ?Cell}: its ID, its species' slug, the slug of the location
+	 * it shows ('' for none), the year and month it was caught (0 for none), its sun stage and moon
+	 * phase ('' for none), its size (see biggest_first()), and the cell it shows (null for none),
+	 * which a square holds or not.
 	 *
 	 * @param array[] $catches The catches as the public sees them, newest first.
 	 * @return array[] The catches listed, in order.
@@ -135,6 +142,7 @@ final class Catch_Filters {
 				fn( array $caught ): bool => ( ! $this->species || in_array( $caught['species'], $this->species, true ) )
 					&& ( ! $this->locations || in_array( $caught['location'], $this->locations, true ) )
 					&& ( ! $this->years || in_array( $caught['year'], $this->years, true ) )
+					&& ( ! $this->months || in_array( $caught['month'], $this->months, true ) )
 					&& ( ! $this->sun_stages || in_array( $caught['sun_stage'], $this->sun_stages, true ) )
 					&& ( ! $this->moon_phases || in_array( $caught['moon_phase'], $this->moon_phases, true ) )
 					&& ( ! $this->square || ( isset( $caught['cell'] ) && $this->square->holds( $caught['cell'] ) ) )
@@ -252,7 +260,7 @@ final class Catch_Filters {
 
 	/**
 	 * The address of a page showing these filters, as its form would send them: each species,
-	 * location, year, sun stage and moon phase picked, the square, then the sort and the pages,
+	 * location, year, month, sun stage and moon phase picked, the square, then the sort and the pages,
 	 * leaving out the first sort and page.
 	 *
 	 * @param string $base The page's address, which may have a query of its own, as a plain one
@@ -264,6 +272,7 @@ final class Catch_Filters {
 			'species'  => $this->species,
 			'location' => $this->locations,
 			'year'     => $this->years,
+			'month'    => $this->months,
 			'sun'      => $this->sun_stages,
 			'moon'     => $this->moon_phases,
 			'square'   => $this->square ? array( $this->square->id() ) : array(),
@@ -284,8 +293,9 @@ final class Catch_Filters {
 	/**
 	 * These filters without one value picked, from the first page, as its chip links to.
 	 *
-	 * @param string $filter The filter: species, location, year, sun, moon or square.
-	 * @param string $value  The value picked: a slug, a year, a sun stage, a moon phase or a square's ID.
+	 * @param string $filter The filter: species, location, year, month, sun, moon or square.
+	 * @param string $value  The value picked: a slug, a year, a month, a sun stage, a moon phase or a
+	 *                       square's ID.
 	 */
 	public function without( string $filter, string $value ): self {
 		$all_but = static fn( array $values ): array => array_values( array_filter( $values, static fn( string|int $picked ): bool => (string) $picked !== $value ) );
@@ -294,6 +304,7 @@ final class Catch_Filters {
 			species: 'species' === $filter ? $all_but( $this->species ) : $this->species,
 			locations: 'location' === $filter ? $all_but( $this->locations ) : $this->locations,
 			years: 'year' === $filter ? $all_but( $this->years ) : $this->years,
+			months: 'month' === $filter ? $all_but( $this->months ) : $this->months,
 			sun_stages: 'sun' === $filter ? $all_but( $this->sun_stages ) : $this->sun_stages,
 			moon_phases: 'moon' === $filter ? $all_but( $this->moon_phases ) : $this->moon_phases,
 			square: 'square' === $filter && $this->square?->id() === $value ? null : $this->square,
@@ -312,33 +323,35 @@ final class Catch_Filters {
 	 * These filters showing one more page: Load more.
 	 */
 	public function next_page(): self {
-		return new self( $this->species, $this->locations, $this->years, $this->sun_stages, $this->moon_phases, $this->square, $this->sort, $this->pages + 1 );
+		return new self( $this->species, $this->locations, $this->years, $this->months, $this->sun_stages, $this->moon_phases, $this->square, $this->sort, $this->pages + 1 );
 	}
 
 	/**
-	 * The species, locations, years, sun stages and moon phases picked, as a map of every catch
-	 * takes them: without the square, the sort or the pages.
+	 * The species, locations, years, months, sun stages and moon phases picked, as a map of every
+	 * catch takes them: without the square, the sort or the pages.
 	 */
 	public function for_map(): self {
-		return new self( $this->species, $this->locations, $this->years, $this->sun_stages, $this->moon_phases );
+		return new self( $this->species, $this->locations, $this->years, $this->months, $this->sun_stages, $this->moon_phases );
 	}
 
 	/**
-	 * These filters with only the values a journal has: a species, location, year, sun stage or
-	 * moon phase that isn't there, or the public can't see, is left out, as if it weren't picked.
+	 * These filters with only the values a journal has: a species, location, year, month, sun stage
+	 * or moon phase that isn't there, or the public can't see, is left out, as if it weren't picked.
 	 * Any square of the grid is kept: one holding no catch lists none.
 	 *
 	 * @param string[] $species     The slugs of the species there are.
 	 * @param string[] $locations   The slugs of the locations there are.
 	 * @param int[]    $years       The years there are.
+	 * @param int[]    $months      The months there are, 1 to 12.
 	 * @param string[] $sun_stages  The sun stages there are.
 	 * @param string[] $moon_phases The moon phases there are.
 	 */
-	public function among( array $species, array $locations, array $years, array $sun_stages, array $moon_phases ): self {
+	public function among( array $species, array $locations, array $years, array $months, array $sun_stages, array $moon_phases ): self {
 		return new self(
 			species: array_values( array_intersect( $this->species, $species ) ),
 			locations: array_values( array_intersect( $this->locations, $locations ) ),
 			years: array_values( array_intersect( $this->years, $years ) ),
+			months: array_values( array_intersect( $this->months, $months ) ),
 			sun_stages: array_values( array_intersect( $this->sun_stages, $sun_stages ) ),
 			moon_phases: array_values( array_intersect( $this->moon_phases, $moon_phases ) ),
 			square: $this->square,
