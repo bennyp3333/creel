@@ -208,6 +208,10 @@ _Avoid_: Weather (it's only part of it), environment
 Where the sun was when a fish was caught: Dawn (from first light until an hour after sunrise), Day, Dusk (from an hour before sunset until last light) or Night.
 _Avoid_: Time of day, light
 
+**Moon phase**:
+The moon's shape on the day a fish was caught, one of eight in the order of its cycle: New moon, Waxing crescent, First quarter, Waxing gibbous, Full moon, Waning gibbous, Last quarter and Waning crescent. Each is an equal eighth of the cycle, about three and a half days, centred on its moment, so a fish caught a day and a half after the full moon was caught at Full moon. It needs only the catch's date.
+_Avoid_: Lunar phase, moon age
+
 **Gauge**:
 A station on a river that measures its flow and level, and sometimes its water temperature. A location on a river can have one gauge, and its catches take their water conditions from it. A location with no gauge isn't treated as a river, so its catches have no water conditions unless the angler types them.
 _Avoid_: Station, sensor, nearest gauge (the nearest can be on another stream)
@@ -287,7 +291,7 @@ _Avoid_: Old, archived, imported
 ### Stats
 
 **Stats page**:
-The page of the angler's site that counts their published catches: a totals card (catches, species, fishing sessions and days fished), then a graph of how many were caught in each month (in all time, each month over every year together), each month with catches opening them on the Catches page, then each species with how many were caught and its best fish (its personal best, or in one year's view that year's biggest), most caught first. Visitors narrow it to one year, kept in the page's address. A post can show the same counts for one fixed year, such as in a season recap, and they keep up with the journal. Any page or post showing them can leave out the totals, the graph or the species. A catch that hides where it was made is counted like any other, since the page shows no locations. creel makes it once, when the plugin is first activated, at /stats/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same counts takes its place.
+The page of the angler's site that counts their published catches: a totals card (catches, species, fishing sessions and days fished), then a graph of how many were caught in each month (in all time, each month over every year together), then a graph of how many were caught in each moon phase, each month or phase with catches opening them on the Catches page, then each species with how many were caught and its best fish (its personal best, or in one year's view that year's biggest), most caught first. Visitors narrow it to one year, kept in the page's address. A post can show the same counts for one fixed year, such as in a season recap, and they keep up with the journal. Either graph can show catches a day fished in place of how many were caught. Any page or post showing them can leave out the totals, either graph or the species. A catch that hides where it was made is counted like any other, since the page shows no locations. creel makes it once, when the plugin is first activated, at /stats/; after that it's an ordinary page the angler can edit, move or delete, and any page they make with the same counts takes its place.
 _Avoid_: Statistics page, dashboard, leaderboard
 
 **Personal best**:
@@ -301,6 +305,10 @@ _Avoid_: Lifer, first catch
 **Days fished**:
 The days on which the angler had a published fishing session or a published catch, each counted once however many sessions it held.
 _Avoid_: Trips, outings, sessions (a day can hold several)
+
+**Catches a day fished**:
+A month's or a moon phase's published catches divided by the days fished in it, which the Stats page's graphs can show in place of how many were caught: how good the fishing was, not how often the angler went. A day fished is in each moon phase its catches were caught in, or, with none, in the phase at its midday.
+_Avoid_: Catch rate, average, CPUE
 
 ### Look
 
