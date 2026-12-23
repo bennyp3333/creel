@@ -99,6 +99,60 @@ final class Menu_Icons_Picked_Test extends Journal_Test_Case {
 		}
 	}
 
+	public function test_the_newspaper_picked_for_a_posts_item_is_drawn_in_each_icon_style_as_its_menu_block_sets(): void {
+		$this->theme_json( $this->palette_of( 'base', 'contrast', 'accent-1' ) );
+		$menu     = $this->menu(
+			'<!-- wp:navigation-link {"label":"Reviews and recaps","url":"/reviews-and-recaps/","kind":"post-type","creelIcon":"newspaper"} /-->'
+			. '<!-- wp:navigation-link {"label":"Posts","url":"/posts/","kind":"post-type"} /-->'
+		);
+		$settings = array(
+			'creelIconSize'     => 150,
+			'creelIconGap'      => 20,
+			'creelIconPosition' => 'above',
+		);
+
+		// Each style's fill, and its lines' and dots' ink: Colour's dark, or the icon colour's.
+		$looks = array(
+			'line'     => array( 'none', 'initial' ),
+			'two-tone' => array( 'color-mix(in srgb,currentColor 24%,transparent)', 'initial' ),
+			'colour'   => array( 'initial', '#263238' ),
+		);
+		$pages = array();
+		foreach ( $looks as $style => list( $fill, $ink ) ) {
+			update_option( Creel\Settings::OPTION, array( 'icon_style' => $style ) );
+			$html            = $this->page_holding( $this->navigation( $menu, $settings ) );
+			$pages[ $style ] = $html;
+
+			$this->assertSame(
+				array(
+					'Reviews and recaps' => array(
+						'icon'     => 'newspaper',
+						'size'     => '1.5em',
+						'gap'      => '0.2em',
+						'position' => 'above',
+					),
+					'Posts'              => null,
+				),
+				$this->menu_icons( $html ),
+				"{$style}: picked by hand, as the menu block sets it; nothing picks it for a posts item."
+			);
+			$look = $this->look_properties( $html );
+			$this->assertSame(
+				array( 'var(--wp--preset--color--accent-1)', $fill, $ink ),
+				array( $look['--creel-icon-colour'], $look['--creel-icon-fill'], $look['--creel-icon-ink'] ),
+				"{$style}: in the icon style, in the icon colour."
+			);
+		}
+
+		// The drawing is the same in each style, which the look's properties above colour: lines,
+		// with the newsprint and the headline as fill regions, which Two-tone tints and Colour fills
+		// in the newspaper's own colours.
+		$this->assertSame( 1, preg_match( '#<svg\b[^>]*\bcreel-icon-newspaper\b[^>]*>.*?</svg>#s', $pages['colour'], $drawn ), 'The newspaper should be drawn.' );
+		$this->assertStringContainsString( '<path class="f" ', $drawn[0], 'The newsprint should be a fill region.' );
+		$this->assertStringContainsString( '<rect class="f2" ', $drawn[0], 'The headline should be the second fill region.' );
+		$this->assertStringContainsString( '--creel-icon-c1:#eceff1;--creel-icon-c2:#546e7a', $drawn[0], 'Grey newsprint and a dark slate headline, for Colour.' );
+	}
+
 	public function test_the_page_a_visitor_is_on_is_left_to_the_theme_to_mark(): void {
 		$about_id = self::factory()->post->create(
 			array(

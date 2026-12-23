@@ -343,6 +343,13 @@ final class Icons {
 			'shapes'  => '<path class="f" d="M6.5 2.5H14l5 5v12.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 20V4a1.5 1.5 0 0 1 1.5-1.5z"/><path class="f2" d="M14 2.5V7a.5.5 0 0 0 .5.5H19z"/><path d="M8.5 12h7M8.5 15.5h7M8.5 19h4"/>',
 			'colours' => array( '#ffffff', '#cfd8dc' ),
 		),
+		// Posts: a folded newspaper, its inner page curling round at the left, its headline the
+		// second fill over two lines of text. The fold sets it apart from the page.
+		'newspaper'         => array(
+			'group'   => 'other-pages',
+			'shapes'  => '<path class="f" d="M6.5 4.5h13A1.5 1.5 0 0 1 21 6v12a2.5 2.5 0 0 1-2.5 2.5H5a2 2 0 0 1-2-2v-9a1 1 0 0 1 1-1h2.5z"/><path d="M6.5 8.5v10a2 2 0 0 1-2 2"/><rect class="f2" x="9.5" y="7.5" width="8.5" height="4" rx=".75"/><path d="M9.5 14.5H18M9.5 17.5H15"/>',
+			'colours' => array( '#eceff1', '#546e7a' ),
+		),
 		// Contact: an envelope, its flap the second fill.
 		'envelope'          => array(
 			'group'   => 'other-pages',
@@ -459,6 +466,7 @@ final class Icons {
 			'heart'             => _x( 'Heart', 'icon', 'creel' ),
 			'house'             => _x( 'House', 'icon', 'creel' ),
 			'page'              => _x( 'Page', 'icon', 'creel' ),
+			'newspaper'         => _x( 'Newspaper', 'icon', 'creel' ),
 			'envelope'          => _x( 'Envelope', 'icon', 'creel' ),
 			'person'            => _x( 'Person', 'icon', 'creel' ),
 			// A drawing not named here yet, still listed.

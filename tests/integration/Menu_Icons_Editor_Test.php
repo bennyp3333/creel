@@ -85,10 +85,11 @@ final class Menu_Icons_Editor_Test extends Journal_Test_Case {
 					'bar-graph' => 'Bar graph',
 				),
 				'Other pages'     => array(
-					'house'    => 'House',
-					'page'     => 'Page',
-					'envelope' => 'Envelope',
-					'person'   => 'Person',
+					'house'     => 'House',
+					'page'      => 'Page',
+					'newspaper' => 'Newspaper',
+					'envelope'  => 'Envelope',
+					'person'    => 'Person',
 				),
 				'Catches'         => array(
 					'species'  => 'Species',
@@ -177,15 +178,16 @@ final class Menu_Icons_Editor_Test extends Journal_Test_Case {
 		}
 	}
 
-	public function test_the_four_drawings_for_other_pages_take_each_icon_style(): void {
+	public function test_the_drawings_for_other_pages_take_each_icon_style(): void {
 		$this->sign_in_as( 'administrator' );
 		$drawn = array_column( array_merge( ...array_column( $this->icon_list(), 'icons' ) ), 'svg', 'name' );
 
 		$colours = array(
-			'house'    => '--creel-icon-c1:#ffe0b2;--creel-icon-c2:#8d6e63',
-			'page'     => '--creel-icon-c1:#ffffff;--creel-icon-c2:#cfd8dc',
-			'envelope' => '--creel-icon-c1:#ffffff;--creel-icon-c2:#90caf9',
-			'person'   => '--creel-icon-c1:#4fb3bf;--creel-icon-c2:#b0bec5',
+			'house'     => '--creel-icon-c1:#ffe0b2;--creel-icon-c2:#8d6e63',
+			'page'      => '--creel-icon-c1:#ffffff;--creel-icon-c2:#cfd8dc',
+			'newspaper' => '--creel-icon-c1:#eceff1;--creel-icon-c2:#546e7a',
+			'envelope'  => '--creel-icon-c1:#ffffff;--creel-icon-c2:#90caf9',
+			'person'    => '--creel-icon-c1:#4fb3bf;--creel-icon-c2:#b0bec5',
 		);
 		foreach ( $colours as $name => $own ) {
 			// Lines, with two fill regions: Two-tone tints them, Colour fills them in its own colours.

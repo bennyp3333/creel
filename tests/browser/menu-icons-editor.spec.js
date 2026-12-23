@@ -89,6 +89,7 @@ test.describe( 'Menu icons', () => {
 			await expect( groups.nth( 1 ).getByRole( 'button' ) ).toHaveText( [
 				'House',
 				'Page',
+				'Newspaper',
 				'Envelope',
 				'Person',
 			] );
