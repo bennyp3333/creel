@@ -20,7 +20,8 @@
  *
  * Under it, a card of its own holds a graph of catches by month, headed "Catches by month" (see
  * Stats_Html::months_graph()): the year's twelve months, or in All time each calendar month summed
- * over every year, a stub for each month with none caught.
+ * over every year, a stub for each month with none caught. Each month with catches opens them on
+ * the Catches page, for the year in view.
  *
  * Then a card holds the species table (decided in #117, #120 and #121; see
  * Public_Stats::species_table()): each species caught in the year in view, the most caught first,
@@ -184,7 +185,7 @@ $creel_year_row = (string) ob_get_clean();
 					<span class="creel-stats-months-note"><span aria-hidden="true">·</span> <?php esc_html_e( 'all years together', 'creel' ); ?></span>
 				<?php endif; ?>
 			</h2>
-			<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+			<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years, $creel_catches_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
 		</div>
 	<?php endif; ?>
 	<?php if ( $creel_rows ) : ?>

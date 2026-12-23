@@ -25,14 +25,19 @@ final class Stats_Html {
 	 *
 	 * Pointing at a column or tabbing to it shows its count, then its month, in a tooltip that's
 	 * its text for screen readers: in all time, the month with the years the journal's catches
-	 * span, if any. A month still to come has none, and is left to the names. Columns link nowhere, as
-	 * the Catches page has no month filter.
+	 * span, if any. A month still to come has none, and is left to the names.
 	 *
-	 * @param array[] $months The months, as Public_Stats::months() gives them.
-	 * @param int     $year   The year in view, or 0 for all time.
-	 * @param int[]   $years  Each year with catches, as Public_Stats::years() gives them.
+	 * A column with catches opens them on the Catches page, through its Month filter (decided in
+	 * #224, reversing #180's columns that linked nowhere): in all time that month of every year, else
+	 * that month of the year in view (see column_address()). A stub, a month still to come and, with
+	 * no Catches page, every column stay plain.
+	 *
+	 * @param array[] $months       The months, as Public_Stats::months() gives them.
+	 * @param int     $year         The year in view, or 0 for all time.
+	 * @param int[]   $years        Each year with catches, as Public_Stats::years() gives them.
+	 * @param string  $catches_page The Catches page's address, or '' for none.
 	 */
-	public static function months_graph( array $months, int $year, array $years ): string {
+	public static function months_graph( array $months, int $year, array $years, string $catches_page ): string {
 		global $wp_locale;
 
 		$lines = self::scale_lines( max( 0, ...array_column( $months, 'caught' ) ) );
@@ -56,7 +61,8 @@ final class Stats_Html {
 				$columns .= '<li class="creel-stats-column is-to-come" aria-hidden="true"></li>';
 				continue;
 			}
-			$count_words = 0 === $month['caught']
+			$is_stub     = 0 === $month['caught'];
+			$count_words = $is_stub
 				? __( 'No catches', 'creel' )
 				/* translators: %s: how many catches. */
 				: sprintf( _n( '%s catch', '%s catches', $month['caught'], 'creel' ), number_format_i18n( $month['caught'] ) );
@@ -70,16 +76,58 @@ final class Stats_Html {
 					: sprintf( _x( '%1$s, %2$s', 'a month of every year', 'creel' ), $name, $span );
 			}
 
-			$columns .= '<li class="' . esc_attr( 'creel-stats-column' . ( 0 === $month['caught'] ? ' is-empty' : '' ) ) . '" tabindex="0" style="' . esc_attr( '--creel-stats-height:' . $share( $month['caught'] ) ) . '">'
-				. '<span class="creel-stats-column-bar"></span>'
-				. '<span class="creel-stats-tip"><strong>' . esc_html( $count_words ) . '</strong> <span>' . esc_html( $when ) . '</span></span>'
-				. '</li>';
+			$columns .= self::column(
+				$share( $month['caught'] ),
+				$count_words,
+				$when,
+				$is_stub,
+				$is_stub ? '' : self::column_address( $catches_page, $year, months: array( $month['month'] ) )
+			);
 		}
 
 		return '<div class="creel-stats-graph">'
 			. '<div class="creel-stats-plot">' . $plot . '<ol class="creel-stats-columns">' . $columns . '</ol></div>'
 			. '<div class="creel-stats-month-names" aria-hidden="true">' . $names . '</div>'
 			. '</div>';
+	}
+
+	/**
+	 * A graph's column: its bar, as high as its share of the graph's top, and its tooltip, its count
+	 * then what it counts. One with no catches is a stub. With an address, the column links there,
+	 * the link holding its bar and its tooltip, whose text names it for screen readers; without, the
+	 * column itself is a step for the keyboard, for its tooltip.
+	 *
+	 * @param string $height      Its bar's height, as a share of the graph's top, such as 50%.
+	 * @param string $count_words Its count in words, such as "12 catches" or "No catches".
+	 * @param string $when        What it counts, such as "June 2026".
+	 * @param bool   $is_stub     Whether it counts no catches.
+	 * @param string $address     Where it links, or '' for nowhere.
+	 */
+	private static function column( string $height, string $count_words, string $when, bool $is_stub, string $address ): string {
+		$inside = '<span class="creel-stats-column-bar"></span>'
+			. '<span class="creel-stats-tip"><strong>' . esc_html( $count_words ) . '</strong> <span>' . esc_html( $when ) . '</span></span>';
+
+		return '<li class="' . esc_attr( 'creel-stats-column' . ( $is_stub ? ' is-empty' : '' ) ) . '"' . ( '' === $address ? ' tabindex="0"' : '' ) . ' style="' . esc_attr( '--creel-stats-height:' . $height ) . '">'
+			. ( '' === $address ? $inside : '<a class="creel-stats-column-link" href="' . esc_url( $address ) . '">' . $inside . '</a>' )
+			. '</li>';
+	}
+
+	/**
+	 * Where a Stats graph's column with catches links: the Catches page listing the catches it
+	 * counts, with the year in view, as the Catches page's filters write it. Pure.
+	 *
+	 * @param string   $catches_page The Catches page's address, or '' for none.
+	 * @param int      $year         The year in view, or 0 for all time.
+	 * @param int[]    $months       The months the column counts, each 1 to 12.
+	 * @param string[] $moon_phases  The moon phases it counts, each one of Sun_Moon::MOON_PHASES.
+	 * @return string The address, or '' with no Catches page.
+	 */
+	public static function column_address( string $catches_page, int $year, array $months = array(), array $moon_phases = array() ): string {
+		if ( '' === $catches_page ) {
+			return '';
+		}
+
+		return ( new Catch_Filters( years: $year ? array( $year ) : array(), months: $months, moon_phases: $moon_phases ) )->address( $catches_page );
 	}
 
 	/**

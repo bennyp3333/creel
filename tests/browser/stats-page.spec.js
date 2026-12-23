@@ -1,9 +1,9 @@
 /**
  * The Stats page: its year drop-down, with JavaScript and without, its totals card, four
  * across on a PC and two by two on a phone, its graph of catches by month, each bar's tooltip
- * shown to the pointer and the keyboard, and its species table, whose bars go on a phone. Its
- * tests look at the sample journal's catches of the Catches page's year, which no other test's
- * catches share: all in May.
+ * shown to the pointer and the keyboard and each month with catches opening them on the Catches
+ * page, and its species table, whose bars go on a phone. Its tests look at the sample journal's
+ * catches of the Catches page's year, which no other test's catches share: all in May.
  *
  * License: GPL-2.0-or-later
  */
@@ -152,6 +152,11 @@ test.describe( 'The Stats page\'s graph of catches by month', () => {
 			may,
 			'Screen readers get each month and its count as text.',
 		).toHaveText( `${ count } catches May ${ year }` );
+		await expect(
+			may.getByRole( 'link' ),
+			'May has catches, so it links, named by its tooltip.',
+		).toHaveAccessibleName( `${ count } catches May ${ year }` );
+		await expect( may.getByRole( 'link' ) ).toHaveCSS( 'cursor', 'pointer' );
 		expect( await isShown( tip ), 'No count shows on the bars.' ).toBe( false );
 
 		await may.hover();
@@ -174,10 +179,15 @@ test.describe( 'The Stats page\'s graph of catches by month', () => {
 		for ( let month = 1; month <= 5; month++ ) {
 			await page.keyboard.press( 'Tab' );
 		}
-		await expect( may, 'Each month is a step for the keyboard.' ).toBeFocused();
+		await expect(
+			may.getByRole( 'link' ),
+			'Each month is a step for the keyboard: its link, when it has catches.',
+		).toBeFocused();
 		await expect.poll( () => isShown( tip ) ).toBe( true );
 
 		await page.keyboard.press( 'Tab' );
+		await expect( columns.nth( 5 ), 'A month with no catches is itself the step.' ).toBeFocused();
+		await expect( columns.nth( 5 ).getByRole( 'link' ) ).toHaveCount( 0 );
 		const june = columns.nth( 5 ).locator( '.creel-stats-tip' );
 		await expect.poll( () => isShown( june ) ).toBe( true );
 		await expect( june.locator( '> *' ) ).toHaveText( [
@@ -185,24 +195,53 @@ test.describe( 'The Stats page\'s graph of catches by month', () => {
 			`June ${ year }`,
 		] );
 		expect( await isShown( tip ) ).toBe( false );
+
+		// Back to May, whose link Enter follows.
+		await page.keyboard.press( 'Shift+Tab' );
+		await page.keyboard.press( 'Enter' );
+		await expect( page ).toHaveURL(
+			`${ journal.catchesPage.url }?year=${ year }&month=5`,
+		);
 	} );
 
-	test( 'tapping a bar shows its count, then its month @phone', async ( {
+	test( 'tapping a month with no catches shows its count, then its month @phone', async ( {
 		page,
 		journal,
 	} ) => {
-		const { year, count } = journal.catchesPage;
+		const { year } = journal.catchesPage;
 		await page.goto( `${ journal.statsPage.url }?year=${ year }` );
-		const may = monthColumns( page ).nth( 4 );
+		const june = monthColumns( page ).nth( 5 );
 
-		await may.tap();
+		await june.tap();
 
-		const tip = may.locator( '.creel-stats-tip' );
+		const tip = june.locator( '.creel-stats-tip' );
 		await expect.poll( () => isShown( tip ) ).toBe( true );
 		await expect( tip.locator( '> *' ) ).toHaveText( [
-			`${ count } catches`,
-			`May ${ year }`,
+			'No catches',
+			`June ${ year }`,
 		] );
+	} );
+
+	test( 'following a month with catches opens them on the Catches page, with the month\'s chip', async ( {
+		page,
+		journal,
+		press,
+	} ) => {
+		const { url, year, count } = journal.catchesPage;
+		await page.goto( `${ journal.statsPage.url }?year=${ year }` );
+
+		await press( monthColumns( page ).nth( 4 ).getByRole( 'link' ) );
+
+		await expect( page ).toHaveURL( `${ url }?year=${ year }&month=5` );
+		await expect( page.locator( '.creel-catch-total-count' ) ).toHaveText(
+			`${ count } catches`,
+		);
+		await expect(
+			page.getByRole( 'link', { name: 'Remove filter: May' } ),
+		).toBeVisible();
+		await expect(
+			page.getByRole( 'link', { name: `Remove filter: ${ year }` } ),
+		).toBeVisible();
 	} );
 
 	test( 'is drawn in each card style and icon style, light and dark, its bars in the theme\'s accent colour, spilling nothing sideways with a tooltip shown', async ( {

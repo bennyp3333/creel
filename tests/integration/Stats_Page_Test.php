@@ -1,17 +1,20 @@
 <?php
 /**
  * Tests for the Stats page's totals card: what it counts, the year drop-down, a fixed year in a
- * post, and the Stats page itself; and the graph of catches by month under it.
+ * post, and the Stats page itself; and the graph of catches by month under it, whose columns open
+ * their catches on the Catches page.
  *
  * @package Creel
  * @license GPL-2.0-or-later
  */
 
 use Creel\Assets;
+use Creel\Catch_Filters;
 use Creel\Catches;
 use Creel\Mentions;
 use Creel\Public_View;
 use Creel\Sessions;
+use Creel\Settings;
 use Creel\Starting_Content;
 
 /**
@@ -324,7 +327,52 @@ final class Stats_Page_Test extends Journal_Test_Case {
 			'The year\'s twelve months, each with its count and month for the pointer, the keyboard and screen readers.'
 		);
 		$this->assertSame( 'JFMAMJJASOND', implode( '', $this->initials( $card ) ), 'On a phone, the months are initials.' );
-		$this->assertSame( array(), $this->find( $card, './/a' ), 'Bars link nowhere.' );
+	}
+
+	public function test_each_month_with_catches_opens_them_on_the_catches_page_and_a_stub_stays_plain(): void {
+		$this->activate_fresh_journal();
+		$this->journal();
+		$page_id = $this->stats_page( '<!-- wp:creel/stats /-->' );
+		$catches = home_url( '/catches/' );
+
+		$this->assertSame(
+			array(
+				'May' => "1 catch May, 2025–2026 → {$catches}?month=5",
+				'Jun' => "2 catches June, 2025–2026 → {$catches}?month=6",
+				'Jul' => "1 catch July, 2025–2026 → {$catches}?month=7",
+			),
+			$this->links( $this->months_card( $this->request_page( get_permalink( $page_id ) )['html'] ) ),
+			'In All time, a column opens that month of every year, named by its tooltip; a month with no catches stays plain.'
+		);
+		$this->assertSame(
+			array(
+				'Jun' => "2 catches June 2026 → {$catches}?year=2026&month=6",
+				'Jul' => "1 catch July 2026 → {$catches}?year=2026&month=7",
+			),
+			$this->links( $this->months_card( $this->request_page( get_permalink( $page_id ) . '?year=2026' )['html'] ) ),
+			'In a year\'s view, that month of that year.'
+		);
+		$this->assertSame(
+			array( 'May' => "1 catch May 2025 → {$catches}?year=2025&month=5" ),
+			$this->links( $this->months_card( $this->page_as_visitor( self::factory()->post->create( array( 'post_content' => '<!-- wp:creel/stats {"year":"2025"} /-->' ) ) ) ) ),
+			'A season recap\'s fixed year links the same way.'
+		);
+
+		// With every filter switched off in Settings › creel, as the Catches page still applies a
+		// month from the address.
+		update_option( Settings::OPTION, array( 'filters_offered' => array_fill_keys( Catch_Filters::FILTERS, false ) ) + get_option( Settings::OPTION, array() ) );
+		$this->assertCount( 3, $this->links( $this->months_card( $this->request_page( get_permalink( $page_id ) )['html'] ) ), 'No switch turns the links off.' );
+	}
+
+	public function test_with_no_catches_page_no_month_links(): void {
+		$this->activate_fresh_journal();
+		$this->journal();
+		wp_trash_post( Starting_Content::catches_page() );
+
+		$card = $this->months_card( $this->page_holding( '<!-- wp:creel/stats /-->' ) );
+
+		$this->assertSame( array(), $this->links( $card ) );
+		$this->assertSame( '2 catches / June, 2025–2026, 100% high', $this->columns( $card )['Jun'], 'Its column is still for the keyboard, with its tooltip.' );
 	}
 
 	public function test_in_all_time_each_calendar_month_sums_every_years_catches(): void {
@@ -385,9 +433,11 @@ final class Stats_Page_Test extends Journal_Test_Case {
 			);
 		}
 
-		$columns = $this->columns( $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"year":"' . ( $this_year + 1 ) . '"} /-->' ) ) );
+		$card    = $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"year":"' . ( $this_year + 1 ) . '"} /-->' ) );
+		$columns = $this->columns( $card );
 		$this->assertSame( '1 catch / January ' . ( $this_year + 1 ) . ', 100% high', array_shift( $columns ) );
 		$this->assertSame( array_fill( 0, 11, 'still to come, faded' ), array_values( $columns ), 'A month to come shows nothing, and isn\'t for the keyboard or screen readers.' );
+		$this->assertSame( array( 'Jan' ), array_keys( $this->links( $card ) ), 'A month to come links nowhere.' );
 
 		$card = $this->months_card( $this->page_holding( '<!-- wp:creel/stats {"year":"' . ( $this_year + 2 ) . '"} /-->' ) );
 		$this->assertSame( array_fill( 0, 12, 'still to come, faded' ), array_values( $this->columns( $card ) ), 'A year with none caught yet is all to come.' );
@@ -539,8 +589,9 @@ final class Stats_Page_Test extends Journal_Test_Case {
 				continue;
 			}
 			$this->assertFalse( $faded, "{$name}'s name should be faded only when it's still to come." );
-			$this->assertSame( '0', $column->getAttribute( 'tabindex' ), "{$name} should be for the keyboard." );
-			$tip = $this->find( $column, './*[' . $this->has_class( 'creel-stats-tip' ) . ']/*' );
+			$link = $this->find( $column, './a' );
+			$this->assertSame( $link ? '' : '0', $column->getAttribute( 'tabindex' ), "{$name} should be one step for the keyboard: its link, or else itself." );
+			$tip = $this->find( $link ? $link[0] : $column, './*[' . $this->has_class( 'creel-stats-tip' ) . ']/*' );
 			$this->assertCount( 2, $tip, 'The tooltip should hold a count, then a month.' );
 			$height = (string) preg_replace( '/^--creel-stats-height:\s*/', '', $column->getAttribute( 'style' ) );
 
@@ -549,6 +600,34 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		}
 
 		return $drawn;
+	}
+
+	/**
+	 * The graph's columns that link, each holding its bar and its tooltip.
+	 *
+	 * @param DOMElement $card The graph's card.
+	 * @return array<string, string> Each one as "<its name for screen readers> → <its address>", by
+	 *         its month's short name.
+	 */
+	private function links( DOMElement $card ): array {
+		$columns = $this->find( $card, './/ol/li[' . $this->has_class( 'creel-stats-column' ) . ']' );
+		$names   = $this->find( $card, './/*[' . $this->has_class( 'creel-stats-month-names' ) . ']/span/*[' . $this->has_class( 'creel-stats-month-name' ) . ']' );
+		$this->assertCount( 12, $columns );
+
+		$links = array();
+		foreach ( $columns as $at => $column ) {
+			$link = $this->find( $column, './/a' );
+			if ( ! $link ) {
+				continue;
+			}
+			$this->assertCount( 1, $link );
+			$this->assertSame( array( '', '' ), array( $link[0]->getAttribute( 'aria-label' ), $link[0]->getAttribute( 'title' ) ), 'Its tooltip, inside it, names it.' );
+			$this->assertCount( 1, $this->find( $link[0], './*[' . $this->has_class( 'creel-stats-column-bar' ) . ']' ), 'It holds its bar.' );
+
+			$links[ $this->text_of( $names[ $at ] ) ] = $this->text_of( $link[0] ) . ' → ' . $link[0]->getAttribute( 'href' );
+		}
+
+		return $links;
 	}
 
 	/**

@@ -31,4 +31,23 @@ final class Stats_Html_Test extends TestCase {
 		$this->assertSame( array( 1 ), Stats_Html::scale_lines( 1 ) );
 		$this->assertSame( array(), Stats_Html::scale_lines( 0 ), 'With none caught, there\'s nothing to scale.' );
 	}
+
+	public function test_in_all_time_a_month_column_opens_that_month_of_every_year_on_the_catches_page(): void {
+		$this->assertSame( 'https://example.org/catches/?month=7', Stats_Html::column_address( 'https://example.org/catches/', 0, months: array( 7 ) ) );
+	}
+
+	public function test_in_a_years_view_or_a_fixed_year_a_month_column_opens_that_month_of_that_year(): void {
+		$this->assertSame( 'https://example.org/catches/?year=2026&month=7', Stats_Html::column_address( 'https://example.org/catches/', 2026, months: array( 7 ) ) );
+		$this->assertSame( 'https://example.org/catches/?year=2025&month=7', Stats_Html::column_address( 'https://example.org/catches/', 2025, months: array( 7 ) ), 'A 2025 recap\'s July.' );
+		$this->assertSame( 'https://example.org/?page_id=12&year=2025&month=12', Stats_Html::column_address( 'https://example.org/?page_id=12', 2025, months: array( 12 ) ), 'A plain address keeps its own query.' );
+	}
+
+	public function test_a_moon_phase_column_opens_that_phase_with_the_year_in_view(): void {
+		$this->assertSame( 'https://example.org/catches/?moon=full-moon', Stats_Html::column_address( 'https://example.org/catches/', 0, moon_phases: array( 'full-moon' ) ) );
+		$this->assertSame( 'https://example.org/catches/?year=2025&moon=full-moon', Stats_Html::column_address( 'https://example.org/catches/', 2025, moon_phases: array( 'full-moon' ) ) );
+	}
+
+	public function test_with_no_catches_page_a_column_links_nowhere(): void {
+		$this->assertSame( '', Stats_Html::column_address( '', 2026, months: array( 7 ) ) );
+	}
 }

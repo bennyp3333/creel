@@ -282,6 +282,22 @@
 	background-color: var(--creel-accent, currentcolor);
 }
 
+/*
+ * A column with catches links to them: the link fills its slot, so the whole
+ * slot takes the pointer's hand, and keeps the text's colour for its tooltip.
+ */
+.wp-block-creel-stats .creel-stats-column-link {
+	display: flex;
+	flex: 1 1 0;
+	align-items: flex-end;
+	align-self: stretch;
+	justify-content: center;
+	min-width: 0;
+	border-radius: inherit;
+	color: inherit;
+	text-decoration: none;
+}
+
 /* A month with no catches: a stub, a thin grey line on the baseline. */
 .wp-block-creel-stats .creel-stats-column.is-empty .creel-stats-column-bar {
 	height: 2px;
@@ -290,29 +306,33 @@
 	background-color: color-mix(in srgb, currentcolor 26%, transparent);
 }
 
-/* Pointed at or focused, the column's slot tints and its bar lightens. */
-.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible)::before {
+/*
+ * Pointed at or focused, itself or its link, the column's slot tints, leaving
+ * the pointer to the link, and its bar lightens.
+ */
+.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible, :has(:focus-visible))::before {
 	content: "";
 	position: absolute;
 	inset: 0 -1px;
 	border-radius: inherit;
 	background-color: color-mix(in srgb, currentcolor 6%, transparent);
+	pointer-events: none;
 }
 
-.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible) .creel-stats-column-bar {
+.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible, :has(:focus-visible)) .creel-stats-column-bar {
 	filter: brightness(1.15) saturate(1.1);
 }
 
-.wp-block-creel-stats .creel-stats-column:focus-visible {
+.wp-block-creel-stats :is(.creel-stats-column, .creel-stats-column-link):focus-visible {
 	outline: 2px solid currentcolor;
 	outline-offset: -2px;
 }
 
 /*
  * The tooltip: the count, then the month, over the column's bar. Screen
- * readers read it as the column's text; it shows only to the pointer or the
- * keyboard. The first and last three months' tooltips keep to the plot's
- * sides.
+ * readers read it as the column's text, and its link's name; it shows only to
+ * the pointer or the keyboard. The first and last three months' tooltips keep
+ * to the plot's sides.
  */
 .wp-block-creel-stats .creel-stats-tip {
 	position: absolute;
@@ -334,7 +354,7 @@
 	pointer-events: none;
 }
 
-.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible) .creel-stats-tip {
+.wp-block-creel-stats .creel-stats-column:is(:hover, :focus-visible, :has(:focus-visible)) .creel-stats-tip {
 	width: auto;
 	height: auto;
 	overflow: visible;
