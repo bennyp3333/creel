@@ -1152,7 +1152,8 @@ file_put_contents(
 			// The Catches page and its catches of one year: how many, and of the pike; the titles
 			// of the biggest three, in order, and how many have a size, with the address of the
 			// newest that hasn't, which follows them; the oldest's address; the locations shown and
-			// Hidden; and the Map page.
+			// Hidden; the Map page; and how many were caught in each moon phase, by its name in
+			// Sun_Moon::MOON_PHASES, as creel worked it out.
 			'catchesPage'   => array(
 				'url'          => (string) get_permalink( Starting_Content::catches_page() ),
 				'year'         => $catches_page_year,
@@ -1166,6 +1167,7 @@ file_put_contents(
 				'location'     => 'Sample Pike Point',
 				'hidden'       => 'Sample Secret Cove',
 				'mapUrl'       => (string) get_permalink( $map_page_id ),
+				'moonPhases'   => array_count_values( array_map( static fn( int $catch_id ): string => Conditions::found( $catch_id )[ Conditions::MOON_PHASE ] ?? '', array_keys( $catches_page_catches ) ) ),
 			),
 			// The Stats page, which counts those catches in the Catches page's year.
 			'statsPage'     => array( 'url' => (string) get_permalink( Starting_Content::stats_page() ) ),

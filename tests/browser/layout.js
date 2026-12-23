@@ -518,6 +518,12 @@ export const CALENDAR = 'rgb(255, 255, 255)';
 export const BAR_GRAPH = 'rgb(100, 181, 246)';
 
 /**
+ * The colour of Colour's moon at each of its phases (Icons::DRAWINGS), as the browser gives it: its
+ * lit side.
+ */
+export const MOON = 'rgb(255, 243, 196)';
+
+/**
  * The colours of Colour's heart (Icons::DRAWINGS), as the browser gives them: not liked yet, pale
  * pink, and liked, red.
  */

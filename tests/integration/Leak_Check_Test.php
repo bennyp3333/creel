@@ -1767,16 +1767,16 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// The Stats page counts the published catches and sessions, a Hidden catch like any other,
 		// with no location. Its totals, for all time and this year, are theirs alone: any other
 		// figure counts a catch or session that isn't published, in a page or a feed (or in JSON).
-		// So are its graph's months and its species table's counts, and each Best links to a
-		// published catch: a draft's address, as the hand-picked walleye's, is a secret.
+		// So are its graphs' months and moon phases and its species table's counts, and each Best
+		// links to a published catch: a draft's address, as the hand-picked walleye's, is a secret.
 		$this_year                                = (int) wp_date( 'Y' );
 		$outputs['the Stats page']                = array(
 			'page'  => get_permalink( $this->stats_page ),
-			'shows' => array( 'creel-stats-totals', '<select name="year">', 'creel-stats-months', 'creel-stats-table' ),
+			'shows' => array( 'creel-stats-totals', '<select name="year">', 'creel-stats-months', 'creel-stats-moon-phases', 'creel-stats-table' ),
 		);
 		$outputs['the Stats page, for this year'] = array(
 			'page'  => get_permalink( $this->stats_page ) . '?year=' . $this_year,
-			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-months', 'creel-stats-table' ),
+			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-months', 'creel-stats-moon-phases', 'creel-stats-table' ),
 		);
 
 		$catches        = array_map( array( Catches::class, 'get' ), $this->published );
@@ -1815,6 +1815,20 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			$words = array_map( static fn( int $count ): string => 0 === $count ? 'No catches' : ( 1 === $count ? '1 catch' : "{$count} catches" ), array_unique( $counts ) );
 
 			$this->secrets[ "a draft in the Stats page's catches in {$name}" ] = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,]@';
+		}
+		// And its moon phases, for all time and this year: each phase's count, before its name. The
+		// Draft catch shares a published catch's day and phase, so a count of more holds it.
+		$phase_of = static fn( int $catch_id ): string => Conditions::found( $catch_id )[ Conditions::MOON_PHASE ] ?? '';
+		$this->assertContains( $phase_of( $this->unpublished['Draft'] ), array_map( $phase_of, $this->published ), 'The Draft catch should share a published catch\'s moon phase: the check has to reach it.' );
+		$this->assertContains( Catches::get( $this->unpublished['Draft'] )->local_date, array_column( $catches, 'local_date' ), 'And its day.' );
+		foreach ( Conditions::moon_phases() as $phase => $name ) {
+			$counts = array();
+			foreach ( array( 0, $this_year ) as $year ) {
+				$counts[] = count( array_filter( $this->published, static fn( int $catch_id ): bool => ( 0 === $year || (int) substr( Catches::get( $catch_id )->local_date, 0, 4 ) === $year ) && $phase_of( $catch_id ) === $phase ) );
+			}
+			$words = array_map( static fn( int $count ): string => 0 === $count ? 'No catches' : ( 1 === $count ? '1 catch' : "{$count} catches" ), array_unique( $counts ) );
+
+			$this->secrets[ "a draft in the Stats page's catches at {$name}" ] = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,<]@';
 		}
 		// A species' page counts its published catches of all time: the walleye's, the only species
 		// seen, as Caught. Any other count holds a draft, as the hand-picked walleye.

@@ -23,6 +23,11 @@
  * over every year, a stub for each month with none caught. Each month with catches opens them on
  * the Catches page, for the year in view.
  *
+ * Then a card holds a graph of catches by moon phase, headed "Catches by moon phase" (decided in
+ * #225; see Stats_Html::moon_phases_graph()): the eight phases in the moon's order, each counting
+ * the year's catches in it, or in All time every year's, a stub for each phase with none caught.
+ * Each phase with catches opens them on the Catches page, for the year in view.
+ *
  * Then a card holds the species table (decided in #117, #120 and #121; see
  * Public_Stats::species_table()): each species caught in the year in view, the most caught first,
  * then A to Z. Its photo, or the fish icon, and its name link to its page, with "New" under the
@@ -33,10 +38,11 @@
  * trophy heads the column; in a year's view, it follows a Best that's also the all-time personal
  * best.
  *
- * The block's Show switches leave out the totals, the graph or the species table, each on at first
- * (decided in #180), so that a season recap shows only what the angler wants. With the totals off,
- * the year row heads the first card shown, above that card's own header, and is the card's header
- * in its place. With all three off, the editor's preview says so; the site shows nothing.
+ * The block's Show switches leave out the totals, either graph or the species table, each on at
+ * first (decided in #180 and #225), so that a season recap shows only what the angler wants. With
+ * the totals off, the year row heads the first card shown, above that card's own header, and is the
+ * card's header in its place. With all four off, the editor's preview says so; the site shows
+ * nothing.
  *
  * A feed or a REST answer gets only the totals with their year, and nothing with the totals off.
  *
@@ -51,14 +57,15 @@ defined( 'ABSPATH' ) || exit;
 // The parts the Show switches keep, of which a feed or a REST answer gets only the totals.
 $creel_on_page     = ! Creel\Output_Context::is_feed_or_rest();
 $creel_show_totals = ! empty( $attributes['showTotals'] );
-$creel_show_graph  = ! empty( $attributes['showCatchesByMonth'] ) && $creel_on_page;
+$creel_show_months = ! empty( $attributes['showCatchesByMonth'] ) && $creel_on_page;
+$creel_show_moon   = ! empty( $attributes['showCatchesByMoonPhase'] ) && $creel_on_page;
 $creel_show_table  = ! empty( $attributes['showSpecies'] ) && $creel_on_page;
 
-if ( ! $creel_show_totals && ! $creel_show_graph && ! $creel_show_table ) {
+if ( ! $creel_show_totals && ! $creel_show_months && ! $creel_show_moon && ! $creel_show_table ) {
 	if ( Creel\Output_Context::is_editor_preview() ) {
 		?>
 		<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-			<p><?php esc_html_e( 'Nothing to show: turn on Totals, Catches by month or Species in the block\'s settings.', 'creel' ); ?></p>
+			<p><?php esc_html_e( 'Nothing to show: turn on Totals, Catches by month, Catches by moon phase or Species in the block\'s settings.', 'creel' ); ?></p>
 		</div>
 		<?php
 	}
@@ -105,10 +112,16 @@ $creel_rows   = array_values( array_filter( $creel_rows, static fn( array $row )
 $creel_most   = max( array( 1, ...array_column( $creel_rows, 'caught' ) ) );
 $creel_trophy = Creel\Icons::svg( 'trophy', __( 'Personal best', 'creel' ) );
 
-// The card the year row heads, the first shown: the totals', the graph's or the table's. In the
+// The card the year row heads, the first shown: the totals', a graph's or the table's. In a
 // graph's or the table's, the year row is the card's header (which Accent fills), above its own.
 // With only the table on and no species to list, there's nothing to show.
-$creel_year_heads = $creel_show_totals ? 'totals' : ( $creel_show_graph ? 'graph' : ( $creel_rows ? 'table' : '' ) );
+$creel_year_heads = match ( true ) {
+	$creel_show_totals => 'totals',
+	$creel_show_months => 'months',
+	$creel_show_moon   => 'moon',
+	(bool) $creel_rows => 'table',
+	default            => '',
+};
 if ( '' === $creel_year_heads ) {
 	return;
 }
@@ -175,10 +188,10 @@ $creel_year_row = (string) ob_get_clean();
 			<?php endif; ?>
 		</div>
 	<?php endif; ?>
-	<?php if ( $creel_show_graph ) : ?>
+	<?php if ( $creel_show_months ) : ?>
 		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-months' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
-			<?php echo 'graph' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
-			<h2 class="<?php echo 'graph' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-months-head">
+			<?php echo 'months' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+			<h2 class="<?php echo 'months' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-months-head">
 				<?php echo Creel\Icons::svg( 'bar-graph' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
 				<span><?php esc_html_e( 'Catches by month', 'creel' ); ?></span>
 				<?php if ( ! $creel_year ) : ?>
@@ -186,6 +199,16 @@ $creel_year_row = (string) ob_get_clean();
 				<?php endif; ?>
 			</h2>
 			<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years, $creel_catches_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+		</div>
+	<?php endif; ?>
+	<?php if ( $creel_show_moon ) : ?>
+		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-moon-phases' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
+			<?php echo 'moon' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+			<h2 class="<?php echo 'moon' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-moon-phases-head">
+				<?php echo Creel\Icons::svg( 'first-quarter' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
+				<span><?php esc_html_e( 'Catches by moon phase', 'creel' ); ?></span>
+			</h2>
+			<?php echo Creel\Stats_Html::moon_phases_graph( $creel_stats->moon_phases( $creel_year ), $creel_year, $creel_years, $creel_catches_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
 		</div>
 	<?php endif; ?>
 	<?php if ( $creel_rows ) : ?>

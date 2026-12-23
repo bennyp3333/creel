@@ -290,7 +290,7 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		$this->assertCount( 1, $this->find( $card, './*[' . $this->has_class( 'creel-card-head' ) . ']' ), 'Its header is the card\'s, which Accent fills.' );
 	}
 
-	public function test_a_card_of_its_own_between_the_totals_and_the_species_table_graphs_a_years_catches_by_month(): void {
+	public function test_a_card_of_its_own_under_the_totals_graphs_a_years_catches_by_month(): void {
 		$this->activate_fresh_journal();
 		$this->journal();
 		$page_id = $this->stats_page( '<!-- wp:creel/stats /-->' );
@@ -519,7 +519,7 @@ final class Stats_Page_Test extends Journal_Test_Case {
 
 	/**
 	 * The catches-by-month graph's card on a page, checking it's between the totals card and the
-	 * species table's, when there's one.
+	 * moon phase graph's, then the species table's, when there are.
 	 *
 	 * @param string $html The page.
 	 */
@@ -527,8 +527,8 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$cards = iterator_to_array( ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-card' ) . ']' ) );
-		$names = array_map( static fn( DOMElement $card ): string => (string) preg_replace( '/^.*\bcreel-stats-(totals|months|species-table)\b.*$/', '$1', $card->getAttribute( 'class' ) ), $cards );
-		$this->assertContains( $names, array( array( 'totals', 'months' ), array( 'totals', 'months', 'species-table' ) ), 'The graph\'s card should follow the totals card, before the species table\'s.' );
+		$names = array_map( static fn( DOMElement $card ): string => (string) preg_replace( '/^.*\bcreel-stats-(totals|months|moon-phases|species-table)\b.*$/', '$1', $card->getAttribute( 'class' ) ), $cards );
+		$this->assertContains( $names, array( array( 'totals', 'months', 'moon-phases' ), array( 'totals', 'months', 'moon-phases', 'species-table' ) ), 'The graph\'s card should follow the totals card, before the moon phase graph\'s and the species table\'s.' );
 
 		return $cards[1];
 	}

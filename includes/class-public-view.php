@@ -875,8 +875,9 @@ final class Public_View {
 	 * only, Hidden catches included, which show their species and date but no location:
 	 * - each species' personal best: the published catch the angler picked by hand, or else the
 	 *   first of its published catches in the Biggest sort (see Catch_Filters::personal_bests());
-	 * - each catch's species, local date and sizes, taken and estimated, each species' name, and
-	 *   each session's start date, which the Stats page counts (see Public_Stats).
+	 * - each catch's species, local date, sizes, taken and estimated, and moon phase, as the Moon
+	 *   filter matches it, each species' name, and each session's start date, which the Stats page
+	 *   counts (see Public_Stats).
 	 *
 	 * They're worked out for the whole journal at once, in the few queries that read every
 	 * published catch and session, and again only once a post or term has changed since, as every
@@ -912,6 +913,7 @@ final class Public_View {
 						'weight_kg'           => $summary->weight_kg,
 						'estimated_length_cm' => $summary->estimated_length_cm,
 						'estimated_weight_kg' => $summary->estimated_weight_kg,
+						'moon_phase'          => $summary->moon_phase,
 					),
 					$summaries
 				),

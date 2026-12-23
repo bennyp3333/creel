@@ -1,7 +1,8 @@
 <?php
 /**
  * Tests for the Stats page's totals: catches, species, fishing sessions and days fished, for all
- * time or one year, and the years a visitor picks from; its catches by month and species table.
+ * time or one year, and the years a visitor picks from; its catches by month and by moon phase, and
+ * its species table.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -11,9 +12,10 @@ use Creel\Public_Stats;
 use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 
 /**
- * A catch counts in the year and month of its local date, and a fishing session on its start
- * date, blank ones too. A day fished is a local date with a session or a catch, counted once. In
- * one year's view, a new species is one whose earliest catch falls in that year.
+ * A catch counts in the year and month of its local date, and in its moon phase, and a fishing
+ * session on its start date, blank ones too. A day fished is a local date with a session or a
+ * catch, counted once. In one year's view, a new species is one whose earliest catch falls in that
+ * year.
  */
 final class Public_Stats_Test extends TestCase {
 
@@ -135,6 +137,41 @@ final class Public_Stats_Test extends TestCase {
 		);
 	}
 
+	public function test_the_moon_phases_are_eight_in_the_moons_order_each_counting_its_catches(): void {
+		$phases = $this->journal()->moon_phases( 0 );
+
+		$this->assertSame(
+			array( 'new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full-moon', 'waning-gibbous', 'last-quarter', 'waning-crescent' ),
+			array_column( $phases, 'phase' ),
+			'New moon round to Waning crescent.'
+		);
+		$this->assertSame(
+			array( 3, 0, 0, 0, 1, 0, 1, 1 ),
+			array_column( $phases, 'caught' ),
+			'All time sums each phase over every year: 2026\'s and 2024\'s new moons, and the pike\'s too.'
+		);
+	}
+
+	public function test_a_years_moon_phases_count_its_catches_alone(): void {
+		$this->assertSame( array( 2, 0, 0, 0, 1, 0, 0, 0 ), array_column( $this->journal()->moon_phases( 2026 ), 'caught' ) );
+		$this->assertSame( array( 0, 0, 0, 0, 0, 0, 0, 1 ), array_column( $this->journal()->moon_phases( 2025 ), 'caught' ) );
+		$this->assertSame( array_fill( 0, 8, 0 ), array_column( $this->journal()->moon_phases( 2023 ), 'caught' ), 'A year of blank sessions has none.' );
+	}
+
+	public function test_a_catch_with_no_moon_phase_counts_in_none(): void {
+		$stats = new Public_Stats(
+			personal_bests: array(),
+			catches: array(
+				$this->caught( 1, self::WALLEYE, '2026-06-29', moon_phase: 'full-moon' ),
+				$this->caught( 2, self::WALLEYE, '', moon_phase: '' ),
+			),
+			session_dates: array(),
+			species_names: array( self::WALLEYE => 'Walleye' ),
+		);
+
+		$this->assertSame( array( 0, 0, 0, 0, 1, 0, 0, 0 ), array_column( $stats->moon_phases( 0 ), 'caught' ), 'A catch with no date has no moon phase.' );
+	}
+
 	public function test_the_species_go_most_caught_first_then_a_to_z(): void {
 		$stats = new Public_Stats(
 			personal_bests: array(),
@@ -205,7 +242,7 @@ final class Public_Stats_Test extends TestCase {
 	public function test_the_best_holds_the_fishs_sizes_as_given(): void {
 		$best = $this->journal()->species_table( 2026 )[0]['best'];
 
-		$this->assertSame( $this->caught( 3, self::WALLEYE, '2026-01-03', length_cm: 50.0, estimated_weight_kg: 1.4 ), $best );
+		$this->assertSame( $this->caught( 3, self::WALLEYE, '2026-01-03', length_cm: 50.0, estimated_weight_kg: 1.4, moon_phase: 'full-moon' ), $best );
 	}
 
 	public function test_a_species_page_counts_its_catches_of_all_time_with_its_personal_best(): void {
@@ -214,7 +251,7 @@ final class Public_Stats_Test extends TestCase {
 		$this->assertSame(
 			array(
 				'caught'        => 3,
-				'personal_best' => $this->caught( 5, self::WALLEYE, '2024-12-31', length_cm: 61.0, weight_kg: 2.5 ),
+				'personal_best' => $this->caught( 5, self::WALLEYE, '2024-12-31', length_cm: 61.0, weight_kg: 2.5, moon_phase: 'new-moon' ),
 			),
 			$stats->species_figures( self::WALLEYE )
 		);
@@ -260,9 +297,10 @@ final class Public_Stats_Test extends TestCase {
 
 	/**
 	 * A made-up journal: a walleye and a perch in 2024, a perch in 2025, and two walleye and a pike
-	 * in 2026, the pike on a walleye's day. Fishing sessions on two of those days, and blank ones in
-	 * 2026 and 2023. The 2024 walleye is the biggest walleye and its personal best. The angler
-	 * picked the 2024 perch, never measured, as the perch's; the pike was never measured.
+	 * in 2026, the pike on a walleye's day, each in its date's moon phase. Fishing sessions on two of
+	 * those days, and blank ones in 2026 and 2023. The 2024 walleye is the biggest walleye and its
+	 * personal best. The angler picked the 2024 perch, never measured, as the perch's; the pike was
+	 * never measured.
 	 */
 	private function journal(): Public_Stats {
 		return new Public_Stats(
@@ -271,12 +309,12 @@ final class Public_Stats_Test extends TestCase {
 				self::PERCH   => 6,
 			),
 			catches: array(
-				$this->caught( 1, self::WALLEYE, '2026-06-14', weight_kg: 1.2, estimated_length_cm: 45.0 ),
-				$this->caught( 2, self::PIKE, '2026-06-14' ),
-				$this->caught( 3, self::WALLEYE, '2026-01-03', length_cm: 50.0, estimated_weight_kg: 1.4 ),
-				$this->caught( 4, self::PERCH, '2025-07-20', length_cm: 25.0 ),
-				$this->caught( 5, self::WALLEYE, '2024-12-31', length_cm: 61.0, weight_kg: 2.5 ),
-				$this->caught( 6, self::PERCH, '2024-05-01' ),
+				$this->caught( 1, self::WALLEYE, '2026-06-14', weight_kg: 1.2, estimated_length_cm: 45.0, moon_phase: 'new-moon' ),
+				$this->caught( 2, self::PIKE, '2026-06-14', moon_phase: 'new-moon' ),
+				$this->caught( 3, self::WALLEYE, '2026-01-03', length_cm: 50.0, estimated_weight_kg: 1.4, moon_phase: 'full-moon' ),
+				$this->caught( 4, self::PERCH, '2025-07-20', length_cm: 25.0, moon_phase: 'waning-crescent' ),
+				$this->caught( 5, self::WALLEYE, '2024-12-31', length_cm: 61.0, weight_kg: 2.5, moon_phase: 'new-moon' ),
+				$this->caught( 6, self::PERCH, '2024-05-01', moon_phase: 'last-quarter' ),
 			),
 			session_dates: array( '2026-06-14', '2026-08-30', '2025-07-20', '2023-09-09' ),
 			species_names: array(
@@ -297,9 +335,10 @@ final class Public_Stats_Test extends TestCase {
 	 * @param float|null $weight_kg           Its weight, or null if it wasn't weighed.
 	 * @param float|null $estimated_length_cm Its length estimated from its weight, or null for none.
 	 * @param float|null $estimated_weight_kg Its weight estimated from its length, or null for none.
+	 * @param string     $moon_phase          Its moon phase, one of Sun_Moon::MOON_PHASES, or '' for none.
 	 * @return array<string, mixed>
 	 */
-	private function caught( int $id, int $species, string $local_date, ?float $length_cm = null, ?float $weight_kg = null, ?float $estimated_length_cm = null, ?float $estimated_weight_kg = null ): array {
+	private function caught( int $id, int $species, string $local_date, ?float $length_cm = null, ?float $weight_kg = null, ?float $estimated_length_cm = null, ?float $estimated_weight_kg = null, string $moon_phase = '' ): array {
 		return array(
 			'id'                  => $id,
 			'species'             => $species,
@@ -308,6 +347,7 @@ final class Public_Stats_Test extends TestCase {
 			'weight_kg'           => $weight_kg,
 			'estimated_length_cm' => $estimated_length_cm,
 			'estimated_weight_kg' => $estimated_weight_kg,
+			'moon_phase'          => $moon_phase,
 		);
 	}
 }

@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What the Stats and Species details blocks share: a species' best fish, as each shows it. And the
- * Stats block's graph of catches by month.
+ * Stats block's graphs of catches by month and by moon phase.
  */
 final class Stats_Html {
 
@@ -41,17 +41,8 @@ final class Stats_Html {
 		global $wp_locale;
 
 		$lines = self::scale_lines( max( 0, ...array_column( $months, 'caught' ) ) );
-		$top   = $lines ? end( $lines ) : 1;
-		$share = static fn( int $count ): string => round( 100 * $count / $top, 2 ) . '%';
-		$span  = $years && min( $years ) !== max( $years )
-			/* translators: 1: the first year with catches, 2: the last, such as 2023 and 2026. */
-			? sprintf( _x( '%1$s–%2$s', 'a span of years', 'creel' ), min( $years ), max( $years ) )
-			: (string) ( $years ? min( $years ) : '' );
+		$span  = self::span_of( $years );
 
-		$plot = '';
-		foreach ( $lines as $line ) {
-			$plot .= '<span class="creel-stats-line" style="' . esc_attr( '--creel-stats-at:' . $share( $line ) ) . '" aria-hidden="true">' . esc_html( number_format_i18n( $line ) ) . '</span>';
-		}
 		$columns = '';
 		$names   = '';
 		foreach ( $months as $month ) {
@@ -61,11 +52,6 @@ final class Stats_Html {
 				$columns .= '<li class="creel-stats-column is-to-come" aria-hidden="true"></li>';
 				continue;
 			}
-			$is_stub     = 0 === $month['caught'];
-			$count_words = $is_stub
-				? __( 'No catches', 'creel' )
-				/* translators: %s: how many catches. */
-				: sprintf( _n( '%s catch', '%s catches', $month['caught'], 'creel' ), number_format_i18n( $month['caught'] ) );
 			if ( $year ) {
 				/* translators: 1: a month's name, 2: a year, such as July and 2025. */
 				$when = sprintf( _x( '%1$s %2$s', 'a month of a year', 'creel' ), $name, $year );
@@ -77,35 +63,135 @@ final class Stats_Html {
 			}
 
 			$columns .= self::column(
-				$share( $month['caught'] ),
-				$count_words,
+				self::share( $month['caught'], $lines ),
+				$month['caught'],
 				$when,
-				$is_stub,
-				$is_stub ? '' : self::column_address( $catches_page, $year, months: array( $month['month'] ) )
+				self::column_address( $catches_page, $year, months: array( $month['month'] ) )
 			);
 		}
 
 		return '<div class="creel-stats-graph">'
-			. '<div class="creel-stats-plot">' . $plot . '<ol class="creel-stats-columns">' . $columns . '</ol></div>'
+			. self::plot( $lines, $columns )
 			. '<div class="creel-stats-month-names" aria-hidden="true">' . $names . '</div>'
 			. '</div>';
 	}
 
 	/**
-	 * A graph's column: its bar, as high as its share of the graph's top, and its tooltip, its count
-	 * then what it counts. One with no catches is a stub. With an address, the column links there,
-	 * the link holding its bar and its tooltip, whose text names it for screen readers; without, the
-	 * column itself is a step for the keyboard, for its tooltip.
+	 * The Stats block's graph of catches by moon phase (decided in #225; see
+	 * Public_Stats::moon_phases()), drawn as the month graph is: eight columns in the moon's order,
+	 * New moon round to Waning crescent, a little wider than the months' and further apart, over the
+	 * same faint lines at round numbers. Under each column, its phase's drawing, in the icon style,
+	 * then its name in two short lines ("Waxing / gibbous"), which a phone leaves out. A phase with
+	 * no catches is a stub.
 	 *
-	 * @param string $height      Its bar's height, as a share of the graph's top, such as 50%.
-	 * @param string $count_words Its count in words, such as "12 catches" or "No catches".
-	 * @param string $when        What it counts, such as "June 2026".
-	 * @param bool   $is_stub     Whether it counts no catches.
-	 * @param string $address     Where it links, or '' for nowhere.
+	 * Pointing at a column or tabbing to it shows its count, then its phase, in a tooltip that's its
+	 * text for screen readers: with the year in view, or in all time the years the journal's catches
+	 * span, if any.
+	 *
+	 * A column with catches opens them on the Catches page, through its Moon filter, with the year
+	 * in view (see column_address()). A stub and, with no Catches page, every column stay plain.
+	 *
+	 * @param array[] $phases       The moon phases, as Public_Stats::moon_phases() gives them.
+	 * @param int     $year         The year in view, or 0 for all time.
+	 * @param int[]   $years        Each year with catches, as Public_Stats::years() gives them.
+	 * @param string  $catches_page The Catches page's address, or '' for none.
 	 */
-	private static function column( string $height, string $count_words, string $when, bool $is_stub, string $address ): string {
-		$inside = '<span class="creel-stats-column-bar"></span>'
-			. '<span class="creel-stats-tip"><strong>' . esc_html( $count_words ) . '</strong> <span>' . esc_html( $when ) . '</span></span>';
+	public static function moon_phases_graph( array $phases, int $year, array $years, string $catches_page ): string {
+		$lines  = self::scale_lines( max( 0, ...array_column( $phases, 'caught' ) ) );
+		$span   = $year ? (string) $year : self::span_of( $years );
+		$titles = Conditions::moon_phases();
+
+		$columns = '';
+		$names   = '';
+		foreach ( $phases as $phase ) {
+			$name   = $titles[ $phase['phase'] ];
+			$words  = explode( ' ', $name, 2 );
+			$names .= '<span>' . Icons::svg( $phase['phase'] )
+				. '<span class="creel-stats-moon-name">' . implode( ' ', array_map( static fn( string $word ): string => '<span>' . esc_html( $word ) . '</span>', $words ) ) . '</span>'
+				. '</span>';
+
+			$columns .= self::column(
+				self::share( $phase['caught'], $lines ),
+				$phase['caught'],
+				'' === $span
+					? $name
+					/* translators: 1: a moon phase's name, 2: the year in view, or the years its catches are summed over, such as Full moon and 2025, or Full moon and 2023–2026. */
+					: sprintf( _x( '%1$s, %2$s', 'a moon phase of a year or every year', 'creel' ), $name, $span ),
+				self::column_address( $catches_page, $year, moon_phases: array( $phase['phase'] ) )
+			);
+		}
+
+		return '<div class="creel-stats-graph creel-stats-moon-graph">'
+			. self::plot( $lines, $columns )
+			. '<div class="creel-stats-moon-names" aria-hidden="true">' . $names . '</div>'
+			. '</div>';
+	}
+
+	/**
+	 * A graph's plot: its faint lines at round numbers, each with its number, which screen readers
+	 * skip as the columns give their counts, behind its columns.
+	 *
+	 * @param int[]  $lines   The lines, as scale_lines() gives them.
+	 * @param string $columns The columns, as column() draws them.
+	 */
+	private static function plot( array $lines, string $columns ): string {
+		$plot = '';
+		foreach ( $lines as $line ) {
+			$plot .= '<span class="creel-stats-line" style="' . esc_attr( '--creel-stats-at:' . self::share( $line, $lines ) ) . '" aria-hidden="true">' . esc_html( number_format_i18n( $line ) ) . '</span>';
+		}
+
+		return '<div class="creel-stats-plot">' . $plot . '<ol class="creel-stats-columns">' . $columns . '</ol></div>';
+	}
+
+	/**
+	 * A count's height up a graph, as a share of its top line, the last of its scale.
+	 *
+	 * @param int   $count The count.
+	 * @param int[] $lines The graph's lines, as scale_lines() gives them.
+	 * @return string The share, such as 50%.
+	 */
+	private static function share( int $count, array $lines ): string {
+		return round( 100 * $count / ( $lines ? end( $lines ) : 1 ), 2 ) . '%';
+	}
+
+	/**
+	 * The years the journal's catches span, as a graph of all time names them.
+	 *
+	 * @param int[] $years Each year with catches.
+	 * @return string The span, such as 2023–2026, the one year, or '' for none.
+	 */
+	private static function span_of( array $years ): string {
+		if ( ! $years ) {
+			return '';
+		}
+
+		return min( $years ) === max( $years )
+			? (string) min( $years )
+			/* translators: 1: the first year with catches, 2: the last, such as 2023 and 2026. */
+			: sprintf( _x( '%1$s–%2$s', 'a span of years', 'creel' ), min( $years ), max( $years ) );
+	}
+
+	/**
+	 * A graph's column: its bar, as high as its share of the graph's top, and its tooltip, its count
+	 * then what it counts. One with no catches is a stub, which links nowhere. With an address, a
+	 * column with catches links there, the link holding its bar and its tooltip, whose text names it
+	 * for screen readers; without, the column itself is a step for the keyboard, for its tooltip.
+	 *
+	 * @param string $height  Its bar's height, as a share of the graph's top, such as 50%.
+	 * @param int    $caught  How many catches it counts.
+	 * @param string $when    What it counts, such as "June 2026" or "Full moon, 2025".
+	 * @param string $address Where it links, or '' for nowhere.
+	 */
+	private static function column( string $height, int $caught, string $when, string $address ): string {
+		$is_stub = 0 === $caught;
+		$address = $is_stub ? '' : $address;
+		$inside  = '<span class="creel-stats-column-bar"></span>'
+			. '<span class="creel-stats-tip"><strong>' . esc_html(
+				$is_stub
+					? __( 'No catches', 'creel' )
+					/* translators: %s: how many catches. */
+					: sprintf( _n( '%s catch', '%s catches', $caught, 'creel' ), number_format_i18n( $caught ) )
+			) . '</strong> <span>' . esc_html( $when ) . '</span></span>';
 
 		return '<li class="' . esc_attr( 'creel-stats-column' . ( $is_stub ? ' is-empty' : '' ) ) . '"' . ( '' === $address ? ' tabindex="0"' : '' ) . ' style="' . esc_attr( '--creel-stats-height:' . $height ) . '">'
 			. ( '' === $address ? $inside : '<a class="creel-stats-column-link" href="' . esc_url( $address ) . '">' . $inside . '</a>' )
@@ -153,12 +239,12 @@ final class Stats_Html {
 	}
 
 	/**
-	 * The catches-by-month graph's scale: the round numbers its faint lines are drawn at, the
-	 * last topping the graph. They step at 1, 2 or 5 times a power of ten, the smallest step
-	 * giving five lines or fewer, up to the first at or over the most caught: three to five lines,
-	 * or one a catch for five or fewer. Pure.
+	 * A Stats graph's scale: the round numbers its faint lines are drawn at, the last topping the
+	 * graph. They step at 1, 2 or 5 times a power of ten, the smallest step giving five lines or
+	 * fewer, up to the first at or over the most caught: three to five lines, or one a catch for
+	 * five or fewer. Pure.
 	 *
-	 * @param int $most The most caught in a month.
+	 * @param int $most The most caught in a month, or in a moon phase.
 	 * @return int[] The lines, from the lowest; none for none caught.
 	 */
 	public static function scale_lines( int $most ): array {

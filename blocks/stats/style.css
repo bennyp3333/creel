@@ -4,10 +4,13 @@
  * label, four across, or two by two when the card is narrow, as on a phone,
  * and the new species' line at its foot. Under it, the graph of catches by
  * month in a card of its own: twelve columns over the months' names, or their
- * initials on a phone, each with its tooltip. Then the species table in a card
- * of its own: each species' photo and name, its count beside a bar, and its
- * Best. When the card is narrow, as on a phone, the photo shrinks and the bars
- * go. With the totals off, the year row heads the first card shown.
+ * initials on a phone, each with its tooltip. Then the graph of catches by moon
+ * phase in a card of its own, drawn the same way: eight wider columns over the
+ * phases' moons and names, or their moons alone on a phone. Then the species
+ * table in a card of its own: each species' photo and name, its count beside a
+ * bar, and its Best. When the card is narrow, as on a phone, the photo shrinks
+ * and the bars go. With the totals off, the year row heads the first card
+ * shown.
  *
  * License: GPL-2.0-or-later
  */
@@ -166,18 +169,18 @@
 	font-size: 1.25rem;
 }
 
-/* Each card after the first: the graph's, then the species table's. */
+/* Each card after the first: the graphs', then the species table's. */
 .wp-block-creel-stats > .creel-card + .creel-card {
 	margin-top: var(--wp--style--block-gap, 1.5rem);
 }
 
 /*
- * The graph's header and the species table's headings: small capitals over a
+ * The graphs' headers and the species table's headings: small capitals over a
  * hairline, faded, but on an Accent header. With the totals off, the year row
  * heads the first card shown and is its header in their place, which Accent
  * fills; they keep this look under it.
  */
-.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-table th) {
+.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-moon-phases-head, .creel-stats-table th) {
 	color: color-mix(in srgb, currentcolor 75%, transparent);
 	font-family: var(--creel-heading-font, inherit);
 	font-size: 0.75rem;
@@ -186,16 +189,19 @@
 	text-transform: uppercase;
 }
 
-.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-table thead tr) {
+.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-moon-phases-head, .creel-stats-table thead tr) {
 	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
 }
 
-.wp-block-creel-stats .creel-card.is-style-accent :is(.creel-stats-months-head, .creel-stats-table thead tr).creel-card-head {
+.wp-block-creel-stats .creel-card.is-style-accent :is(.creel-stats-months-head, .creel-stats-moon-phases-head, .creel-stats-table thead tr).creel-card-head {
 	border-bottom-color: transparent;
 }
 
-/* The graph of catches by month, in a card of its own under the totals. */
-.wp-block-creel-stats .creel-stats-months-head {
+/*
+ * The graphs of catches by month and by moon phase, each in a card of its own
+ * under the totals.
+ */
+.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-moon-phases-head) {
 	display: flex;
 	align-items: center;
 	gap: 0.5rem;
@@ -204,7 +210,7 @@
 	line-height: 1.4;
 }
 
-.wp-block-creel-stats .creel-stats-months-head .creel-icon {
+.wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-moon-phases-head) .creel-icon {
 	font-size: 1.35em;
 }
 
@@ -216,13 +222,21 @@
 }
 
 /*
- * The graph: its plot from the baseline up to the top line, with room above
- * for that line's number, and the months' names under it. Its numbers sit at
- * the left, the columns to their right.
+ * A graph: its plot from the baseline up to the top line, with room above
+ * for that line's number, and the months' or phases' names under it. Its
+ * numbers sit at the left, the columns to their right: the months' at most
+ * 24px wide, 2px apart, and the moon phases' at most 36px wide, 8px apart.
  */
 .wp-block-creel-stats .creel-stats-graph {
 	--creel-stats-numbers: 1.9rem;
+	--creel-stats-bar: 24px;
+	--creel-stats-gap: 2px;
 	padding: 0.9rem 1.1rem 0.8rem;
+}
+
+.wp-block-creel-stats .creel-stats-moon-graph {
+	--creel-stats-bar: 36px;
+	--creel-stats-gap: 8px;
 }
 
 .wp-block-creel-stats .creel-stats-plot {
@@ -247,14 +261,13 @@
 
 /*
  * The columns, each a slot as tall as the plot, which the pointer and the
- * keyboard find, holding its bar: at most 24px wide, rounded at its top only,
- * 2px apart.
+ * keyboard find, holding its bar, rounded at its top only.
  */
 .wp-block-creel-stats .creel-stats-columns {
 	position: absolute;
 	inset: 0 0 0 var(--creel-stats-numbers);
 	display: flex;
-	gap: 2px;
+	gap: var(--creel-stats-gap);
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -275,7 +288,7 @@
 .wp-block-creel-stats .creel-stats-column-bar {
 	position: relative;
 	display: block;
-	width: min(24px, 100%);
+	width: min(var(--creel-stats-bar), 100%);
 	height: var(--creel-stats-height);
 	min-height: 3px;
 	border-radius: 4px 4px 0 0;
@@ -298,7 +311,7 @@
 	text-decoration: none;
 }
 
-/* A month with no catches: a stub, a thin grey line on the baseline. */
+/* A month or phase with no catches: a stub, a thin grey line at the base. */
 .wp-block-creel-stats .creel-stats-column.is-empty .creel-stats-column-bar {
 	height: 2px;
 	min-height: 0;
@@ -329,10 +342,10 @@
 }
 
 /*
- * The tooltip: the count, then the month, over the column's bar. Screen
- * readers read it as the column's text, and its link's name; it shows only to
- * the pointer or the keyboard. The first and last three months' tooltips keep
- * to the plot's sides.
+ * The tooltip: the count, then the month or phase, over the column's bar.
+ * Screen readers read it as the column's text, and its link's name; it shows
+ * only to the pointer or the keyboard. The first and last three columns'
+ * tooltips keep to the plot's sides.
  */
 .wp-block-creel-stats .creel-stats-tip {
 	position: absolute;
@@ -389,7 +402,7 @@
 /* The months' names, under their columns; those still to come faded. */
 .wp-block-creel-stats .creel-stats-month-names {
 	display: flex;
-	gap: 2px;
+	gap: var(--creel-stats-gap);
 	margin-top: 0.35rem;
 	padding-left: var(--creel-stats-numbers);
 	font-size: 0.75rem;
@@ -412,11 +425,62 @@
 	display: none;
 }
 
-/* On a phone: the months' initials, and a shorter graph. */
+/*
+ * The phases under their columns, as far apart: each one's moon, in the icon
+ * style, over its name in two short lines.
+ */
+.wp-block-creel-stats .creel-stats-moon-names {
+	display: flex;
+	gap: var(--creel-stats-gap);
+	margin-top: 0.45rem;
+	padding-left: var(--creel-stats-numbers);
+	font-size: 0.72rem;
+	line-height: 1.15;
+}
+
+.wp-block-creel-stats .creel-stats-moon-names > span {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.3rem;
+	min-width: 0;
+	text-align: center;
+}
+
+.wp-block-creel-stats .creel-stats-moon-names .creel-icon {
+	font-size: 1.45rem;
+}
+
+.wp-block-creel-stats .creel-stats-moon-name {
+	color: color-mix(in srgb, currentcolor 72%, transparent);
+}
+
+.wp-block-creel-stats .creel-stats-moon-name > span {
+	display: block;
+	white-space: nowrap;
+}
+
+/*
+ * On a phone: the months' initials, the phases' moons alone, closer, and
+ * shorter graphs.
+ */
 @container (max-width: 30rem) {
 
 	.wp-block-creel-stats .creel-stats-graph {
 		--creel-stats-numbers: 1.6rem;
+	}
+
+	.wp-block-creel-stats .creel-stats-moon-graph {
+		--creel-stats-gap: 4px;
+	}
+
+	.wp-block-creel-stats .creel-stats-moon-name {
+		display: none;
+	}
+
+	.wp-block-creel-stats .creel-stats-moon-names .creel-icon {
+		font-size: 1.25rem;
 	}
 
 	.wp-block-creel-stats .creel-stats-plot {

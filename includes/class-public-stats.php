@@ -13,13 +13,14 @@ defined( 'ABSPATH' ) || exit;
 /**
  * What the public may see of the journal's stats, as Public_View gives them, of its published
  * catches and fishing sessions only: each species' personal best, the Stats page's totals, catches
- * by month and species table for all time or one year, and a species' page's figures. Pure:
- * Public_View reads what it counts.
+ * by month, catches by moon phase and species table for all time or one year, and a species' page's
+ * figures. Pure: Public_View reads what it counts.
  *
- * A catch counts in the year and month of its local date, and a session on its start date, blank
- * ones too. A day fished is a local date with a session or a catch, counted once. In one year's
- * view, a new species is one whose earliest catch falls in that year, and a species' best is the
- * first of that year's catches in the Biggest sort, never the angler's pick (see Catch_Filters).
+ * A catch counts in the year and month of its local date, and in its moon phase, and a session on
+ * its start date, blank ones too. A day fished is a local date with a session or a catch, counted
+ * once. In one year's view, a new species is one whose earliest catch falls in that year, and a
+ * species' best is the first of that year's catches in the Biggest sort, never the angler's pick
+ * (see Catch_Filters).
  */
 final class Public_Stats {
 
@@ -30,9 +31,11 @@ final class Public_Stats {
 	 *                                           species with no published catch that has a size, and no hand pick, has none.
 	 * @param array[]            $catches        Each published catch, newest first, as an array{id: int, species: int,
 	 *                                           local_date: string, length_cm: ?float, weight_kg: ?float,
-	 *                                           estimated_length_cm: ?float, estimated_weight_kg: ?float}: its ID, its
-	 *                                           species' term ID (0 for none), its local date as YYYY-MM-DD, and its sizes
-	 *                                           taken and estimated, each null for none.
+	 *                                           estimated_length_cm: ?float, estimated_weight_kg: ?float, moon_phase:
+	 *                                           string}: its ID, its species' term ID (0 for none), its local date as
+	 *                                           YYYY-MM-DD, its sizes taken and estimated, each null for none, and its
+	 *                                           moon phase, one of Sun_Moon::MOON_PHASES, as the Moon filter matches it
+	 *                                           ('' for none, as a catch with no date has).
 	 * @param string[]           $session_dates  Each published fishing session's start date, as YYYY-MM-DD.
 	 * @param array<int, string> $species_names  Each species' name, as plain text, by its term ID.
 	 */
@@ -110,6 +113,28 @@ final class Public_Stats {
 		}
 
 		return $months;
+	}
+
+	/**
+	 * The Stats page's catches by moon phase for all time or one year, in the moon's order from new
+	 * (Sun_Moon::MOON_PHASES), so there are always eight. A catch counts in the phase the Moon
+	 * filter matches it on, so a phase's count is what its link lists; one with no phase, as a catch
+	 * with no date has, counts in none.
+	 *
+	 * @param int $year The year, or 0 for all time.
+	 * @return array[] Eight rows, each an array{phase: string, caught: int}: the phase, and how many
+	 *                 were caught in it.
+	 */
+	public function moon_phases( int $year ): array {
+		$caught = array_count_values( array_column( $this->catches_in( $year ), 'moon_phase' ) );
+
+		return array_map(
+			static fn( string $phase ): array => array(
+				'phase'  => $phase,
+				'caught' => $caught[ $phase ] ?? 0,
+			),
+			Sun_Moon::MOON_PHASES
+		);
 	}
 
 	/**
