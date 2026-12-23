@@ -154,7 +154,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, stats.js, photo-viewer.js, fact-tiles.js   Like; Gear page folds; Stats' year; big photo, viewer, stories, can't-play line; fact values' fit
-  data-settings.js, look-settings.js, location-screen.js, menu-icons.js   Settings › creel › Data's confirm, Ribbon colour; a location's Gauge field; menu items' Icon panel
+  data-settings.js, look-settings.js, location-screen.js, menu-icons.js   Settings › creel › Data's confirm, Ribbon colour; a location's Gauge field; menus' Icon(s) panels
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up images, fake EXIF and GPS at sea; iphone_heic(): a real MIT iPhone HEIC, no position

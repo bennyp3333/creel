@@ -142,11 +142,12 @@ final class Settings_Screen {
 	}
 
 	/**
-	 * Says what the Look section decides, and where each block's card style is picked.
+	 * Says what the Look section decides, the icons in the site's menus included, and where each
+	 * block's card style is picked.
 	 */
 	public static function render_look_intro(): void {
 		?>
-		<p><?php esc_html_e( 'How the icons on creel\'s blocks look, across the site. Each block\'s card style (Tint, Outline or Accent) is picked on the block, in the editor.', 'creel' ); ?></p>
+		<p><?php esc_html_e( 'How creel\'s icons look across the site, on its blocks and in the site\'s menus. Each block\'s card style (Tint, Outline or Accent) is picked on the block, in the editor.', 'creel' ); ?></p>
 		<?php
 	}
 

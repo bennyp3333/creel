@@ -9,10 +9,11 @@
 use Creel\Settings;
 
 /**
- * Settings › creel › Look holds the icon style of every creel block on the site (Line, Two-tone by
- * default, or Colour) and the icon colour Line and Two-tone take, picked from the theme's palette.
- * It starts as the theme's accent: the palette's accent-1, accent or primary, the first it has, else
- * the text colour. A page holding a creel card prints both once, as CSS custom properties.
+ * Settings › creel › Look holds the icon style of every creel block and menu icon on the site
+ * (Line, Two-tone by default, or Colour) and the icon colour Line and Two-tone take, picked from the
+ * theme's palette. It starts as the theme's accent: the palette's accent-1, accent or primary, the
+ * first it has, else the text colour. A page holding a creel card prints both once, as CSS custom
+ * properties.
  */
 final class Settings_Look_Test extends Journal_Test_Case {
 
@@ -40,6 +41,16 @@ final class Settings_Look_Test extends Journal_Test_Case {
 				'--creel-ribbon'      => 'initial',
 			),
 			$this->icon_properties( $this->page_as_visitor( $this->a_catch() ) )
+		);
+	}
+
+	public function test_the_look_section_says_it_covers_the_icons_in_the_sites_menus_too(): void {
+		$this->sign_in_as( 'administrator' );
+
+		$this->assertSame( 1, preg_match( '#<h2[^>]*>Look</h2>\s*<p>(.*?)</p>#s', $this->settings_screen(), $intro ) );
+		$this->assertSame(
+			'How creel\'s icons look across the site, on its blocks and in the site\'s menus. Each block\'s card style (Tint, Outline or Accent) is picked on the block, in the editor.',
+			html_entity_decode( $intro[1], ENT_QUOTES )
 		);
 	}
 

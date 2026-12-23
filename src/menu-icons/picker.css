@@ -1,7 +1,8 @@
 /**
  * The Icon panel on a menu's items in the editors (src/menu-icons.js): its
  * drop-down showing the pick, and every icon in its group, four across, each
- * over its name. The icons are creel's, drawn by blocks/look.css.
+ * over its name. The icons are creel's, drawn by blocks/look.css. And the
+ * Icons panel on each menu block: its settings, and its note on a Page List.
  *
  * License: GPL-2.0-or-later
  */
@@ -37,6 +38,19 @@
 	margin: 8px 0 0;
 	color: #757575;
 	font-size: 12px;
+}
+
+/* The Icons panel's note on a Page List, before its settings. */
+.creel-menu-icons-hint {
+	margin: 0 0 16px;
+	padding: 8px 12px;
+	border-inline-start: 4px solid var(--wp-admin-theme-color, #3858e9);
+	background: #f0f0f0;
+}
+
+.creel-menu-icons-panel .components-toggle-control,
+.creel-menu-icons-panel .components-range-control {
+	margin-bottom: 16px;
 }
 
 .creel-menu-icon-choices .components-popover__content {

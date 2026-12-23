@@ -13,6 +13,8 @@
  */
 final class Menu_Icons_Picked_Test extends Journal_Test_Case {
 
+	use Menu_Reading;
+
 	public function test_a_picked_icon_shows_before_its_items_words_hidden_from_screen_readers(): void {
 		$menu = $this->menu(
 			'<!-- wp:navigation-link {"label":"Catches","url":"/catches/","kind":"post-type","creelIcon":"fish"} /-->'
@@ -152,33 +154,6 @@ final class Menu_Icons_Picked_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * A published menu, as the Site Editor saves one: a wp_navigation post of its items.
-	 *
-	 * @param string $items The items' block markup.
-	 * @return int The menu's ID.
-	 */
-	private function menu( string $items ): int {
-		return self::factory()->post->create(
-			array(
-				'post_type'    => 'wp_navigation',
-				'post_title'   => 'Header menu',
-				'post_content' => $items,
-			)
-		);
-	}
-
-	/**
-	 * A menu block (WordPress's Navigation block) showing a menu.
-	 *
-	 * @param int                  $menu_id    The menu.
-	 * @param array<string, mixed> $attributes The block's other settings, such as a background colour.
-	 * @return string Its block markup.
-	 */
-	private function navigation( int $menu_id, array $attributes = array() ): string {
-		return '<!-- wp:navigation ' . wp_json_encode( array( 'ref' => $menu_id ) + $attributes ) . ' /-->';
-	}
-
-	/**
 	 * The first menu item on a page, as HTML.
 	 *
 	 * @param string $html The page.
@@ -187,36 +162,5 @@ final class Menu_Icons_Picked_Test extends Journal_Test_Case {
 		$this->assertSame( 1, preg_match( '#<li\b[^>]*\bwp-block-navigation-item\b.*?</li>#s', $html, $item ), 'The page should show a menu item.' );
 
 		return $item[0];
-	}
-
-	/**
-	 * The items menu blocks on a page show, by their words, each with its icon's name, or '' for
-	 * none, checking each icon is the first thing in its link, hidden from screen readers.
-	 *
-	 * @param string $html The page.
-	 * @return array<string, string>
-	 */
-	private function menu_items( string $html ): array {
-		$document = new DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
-
-		$items = array();
-		foreach ( $this->find( $document->documentElement, '//*[' . $this->has_class( 'wp-block-navigation-item__content' ) . ']' ) as $link ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			$words = $this->text_of( $link );
-			$icons = $this->find( $link, './/*[local-name()="svg"][' . $this->has_class( 'creel-icon' ) . ']' );
-			if ( ! $icons ) {
-				$items[ $words ] = '';
-				continue;
-			}
-
-			$this->assertCount( 1, $icons, "{$words} should have one icon." );
-			$this->assertSame( $icons[0], $link->firstElementChild, "{$words}'s icon should come before its words." ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
-			$this->assertSame( 'true', $icons[0]->getAttribute( 'aria-hidden' ), "{$words}'s icon should be hidden from screen readers, as the words name the link." );
-			$this->assertContains( 'creel-menu-icon', $this->classes( $icons[0] ), "{$words}'s icon should be a menu icon." );
-			$this->assertSame( 1, preg_match( '/(?:^|\s)creel-icon-([a-z-]+)(?:\s|$)/', $icons[0]->getAttribute( 'class' ), $name ) );
-			$items[ $words ] = $name[1];
-		}
-
-		return $items;
 	}
 }

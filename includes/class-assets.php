@@ -176,7 +176,7 @@ final class Assets {
 		self::SESSION_LIST   => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::GEAR_CARD      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::MAP_BLOCK      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
-		self::MENU_ICONS     => array( 'wp-hooks', 'wp-compose', 'wp-block-editor' ),
+		self::MENU_ICONS     => array( 'wp-hooks', 'wp-compose', 'wp-block-editor', 'wp-data' ),
 		self::STORY_MEDIA    => array( 'media-models', 'wp-plupload' ),
 	);
 

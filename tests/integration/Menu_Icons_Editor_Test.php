@@ -36,6 +36,41 @@ final class Menu_Icons_Editor_Test extends Journal_Test_Case {
 		);
 	}
 
+	public function test_each_menu_block_has_the_icons_panels_settings_icons_shown_as_big_as_the_words_before_them_at_first(): void {
+		$this->sign_in_as( 'administrator' );
+
+		$block_type = $this->rest( 'GET', '/wp/v2/block-types/core/navigation' );
+		$this->assertSame( 200, $block_type->get_status() );
+		$attributes = $block_type->get_data()['attributes'];
+
+		$this->assertSame(
+			array(
+				'creelShowIcons'    => array(
+					'type'    => 'boolean',
+					'default' => true,
+				),
+				'creelIconSize'     => array(
+					'type'    => 'number',
+					'minimum' => 75,
+					'maximum' => 200,
+					'default' => 100,
+				),
+				'creelIconGap'      => array(
+					'type'    => 'number',
+					'minimum' => 0,
+					'maximum' => 100,
+					'default' => 45,
+				),
+				'creelIconPosition' => array(
+					'type'    => 'string',
+					'enum'    => array( 'before', 'above' ),
+					'default' => 'before',
+				),
+			),
+			array_intersect_key( $attributes, array_flip( array( 'creelShowIcons', 'creelIconSize', 'creelIconGap', 'creelIconPosition' ) ) )
+		);
+	}
+
 	public function test_the_icon_panel_lists_all_of_creels_icons_in_groups_creels_pages_first(): void {
 		$this->sign_in_as( 'administrator' );
 		$list = $this->icon_list();
