@@ -24,6 +24,11 @@ use Yoast\PHPUnitPolyfills\TestCases\TestCase;
 final class Sun_Moon_Test extends TestCase {
 
 	/**
+	 * A day, in minutes.
+	 */
+	private const DAY = 1440;
+
+	/**
 	 * Moments either side of first light, sunrise and an hour after, an hour before sunset and
 	 * sunset, and last light, on days the Naval Observatory gives them, in clocks across the world.
 	 *
@@ -203,19 +208,22 @@ final class Sun_Moon_Test extends TestCase {
 		$cycle = Sun_Moon::moon_cycle( ( new DateTimeImmutable( $utc, new DateTimeZone( 'UTC' ) ) )->setTimezone( new DateTimeZone( '-07:00' ) ) );
 
 		// The moon goes round in 29.53 days, so two minutes is 1/21262 of its cycle.
-		$this->assertEqualsWithDelta( 0.0, fmod( $cycle - $quarter / 4 + 1.5, 1 ) - 0.5, 1 / 21262 );
+		$this->assertEqualsWithDelta( 0.0, self::from_the_quarter( $cycle, $quarter ), 1 / 21262 );
 	}
 
 	/**
-	 * A quarter's name holds for about a day either side of it, the moon's mean motion in a day,
-	 * and the waxing and waning crescents and gibbous moons fill the days between.
+	 * Each phase is the eighth of the moon's cycle centred on its moment, so a quarter's name holds
+	 * until the moon is a sixteenth of its cycle from it, about 1.8 days either side, and the
+	 * waxing and waning crescents and gibbous moons fill the eighths between. The edges are at
+	 * 1/16, 3/16 … 15/16 of the cycle: within a minute inside one the moon has the quarter's name,
+	 * and within a minute outside it the next phase's.
 	 *
 	 * @dataProvider quarters
 	 *
 	 * @param string $utc     When, in UTC.
 	 * @param int    $quarter Which quarter.
 	 */
-	public function test_each_quarter_is_named_for_about_a_day_either_side_and_the_moon_between_them_for_its_shape( string $utc, int $quarter ): void {
+	public function test_each_phase_is_the_eighth_of_the_cycle_centred_on_its_moment( string $utc, int $quarter ): void {
 		$phases = array(
 			array( 'waning-crescent', 'new-moon', 'waxing-crescent' ),
 			array( 'waxing-crescent', 'first-quarter', 'waxing-gibbous' ),
@@ -223,24 +231,34 @@ final class Sun_Moon_Test extends TestCase {
 			array( 'waning-gibbous', 'last-quarter', 'waning-crescent' ),
 		)[ $quarter ];
 		$at     = new DateTimeImmutable( $utc, new DateTimeZone( 'UTC' ) );
+		$before = self::minutes_to_the_edge( $at, $quarter, -1 );
+		$after  = self::minutes_to_the_edge( $at, $quarter, 1 );
 
-		// The moon moves through a day's worth of its cycle in 20 to 26 hours, as its speed changes.
 		$this->assertSame(
 			array(
-				'30 hours before' => $phases[0],
-				'18 hours before' => $phases[1],
-				'then'            => $phases[1],
-				'18 hours after'  => $phases[1],
-				'30 hours after'  => $phases[2],
+				'just outside the edge before' => $phases[0],
+				'just inside the edge before'  => $phases[1],
+				'a day and a half before'      => $phases[1],
+				'then'                         => $phases[1],
+				'a day and a half after'       => $phases[1],
+				'just inside the edge after'   => $phases[1],
+				'just outside the edge after'  => $phases[2],
 			),
 			array(
-				'30 hours before' => Sun_Moon::moon_phase( $at->modify( '-30 hours' ) ),
-				'18 hours before' => Sun_Moon::moon_phase( $at->modify( '-18 hours' ) ),
-				'then'            => Sun_Moon::moon_phase( $at ),
-				'18 hours after'  => Sun_Moon::moon_phase( $at->modify( '+18 hours' ) ),
-				'30 hours after'  => Sun_Moon::moon_phase( $at->modify( '+30 hours' ) ),
+				'just outside the edge before' => Sun_Moon::moon_phase( $at->modify( ( $before - 1 ) . ' minutes' ) ),
+				'just inside the edge before'  => Sun_Moon::moon_phase( $at->modify( "{$before} minutes" ) ),
+				'a day and a half before'      => Sun_Moon::moon_phase( $at->modify( '-36 hours' ) ),
+				'then'                         => Sun_Moon::moon_phase( $at ),
+				'a day and a half after'       => Sun_Moon::moon_phase( $at->modify( '+36 hours' ) ),
+				'just inside the edge after'   => Sun_Moon::moon_phase( $at->modify( "{$after} minutes" ) ),
+				'just outside the edge after'  => Sun_Moon::moon_phase( $at->modify( ( $after + 1 ) . ' minutes' ) ),
 			)
 		);
+
+		// An eighth of the cycle is 3.7 days on average, but the moon's speed changes through its
+		// orbit, so each edge is 1.5 to 2.1 days from the quarter.
+		$this->assertEqualsWithDelta( 1.8, -$before / self::DAY, 0.3 );
+		$this->assertEqualsWithDelta( 1.8, $after / self::DAY, 0.3 );
 	}
 
 	/**
@@ -249,6 +267,45 @@ final class Sun_Moon_Test extends TestCase {
 	public function test_the_eight_phases_go_round_from_the_new_moon(): void {
 		$this->assertSame( array( 'new-moon', 'waxing-crescent', 'first-quarter', 'waxing-gibbous', 'full-moon', 'waning-gibbous', 'last-quarter', 'waning-crescent' ), Sun_Moon::MOON_PHASES );
 		$this->assertSame( array( 'dawn', 'day', 'dusk', 'night' ), Sun_Moon::SUN_STAGES );
+	}
+
+	/**
+	 * How far the moon is from a quarter, as a share of its cycle: less than nought before it.
+	 *
+	 * @param float $cycle   How far the moon is through its cycle, from moon_cycle().
+	 * @param int   $quarter Which quarter.
+	 * @return float From -0.5 up to 0.5.
+	 */
+	private static function from_the_quarter( float $cycle, int $quarter ): float {
+		return fmod( $cycle - $quarter / 4 + 1.5, 1 ) - 0.5;
+	}
+
+	/**
+	 * The edge of a quarter's phase before or after it, where the moon is a sixteenth of its cycle
+	 * from the quarter, by moon_cycle(), which the Naval Observatory's quarters check: found by
+	 * halving the three days that side, which hold the edge however fast the moon moves.
+	 *
+	 * @param DateTimeImmutable $at      The quarter's moment.
+	 * @param int               $quarter Which quarter.
+	 * @param int               $side    -1 for the edge before it, 1 for the edge after.
+	 * @return int The minutes from the quarter's moment to the last whole minute inside the edge,
+	 *             less than nought before it.
+	 */
+	private static function minutes_to_the_edge( DateTimeImmutable $at, int $quarter, int $side ): int {
+		$inside  = 0;
+		$outside = $side * 3 * self::DAY;
+
+		while ( abs( $outside - $inside ) > 1 ) {
+			$middle = intdiv( $inside + $outside, 2 );
+
+			if ( abs( self::from_the_quarter( Sun_Moon::moon_cycle( $at->modify( "{$middle} minutes" ) ), $quarter ) ) < 1 / 16 ) {
+				$inside = $middle;
+			} else {
+				$outside = $middle;
+			}
+		}
+
+		return $inside;
 	}
 
 	/**

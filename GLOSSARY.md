@@ -209,7 +209,7 @@ Where the sun was when a fish was caught: Dawn (from first light until an hour a
 _Avoid_: Time of day, light
 
 **Moon phase**:
-The moon's shape on the day a fish was caught, one of eight in the order of its cycle: New moon, Waxing crescent, First quarter, Waxing gibbous, Full moon, Waning gibbous, Last quarter and Waning crescent. Each is an equal eighth of the cycle, about three and a half days, centred on its moment, so a fish caught a day and a half after the full moon was caught at Full moon. It needs only the catch's date.
+The moon's shape on the day a fish was caught, one of eight in the order of its cycle: New moon, Waxing crescent, First quarter, Waxing gibbous, Full moon, Waning gibbous, Last quarter and Waning crescent. Each is an equal eighth of the cycle, about 3.7 days, centred on its moment, so a fish caught a day and a half after the full moon was caught at Full moon. It needs only the catch's date.
 _Avoid_: Lunar phase, moon age
 
 **Gauge**:

@@ -46,8 +46,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * The moon's phase is one of eight names, from how far the moon is through its cycle: how far
  * ahead of the sun it is along the ecliptic, as SunCalc works it out from Meeus's Astronomical
- * Algorithms (chapters 22, 25 and 47). A quarter's name holds within a day's mean motion of it,
- * about a day either side, and the crescents and gibbous moons fill the days between.
+ * Algorithms (chapters 22, 25 and 47). Each phase is an equal eighth of the cycle, about 3.7 days,
+ * centred on its moment: a quarter's name holds until the moon is a sixteenth of its cycle from it,
+ * about 1.8 days either side, and the crescents and gibbous moons fill the eighths between.
  */
 final class Sun_Moon {
 
@@ -85,11 +86,6 @@ final class Sun_Moon {
 	 * An hour, in seconds.
 	 */
 	private const HOUR = 3600;
-
-	/**
-	 * The moon's mean cycle from new to new, in days.
-	 */
-	private const SYNODIC_MONTH = 29.530588853;
 
 	/**
 	 * The periodic terms for the moon's longitude, from Meeus's table 47.A as SunCalc has it: the
@@ -203,21 +199,15 @@ final class Sun_Moon {
 	}
 
 	/**
-	 * The moon's phase at a moment.
+	 * The moon's phase at a moment: the phase whose own moment is nearest, each holding for the
+	 * eighth of the cycle centred on it.
 	 *
 	 * @param \DateTimeImmutable $moment The moment.
 	 * @return string One of Sun_Moon::MOON_PHASES.
 	 */
 	public static function moon_phase( \DateTimeImmutable $moment ): string {
-		$quarters = self::moon_cycle( $moment ) * 4;
-		$nearest  = round( $quarters );
-
-		// Within a day's mean motion of a quarter, the moon takes its name; otherwise its shape's.
-		if ( abs( $quarters - $nearest ) / 4 < 1 / self::SYNODIC_MONTH ) {
-			return self::MOON_PHASES[ ( (int) $nearest % 4 ) * 2 ];
-		}
-
-		return self::MOON_PHASES[ (int) floor( $quarters ) * 2 + 1 ];
+		// Past 15/16 of the cycle, the moon is nearer the next new moon, so eight wraps round to it.
+		return self::MOON_PHASES[ (int) round( self::moon_cycle( $moment ) * 8 ) % 8 ];
 	}
 
 	/**
