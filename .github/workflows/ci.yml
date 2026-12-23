@@ -337,7 +337,7 @@ jobs:
             creel/images/placeholder-poster.jpg; do
             grep -qx "$required" zip-files.txt || { echo "::error::creel.zip lacks $required."; exit 1; }
           done
-          if grep -E '^creel/(bin|node_modules|src|tests|vendor)/|/(package(-lock)?|composer)\.(json|lock)$|/\.' zip-files.txt; then
+          if grep -E '^creel/(bin|docs|node_modules|src|tests|vendor)/|/(package(-lock)?|composer)\.(json|lock)$|/\.' zip-files.txt; then
             echo "::error::creel.zip holds development files."; exit 1
           fi
 

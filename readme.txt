@@ -14,13 +14,11 @@ A self-hosted fishing journal: log your fishing sessions and catches, map them a
 
 creel is a fishing journal for one angler's own WordPress site. It records fishing sessions and catches, keeps a catalog of the gear you fish with, maps your catches and publishes them as pages on your site. Everything works without outside services.
 
-creel is still being built. This version sets up the plugin and does nothing visible yet.
-
 creel's pages need a block theme, and creel is one journal per site, so it can't be network activated on multisite.
 
 HEIC photos, as iPhones take them, need PHP's Imagick extension with HEIC support: creel converts them to JPEG, or refuses them where the server can't. Tools › Site Health says which.
 
-Videos need ffmpeg with libx264 on the server, found on the system path or named by the CREEL_FFMPEG constant in wp-config.php: creel uses it to remove the position a video holds before storing it. Without it, creel refuses videos. Tools › Site Health says which.
+Videos: creel removes where each clip was filmed before storing it. With ffmpeg with libx264 on the server, found on the system path or named by the CREEL_FFMPEG constant in wp-config.php, it also makes a smaller web version of each clip that plays in every browser. Without it, creel plays clips as uploaded, and refuses those it can't check or browsers can't play. Tools › Site Health says which.
 
 == Installation ==
 

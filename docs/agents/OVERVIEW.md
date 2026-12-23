@@ -173,12 +173,12 @@ bin/                   install-wp-tests.sh (+ WordPress Importer), build-zip.sh 
                        check-quick.sh (.githooks/pre-push), wsl-setup.sh, wsl-check.sh
 install/install.sh     the install script (/srv/creel/): `wp`, CREEL_FFMPEG's ffmpeg, nginx per way in, certbot, fail2ban (in nginx), unattended-upgrades, nightly dumps
 .github/workflows/ci.yml  lint, unit, integration tests (Debian 12, 13, Ubuntu, WP nightly), the zip, Plugin Check, upgrade, install, browser
-.github/workflows/release.yml  Actions › Release (see README), with .github/release-checklist.md
+.github/workflows/release.yml  Actions › Release (README), .github/release-checklist.md
 .github/workflows/update-screenshots.yml  Actions › Update screenshots: retakes, commits
 webpack.config.js      the build, plus each bundled package's licence into build/licenses/
 composer.json, package.json, .phpcs.xml.dist, phpunit*.xml.dist, *.config.mjs, .nvmrc   tools and settings
-readme.txt             WordPress-format readme, shipped (its Stable tag matches the plugin Version)
-README.md, LICENSE, next-steps.md, CLAUDE.md, GLOSSARY.md
+readme.txt             shipped; Stable tag = plugin Version
+README.md (shots: docs/screenshots/), .github/FUNDING.yml, LICENSE, next-steps.md, CLAUDE.md, GLOSSARY.md
 docs/agents/           this overview, its archive, CHANGELOG.md, {issue-tracker,triage-labels,domain}.md
 docs/adr/              0001 WordPress-native storage, 0002 front-end toolchain, 0003 cell grid
 research/, prototype/  unmerged branches, linked from tickets
