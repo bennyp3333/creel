@@ -258,7 +258,7 @@ main>p{margin-bottom:0}
     <li><b>Point at or tab to a phase</b> for its count. <b>Click one</b>: it says which Catches page address it opens (Moon filter, with the year in view). An empty phase doesn't link.</li>
     <li><b>Show</b> (Totals, Months, Moon, Species): the Moon switch, as a fourth part of the Stats block. Turn the totals off to see the year row head the first card.</li>
     <li><b>Page</b>: "Post" shows the block with a fixed year, as in a season recap.</li>
-    <li><b>All time</b> shows a line for the 2 catches with no date (no date, no moon phase). Switch it off under <b>No date</b>.</li>
+    <li><b>Picked</b> (it opens on them): A, equal eighths, the Count settings on Catches, names under the moons, no best line, no line for catches with no date. Details in the ticket.</li>
     <li>Mix and match freely: "B's moons with C's bars" is a fine answer.</li>
   </ul>
   <p id="state"></p>
@@ -269,7 +269,8 @@ main>p{margin-bottom:0}
   <label>Page <select data-k="page"><option value="stats">Stats page</option><option value="post">Post (fixed year)</option></select></label>
   <span class="seg" id="parts" role="group" aria-label="Show"><button type="button" data-p="tot">Totals</button><button type="button" data-p="mon">Months</button><button type="button" data-p="moon">Moon</button><button type="button" data-p="spc">Species</button></span>
   <label>Phase rule <select data-k="rule"><option value="now">As now (quarters 2 days)</option><option value="eighths">Equal eighths (3.7 days each)</option></select></label>
-  <label>Count <select data-k="measure"><option value="count">Catches</option><option value="rate">Catches a day fished</option></select></label>
+  <label>Month count <select data-k="mcount"><option value="count">Catches</option><option value="rate">Catches a day fished</option></select></label>
+  <label>Moon count <select data-k="measure"><option value="count">Catches</option><option value="rate">Catches a day fished</option></select></label>
   <label>Names <select data-k="names"><option value="on">Under the moons (PC)</option><option value="off">Moons only</option></select></label>
   <label>Best phase <select data-k="best"><option value="none">Not named</option><option value="line">Named at the foot</option></select></label>
   <label>No date <select data-k="nodate"><option value="line">A line (All time)</option><option value="none">Nothing</option></select></label>
@@ -417,13 +418,13 @@ const catchesHref = f => { const p = new URLSearchParams(); if (f.year) p.set('y
 
 // ---- State, kept in the address ----
 const VARIANTS = {
-  A: ['A', 'Columns, like Catches by month', 'A card of its own under the month graph: eight columns, from the new moon round to the waning crescent, each phase\'s moon under its column. Same scale lines, stubs and tooltips as the month graph.'],
+  A: ['A', 'Columns, like Catches by month (picked)', 'A card of its own under the month graph: eight columns, from the new moon round to the waning crescent, each phase\'s moon under its column. Same scale lines, stubs and tooltips as the month graph.'],
   B: ['B', 'A row of moons', 'Eight moons across a card, each with its count big under it, as the totals show theirs. No bars: the numbers carry it. On a phone, two rows of four.'],
   C: ['C', 'Rows, like the species table', 'A card of eight rows: each phase\'s moon and name, then its count beside a bar, as the species table shows each species. The count is the link. Tallest of the four.'],
   D: ['D', 'The cycle as a ring', 'The moon\'s cycle as a ring: new moon at the top, turning clockwise through full at the bottom. Each phase has a spoke toward the middle, as long as its share, and its count under its moon.'],
 };
 const KEYS = Object.keys(VARIANTS);
-const DEF = { variant: 'A', page: 'stats', year: '', tot: '1', mon: '1', moon: '1', spc: '1', rule: 'now', measure: 'count', names: 'on', best: 'none', nodate: 'line', hicon: 'quarter', width: 'pc', journal: 'lot', iconc: 'accent', style: 'tint', icons: 'duo', theme: 'ipsum' };
+const DEF = { variant: 'A', page: 'stats', year: '', tot: '1', mon: '1', moon: '1', spc: '1', rule: 'eighths', mcount: 'count', measure: 'count', names: 'on', best: 'none', nodate: 'none', hicon: 'quarter', width: 'pc', journal: 'lot', iconc: 'accent', style: 'tint', icons: 'duo', theme: 'ipsum' };
 const HICON = { quarter: 'first-quarter', full: 'full-moon', night: 'night' };
 const S = { ...DEF };
 const q = new URLSearchParams(location.search);
@@ -460,13 +461,20 @@ function plot(slots, o) {
 // ---- The month graph, as #180 settled it, its columns linking as #224 decided ----
 function monthCard(J, y, lead) {
   const counts = byMonth(of(J, y));
-  const slots = counts.map((k, i) => ({
-    v: k, future: y === TODAY.y && i + 1 > TODAY.m, tipv: k ? n(k, 'catch', 'catches') : 'No catches',
-    tip: y ? `${MONTHS[i]} ${y}` : `${MONTHS[i]}, ${span(J)}`, href: k ? catchesHref({ year: y, month: i + 1 }) : '',
-  }));
+  const rate = S.mcount === 'rate';
+  const ds = daysOf(J, y);
+  const slots = counts.map((k, i) => {
+    const days = ds.filter(d => d.m === i + 1).length, r = days ? k / days : 0;
+    return {
+      v: rate ? +r.toFixed(1) : k, future: y === TODAY.y && i + 1 > TODAY.m,
+      tipv: !k ? 'No catches' : rate ? `${r.toFixed(1)} catches a day fished` : n(k, 'catch', 'catches'),
+      tip: (y ? `${MONTHS[i]} ${y}` : `${MONTHS[i]}, ${span(J)}`) + (rate && k ? ` · ${n(k, 'catch', 'catches')} in ${n(days, 'day', 'days')}` : ''),
+      href: k ? catchesHref({ year: y, month: i + 1 }) : '',
+    };
+  });
   const labels = `<div class="ml" aria-hidden="true">${slots.map((s, i) => `<span><span class="l3">${M3[i]}</span><span class="l1">${M1[i]}</span></span>`).join('')}</div>`;
-  return `<div class="card">${lead}<div class="gh${lead ? '' : ' ch'}">${ic('bar-graph')}<span>Catches by month</span>${y ? '' : '<span class="sub">· all years together</span>'}</div>
-    <div class="gbody">${plot(slots, { h: S.width === 'phone' ? '7rem' : '8.5rem', labels })}</div></div>`;
+  return `<div class="card">${lead}<div class="gh${lead ? '' : ' ch'}">${ic('bar-graph')}<span>Catches by month</span>${(() => { const sub = [y ? '' : 'all years together', rate ? 'a day fished' : ''].filter(Boolean).join(', '); return sub ? `<span class="sub">· ${sub}</span>` : ''; })()}</div>
+    <div class="gbody">${plot(slots, { h: S.width === 'phone' ? '7rem' : '8.5rem', labels, whole: !rate })}</div></div>`;
 }
 
 // ---- The moon card's numbers ----
@@ -623,7 +631,7 @@ function render() {
   for (const b of document.querySelectorAll('#width button')) b.setAttribute('aria-pressed', String(b.dataset.w === S.width));
   const y = S.page === 'post' ? fixed : (J.years.includes(+S.year) ? +S.year : 0);
   const D = moonData(J, y);
-  $('#state').textContent = `variant=${S.variant} show=${['tot', 'mon', 'moon', 'spc'].filter(k => S[k] === '1').join('+') || 'nothing'} page=${S.page} year=${S.page === 'post' ? fixed + ' (fixed)' : (y || 'all time')} rule=${S.rule} count=${S.measure} names=${S.names} best=${S.best} noDate=${S.nodate} headerIcon=${S.hicon} width=${S.width} journal=${S.journal} iconColour=${S.iconc} cardStyle=${S.style} icons=${S.icons} theme=${S.theme} | phases: ${D.ph.map(s => `${s.slug} ${s.k}/${s.days}d`).join(', ')}; undated ${D.undated}`;
+  $('#state').textContent = `variant=${S.variant} show=${['tot', 'mon', 'moon', 'spc'].filter(k => S[k] === '1').join('+') || 'nothing'} page=${S.page} year=${S.page === 'post' ? fixed + ' (fixed)' : (y || 'all time')} rule=${S.rule} monthCount=${S.mcount} moonCount=${S.measure} names=${S.names} best=${S.best} noDate=${S.nodate} headerIcon=${S.hicon} width=${S.width} journal=${S.journal} iconColour=${S.iconc} cardStyle=${S.style} icons=${S.icons} theme=${S.theme} | phases: ${D.ph.map(s => `${s.slug} ${s.k}/${s.days}d`).join(', ')}; undated ${D.undated}`;
   hideTip();
   requestAnimationFrame(() => document.documentElement.style.setProperty('--barh', $('#bar').offsetHeight + 'px'));
 }
