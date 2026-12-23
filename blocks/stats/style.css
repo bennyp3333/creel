@@ -12,11 +12,52 @@
  * and the bars go. With the totals off, the year row heads the first card
  * shown.
  *
+ * The block lays out its own two columns (decided in #226): when it's itself
+ * at least 940px wide, as set to Wide or Full on a computer, the totals and
+ * graphs sit on the left and the species table on the right, in even halves
+ * 48px apart, as the catch and session pages' columns are. The shorter stays
+ * in view: each side is sticky, holding where the stats script says
+ * (--creel-holds-at). Narrower, it's one column in that order; so is a block
+ * marked one column, as one side has nothing to show, at the content width
+ * even when it's set to Wide or Full.
+ *
  * License: GPL-2.0-or-later
  */
 
 .wp-block-creel-stats {
+	container: creel-stats / inline-size;
 	font-variant-numeric: tabular-nums;
+}
+
+/* One column: the sides one under the other, each card a block gap apart. */
+.wp-block-creel-stats .creel-stats-side > .creel-card + .creel-card,
+.wp-block-creel-stats .creel-stats-side + .creel-stats-side {
+	margin-top: var(--wp--style--block-gap, 1.5rem);
+}
+
+/* Two columns, when the block is wide enough and both sides have something. */
+@container creel-stats (width >= 940px) {
+
+	.wp-block-creel-stats:not(.creel-one-column) > .creel-stats-sides {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+		column-gap: 48px;
+	}
+
+	.wp-block-creel-stats:not(.creel-one-column) > .creel-stats-sides > .creel-stats-side {
+		position: sticky;
+		top: var(--creel-holds-at);
+		margin-top: 0;
+	}
+}
+
+/* A block marked one column keeps to the content width, even set to Wide or
+   Full. */
+.wp-block-creel-stats.creel-one-column:is(.alignwide, .alignfull) {
+	max-width: var(--wp--style--global--content-size, 100%);
+	margin-left: auto;
+	margin-right: auto;
 }
 
 /* The header: the drop-down, or the year, in the heading font. */
@@ -167,11 +208,6 @@
 
 .wp-block-creel-stats .creel-stats-new .creel-icon {
 	font-size: 1.25rem;
-}
-
-/* Each card after the first: the graphs', then the species table's. */
-.wp-block-creel-stats > .creel-card + .creel-card {
-	margin-top: var(--wp--style--block-gap, 1.5rem);
 }
 
 /*

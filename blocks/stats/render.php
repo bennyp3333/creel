@@ -48,6 +48,13 @@
  * card's header in its place. With all four off, the editor's preview says so; the site shows
  * nothing.
  *
+ * The block lays out its own two columns (decided in #226): the totals and both graphs on one side,
+ * the species table on the other. Its style sets them side by side when the block itself is wide
+ * enough, as when it's set to Wide or Full on a computer, and else in one column in that order. The
+ * stats script keeps the shorter side in view as the page scrolls. When the Show switches leave a
+ * side empty, or there are no species to list, the block is marked to stay one column, at the
+ * content width even when it's set to Wide or Full.
+ *
  * A feed or a REST answer gets only the totals with their year, and nothing with the totals off.
  *
  * @package Creel
@@ -141,7 +148,11 @@ if ( '' === $creel_year_heads ) {
 	return;
 }
 
-if ( $creel_drop_down ) {
+// The two sides: the left, the totals and the graphs; the right, the species table. With either
+// empty, it's one column. The stats script sends the drop-down's year and keeps the shorter side in view.
+$creel_left_side = $creel_show_totals || $creel_show_months || $creel_show_moon;
+$creel_two_sides = $creel_left_side && $creel_rows;
+if ( $creel_drop_down || $creel_two_sides ) {
 	wp_enqueue_script( Creel\Assets::STATS );
 }
 
@@ -173,123 +184,131 @@ ob_start();
 <?php
 $creel_year_row = (string) ob_get_clean();
 ?>
-<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
-	<?php if ( $creel_show_totals ) : ?>
-		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-totals' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
-			<?php echo $creel_year_row; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
-			<dl class="creel-stats-figures">
-				<?php foreach ( $creel_figures as list( $creel_class, $creel_icon, $creel_label, $creel_value ) ) : ?>
-					<div class="<?php echo esc_attr( $creel_class ); ?>">
-						<dt><?php echo Creel\Icons::svg( $creel_icon ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?><span><?php echo esc_html( $creel_label ); ?></span></dt>
-						<dd><?php echo $creel_value; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?></dd>
+<div <?php echo get_block_wrapper_attributes( $creel_two_sides ? array() : array( 'class' => Creel\Page_Columns::ONE_COLUMN ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress escapes the attributes. ?>>
+	<div class="creel-stats-sides">
+		<?php if ( $creel_left_side ) : ?>
+			<div class="creel-stats-side">
+				<?php if ( $creel_show_totals ) : ?>
+					<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-totals' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
+						<?php echo $creel_year_row; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+						<dl class="creel-stats-figures">
+							<?php foreach ( $creel_figures as list( $creel_class, $creel_icon, $creel_label, $creel_value ) ) : ?>
+								<div class="<?php echo esc_attr( $creel_class ); ?>">
+									<dt><?php echo Creel\Icons::svg( $creel_icon ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?><span><?php echo esc_html( $creel_label ); ?></span></dt>
+									<dd><?php echo $creel_value; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?></dd>
+								</div>
+							<?php endforeach; ?>
+						</dl>
+						<?php if ( $creel_year && $creel_totals['new_species'] ) : ?>
+							<p class="creel-stats-new">
+								<?php echo Creel\Icons::svg( 'new' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
+								<span>
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: %s: how many species were caught for the first time in the year shown. */
+											_n( '%s new species', '%s new species', $creel_totals['new_species'], 'creel' ),
+											number_format_i18n( $creel_totals['new_species'] )
+										)
+									);
+									?>
+								</span>
+							</p>
+						<?php endif; ?>
 					</div>
-				<?php endforeach; ?>
-			</dl>
-			<?php if ( $creel_year && $creel_totals['new_species'] ) : ?>
-				<p class="creel-stats-new">
-					<?php echo Creel\Icons::svg( 'new' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
-					<span>
-						<?php
-						echo esc_html(
-							sprintf(
-								/* translators: %s: how many species were caught for the first time in the year shown. */
-								_n( '%s new species', '%s new species', $creel_totals['new_species'], 'creel' ),
-								number_format_i18n( $creel_totals['new_species'] )
-							)
-						);
-						?>
-					</span>
-				</p>
-			<?php endif; ?>
-		</div>
-	<?php endif; ?>
-	<?php if ( $creel_show_months ) : ?>
-		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-months' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
-			<?php echo 'months' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
-			<h2 class="<?php echo 'months' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-months-head">
-				<?php echo Creel\Icons::svg( 'bar-graph' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
-				<span><?php esc_html_e( 'Catches by month', 'creel' ); ?></span>
-				<?php if ( '' !== $creel_months_note ) : ?>
-					<span class="creel-stats-months-note"><span aria-hidden="true">·</span> <?php echo esc_html( $creel_months_note ); ?></span>
 				<?php endif; ?>
-			</h2>
-			<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years, $creel_catches_page, $creel_months_a_day_fished ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
-		</div>
-	<?php endif; ?>
-	<?php if ( $creel_show_moon ) : ?>
-		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-moon-phases' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
-			<?php echo 'moon' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
-			<h2 class="<?php echo 'moon' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-moon-phases-head">
-				<?php echo Creel\Icons::svg( 'first-quarter' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
-				<span><?php esc_html_e( 'Catches by moon phase', 'creel' ); ?></span>
-				<?php if ( $creel_moon_a_day_fished ) : ?>
-					<span class="creel-stats-moon-phases-note"><span aria-hidden="true">·</span> <?php esc_html_e( 'a day fished', 'creel' ); ?></span>
+				<?php if ( $creel_show_months ) : ?>
+					<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-months' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
+						<?php echo 'months' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+						<h2 class="<?php echo 'months' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-months-head">
+							<?php echo Creel\Icons::svg( 'bar-graph' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
+							<span><?php esc_html_e( 'Catches by month', 'creel' ); ?></span>
+							<?php if ( '' !== $creel_months_note ) : ?>
+								<span class="creel-stats-months-note"><span aria-hidden="true">·</span> <?php echo esc_html( $creel_months_note ); ?></span>
+							<?php endif; ?>
+						</h2>
+						<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years, $creel_catches_page, $creel_months_a_day_fished ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+					</div>
 				<?php endif; ?>
-			</h2>
-			<?php echo Creel\Stats_Html::moon_phases_graph( $creel_stats->moon_phases( $creel_year ), $creel_year, $creel_years, $creel_catches_page, $creel_moon_a_day_fished ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
-		</div>
-	<?php endif; ?>
-	<?php if ( $creel_rows ) : ?>
-		<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-species-table' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
-			<?php echo 'table' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
-			<table class="creel-stats-table">
-				<thead>
-					<tr<?php echo 'table' === $creel_year_heads ? '' : ' class="creel-card-head"'; ?>>
-						<th scope="col"><?php esc_html_e( 'Species', 'creel' ); ?></th>
-						<th scope="col" class="creel-stats-caught"><?php esc_html_e( 'Caught', 'creel' ); ?></th>
-						<th scope="col" class="creel-stats-best"><?php echo $creel_year ? '' : $creel_trophy; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?><?php esc_html_e( 'Best', 'creel' ); ?></th>
-					</tr>
-				</thead>
-				<tbody>
-					<?php
-					foreach ( $creel_rows as $creel_row ) :
-						$creel_species = $creel_seen[ $creel_row['species'] ];
-						$creel_page    = get_term_link( $creel_species->id, Creel\Species::TAXONOMY );
-						$creel_name    = is_string( $creel_page )
-							? '<a class="creel-stats-name" href="' . esc_url( $creel_page ) . '">' . esc_html( $creel_species->name ) . '</a>'
-							: '<span class="creel-stats-name">' . esc_html( $creel_species->name ) . '</span>';
-						// WordPress's thumbnail size is cropped square; the look crops a site's own the same way.
-						$creel_picture = $creel_species->photo
-							? wp_get_attachment_image(
-								$creel_species->photo,
-								'thumbnail',
-								false,
-								array(
-									'alt'     => '',
-									'loading' => 'lazy',
-								)
-							)
-							: Creel\Icons::svg( 'fish' );
-						$creel_count   = '' === $creel_catches_page
-							? '<span class="creel-stats-count">' . $creel_number( $creel_row['caught'] ) . '</span>'
-							: '<a class="creel-stats-count" href="' . esc_url( $creel_catches_for( array( $creel_species->slug ) ) ) . '">' . $creel_number( $creel_row['caught'] ) . '</a>';
-						?>
-						<tr>
-							<td>
-								<span class="creel-stats-species-line">
-									<span class="creel-stats-picture"><?php echo $creel_picture; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress's image, or creel's own drawing. ?></span>
-									<span class="creel-stats-species-text">
-										<?php echo $creel_name; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
-										<?php if ( $creel_row['new'] ) : ?>
-											<span class="creel-stats-new-mark"><?php esc_html_e( 'New', 'creel' ); ?></span>
-										<?php endif; ?>
-									</span>
-								</span>
-							</td>
-							<td class="creel-stats-caught">
-								<span class="creel-stats-count-line">
-									<?php echo $creel_count; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
-									<span class="creel-stats-bar" aria-hidden="true"><span style="<?php echo esc_attr( 'width:' . round( 100 * $creel_row['caught'] / $creel_most, 1 ) . '%' ); ?>"></span></span>
-								</span>
-							</td>
-							<td class="creel-stats-best">
-								<?php echo Creel\Stats_Html::best( $creel_row['best'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
-								<?php echo $creel_year && $creel_row['personal_best'] ? $creel_trophy : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
-							</td>
-						</tr>
-					<?php endforeach; ?>
-				</tbody>
-			</table>
-		</div>
-	<?php endif; ?>
+				<?php if ( $creel_show_moon ) : ?>
+					<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-moon-phases' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
+						<?php echo 'moon' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+						<h2 class="<?php echo 'moon' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-moon-phases-head">
+							<?php echo Creel\Icons::svg( 'first-quarter' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
+							<span><?php esc_html_e( 'Catches by moon phase', 'creel' ); ?></span>
+							<?php if ( $creel_moon_a_day_fished ) : ?>
+								<span class="creel-stats-moon-phases-note"><span aria-hidden="true">·</span> <?php esc_html_e( 'a day fished', 'creel' ); ?></span>
+							<?php endif; ?>
+						</h2>
+						<?php echo Creel\Stats_Html::moon_phases_graph( $creel_stats->moon_phases( $creel_year ), $creel_year, $creel_years, $creel_catches_page, $creel_moon_a_day_fished ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+					</div>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
+		<?php if ( $creel_rows ) : ?>
+			<div class="creel-stats-side">
+				<div <?php echo Creel\Look::card_attributes( $attributes, 'creel-stats-species-table' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Look escapes them. ?>>
+					<?php echo 'table' === $creel_year_heads ? $creel_year_row : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+					<table class="creel-stats-table">
+						<thead>
+							<tr<?php echo 'table' === $creel_year_heads ? '' : ' class="creel-card-head"'; ?>>
+								<th scope="col"><?php esc_html_e( 'Species', 'creel' ); ?></th>
+								<th scope="col" class="creel-stats-caught"><?php esc_html_e( 'Caught', 'creel' ); ?></th>
+								<th scope="col" class="creel-stats-best"><?php echo $creel_year ? '' : $creel_trophy; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?><?php esc_html_e( 'Best', 'creel' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php
+							foreach ( $creel_rows as $creel_row ) :
+								$creel_species = $creel_seen[ $creel_row['species'] ];
+								$creel_page    = get_term_link( $creel_species->id, Creel\Species::TAXONOMY );
+								$creel_name    = is_string( $creel_page )
+									? '<a class="creel-stats-name" href="' . esc_url( $creel_page ) . '">' . esc_html( $creel_species->name ) . '</a>'
+									: '<span class="creel-stats-name">' . esc_html( $creel_species->name ) . '</span>';
+								// WordPress's thumbnail size is cropped square; the look crops a site's own the same way.
+								$creel_picture = $creel_species->photo
+									? wp_get_attachment_image(
+										$creel_species->photo,
+										'thumbnail',
+										false,
+										array(
+											'alt'     => '',
+											'loading' => 'lazy',
+										)
+									)
+									: Creel\Icons::svg( 'fish' );
+								$creel_count   = '' === $creel_catches_page
+									? '<span class="creel-stats-count">' . $creel_number( $creel_row['caught'] ) . '</span>'
+									: '<a class="creel-stats-count" href="' . esc_url( $creel_catches_for( array( $creel_species->slug ) ) ) . '">' . $creel_number( $creel_row['caught'] ) . '</a>';
+								?>
+								<tr>
+									<td>
+										<span class="creel-stats-species-line">
+											<span class="creel-stats-picture"><?php echo $creel_picture; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- WordPress's image, or creel's own drawing. ?></span>
+											<span class="creel-stats-species-text">
+												<?php echo $creel_name; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+												<?php if ( $creel_row['new'] ) : ?>
+													<span class="creel-stats-new-mark"><?php esc_html_e( 'New', 'creel' ); ?></span>
+												<?php endif; ?>
+											</span>
+										</span>
+									</td>
+									<td class="creel-stats-caught">
+										<span class="creel-stats-count-line">
+											<?php echo $creel_count; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>
+											<span class="creel-stats-bar" aria-hidden="true"><span style="<?php echo esc_attr( 'width:' . round( 100 * $creel_row['caught'] / $creel_most, 1 ) . '%' ); ?>"></span></span>
+										</span>
+									</td>
+									<td class="creel-stats-best">
+										<?php echo Creel\Stats_Html::best( $creel_row['best'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+										<?php echo $creel_year && $creel_row['personal_best'] ? $creel_trophy : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
+									</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+				</div>
+			</div>
+		<?php endif; ?>
+	</div>
 </div>

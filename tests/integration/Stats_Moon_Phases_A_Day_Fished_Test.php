@@ -206,7 +206,7 @@ final class Stats_Moon_Phases_A_Day_Fished_Test extends Journal_Test_Case {
 	private function moon_card( string $html ): DOMElement {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$card = ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-stats-moon-phases' ) . ']' )->item( 0 );
+		$card = ( new DOMXPath( $document ) )->query( '//body/div/div/div[' . $this->has_class( 'creel-stats-side' ) . ']/div[' . $this->has_class( 'creel-stats-moon-phases' ) . ']' )->item( 0 );
 		$this->assertInstanceOf( DOMElement::class, $card, 'The block should hold the moon phase graph\'s card.' );
 
 		return $card;

@@ -31,7 +31,8 @@ final class Page_Columns {
 	public const CLASS_NAME = 'creel-page-columns';
 
 	/**
-	 * The class marking page columns that stay one column, as one of them has nothing to show.
+	 * The class marking page columns that stay one column, as one of them has nothing to show; and
+	 * a Stats block's, with a side that has nothing to show.
 	 */
 	public const ONE_COLUMN = 'creel-one-column';
 

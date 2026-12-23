@@ -110,7 +110,7 @@ final class Journal_Pages {
 			self::STATS    => array(
 				'title'         => __( 'Stats', 'creel' ),
 				'slug'          => 'stats',
-				'blocks'        => '<!-- wp:creel/stats /-->',
+				'blocks'        => '<!-- wp:creel/stats {"align":"wide"} /-->',
 				'layout'        => '',
 				'label'         => __( 'Stats Page', 'creel' ),
 				'pattern_title' => __( 'Stats page', 'creel' ),

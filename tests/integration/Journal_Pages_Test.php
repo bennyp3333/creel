@@ -131,10 +131,10 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 		$this->assertSame( array( array(), array(), array( 'Draft' ) ), array_values( array_intersect_key( $labels, array_flip( $not_them ) ) ), 'Only the first Page found is that page.' );
 
 		// A Stats block fixed to one year, as in a season recap, isn't the Stats page; one with the
-		// visitor's choice is, in any group.
+		// visitor's choice is, at any width (creel's own is Wide), in any group.
 		wp_trash_post( $made['Stats'] );
 		$recap = $this->page( '2026 recap', '<!-- wp:creel/stats {"year":"2026"} /-->' );
-		$stats = $this->page( 'Our numbers', '<!-- wp:group --><div class="wp-block-group"><!-- wp:creel/stats {"year":""} /--></div><!-- /wp:group -->' );
+		$stats = $this->page( 'Our numbers', '<!-- wp:group --><div class="wp-block-group"><!-- wp:creel/stats {"year":"","align":"full"} /--></div><!-- /wp:group -->' );
 
 		$labels = $this->labels( array( $recap, $stats ) );
 		$this->assertSame( array( array(), array( 'Stats Page' ) ), array( $labels[ $recap ], $labels[ $stats ] ) );
@@ -236,7 +236,7 @@ final class Journal_Pages_Test extends Journal_Test_Case {
 				'Sessions page' => '<!-- wp:creel/session-list {"count":12,"loadMore":true,"align":"wide"} /-->',
 				'Map page'      => '<!-- wp:creel/map {"fillScreen":true,"align":"full"} /-->',
 				'Gear page'     => '<!-- wp:creel/gear-list {"align":"wide"} /-->',
-				'Stats page'    => '<!-- wp:creel/stats /-->',
+				'Stats page'    => '<!-- wp:creel/stats {"align":"wide"} /-->',
 			),
 			$offered
 		);

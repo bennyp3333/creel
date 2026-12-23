@@ -231,7 +231,7 @@ final class Stats_Moon_Phases_Test extends Journal_Test_Case {
 	private function moon_card( string $html ): DOMElement {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$cards = iterator_to_array( ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-card' ) . ']' ) );
+		$cards = iterator_to_array( ( new DOMXPath( $document ) )->query( '//body/div/div/div[' . $this->has_class( 'creel-stats-side' ) . ']/div[' . $this->has_class( 'creel-card' ) . ']' ) );
 		$names = array_map( static fn( DOMElement $card ): string => (string) preg_replace( '/^.*\bcreel-stats-(totals|months|moon-phases|species-table)\b.*$/', '$1', $card->getAttribute( 'class' ) ), $cards );
 		$this->assertContains( $names, array( array( 'totals', 'months', 'moon-phases' ), array( 'totals', 'months', 'moon-phases', 'species-table' ) ), 'The graph\'s card should follow the month graph\'s, before the species table\'s.' );
 

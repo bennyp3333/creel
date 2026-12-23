@@ -240,7 +240,7 @@ final class Stats_Species_Table_Test extends Journal_Test_Case {
 	private function table( string $html ): DOMElement {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$cards = ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-card' ) . ']' );
+		$cards = ( new DOMXPath( $document ) )->query( '//body/div/div/div[' . $this->has_class( 'creel-stats-side' ) . ']/div[' . $this->has_class( 'creel-card' ) . ']' );
 		$this->assertSame( 4, $cards->length, 'The block should hold the totals card, the graphs\', then the table\'s.' );
 		$this->assertContains( 'creel-stats-totals', $this->classes( $cards->item( 0 ) ) );
 		$this->assertContains( 'creel-stats-months', $this->classes( $cards->item( 1 ) ) );

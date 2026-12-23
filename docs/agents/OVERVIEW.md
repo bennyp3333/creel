@@ -153,7 +153,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
-  like.js, gear-folds.js, stats.js, photo-viewer.js, fact-tiles.js, page-columns.js   Like; Gear page folds; Stats' year; big photo, viewer, stories, can't-play line; fact values' fit; columns held
+  like.js, gear-folds.js, stats.js, photo-viewer.js, fact-tiles.js, page-columns.js   Like; Gear folds; Stats' year, columns; big photo, viewer, stories, can't-play line; values' fit; columns held
   data-settings.js, look-settings.js, location-screen.js, menu-icons.js   Settings › creel › Data's confirm, Ribbon colour; a location's Gauge field; menus' Icon(s) panels
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module

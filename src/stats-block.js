@@ -24,7 +24,8 @@ const { InspectorControls, useBlockProps } = window.wp.blockEditor;
 const ServerSideRender = window.wp.serverSideRender;
 
 /**
- * The block's own settings, which the preview is drawn with.
+ * The block's own settings, which the preview is drawn with, and its width: Wide or Full, which a
+ * block marked one column narrows to the content width from, as on the site.
  */
 const SETTINGS = [
 	'year',
@@ -34,6 +35,7 @@ const SETTINGS = [
 	'showCatchesByMoonPhase',
 	'catchesByMoonPhaseCount',
 	'showSpecies',
+	'align',
 ];
 
 /**

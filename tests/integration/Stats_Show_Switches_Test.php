@@ -218,8 +218,8 @@ final class Stats_Show_Switches_Test extends Journal_Test_Case {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
 		$cards = array();
-		foreach ( ( new DOMXPath( $document ) )->query( '//body/div/*' ) as $card ) {
-			$this->assertContains( 'creel-card', $this->classes( $card ), 'The block should hold only cards.' );
+		foreach ( ( new DOMXPath( $document ) )->query( '//body/div/div/div[' . $this->has_class( 'creel-stats-side' ) . ']/*' ) as $card ) {
+			$this->assertContains( 'creel-card', $this->classes( $card ), 'The block\'s sides should hold only cards.' );
 			$name    = (string) preg_replace( '/^.*\bcreel-stats-(totals|months|moon-phases|species-table)\b.*$/', '$1', $card->getAttribute( 'class' ) );
 			$headers = array();
 			foreach ( $this->find( $card, './*[' . $this->has_class( 'creel-stats-year' ) . '] | ./*[' . $this->has_class( 'creel-stats-months-head' ) . '] | ./*[' . $this->has_class( 'creel-stats-moon-phases-head' ) . '] | ./table/thead/tr' ) as $header ) {

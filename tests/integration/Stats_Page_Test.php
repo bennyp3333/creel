@@ -235,16 +235,20 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		$this->assertMatchesRegularExpression( '#<h2 class="creel-card-head creel-stats-year">\s*<svg [^>]*creel-icon-calendar.*?</svg>\s*<span>All time</span>#s', $feed );
 	}
 
-	public function test_the_page_loads_the_script_that_sends_the_drop_down_when_its_changed(): void {
+	public function test_the_page_loads_the_script_that_sends_the_drop_down_when_its_changed_or_holds_the_shorter_column(): void {
 		$this->activate_fresh_journal();
 		$this->journal();
 		// The test suite keeps what earlier tests' pages loaded.
 		wp_dequeue_script( Assets::STATS );
 
+		$this->page_holding( '<!-- wp:creel/stats {"year":"2026","showSpecies":false} /-->' );
+		$this->assertFalse( wp_script_is( Assets::STATS, 'enqueued' ), 'A fixed year in one column has no drop-down to send and no column to hold.' );
+		$this->page_holding( '<!-- wp:creel/stats {"showSpecies":false} /-->' );
+		$this->assertTrue( wp_script_is( Assets::STATS, 'enqueued' ), 'The drop-down.' );
+
+		wp_dequeue_script( Assets::STATS );
 		$this->page_holding( '<!-- wp:creel/stats {"year":"2026"} /-->' );
-		$this->assertFalse( wp_script_is( Assets::STATS, 'enqueued' ), 'A fixed year has no drop-down to send.' );
-		$this->page_holding( '<!-- wp:creel/stats /-->' );
-		$this->assertTrue( wp_script_is( Assets::STATS, 'enqueued' ) );
+		$this->assertTrue( wp_script_is( Assets::STATS, 'enqueued' ), 'Two columns, the shorter held while side by side.' );
 	}
 
 	public function test_a_fixed_year_in_a_post_heads_the_card_with_no_drop_down_and_its_numbers_stay_live(): void {
@@ -511,7 +515,7 @@ final class Stats_Page_Test extends Journal_Test_Case {
 	private function card( string $html ): DOMElement {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$card = ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-stats-totals' ) . ']' )->item( 0 );
+		$card = ( new DOMXPath( $document ) )->query( '//body/div/div/div[' . $this->has_class( 'creel-stats-side' ) . ']/div[' . $this->has_class( 'creel-stats-totals' ) . ']' )->item( 0 );
 		$this->assertInstanceOf( DOMElement::class, $card, 'The block should hold the totals card.' );
 
 		return $card;
@@ -526,7 +530,7 @@ final class Stats_Page_Test extends Journal_Test_Case {
 	private function months_card( string $html ): DOMElement {
 		$document = new DOMDocument();
 		$document->loadHTML( '<?xml encoding="utf-8"?>' . $this->section( 'stats', $html ), LIBXML_NOERROR | LIBXML_NOWARNING );
-		$cards = iterator_to_array( ( new DOMXPath( $document ) )->query( '//body/div/div[' . $this->has_class( 'creel-card' ) . ']' ) );
+		$cards = iterator_to_array( ( new DOMXPath( $document ) )->query( '//body/div/div/div[' . $this->has_class( 'creel-stats-side' ) . ']/div[' . $this->has_class( 'creel-card' ) . ']' ) );
 		$names = array_map( static fn( DOMElement $card ): string => (string) preg_replace( '/^.*\bcreel-stats-(totals|months|moon-phases|species-table)\b.*$/', '$1', $card->getAttribute( 'class' ) ), $cards );
 		$this->assertContains( $names, array( array( 'totals', 'months', 'moon-phases' ), array( 'totals', 'months', 'moon-phases', 'species-table' ) ), 'The graph\'s card should follow the totals card, before the moon phase graph\'s and the species table\'s.' );
 

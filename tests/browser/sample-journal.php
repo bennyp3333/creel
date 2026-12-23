@@ -1041,6 +1041,27 @@ $a_day_fished_page_id = creel_sample_made(
 	'the season recap counting catches a day fished'
 );
 
+// A Stats block set to Wide with Species off, of the Catches page's year: one column, as one side
+// has nothing to show, at the content width.
+$without_species_page_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Stats Without Species',
+			'post_content' => '<!-- wp:creel/stats ' . wp_json_encode(
+				array(
+					'year'        => (string) $catches_page_year,
+					'showSpecies' => false,
+					'align'       => 'wide',
+				)
+			) . ' /-->',
+		),
+		true
+	),
+	'the Stats block set to Wide without species'
+);
+
 // The site's menu, as the angler makes it from the theme's Page List (select it, press Edit): a
 // Home link, then a link to each of creel's pages, with no icon picked. The theme's menu blocks
 // show it, as the newest menu, in the header and its phone menu.
@@ -1188,11 +1209,13 @@ file_put_contents(
 				'mapUrl'       => (string) get_permalink( $map_page_id ),
 				'moonPhases'   => array_count_values( array_map( static fn( int $catch_id ): string => Conditions::found( $catch_id )[ Conditions::MOON_PHASE ] ?? '', array_keys( $catches_page_catches ) ) ),
 			),
-			// The Stats page, which counts those catches in the Catches page's year; and a season
-			// recap of that year counting catches a day fished by month.
+			// The Stats page, which counts those catches in the Catches page's year; a season recap
+			// of that year counting catches a day fished by month, at the content width; and a Stats
+			// block of that year set to Wide with Species off.
 			'statsPage'     => array(
-				'url'        => (string) get_permalink( Starting_Content::stats_page() ),
-				'aDayFished' => (string) get_permalink( $a_day_fished_page_id ),
+				'url'            => (string) get_permalink( Starting_Content::stats_page() ),
+				'aDayFished'     => (string) get_permalink( $a_day_fished_page_id ),
+				'withoutSpecies' => (string) get_permalink( $without_species_page_id ),
 			),
 			// The site's menu, with no icon picked: its ID and its items' block markup; and a page
 			// showing it on a background of its own.
