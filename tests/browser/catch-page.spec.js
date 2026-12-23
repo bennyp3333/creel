@@ -194,22 +194,25 @@ test.describe( 'A catch page', () => {
 			}
 		} );
 
-		await test.step( 'A tap or click opens them, and another closes them', async () => {
-			await press( summary );
-			for ( const name of [ rod, reel, line ] ) {
-				await expect( gear.getByText( name ) ).toBeVisible();
-			}
-			await press( summary );
-			await expect( gear.getByText( rod ) ).toBeHidden();
-		} );
-
-		await test.step( 'So do the keyboard\'s Enter and Space', async () => {
+		// The keys go before the presses: after a tap, Chromium keeps the summary :active for a
+		// moment (up to 150 ms), then clears it, and Space opens it on its key up only while it's
+		// :active.
+		await test.step( 'The keyboard\'s Enter opens them, and Space closes them', async () => {
 			await summary.focus();
 			await page.keyboard.press( 'Enter' );
 			await expect( fold ).toHaveAttribute( 'open' );
 			await expect( gear.getByText( rod ) ).toBeVisible();
 			await page.keyboard.press( 'Space' );
 			await expect( fold ).not.toHaveAttribute( 'open' );
+			await expect( gear.getByText( rod ) ).toBeHidden();
+		} );
+
+		await test.step( 'So do a tap or click, and another', async () => {
+			await press( summary );
+			for ( const name of [ rod, reel, line ] ) {
+				await expect( gear.getByText( name ) ).toBeVisible();
+			}
+			await press( summary );
 			await expect( gear.getByText( rod ) ).toBeHidden();
 		} );
 	} );

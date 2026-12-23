@@ -57,6 +57,14 @@ async function expectLegendBehindButton( page, press, isMobile ) {
 		isMobile ? 44 : 24,
 	);
 
+	// The keys go before the presses: after a tap, Chromium keeps the button :active for a moment
+	// (up to 150 ms), then clears it, and Space clicks on its key up only while it's :active.
+	await button.focus();
+	await page.keyboard.press( 'Enter' );
+	await expect( words ).toBeVisible();
+	await page.keyboard.press( 'Space' );
+	await expect( words ).toBeHidden();
+
 	await press( button );
 	await expect( button ).toHaveAttribute( 'aria-expanded', 'true' );
 	await expect( words ).toBeVisible();
@@ -66,13 +74,7 @@ async function expectLegendBehindButton( page, press, isMobile ) {
 	await press( button );
 	await expect( button ).toHaveAttribute( 'aria-expanded', 'false' );
 	await expect( words ).toBeHidden();
-
-	await button.focus();
-	await page.keyboard.press( 'Enter' );
-	await expect( words ).toBeVisible();
-	await page.keyboard.press( 'Space' );
-	await expect( words ).toBeHidden();
-	await page.keyboard.press( 'Enter' );
+	await press( button );
 
 	return words;
 }
