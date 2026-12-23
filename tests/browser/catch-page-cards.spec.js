@@ -203,6 +203,8 @@ test.describe( 'The catch page\'s cards', () => {
 		journal,
 		requestUtils,
 	} ) => {
+		// Every icon style, card style and light or dark style in turn: about 30 seconds in CI.
+		test.setTimeout( 90000 );
 		const phoneWindow = page.viewportSize();
 		const dark = await darkStyles( requestUtils );
 		expect( dark.length, 'The theme should have a dark style.' ).toBeGreaterThan( 0 );
