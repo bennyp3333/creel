@@ -153,26 +153,6 @@ final class Stats_Species_Table_Test extends Journal_Test_Case {
 		$this->assertCount( 1, $this->find( $table, './thead/tr[' . $this->has_class( 'creel-card-head' ) . ']' ), 'Its heading row is the card\'s header, which Accent fills.' );
 	}
 
-	public function test_a_feed_gets_the_table_with_no_trophy_as_its_items_carry_no_flags(): void {
-		$this->journal();
-		foreach ( array(
-			'The season so far' => '<!-- wp:creel/stats /-->',
-			'2026 in numbers'   => '<!-- wp:creel/stats {"year":"2026"} /-->',
-		) as $title => $block ) {
-			self::factory()->post->create(
-				array(
-					'post_title'   => $title,
-					'post_content' => $block,
-				)
-			);
-		}
-
-		$feed = $this->request_feed( get_feed_link() );
-
-		$this->assertSame( 2, substr_count( $feed, '<table class="creel-stats-table">' ), 'The feed should hold both posts\' tables.' );
-		$this->assertStringNotContainsString( 'creel-icon-trophy', $feed );
-	}
-
 	public function test_a_journal_with_no_catches_has_no_table(): void {
 		$this->publish_session( array( 'local_date' => '2026-06-14' ) );
 

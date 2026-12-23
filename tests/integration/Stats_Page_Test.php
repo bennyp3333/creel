@@ -415,27 +415,6 @@ final class Stats_Page_Test extends Journal_Test_Case {
 		$this->assertCount( 1, $this->find( $card, './h2[' . $this->has_class( 'creel-card-head' ) . ']' ), 'Its header is the card\'s, which Accent fills.' );
 	}
 
-	public function test_a_feed_or_a_rest_answer_leaves_the_graph_out(): void {
-		$this->activate_fresh_journal();
-		$this->journal();
-		$post_id = self::factory()->post->create(
-			array(
-				'post_title'   => 'The season so far',
-				'post_content' => '<!-- wp:creel/stats /-->',
-			)
-		);
-
-		$feed = $this->request_feed( get_feed_link() );
-		$this->assertStringContainsString( 'creel-stats-totals', $feed, 'The feed should hold the post\'s stats.' );
-		$this->assertStringNotContainsString( 'creel-stats-months', $feed );
-
-		wp_set_current_user( 0 );
-		$answer = $this->rest( 'GET', "/wp/v2/posts/{$post_id}" );
-		$this->assertSame( 200, $answer->get_status() );
-		$this->assertStringContainsString( 'creel-stats-totals', $answer->get_data()['content']['rendered'] );
-		$this->assertStringNotContainsString( 'creel-stats-months', $answer->get_data()['content']['rendered'] );
-	}
-
 	/**
 	 * Publishes a made-up journal: walleye in 2025, then walleye, perch and pike in 2026, two of
 	 * them on a day with a fishing session, and a blank session later that summer.

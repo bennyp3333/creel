@@ -7,7 +7,7 @@
  * initials on a phone, each with its tooltip. Then the species table in a card
  * of its own: each species' photo and name, its count beside a bar, and its
  * Best. When the card is narrow, as on a phone, the photo shrinks and the bars
- * go.
+ * go. With the totals off, the year row heads the first card shown.
  *
  * License: GPL-2.0-or-later
  */
@@ -166,17 +166,20 @@
 	font-size: 1.25rem;
 }
 
-/* Each card after the totals: the graph's, then the species table's. */
+/* Each card after the first: the graph's, then the species table's. */
 .wp-block-creel-stats > .creel-card + .creel-card {
 	margin-top: var(--wp--style--block-gap, 1.5rem);
 }
 
 /*
  * The graph's header and the species table's headings: small capitals over a
- * hairline, faded, but on an Accent header.
+ * hairline, faded, but on an Accent header. With the totals off, the year row
+ * heads the first card shown and is its header in their place, which Accent
+ * fills; they keep this look under it.
  */
 .wp-block-creel-stats :is(.creel-stats-months-head, .creel-stats-table th) {
 	color: color-mix(in srgb, currentcolor 75%, transparent);
+	font-family: var(--creel-heading-font, inherit);
 	font-size: 0.75rem;
 	font-weight: 600;
 	letter-spacing: 0.06em;
@@ -187,7 +190,7 @@
 	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
 }
 
-.wp-block-creel-stats .creel-card.is-style-accent :is(.creel-stats-months-head, .creel-stats-table thead tr) {
+.wp-block-creel-stats .creel-card.is-style-accent :is(.creel-stats-months-head, .creel-stats-table thead tr).creel-card-head {
 	border-bottom-color: transparent;
 }
 
@@ -453,7 +456,7 @@
 	padding-block: 0.7rem;
 }
 
-.wp-block-creel-stats .creel-card.is-style-accent .creel-stats-table th {
+.wp-block-creel-stats .creel-card.is-style-accent .creel-stats-table .creel-card-head th {
 	color: inherit;
 }
 

@@ -11,6 +11,18 @@
 		"year": {
 			"type": "string",
 			"default": ""
+		},
+		"showTotals": {
+			"type": "boolean",
+			"default": true
+		},
+		"showCatchesByMonth": {
+			"type": "boolean",
+			"default": true
+		},
+		"showSpecies": {
+			"type": "boolean",
+			"default": true
 		}
 	},
 	"supports": {
