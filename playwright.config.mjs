@@ -60,13 +60,14 @@ export default defineConfig( {
 			name: 'Galaxy S23',
 			use: { ...devices[ 'Galaxy S24' ] },
 			grepInvert: /@pc/,
-			// Photo import's keyboard and the block editor are for a PC.
+			// Photo import's keyboard, the block editor and the Site Editor are for a PC.
 			testIgnore: [
 				'photo-import-keyboard.spec.js',
 				'catch-list-editor.spec.js',
 				'session-list-editor.spec.js',
 				'gear-card-editor.spec.js',
 				'creel-credit-editor.spec.js',
+				'menu-icons-editor.spec.js',
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
 			],

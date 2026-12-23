@@ -302,6 +302,14 @@ final class Plugin {
 		add_filter( 'wp_video_shortcode_library', array( Story_Html::class, 'video_player' ) );
 		add_filter( 'wp_video_shortcode', array( Story_Html::class, 'prepare_video' ), 15, 2 );
 
+		// Menu icons: an icon the angler picks for each item of the site's menu, in the Site Editor,
+		// drawn before its words.
+		add_filter( 'register_block_type_args', array( Site_Menu_Icons::class, 'add_setting' ), 10, 2 );
+		add_action( 'enqueue_block_editor_assets', array( Site_Menu_Icons::class, 'enqueue_editor_assets' ) );
+		foreach ( Site_Menu_Icons::LINK_BLOCKS as $link_block ) {
+			add_filter( 'render_block_' . $link_block, array( Site_Menu_Icons::class, 'add_icon' ), 10, 2 );
+		}
+
 		// Feeds: fishing sessions and lone catches in the main feed when first published, each with its
 		// cover and summary, a session with its catches and a catch with its facts, and videos as their
 		// posters.

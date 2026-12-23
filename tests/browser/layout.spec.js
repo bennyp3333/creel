@@ -44,16 +44,24 @@ test.describe( 'The sideways spill check', () => {
 } );
 
 test.describe( 'The icon style check', () => {
-	// An icon as creel draws it, its lines and fill painted as given, the icon colour blue.
-	const icon = ( lines, fill ) =>
+	// An icon as creel draws it, its lines and fill painted as given, the icon colour blue, and its
+	// lines unfilled unless given a fill.
+	const icon = ( lines, fill, lineFill = 'none' ) =>
 		laidOut(
-			`<div class="box" style="--creel-icon-colour: rgb(0, 0, 255)"><svg class="creel-icon" viewBox="0 0 24 24" width="24" height="24" style="stroke: ${ lines }"><path class="f" d="M3 3h18v18H3z" style="fill: ${ fill }"/></svg></div>`,
+			`<div class="box" style="--creel-icon-colour: rgb(0, 0, 255)"><svg class="creel-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" style="stroke: ${ lines }; fill: ${ lineFill }"><path class="f" d="M3 3h18v18H3z" style="fill: ${ fill }"/></svg></div>`,
 		);
 
 	test( 'finds lines out of the icon colour', async ( { page } ) => {
 		await page.setContent( icon( 'rgb(255, 0, 0)', 'none' ) );
 		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'line', PRICE_TAG ) ).toEqual( [
 			'icon 1: its lines are rgba(255,0,0,1), not the icon colour, rgba(0,0,255,1)',
+		] );
+	} );
+
+	test( 'finds lines filled, as WordPress\'s buttons fill their icons', async ( { page } ) => {
+		await page.setContent( icon( 'rgb(0, 0, 255)', 'none', 'rgb(0, 0, 255)' ) );
+		expect( await iconsOutOfStyle( page.locator( '.box' ), '.creel-icon', 'line', PRICE_TAG ) ).toEqual( [
+			'icon 1: its lines are filled with rgb(0, 0, 255)',
 		] );
 	} );
 

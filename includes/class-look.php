@@ -14,7 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * The public look every one of creel's card blocks shares (decided in #90):
  * - the card styles, as block styles: Tint (the default), Outline and Accent;
  * - the shared stylesheet, blocks/look.css: the cards, chips (see chip()), fact cards' tiles (see
- *   Fact_Tiles), and creel's icons (see Icons);
+ *   Fact_Tiles), and creel's icons (see Icons), on its blocks and in the site's menus (see
+ *   Site_Menu_Icons);
  * - the icon style and icon colour Settings › creel sets, printed once a page as CSS custom
  *   properties, with the theme's accent, base and heading font that the cards take.
  *

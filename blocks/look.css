@@ -2,7 +2,8 @@
  * The public look every one of creel's card blocks shares (see Look):
  * the cards in their card styles, and chips, such as shop links and lists'
  * Load more, in them, fact cards' tiles, creel's icons in the icon style,
- * the rows the gear blocks draw their gear in, and size estimates.
+ * on its blocks and as the site's menu icons, the rows the gear blocks draw
+ * their gear in, and size estimates.
  *
  * Every tint, line and hairline is mixed from the text colour, so a card
  * reads on light and dark styles alike. The block's own colour, border,
@@ -328,6 +329,28 @@
 	fill: var(--creel-icon-ink, currentcolor);
 	fill-opacity: 0.5;
 	stroke: none;
+}
+
+/*
+ * Menu icons (Site_Menu_Icons): before a menu item's words, as big as they
+ * are, with a gap of 45% of their size, so both scale with the menu's text.
+ */
+.creel-menu-icon {
+	align-self: center;
+	width: var(--creel-menu-icon-size, 1em);
+	height: var(--creel-menu-icon-size, 1em);
+	margin-inline-end: var(--creel-menu-icon-gap, 0.45em);
+}
+
+/*
+ * On a menu with a background of its own, such as a menu block with one, an
+ * open phone menu with one, or a group round the menu with one, their lines
+ * take the menu's text colour, Colour's too. A closed phone menu's background
+ * is the menu block's, whatever its class says.
+ */
+:is(.has-background:not(.wp-block-navigation__responsive-container), .wp-block-navigation__responsive-container.is-menu-open.has-background) .creel-menu-icon {
+	--creel-icon-colour: currentcolor;
+	--creel-icon-ink: currentcolor;
 }
 
 /*

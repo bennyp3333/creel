@@ -10,7 +10,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **What to build:** spec #36 (first release), built as tickets #37 to #77; round 2: spec #122 (map #86).
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not those it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
-- **Behaviour and history:** the code and its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
+- **Behaviour and history:** the code, its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).
 - **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** the 2026-12-14 overview (#1 to #50). Frozen: grep it.
 
 ## Project facts
@@ -33,7 +33,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **REST: visitors get pages, not data.**
   - `creel/v1` routes are for editors, bar the likes routes; each class says (`EDITORS_ONLY`).
   - Feeds and REST get no shop links, Maps as links (`Output_Context::is_feed_or_rest()`).
-- **Public output** is PHP-only blocks (`blocks/<name>/`) placed in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block or attribute that may be saved in content is never renamed or removed.
+- **Public output** is PHP-only blocks (`blocks/<name>/`) in Site Editor layouts (`templates/`) and patterns (`patterns/`). A block or attribute that may be saved in content is never renamed or removed.
 - **The leak check** (`tests/integration/Leak_Check_Test.php`) seeds a journal with every kind of private data and requests every public output.
   - A new public output or kind of private data extends `seed_journal()`, `public_outputs()` and `may_hold` (what each may show).
   - A new REST route needs an entry only for its params: every GET route is crawled bare.
@@ -116,7 +116,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-updater.php      updates from GitHub releases
   -- output
   class-{blocks,layouts,patterns}.php   register blocks/, templates/, patterns/
-  class-{look,fact-tiles}.php, class-{,menu-}icons.php  card styles, chips, fact tiles, icon style, ribbon colour, gear rows (blocks/look.css); menu icons
+  class-{look,fact-tiles}.php, class-{,menu-,site-menu-}icons.php  card styles, chips, fact tiles, icon style, ribbon colour, gear rows (blocks/look.css); wp-admin's, the site's menu icons
   class-output-context.php  is_editor_preview(), is_feed_or_rest(), is_editors_only_rest()
   class-feeds.php, class-first-published.php  the main feed, its dates
   class-catch-source.php  a Catch list's or Map's source: which catches, read through Public_View
@@ -154,7 +154,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
                          affiliate.js), all on photo-import/editor-page.js
   story-media.js         keeps them first through wp.media's own re-sort (Attachments.comparator)
   like.js, gear-folds.js, stats.js, photo-viewer.js, fact-tiles.js   Like; Gear page folds; Stats' year; big photo, viewer, stories, can't-play line; fact values' fit
-  data-settings.js, look-settings.js, location-screen.js   Settings › creel › Data's confirmation, Ribbon colour; a location's Gauge field
+  data-settings.js, look-settings.js, location-screen.js, menu-icons.js   Settings › creel › Data's confirm, Ribbon colour; a location's Gauge field; menu items' Icon panel
 tests/
   unit/                  PHPUnit without WordPress (composer test), a <Class>_Test.php per pure module
   support/Sample_Image.php  made-up images, fake EXIF and GPS at sea; iphone_heic(): a real MIT iPhone HEIC, no position
@@ -190,8 +190,8 @@ From the repo root, after `composer install` and `npm install`.
 - **Lint:** `composer lint` (PHPCS; `vendor/bin/phpcbf` fixes) and `npm run lint` (`npx wp-scripts lint-js --fix` fixes).
 - **Licences:** `npm run check-licenses`. **Build:** `npm run build`, `npm start` (watch).
 - **Integration tests:** `composer test:integration` (`-- --filter 'A|B'` from Git Bash), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
-  - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Set `WP_CORE_DIR` and `WP_TESTS_DIR` to `C:/...` paths if you move them.
-  - With the site stopped, run Local's MariaDB 10.11 binaries (`mariadb-install-db`, `mariadbd`) on a spare port.
+  - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Moved? Set `WP_CORE_DIR`, `WP_TESTS_DIR` to `C:/...` paths.
+  - Site stopped: run Local's MariaDB 10.11 (`mariadb-install-db`, `mariadbd`) on a spare port.
 - **Quick checks:** `bin/check-quick.sh` (CI's PHP and JS jobs; pre-push via `core.hooksPath .githooks`). **Docker's:** `bin/wsl-check.sh browser [args]|install|integration` (WSL).
 - **Species list:** `npm run species-list` yearly, then delete `%TEMP%\creel-species-list` (1 GB).
 - **WP-CLI** isn't installed: run a hash-checked `wp-cli.phar` as `php -d mysqli.default_port=10004 -d mysqli.default_host=127.0.0.1 wp-cli.phar --path="C:/Users/benny/Local Sites/creel/app/public" …`.
@@ -211,8 +211,8 @@ From the repo root, after `composer install` and `npm install`.
 - **Commits:** name the ticket "(#N)", never "Fix #N" or "Closes #N" (they close on push); close it on green CI.
 
 ## Gotchas
-- **Two `gh` accounts:** "not found" usually means the wrong one (`gh auth switch --user bennyp3333`).
-- **CI lists the zip's required files** (`ci.yml`): add each new built entry, block or layout; a new top file or folder joins `bin/build-zip.sh`. A bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops licences), or `licenses/` if it has none.
+- **Two `gh` accounts:** "not found" often means the wrong one (`gh auth switch --user bennyp3333`).
+- **CI lists the zip's required files** (`ci.yml`): add each new built entry, block, layout; a new top file or folder joins `bin/build-zip.sh`. A bundled package joins `webpack.config.js`'s `BUNDLED` (minifying drops licences), or `licenses/` if it has none.
 - **Plugin Check:** CI skips page checks (no published catch), `plugin_updater`; each WordPress major fails it (bump `readme.txt`'s `Tested up to`); no `proc_open()`, so `Ffmpeg` uses `exec()` with `-timelimit`.
 - **PHPCompatibility 9.3.5** misreads a multi-condition `match` arm then a ternary as chained (wrap it in parentheses).
 - **Newest PHP deprecates a constant named `NAMESPACE`, and `getConstant()` of a missing one;** tests make deprecations errors.
@@ -224,19 +224,19 @@ From the repo root, after `composer install` and `npm install`.
 - **Upload pieces are XHR PUTs** (PHP drops apiFetch's POST over `post_max_size`; fetch has no progress); proxies must allow 16 MB.
 - **CI certifies with Pebble via `/etc/letsencrypt/cli.ini`,** not a script switch.
 - **CI's integration jobs have no `build/`** (the build notice shows): a notice test looks for its notice's ID, never for none.
-- **WordPress newer than the PC's 7.0 escapes differently** (heading `id`s, `&#38;`): match patterns allowing attributes, entities decoded.
-- **WordPress's test case** unregisters meta keys after each test, drops creel's query vars (`set_up()` re-adds) and sitemaps (`request_sitemap()`), deletes posts (not options) across classes: page tests call `activate_fresh_journal()`.
+- **WordPress newer than the PC's 7.0 escapes differently** (heading `id`s, `&#38;`): match allowing attributes, entities decoded.
+- **WordPress's test case** unregisters meta keys after a test, drops creel's query vars (`set_up()` re-adds) and sitemaps (`request_sitemap()`), deletes posts (not options) across classes: page tests call `activate_fresh_journal()`.
 - **Requests in tests** need what real ones set: `request_page()`, `request_feed()`, `catch_list()`; admin screen tests drop `admin_init`'s header actions, set `pagenow`.
 - **`go_to()` lets private query vars through,** unlike a visitor's request, hence `Gear::refuse_front_end_addresses()`.
 - **`wp_send_json()` ends PHP outside admin-ajax:** use `admin_ajax()`.
 - **WordPress's defaults hide gaps:** `register_setting()`'s a missing option (`Settings::seed()` passes `false`); a REST list's objects get none (the route fills them).
-- **Activation runs on activate, not update:** an older site gets new pages on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
+- **Activation runs on activate, not update:** older sites get new pages on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
 - **A rewrite build keeps permastructs' rules in `extra_rules_top` for the request,** so `deactivate()` deletes `rewrite_rules`.
 - **A block's Site Editor preview has no post:** blocks show what goes where (`Output_Context::is_editor_preview()`).
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
 - **A trashed post's files keep its old status;** `Record_Files::status_of_file()` trashes them. A file with no parent is public.
-- **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx must deny `uploads/creel-originals/`. Without ffmpeg it's played as uploaded at once (`without_ffmpeg()`).
+- **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx denies `uploads/creel-originals/`. Without ffmpeg it plays as uploaded at once (`without_ffmpeg()`).
 - **A poster is its video's attachment,** a level down (`Record_Files::record_of()`); Media Library lists hide it (`Videos::hide_posters()`).
 - **A session's `get_post_thumbnail_id()` is its cover after fallbacks** (`Public_View`); `Sessions::get()->cover` is as picked.
 - **Add New's catch is an `auto-draft`** (not derived, deleted in a week); `Record_Files::add()` drafts it.
@@ -249,6 +249,6 @@ From the repo root, after `composer install` and `npm install`.
 - **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Terms` hooks `request` and `terms_clauses`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
-- **Browser tests:** Finish catches' run last (Publish all ready publishes every test's drafts); all sign in once (two at once can drop one); `@phone`/`@pc` tags or `testIgnore` pick a device.
+- **Browser tests:** Finish catches' run last (Publish all ready publishes every test's drafts); all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
 - **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT HEIC and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).

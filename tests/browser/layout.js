@@ -845,6 +845,8 @@ export async function iconsOutOfStyle( box, icons, iconStyle, own, onAccent = fa
 				.filter( ( icon ) => icon.checkVisibility() )
 				.map( ( icon ) => ( {
 					lines: window.getComputedStyle( icon ).stroke,
+					// What the icon's lines, its plain parts, are filled with.
+					lineFill: window.getComputedStyle( icon ).fill,
 					fill: window.getComputedStyle( icon.querySelector( '.f' ) ).fill,
 				} ) ),
 		};
@@ -857,6 +859,9 @@ export async function iconsOutOfStyle( box, icons, iconStyle, own, onAccent = fa
 		const out = ( what ) => wrong.push( `icon ${ at + 1 }: ${ what }` );
 		const lines = channelsOf( icon.lines );
 		const fill = icon.fill === 'none' ? null : channelsOf( icon.fill );
+		if ( icon.lineFill !== 'none' ) {
+			out( `its lines are filled with ${ icon.lineFill }` );
+		}
 		if ( iconStyle === 'colour' ) {
 			if ( ! isIn( lines, ink ) ) {
 				out( `its lines are rgba(${ lines }), not Colour's ink` );
@@ -881,6 +886,49 @@ export async function iconsOutOfStyle( box, icons, iconStyle, own, onAccent = fa
 		// Faint: between a tenth and two fifths of the colour.
 		if ( iconStyle === 'two-tone' && ( ! fill || ! isIn( fill, colour ) || fill[ 3 ] < 0.1 || fill[ 3 ] > 0.4 ) ) {
 			out( `it's filled with ${ fill ? `rgba(${ fill })` : 'nothing' }, not a faint tint of its lines' colour` );
+		}
+	} );
+	return wrong;
+}
+
+/**
+ * What's out of the icon style among menu icons on a menu with a background of its own (see
+ * Site_Menu_Icons): their lines in the text colour of the link they're in, Colour's too, over
+ * nothing for Line, a faint tint of it for Two-tone, or the icon's own colour for Colour. An empty
+ * list means nothing is out of style.
+ *
+ * @param {import('@playwright/test').Locator} menu      The menu.
+ * @param {string}                             iconStyle The icon style: line, two-tone or colour.
+ * @param {string}                             own       The icons' own colour in Colour, as rgb().
+ * @return {Promise<string[]>} What's out of it, such as "icon 1: its lines aren't in the text colour".
+ */
+export async function menuIconsOnBackgroundOutOfStyle( menu, iconStyle, own ) {
+	const painted = await menu.evaluate( ( element ) =>
+		[ ...element.querySelectorAll( '.creel-menu-icon' ) ]
+			.filter( ( icon ) => icon.checkVisibility() )
+			.map( ( icon ) => ( {
+				text: window.getComputedStyle( icon.parentElement ).color,
+				lines: window.getComputedStyle( icon ).stroke,
+				fill: window.getComputedStyle( icon.querySelector( '.f' ) ).fill,
+			} ) ),
+	);
+
+	const wrong = painted.length ? [] : [ 'no menu icon is shown' ];
+	painted.forEach( ( icon, at ) => {
+		const out = ( what ) => wrong.push( `icon ${ at + 1 }: ${ what }` );
+		const [ text, lines ] = [ icon.text, icon.lines ].map( channelsOf );
+		const fill = icon.fill === 'none' ? null : channelsOf( icon.fill );
+		if ( ! isIn( lines, text ) ) {
+			out( `its lines are rgba(${ lines }), not the text colour, rgba(${ text })` );
+		}
+		if ( iconStyle === 'line' && fill && fill[ 3 ] > 0 ) {
+			out( `it's filled with rgba(${ fill })` );
+		}
+		if ( iconStyle === 'two-tone' && ( ! fill || ! isIn( fill, text ) || fill[ 3 ] < 0.1 || fill[ 3 ] > 0.4 ) ) {
+			out( `it's filled with ${ fill ? `rgba(${ fill })` : 'nothing' }, not a faint tint of the text colour` );
+		}
+		if ( iconStyle === 'colour' && ( ! fill || ! isIn( fill, channelsOf( own ) ) || fill[ 3 ] < 1 ) ) {
+			out( `it's filled with ${ fill ? `rgba(${ fill })` : 'nothing' }, not its own colour` );
 		}
 	} );
 	return wrong;

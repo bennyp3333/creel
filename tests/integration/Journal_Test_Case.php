@@ -1789,9 +1789,11 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 		// A site's index.php turns themes on for page requests. The test suite doesn't.
 		add_filter( 'wp_using_themes', '__return_true' );
 
-		// Each request prints creel's look afresh, as a visitor's does, though the test suite keeps
-		// what an earlier request printed (other styles stay printed, as tests match their classes).
+		// Each request prints creel's look afresh, and only where it's needed, as a visitor's does,
+		// though the test suite keeps what an earlier request loaded and printed (other styles stay
+		// printed, as tests match their classes).
 		wp_styles()->done = array_values( array_diff( wp_styles()->done, array( Creel\Look::STYLE ) ) );
+		wp_dequeue_style( Creel\Look::STYLE );
 
 		add_filter( 'wp_redirect', array( Redirect_Exception::class, 'raise' ), PHP_INT_MAX, 2 );
 

@@ -39,8 +39,8 @@
 		"vitest": "^5.1.2"
 	},
 	"scripts": {
-		"build": "wp-scripts build src/catch-map.js src/species-screen.js src/upgrade-notice.js src/photo-import.js src/record-editor.js src/catch-list.js src/catch-filters.js src/map-block.js src/map-settings.js src/private-map.js src/story-media.js src/session-list.js src/gear-card.js src/like.js src/gear-folds.js src/stats.js src/photo-viewer.js src/data-settings.js src/look-settings.js src/location-screen.js src/fact-tiles.js",
-		"start": "wp-scripts start src/catch-map.js src/species-screen.js src/upgrade-notice.js src/photo-import.js src/record-editor.js src/catch-list.js src/catch-filters.js src/map-block.js src/map-settings.js src/private-map.js src/story-media.js src/session-list.js src/gear-card.js src/like.js src/gear-folds.js src/stats.js src/photo-viewer.js src/data-settings.js src/look-settings.js src/location-screen.js src/fact-tiles.js",
+		"build": "wp-scripts build src/catch-map.js src/species-screen.js src/upgrade-notice.js src/photo-import.js src/record-editor.js src/catch-list.js src/catch-filters.js src/map-block.js src/map-settings.js src/private-map.js src/story-media.js src/session-list.js src/gear-card.js src/like.js src/gear-folds.js src/stats.js src/photo-viewer.js src/data-settings.js src/look-settings.js src/location-screen.js src/fact-tiles.js src/menu-icons.js",
+		"start": "wp-scripts start src/catch-map.js src/species-screen.js src/upgrade-notice.js src/photo-import.js src/record-editor.js src/catch-list.js src/catch-filters.js src/map-block.js src/map-settings.js src/private-map.js src/story-media.js src/session-list.js src/gear-card.js src/like.js src/gear-folds.js src/stats.js src/photo-viewer.js src/data-settings.js src/look-settings.js src/location-screen.js src/fact-tiles.js src/menu-icons.js",
 		"lint": "npm run lint:js && npm run lint:css && npm run lint:pkg-json",
 		"lint:js": "wp-scripts lint-js",
 		"lint:css": "wp-scripts lint-style --allow-empty-input",

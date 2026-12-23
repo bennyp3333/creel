@@ -1022,6 +1022,65 @@ $row_page_id = creel_sample_made(
 	'the page of catch rows'
 );
 
+// The site's menu, as the angler makes it from the theme's Page List (select it, press Edit): a
+// Home link, then a link to each of creel's pages, with no icon picked. The theme's menu blocks
+// show it, as the newest menu, in the header and its phone menu.
+$menu_links = array( '<!-- wp:home-link {"label":"Home"} /-->' );
+foreach ( array(
+	'Catches'  => Starting_Content::catches_page(),
+	'Sessions' => Starting_Content::sessions_page(),
+	'Map'      => Starting_Content::map_page(),
+	'Gear'     => Starting_Content::gear_page(),
+	'Stats'    => Starting_Content::stats_page(),
+) as $menu_label => $menu_page_id ) {
+	$menu_links[] = '<!-- wp:navigation-link ' . wp_json_encode(
+		array(
+			'label' => $menu_label,
+			'type'  => 'page',
+			'id'    => $menu_page_id,
+			'url'   => (string) get_permalink( $menu_page_id ),
+			'kind'  => 'post-type',
+		),
+		JSON_UNESCAPED_SLASHES
+	) . ' /-->';
+}
+$menu_content = implode( "\n", $menu_links );
+$menu_id      = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'wp_navigation',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Header Menu',
+			'post_content' => $menu_content,
+		),
+		true
+	),
+	'the site\'s menu'
+);
+// A page showing that menu in a menu block with a background and text colour of its own, never
+// folded into a phone menu.
+$menu_on_background_id = creel_sample_made(
+	wp_insert_post(
+		array(
+			'post_type'    => 'page',
+			'post_status'  => 'publish',
+			'post_title'   => 'Sample Menu On A Background',
+			'post_content' => '<!-- wp:navigation ' . wp_json_encode(
+				array(
+					'ref'                   => $menu_id,
+					'overlayMenu'           => 'never',
+					'ariaLabel'             => 'Menu on a background',
+					// As the editor saves a menu block's colours picked by hand.
+					'customBackgroundColor' => '#14283c',
+					'customTextColor'       => '#faf0c8',
+				)
+			) . ' /-->',
+		),
+		true
+	),
+	'the page of the menu on a background'
+);
+
 /**
  * A catch as the tests know it.
  *
@@ -1110,6 +1169,13 @@ file_put_contents(
 			),
 			// The Stats page, which counts those catches in the Catches page's year.
 			'statsPage'     => array( 'url' => (string) get_permalink( Starting_Content::stats_page() ) ),
+			// The site's menu, with no icon picked: its ID and its items' block markup; and a page
+			// showing it on a background of its own.
+			'menu'          => array(
+				'id'           => $menu_id,
+				'content'      => $menu_content,
+				'onBackground' => (string) get_permalink( $menu_on_background_id ),
+			),
 			// The full catch's species' page, whose personal best it is.
 			'speciesPage'   => array( 'url' => (string) get_term_link( Species::named( 'Smallmouth Bass' ), Species::TAXONOMY ) ),
 			// The Sessions page, and how many sessions it shows before Load more.

@@ -132,6 +132,12 @@ final class Assets {
 	public const FACT_TILES = 'creel-fact-tiles';
 
 	/**
+	 * Menu icons in the block editors and the Site Editor, wherever menus are edited: the Icon
+	 * panel on each of a menu's items (Site_Menu_Icons).
+	 */
+	public const MENU_ICONS = 'creel-menu-icons';
+
+	/**
 	 * The built files, by handle.
 	 */
 	private const BUILT = array(
@@ -156,6 +162,7 @@ final class Assets {
 		self::LOOK_SETTINGS   => 'look-settings',
 		self::LOCATION_SCREEN => 'location-screen',
 		self::FACT_TILES      => 'fact-tiles',
+		self::MENU_ICONS      => 'menu-icons',
 	);
 
 	/**
@@ -169,14 +176,15 @@ final class Assets {
 		self::SESSION_LIST   => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::GEAR_CARD      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::MAP_BLOCK      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
+		self::MENU_ICONS     => array( 'wp-hooks', 'wp-compose', 'wp-block-editor' ),
 		self::STORY_MEDIA    => array( 'media-models', 'wp-plupload' ),
 	);
 
 	/**
-	 * The editors' block scripts, which register their blocks before an editor reads the blocks
-	 * in what it opens, so they aren't deferred.
+	 * The editors' block scripts, which register their blocks, or add settings to WordPress's, before
+	 * an editor reads the blocks in what it opens, so they aren't deferred.
 	 */
-	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK, self::SESSION_LIST, self::GEAR_CARD );
+	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK, self::SESSION_LIST, self::GEAR_CARD, self::MENU_ICONS );
 
 	/**
 	 * WordPress styles a built style goes over, by handle.
