@@ -364,6 +364,41 @@
 }
 
 /*
+ * A chip for each value a link picked in a filter switched off, which has no
+ * dropdown, drawn as the Catches page's chips.
+ */
+.wp-block-creel-map .creel-catch-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0;
+	padding: 0.5em 0.875em 0;
+	font-size: 0.9286em;
+}
+
+.wp-block-creel-map .creel-catch-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375em;
+	padding: 0.125em 0.625em 0.125em 0.75em;
+	border-radius: 1em;
+	background: color-mix(in srgb, currentcolor 12%, transparent);
+	color: inherit;
+	text-decoration: none;
+}
+
+.wp-block-creel-map .creel-catch-chip:hover,
+.wp-block-creel-map .creel-catch-chip:focus-visible {
+	background: color-mix(in srgb, currentcolor 22%, transparent);
+}
+
+.wp-block-creel-map .creel-catch-chip-remove {
+	font-size: 1.25em;
+	line-height: 1;
+}
+
+/*
  * How many, and "List them" at the end of its line, a chip always in Tint
  * (look.css), wrapping under the count when there's no room.
  */
@@ -450,6 +485,7 @@
 		min-height: 2.75em;
 	}
 
+	.wp-block-creel-map .creel-catch-chips,
 	.wp-block-creel-map .creel-catch-total {
 		padding: 0.75em 1em 0;
 	}

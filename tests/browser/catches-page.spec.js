@@ -13,6 +13,7 @@ import {
 	expect,
 	catchesPageCards as cardsOf,
 	openFilters,
+	closeFilters,
 	pickFilter as pick,
 } from './fixtures';
 import {
@@ -27,24 +28,6 @@ import {
 	controlsOutOfStyle,
 	iconsOutOfStyle,
 } from './layout';
-
-/**
- * Closes the filters once a change shows its catches: the phone's sheet, or the PC's dropdown.
- *
- * @param {import('@playwright/test').Page}                               page     The page.
- * @param {boolean}                                                       isMobile Whether it's a phone.
- * @param {(target: import('@playwright/test').Locator) => Promise<void>} press    Clicks, or taps on a touch screen.
- */
-async function closeFilters( page, isMobile, press ) {
-	if ( isMobile ) {
-		const show = page.getByRole( 'button', { name: /^Show \d+ catch/ } );
-		await press( show );
-		await expect( show ).toBeHidden();
-	} else {
-		await page.keyboard.press( 'Escape' );
-		await expect( page.locator( 'details.creel-catch-filter[open]' ) ).toHaveCount( 0 );
-	}
-}
 
 test.describe( 'The Catches page', () => {
 	test.beforeEach( async ( { page, journal } ) => {

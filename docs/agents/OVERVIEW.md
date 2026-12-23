@@ -165,7 +165,7 @@ tests/
     Journal_Test_Case.php, *_Reading.php  base class, helpers: read first
     fixtures/themes/       page tests' themes (the block one's index.html: a bare Post Content)
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
-  browser/               tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press(), ffmpeg: false…), layout.js;
+  browser/               tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press(), ffmpeg…), layout.js;
                          map-look.spec.js: screenshots over saved tiles (tiles/)
   live/                  tiles, Open-Meteo, USGS (composer test:live; Mondays in CI)
 bin/                   install-wp-tests.sh (+ WordPress Importer), build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
@@ -249,6 +249,6 @@ From the repo root, after `composer install` and `npm install`.
 - **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Terms` hooks `request` and `terms_clauses`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
-- **Browser tests:** Finish catches' run last (Publish all ready publishes all drafts); all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
+- **Browser tests:** Finish catches' (Publish all ready) and filters-offered's (filter off) run last; all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
 - **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT HEIC and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).

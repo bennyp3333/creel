@@ -49,6 +49,7 @@ final class Settings_Screen {
 
 		add_settings_section( 'creel-general', __( 'General', 'creel' ), '__return_null', self::PAGE );
 		add_settings_field( 'creel-units', __( 'Units', 'creel' ), array( self::class, 'render_units_field' ), self::PAGE, 'creel-general' );
+		add_settings_field( 'creel-filters-offered', __( 'Filters offered', 'creel' ), array( self::class, 'render_filters_offered_field' ), self::PAGE, 'creel-general' );
 
 		add_settings_section( 'creel-look', __( 'Look', 'creel' ), array( self::class, 'render_look_intro' ), self::PAGE );
 		add_settings_field( 'creel-icon-style', __( 'Icon style', 'creel' ), array( self::class, 'render_icon_style_field' ), self::PAGE, 'creel-look' );
@@ -137,6 +138,28 @@ final class Settings_Screen {
 				</label><br>
 			<?php endforeach; ?>
 			<p class="description"><?php esc_html_e( 'Sizes are typed and shown in these units. Switching changes only how they\'re shown: creel keeps every size in metric.', 'creel' ); ?></p>
+		</fieldset>
+		<?php
+	}
+
+	/**
+	 * Prints the Filters offered field: a box for each filter visitors may be offered, in the filter
+	 * bar's order, each sent with a 0 before it, so an untick is saved.
+	 */
+	public static function render_filters_offered_field(): void {
+		$offered = Settings::filters_offered();
+		?>
+		<fieldset aria-describedby="creel-filters-offered-help">
+			<legend class="screen-reader-text"><?php esc_html_e( 'Filters offered', 'creel' ); ?></legend>
+			<?php foreach ( Catch_Filters::FILTERS as $filter ) : ?>
+				<?php $name = Settings::OPTION . '[filters_offered][' . $filter . ']'; ?>
+				<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="0">
+				<label>
+					<input type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1" <?php checked( in_array( $filter, $offered, true ) ); ?>>
+					<?php echo esc_html( Catch_Filters_Html::filter_labels()[ $filter ] ); ?>
+				</label><br>
+			<?php endforeach; ?>
+			<p class="description" id="creel-filters-offered-help"><?php esc_html_e( 'Visitors pick from these filters on the Catches page, the Map page and any filtered Catch list or map. A link from the Stats page still filters by one switched off.', 'creel' ); ?></p>
 		</fieldset>
 		<?php
 	}

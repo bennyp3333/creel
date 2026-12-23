@@ -25,6 +25,12 @@ defined( 'ABSPATH' ) || exit;
 final class Catch_Filters {
 
 	/**
+	 * The filters, by their names in the address, in the filter bar's order. The angler chooses
+	 * which of them visitors are offered (see Settings::filters_offered()).
+	 */
+	public const FILTERS = array( 'species', 'location', 'year', 'month', 'sun', 'moon' );
+
+	/**
 	 * The sorts, the first the default: newest first, oldest first and biggest (see
 	 * biggest_first()). They're a Catch list's orders too.
 	 */

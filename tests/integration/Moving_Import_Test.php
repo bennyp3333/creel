@@ -693,6 +693,28 @@ final class Moving_Import_Test extends Journal_Test_Case {
 		$this->assertStringNotContainsString( 'imported journal', $this->notices(), 'Only someone who can change creel\'s settings is asked.' );
 	}
 
+	public function test_the_filters_offered_move_with_the_journal_and_are_named_when_they_differ(): void {
+		$this->sign_in_as( 'administrator' );
+		$this->set_privacy(
+			array(
+				'filters_offered' => array(
+					'month' => false,
+					'sun'   => false,
+				),
+			)
+		);
+		$file = $this->export_journal();
+		$this->move_to_fresh_site( $file );
+		$this->set_privacy( array( 'default_level' => 'location_name' ) );
+
+		$this->import_journal( $file );
+
+		$this->assertStringContainsString( 'The imported journal\'s settings differ from creel\'s here: Filters offered, Default privacy level.', $this->notices() );
+		$this->assertSame( array( 'species', 'location', 'year', 'month', 'sun', 'moon' ), Settings::filters_offered(), 'Until the angler chooses, this site\'s are offered.' );
+		$this->follow_admin_link( $this->notice_link( $this->notices(), 'Use imported settings' ) );
+		$this->assertSame( array( 'species', 'location', 'year', 'moon' ), Settings::filters_offered() );
+	}
+
 	public function test_using_the_imported_settings_makes_them_creels_settings_here(): void {
 		$admin_id = $this->sign_in_as( 'administrator' );
 		$this->set_privacy(

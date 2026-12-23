@@ -128,6 +128,17 @@ final class Settings {
 		if ( in_array( $input['units'] ?? null, array( Units::IMPERIAL, Units::METRIC ), true ) ) {
 			$settings['units'] = $input['units'];
 		}
+		// A switch for each filter the angler offers: the form sends 0 before each tick, so a switch
+		// saved without it is left as it was.
+		if ( is_array( $input['filters_offered'] ?? null ) ) {
+			$switches = is_array( $settings['filters_offered'] ?? null ) ? $settings['filters_offered'] : array();
+			foreach ( Catch_Filters::FILTERS as $filter ) {
+				if ( array_key_exists( $filter, $input['filters_offered'] ) ) {
+					$switches[ $filter ] = in_array( $input['filters_offered'][ $filter ], array( true, '1', 1 ), true );
+				}
+			}
+			$settings['filters_offered'] = array_intersect_key( $switches, array_flip( Catch_Filters::FILTERS ) );
+		}
 		if ( in_array( $input['default_level'] ?? null, Privacy_Rules::LEVELS, true ) ) {
 			$settings['default_level'] = $input['default_level'];
 		}
@@ -418,6 +429,30 @@ final class Settings {
 	 */
 	public static function privacy(): Privacy_Settings {
 		return self::with_imported( self::privacy_in( self::saved() ) );
+	}
+
+	/**
+	 * The filters visitors are offered on the Catches page, the Map page and any filtered Catch
+	 * list or map (see Catch_Filters_Html), by their names in the address, in the filter bar's
+	 * order (Catch_Filters::FILTERS). Each is offered till the angler switches it off: one missing
+	 * from the settings is on, so a fresh install offers them all.
+	 *
+	 * @return string[]
+	 */
+	public static function filters_offered(): array {
+		return self::filters_offered_in( self::saved() );
+	}
+
+	/**
+	 * The filters some settings offer.
+	 *
+	 * @param array<string, mixed> $settings The settings, as the option holds them.
+	 * @return string[]
+	 */
+	private static function filters_offered_in( array $settings ): array {
+		$switches = is_array( $settings['filters_offered'] ?? null ) ? $settings['filters_offered'] : array();
+
+		return array_values( array_filter( Catch_Filters::FILTERS, static fn( string $filter ): bool => false !== ( $switches[ $filter ] ?? true ) ) );
 	}
 
 	/**
@@ -744,6 +779,7 @@ final class Settings {
 
 		return array(
 			'units'                  => self::units_in( $settings ),
+			'filters_offered'        => self::filters_offered_in( $settings ),
 			'icon_style'             => self::icon_style_in( $settings ),
 			'icon_colour'            => self::icon_colour_in( $settings ),
 			'ribbon_colour'          => Look::RIBBON_CUSTOM === self::ribbon_colour_in( $settings ) ? self::custom_ribbon_colour_in( $settings ) : self::ribbon_colour_in( $settings ),
@@ -773,6 +809,7 @@ final class Settings {
 	private static function names(): array {
 		return array(
 			'units'                  => __( 'Units', 'creel' ),
+			'filters_offered'        => __( 'Filters offered', 'creel' ),
 			'icon_style'             => __( 'Icon style', 'creel' ),
 			'icon_colour'            => __( 'Icon colour', 'creel' ),
 			'ribbon_colour'          => __( 'Ribbon colour', 'creel' ),

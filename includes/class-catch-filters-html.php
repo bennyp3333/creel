@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * of a map of every catch's filters, as on the Map page. Its filters are a real form, its chips and
  * Load more real links, all with the filters in the address (see Catch_Filters), so it works
  * without JavaScript; with it, src/catch-filters.js fetches each new address and swaps the list,
- * or the map's data, in.
+ * or the map's data, in. The angler chooses which filters it offers (Settings::filters_offered()).
  */
 final class Catch_Filters_Html {
 
@@ -61,10 +61,10 @@ final class Catch_Filters_Html {
 	}
 
 	/**
-	 * A map of every catch's filters, over the map's top-left corner: a dropdown for each filter,
-	 * how many of the catches they pick are on the map and how many aren't, and a link listing them
-	 * on the Catches page. Hide puts them behind a Filters button, which on a phone opens them as a
-	 * sheet.
+	 * A map of every catch's filters, over the map's top-left corner: a dropdown for each filter
+	 * offered, a chip for each value a link picked in a filter switched off, how many of the
+	 * catches they pick are on the map and how many aren't, and a link listing them on the Catches
+	 * page. Hide puts them behind a Filters button, which on a phone opens them as a sheet.
 	 *
 	 * @param Filtered_Catches $found   The catches, through the filters.
 	 * @param int              $on_map  How many of them are on the map.
@@ -88,6 +88,7 @@ final class Catch_Filters_Html {
 
 		$html  = self::form_start( $found, $base, __( 'Filter the map', 'creel' ), __( 'Hide', 'creel' ) );
 		$html .= '<div class="creel-catch-filters-row">' . self::dropdowns( $found ) . '</div>';
+		$html .= self::chips( $found, $base, in_map_box: true );
 		$html .= '<p class="creel-catch-total"><span class="creel-catch-total-count">' . esc_html( $count ) . '</span>';
 		if ( '' !== $listing ) {
 			$html .= ' ' . Look::chip( $listing, __( 'List them', 'creel' ), 'fish', 'creel-map-list-link' );
@@ -98,8 +99,8 @@ final class Catch_Filters_Html {
 	}
 
 	/**
-	 * The filters' form: a dropdown for each filter, the sort, and the button that shows the
-	 * catches. On a phone it's a sheet the Filters button opens.
+	 * The filters' form: a dropdown for each filter offered, the sort, which always shows, and the
+	 * button that shows the catches. On a phone it's a sheet the Filters button opens.
 	 *
 	 * @param Filtered_Catches $found The catches, through the filters.
 	 * @param string           $base  The address the filters apply to.
@@ -112,7 +113,7 @@ final class Catch_Filters_Html {
 		$html .= self::dropdowns( $found );
 		// A map square has no dropdown: its chip takes it away, and the form keeps it till then.
 		if ( $filters->square ) {
-			$html .= '<input type="hidden" name="square" value="' . esc_attr( $filters->square->id() ) . '">';
+			$html .= self::hidden_field( 'square', $filters->square->id() );
 		}
 		$html .= '<label class="creel-catch-sort"><span class="creel-catch-sort-label">' . esc_html__( 'Sort', 'creel' ) . '</span>';
 		$html .= '<select name="sort">';
@@ -167,7 +168,7 @@ final class Catch_Filters_Html {
 		$html = '<form class="' . esc_attr( $class_name ) . '" method="get" action="' . esc_url( (string) $action ) . '"' . ( '' === $label ? '' : ' aria-label="' . esc_attr( $label ) . '"' ) . '>';
 		foreach ( $base_fields as $name => $value ) {
 			if ( is_string( $value ) ) {
-				$html .= '<input type="hidden" name="' . esc_attr( (string) $name ) . '" value="' . esc_attr( $value ) . '">';
+				$html .= self::hidden_field( (string) $name, $value );
 			}
 		}
 
@@ -197,37 +198,62 @@ final class Catch_Filters_Html {
 	}
 
 	/**
-	 * The dropdowns of the species, locations, years, months, sun stages and moon phases the public
-	 * sees, with their counts. Months go January first, named in the site's language.
+	 * The filters' names as visitors and the angler read them, by their names in the address
+	 * (Catch_Filters::FILTERS).
+	 *
+	 * @return array<string, string>
+	 */
+	public static function filter_labels(): array {
+		return array(
+			'species'  => __( 'Species', 'creel' ),
+			'location' => __( 'Location', 'creel' ),
+			'year'     => __( 'Year', 'creel' ),
+			'month'    => __( 'Month', 'creel' ),
+			'sun'      => __( 'Sun', 'creel' ),
+			'moon'     => __( 'Moon', 'creel' ),
+		);
+	}
+
+	/**
+	 * The dropdowns of the filters offered (see Settings::filters_offered()): the species,
+	 * locations, years, months, sun stages and moon phases the public sees, with their counts.
+	 * Months go January first, named in the site's language. A filter switched off has no
+	 * dropdown, but what a link picked in it stays in the form as hidden fields, in its place, as a
+	 * map square does, so the form keeps it as other filters change, till its chip takes it away.
 	 *
 	 * @param Filtered_Catches $found The catches, through the filters.
 	 */
 	private static function dropdowns( Filtered_Catches $found ): string {
 		$filters    = $found->filters;
 		$with_names = static fn( array $counts, array $names ): array => array_map( static fn( string $value, int $count ): array => array( $names[ $value ], $count ), array_keys( $counts ), $counts );
+		$numbered   = static fn( array $counts, callable $name ): array => array_combine(
+			array_map( 'strval', array_keys( $counts ) ),
+			array_map( static fn( int $number, int $count ): array => array( $name( $number ), $count ), array_keys( $counts ), $counts )
+		);
+		// Each filter's choices, each with its label and count, and the values picked in it.
+		$choices_and_picks = array(
+			'species'  => array( array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->species ), $filters->species ),
+			'location' => array( array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->locations ), $filters->locations ),
+			'year'     => array( $numbered( $found->years, 'strval' ), $filters->years ),
+			'month'    => array( $numbered( $found->months, static fn( int $month ): string => self::month_name( $month ) ), $filters->months ),
+			'sun'      => array( array_combine( array_keys( $found->sun_stages ), $with_names( $found->sun_stages, Conditions::sun_stages() ) ), $filters->sun_stages ),
+			'moon'     => array( array_combine( array_keys( $found->moon_phases ), $with_names( $found->moon_phases, Conditions::moon_phases() ) ), $filters->moon_phases ),
+		);
+		$offered           = Settings::filters_offered();
 
-		return self::dropdown( 'species', __( 'Species', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->species ), $filters->species )
-			. self::dropdown( 'location', __( 'Location', 'creel' ), array_map( static fn( array $choice ): array => array( $choice['name'], $choice['count'] ), $found->locations ), $filters->locations )
-			. self::dropdown(
-				'year',
-				__( 'Year', 'creel' ),
-				array_combine(
-					array_map( 'strval', array_keys( $found->years ) ),
-					array_map( static fn( int $year, int $count ): array => array( (string) $year, $count ), array_keys( $found->years ), $found->years )
-				),
-				$filters->years
-			)
-			. self::dropdown(
-				'month',
-				__( 'Month', 'creel' ),
-				array_combine(
-					array_map( 'strval', array_keys( $found->months ) ),
-					array_map( static fn( int $month, int $count ): array => array( self::month_name( $month ), $count ), array_keys( $found->months ), $found->months )
-				),
-				$filters->months
-			)
-			. self::dropdown( 'sun', __( 'Sun', 'creel' ), array_combine( array_keys( $found->sun_stages ), $with_names( $found->sun_stages, Conditions::sun_stages() ) ), $filters->sun_stages )
-			. self::dropdown( 'moon', __( 'Moon', 'creel' ), array_combine( array_keys( $found->moon_phases ), $with_names( $found->moon_phases, Conditions::moon_phases() ) ), $filters->moon_phases );
+		$html = '';
+		foreach ( Catch_Filters::FILTERS as $filter ) {
+			list( $choices, $picked ) = $choices_and_picks[ $filter ];
+			if ( in_array( $filter, $offered, true ) ) {
+				$html .= self::dropdown( $filter, self::filter_labels()[ $filter ], $choices, $picked );
+				continue;
+			}
+			foreach ( $picked as $value ) {
+				$html .= self::hidden_field( $filter, (string) $value );
+			}
+		}
+
+		return $html;
 	}
 
 	/**
@@ -262,6 +288,16 @@ final class Catch_Filters_Html {
 	}
 
 	/**
+	 * A hidden field the form sends as it is.
+	 *
+	 * @param string $name  The field's name.
+	 * @param string $value Its value.
+	 */
+	private static function hidden_field( string $name, string $value ): string {
+		return '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '">';
+	}
+
+	/**
 	 * How many values are picked, beside a filter's name.
 	 *
 	 * @param int $count How many.
@@ -276,17 +312,17 @@ final class Catch_Filters_Html {
 	}
 
 	/**
-	 * The chips of what's picked, each a link to the catches without it, and Clear all.
+	 * The chips of what's picked, each a link to the catches without it, and Clear all. A map's box
+	 * shows what's picked in its dropdowns, so it has chips only for what a link picked in a filter
+	 * switched off, which has none (see dropdowns()), and no Clear all.
 	 *
-	 * @param Filtered_Catches $found The catches, through the filters.
-	 * @param string           $base  The address the filters apply to.
-	 * @return string The chips, or '' if nothing's picked.
+	 * @param Filtered_Catches $found      The catches, through the filters.
+	 * @param string           $base       The address the filters apply to.
+	 * @param bool             $in_map_box Whether they're for a map's box.
+	 * @return string The chips, or '' if there are none.
 	 */
-	private static function chips( Filtered_Catches $found, string $base ): string {
+	private static function chips( Filtered_Catches $found, string $base, bool $in_map_box = false ): string {
 		$filters = $found->filters;
-		if ( ! $filters->is_filtered() ) {
-			return '';
-		}
 
 		$chips = array();
 		foreach ( $filters->species as $slug ) {
@@ -310,6 +346,13 @@ final class Catch_Filters_Html {
 		if ( $filters->square ) {
 			$chips[] = array( 'square', $filters->square->id(), __( 'In one map square', 'creel' ) );
 		}
+		if ( $in_map_box ) {
+			$offered = Settings::filters_offered();
+			$chips   = array_filter( $chips, static fn( array $chip ): bool => ! in_array( $chip[0], $offered, true ) );
+		}
+		if ( ! $chips ) {
+			return '';
+		}
 
 		$html = '<p class="creel-catch-chips">';
 		foreach ( $chips as list( $filter, $value, $label ) ) {
@@ -321,7 +364,9 @@ final class Catch_Filters_Html {
 				)
 			) . '">' . esc_html( $label ) . '<span class="creel-catch-chip-remove" aria-hidden="true">×</span></a>';
 		}
-		$html .= '<a class="creel-catch-chips-clear" href="' . esc_url( $filters->cleared()->address( $base ) ) . '">' . esc_html__( 'Clear all', 'creel' ) . '</a>';
+		if ( ! $in_map_box ) {
+			$html .= '<a class="creel-catch-chips-clear" href="' . esc_url( $filters->cleared()->address( $base ) ) . '">' . esc_html__( 'Clear all', 'creel' ) . '</a>';
+		}
 
 		return $html . '</p>';
 	}

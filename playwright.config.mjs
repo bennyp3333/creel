@@ -15,7 +15,9 @@
  *
  * Finish catches lists every unpublished catch and publishes all those ready, so its tests run
  * once the others are done, and never two at once: on the PC, then on the phone, then Publish all
- * ready, on the phone, last.
+ * ready, on the phone, last. The test of a filter switched off switches it off for every page, so
+ * it too waits for the PC's and phone's tests, then runs on the PC, then on the phone, beside
+ * Finish catches, which never opens the Catches or Map page.
  *
  * License: GPL-2.0-or-later
  */
@@ -27,6 +29,11 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const FINISH_CATCHES = 'finish-catches.spec.js';
 const PUBLISH_ALL_READY = 'finish-catches-publish.spec.js';
+
+/**
+ * The test of a filter switched off in Settings › creel.
+ */
+const FILTERS_OFFERED = 'filters-offered.spec.js';
 
 // Where WordPress's test utilities keep the admin's sign-in, among the test results.
 process.env.STORAGE_STATE_PATH ??= path.resolve(
@@ -52,6 +59,7 @@ export default defineConfig( {
 				'photo-import-groups.spec.js',
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
+				FILTERS_OFFERED,
 			],
 		},
 		{
@@ -70,7 +78,20 @@ export default defineConfig( {
 				'menu-icons-editor.spec.js',
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
+				FILTERS_OFFERED,
 			],
+		},
+		{
+			name: 'Filters offered PC',
+			use: { ...devices[ 'Desktop Chrome' ] },
+			testMatch: FILTERS_OFFERED,
+			dependencies: [ 'PC', 'Galaxy S23' ],
+		},
+		{
+			name: 'Filters offered Galaxy S23',
+			use: { ...devices[ 'Galaxy S24' ] },
+			testMatch: FILTERS_OFFERED,
+			dependencies: [ 'Filters offered PC' ],
 		},
 		{
 			name: 'Finish catches PC',
