@@ -45,13 +45,6 @@ final class Blocks {
 	public static function label_settings( array $metadata ): array {
 		$labels = array(
 			'creel/gear-list' => array( 'showCatchCounts' => __( 'Show catch counts', 'creel' ) ),
-			'creel/stats'     => array(
-				'year'                   => __( 'Year, or empty for the visitor\'s choice', 'creel' ),
-				'showTotals'             => __( 'Show totals', 'creel' ),
-				'showCatchesByMonth'     => __( 'Show catches by month', 'creel' ),
-				'showCatchesByMoonPhase' => __( 'Show catches by moon phase', 'creel' ),
-				'showSpecies'            => __( 'Show species', 'creel' ),
-			),
 		);
 		foreach ( $labels[ $metadata['name'] ?? '' ] ?? array() as $setting => $label ) {
 			if ( isset( $metadata['attributes'][ $setting ] ) ) {

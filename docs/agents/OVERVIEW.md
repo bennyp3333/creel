@@ -147,7 +147,7 @@ src/                   JavaScript built by @wordpress/scripts into build/ (entri
   combobox/              the species, location and gear fields' list (React, ARIA; options.js pure)
   species-screen.js      Catches › Species: Add species is Fill in's species field
   upgrade-notice.js      keeps the upgrade notice counting through Heartbeat
-  catch-list.js, session-list.js, gear-card.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
+  catch-list.js, session-list.js, gear-card.js, stats-block.js   their sidebars (catch-list/: picks, record-picker, sources, card-layout; gear-card/items.js; look/card-settings.js)
   catch-filters.js       Catches and Map pages' filters, a Session list's Load more: fetch and swap in (catch-filters/address.js)
   photo-import.js        photo import (React; uploader/ (poster-frame.js), catch-photos/, location-picker/, species-picker/; its own: poster-dialog.js, combo-line.js, new-session{,-form}.js, conditions{,-box}.js, personal-best.js)
   record-editor.js       the catch (record-editor/, on Fill in), session (session*.js; story-editor.js: wp.editor, wpautop on) and gear editors (gear*.js,
@@ -233,7 +233,7 @@ From the repo root, after `composer install` and `npm install`.
 - **Activation runs on activate, not update:** older sites get new pages on reactivating; an update's first load rebuilds addresses (`Lifecycle`).
 - **A rewrite build keeps permastructs' rules in `extra_rules_top` for the request,** so `deactivate()` deletes `rewrite_rules`.
 - **A block's Site Editor preview has no post:** blocks show what goes where (`Output_Context::is_editor_preview()`).
-- **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
+- **The Catch list, Session list, Gear card, Map and Stats blocks aren't `autoRegister`** (theirs clash or can't hide): their `src/` scripts register them on `wp.*` globals (`Assets::ALSO_NEEDS`).
 - **A Site Editor copy of a layout hides creel's changes to it;** Reset loads `?source=plugin`.
 - **A trashed post's files keep its old status;** `Record_Files::status_of_file()` trashes them. A file with no parent is public.
 - **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx denies `uploads/creel-originals/`. Without ffmpeg it plays as uploaded at once (`without_ffmpeg()`).
@@ -250,5 +250,5 @@ From the repo root, after `composer install` and `npm install`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
 - **Browser tests:** Finish catches' (Publish all ready) and filters-offered's (filter off) run last; all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
-- **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
+- **The upgrade check runs the last release's own loader** (at its tag), so it keeps to that release's data layer.
 - **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT HEIC and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).

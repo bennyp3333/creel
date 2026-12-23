@@ -20,6 +20,11 @@
 			"type": "boolean",
 			"default": true
 		},
+		"catchesByMonthCount": {
+			"type": "string",
+			"enum": [ "catches", "catches-a-day-fished" ],
+			"default": "catches"
+		},
 		"showCatchesByMoonPhase": {
 			"type": "boolean",
 			"default": true
@@ -30,7 +35,6 @@
 		}
 	},
 	"supports": {
-		"autoRegister": true,
 		"html": false,
 		"color": {
 			"background": true,
@@ -58,6 +62,7 @@
 			"__experimentalLetterSpacing": true
 		}
 	},
+	"editorScript": "creel-stats-block",
 	"style": [ "creel-look", "file:./style.css" ],
 	"render": "file:./render.php"
 }

@@ -137,6 +137,40 @@ final class Public_Stats_Test extends TestCase {
 		);
 	}
 
+	public function test_each_month_counts_its_days_fished_once_however_many_sessions_and_catches_they_held(): void {
+		$june = new Public_Stats(
+			personal_bests: array(),
+			catches: array(
+				$this->caught( 1, self::WALLEYE, '2026-06-14' ),
+				$this->caught( 2, self::PIKE, '2026-06-14' ),
+				$this->caught( 3, self::WALLEYE, '2026-06-20' ),
+				$this->caught( 4, self::PERCH, '2025-06-02' ),
+				$this->caught( 5, self::PERCH, '' ),
+			),
+			session_dates: array( '2026-06-14', '2026-06-14', '2026-06-28', '2025-06-02', '2024-07-04' ),
+			species_names: array(),
+		);
+
+		$this->assertSame(
+			array( 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0 ),
+			$this->days_by_month( $june->months( 2026, '2026-12-22' ) ),
+			'June 14 (two catches and two sessions), June 20 (a catch) and June 28 (a blank session).'
+		);
+		$this->assertSame( array( 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 ), $this->days_by_month( $june->months( 2025, '2026-12-22' ) ) );
+		$this->assertSame(
+			array( 0, 0, 0, 0, 0, 4, 1, 0, 0, 0, 0, 0 ),
+			$this->days_by_month( $june->months( 0, '2026-12-22' ) ),
+			'In all time, each calendar month\'s days of every year; 2024\'s blank July 4 too. A catch with no date has no day.'
+		);
+		$this->assertSame( array( 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0 ), $this->caught_by_month( $june->months( 0, '2026-12-22' ) ), 'A blank day adds no catch.' );
+	}
+
+	public function test_a_years_days_fished_by_month_are_those_its_totals_count(): void {
+		$this->assertSame( array( 1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0 ), $this->days_by_month( $this->journal()->months( 2026, '2026-12-22' ) ), 'January 3, June 14 and the blank August 30.' );
+		$this->assertSame( $this->journal()->totals( 2026 )['days_fished'], array_sum( $this->days_by_month( $this->journal()->months( 2026, '2026-12-22' ) ) ) );
+		$this->assertSame( $this->journal()->totals( 0 )['days_fished'], array_sum( $this->days_by_month( $this->journal()->months( 0, '2026-12-22' ) ) ) );
+	}
+
 	public function test_the_moon_phases_are_eight_in_the_moons_order_each_counting_its_catches(): void {
 		$phases = $this->journal()->moon_phases( 0 );
 
@@ -282,6 +316,16 @@ final class Public_Stats_Test extends TestCase {
 	 */
 	private function caught_by_month( array $months ): array {
 		return array_map( static fn( array $month ): ?int => $month['to_come'] ? null : $month['caught'], $months );
+	}
+
+	/**
+	 * The days fished in each month, January first.
+	 *
+	 * @param array[] $months The months, as months() gives them.
+	 * @return int[]
+	 */
+	private function days_by_month( array $months ): array {
+		return array_column( $months, 'days_fished' );
 	}
 
 	/**

@@ -76,15 +76,14 @@ final class Public_Stats {
 	 *         The counts; new_species is 0 for all time.
 	 */
 	public function totals( int $year ): array {
-		$catches  = $this->catches_in( $year );
-		$species  = array_unique( array_filter( array_column( $catches, 'species' ) ) );
-		$sessions = array_values( array_filter( $this->session_dates, static fn( string $date ): bool => self::is_in( $date, $year ) ) );
+		$catches = $this->catches_in( $year );
+		$species = array_unique( array_filter( array_column( $catches, 'species' ) ) );
 
 		return array(
 			'catches'     => count( $catches ),
 			'species'     => count( $species ),
-			'sessions'    => count( $sessions ),
-			'days_fished' => count( array_unique( array_filter( array( ...array_column( $catches, 'local_date' ), ...$sessions ) ) ) ),
+			'sessions'    => count( $this->sessions_in( $year ) ),
+			'days_fished' => count( $this->days_fished_in( $year ) ),
 			'new_species' => 0 === $year ? 0 : count( array_intersect( $species, array_keys( $this->first_years(), $year, true ) ) ),
 		);
 	}
@@ -92,23 +91,26 @@ final class Public_Stats {
 	/**
 	 * The Stats page's catches by month for all time or one year, January first: a year's twelve
 	 * months, or in all time each calendar month summed over every year, so there are always
-	 * twelve. A catch counts in the month of its local date. In one year's view, a month after
-	 * today's with no catches is still to come; all time has none.
+	 * twelve. A catch and a day fished count in the month of their date. In one year's view, a
+	 * month after today's with no catches is still to come; all time has none.
 	 *
 	 * @param int    $year  The year, or 0 for all time.
 	 * @param string $today The site's local date, as YYYY-MM-DD.
-	 * @return array[] Twelve rows, each an array{month: int, caught: int, to_come: bool}: the month,
-	 *                 1 for January; how many were caught then; and whether it's still to come.
+	 * @return array[] Twelve rows, each an array{month: int, caught: int, days_fished: int, to_come:
+	 *                 bool}: the month, 1 for January; how many were caught then; its days fished;
+	 *                 and whether it's still to come.
 	 */
 	public function months( int $year, string $today ): array {
 		$caught = array_count_values( array_map( array( self::class, 'month_of' ), array_column( $this->catches_in( $year ), 'local_date' ) ) );
+		$days   = array_count_values( array_map( array( self::class, 'month_of' ), $this->days_fished_in( $year ) ) );
 
 		$months = array();
 		foreach ( range( 1, 12 ) as $month ) {
 			$months[] = array(
-				'month'   => $month,
-				'caught'  => $caught[ $month ] ?? 0,
-				'to_come' => 0 !== $year && ! isset( $caught[ $month ] ) && sprintf( '%04d-%02d', $year, $month ) > substr( $today, 0, 7 ),
+				'month'       => $month,
+				'caught'      => $caught[ $month ] ?? 0,
+				'days_fished' => $days[ $month ] ?? 0,
+				'to_come'     => 0 !== $year && ! isset( $caught[ $month ] ) && sprintf( '%04d-%02d', $year, $month ) > substr( $today, 0, 7 ),
 			);
 		}
 
@@ -208,6 +210,26 @@ final class Public_Stats {
 	 */
 	private function catches_in( int $year ): array {
 		return array_values( array_filter( $this->catches, static fn( array $caught ): bool => self::is_in( $caught['local_date'], $year ) ) );
+	}
+
+	/**
+	 * The published fishing sessions' start dates in all time or one year.
+	 *
+	 * @param int $year The year, or 0 for all time.
+	 * @return string[] Each session's start date, as YYYY-MM-DD.
+	 */
+	private function sessions_in( int $year ): array {
+		return array_values( array_filter( $this->session_dates, static fn( string $date ): bool => self::is_in( $date, $year ) ) );
+	}
+
+	/**
+	 * The days fished in all time or one year: each local date with a session or a catch, once.
+	 *
+	 * @param int $year The year, or 0 for all time.
+	 * @return string[] The dates, as YYYY-MM-DD.
+	 */
+	private function days_fished_in( int $year ): array {
+		return array_values( array_unique( array_filter( array( ...array_column( $this->catches_in( $year ), 'local_date' ), ...$this->sessions_in( $year ) ) ) ) );
 	}
 
 	/**

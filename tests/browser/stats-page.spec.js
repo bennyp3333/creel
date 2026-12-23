@@ -246,6 +246,41 @@ test.describe( 'The Stats page\'s graph of catches by month', () => {
 		).toBeVisible();
 	} );
 
+	test( 'counting catches a day fished, pointing at a bar shows both numbers @pc', async ( {
+		page,
+		journal,
+	} ) => {
+		const { year, count } = journal.catchesPage;
+		await page.goto( journal.statsPage.aDayFished );
+		await expect( page.locator( '.wp-block-creel-stats .creel-stats-months-head' ) ).toHaveText(
+			'Catches by month · a day fished',
+		);
+		const may = monthColumns( page ).nth( 4 );
+		const tip = may.locator( '.creel-stats-tip' );
+		// The Catches page's year has one catch a day, and no other fishing session.
+		const words = [ '1.0 catches a day fished', `May ${ year } · ${ count } catches in ${ count } days` ];
+		await expect( may.getByRole( 'link' ), 'Its link is named by its tooltip.' ).toHaveAccessibleName( words.join( ' ' ) );
+
+		await may.hover();
+
+		await expect.poll( () => isShown( tip ) ).toBe( true );
+		await expect( tip.locator( '> *' ) ).toHaveText( words );
+	} );
+
+	test( 'counting catches a day fished, a bar\'s longer tooltip spills nothing sideways on a phone @phone', async ( {
+		page,
+		journal,
+	} ) => {
+		await page.goto( journal.statsPage.aDayFished );
+		// May, the month with catches, in the middle of the graph, where its tooltip is centred.
+		const may = monthColumns( page ).nth( 4 );
+
+		await may.hover();
+
+		await expect.poll( () => isShown( may.locator( '.creel-stats-tip' ) ) ).toBe( true );
+		expect( await spillingSideways( page, 'main' ) ).toEqual( [] );
+	} );
+
 	test( 'is drawn in each card style and icon style, light and dark, its bars in the theme\'s accent colour, spilling nothing sideways with a tooltip shown', async ( {
 		page,
 		journal,

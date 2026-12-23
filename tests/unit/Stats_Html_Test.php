@@ -32,6 +32,23 @@ final class Stats_Html_Test extends TestCase {
 		$this->assertSame( array(), Stats_Html::scale_lines( 0 ), 'With none caught, there\'s nothing to scale.' );
 	}
 
+	public function test_catches_a_day_fished_step_in_tenths_where_they_need_them(): void {
+		$this->assertSame( array( 0.5, 1.0, 1.5, 2.0, 2.5 ), Stats_Html::scale_lines( 2.4, in_tenths: true ) );
+		$this->assertSame( array( 0.5, 1.0, 1.5, 2.0 ), Stats_Html::scale_lines( 1.8, in_tenths: true ) );
+		$this->assertSame( array( 0.2, 0.4, 0.6, 0.8, 1.0 ), Stats_Html::scale_lines( 1.0, in_tenths: true ), 'A catch every day fished.' );
+		$this->assertSame( array( 0.5, 1.0, 1.5 ), Stats_Html::scale_lines( 1.1, in_tenths: true ), 'Six lines of 0.2 would be too many.' );
+		$this->assertSame( array( 0.1, 0.2, 0.3 ), Stats_Html::scale_lines( 0.3, in_tenths: true ) );
+		$this->assertSame( array( 0.1 ), Stats_Html::scale_lines( 1 / 14, in_tenths: true ), 'A catch in 14 days.' );
+		$this->assertSame( array( 1, 2, 3 ), Stats_Html::scale_lines( 2.6, in_tenths: true ), 'Whole steps where they do.' );
+		$this->assertSame( array( 2, 4, 6, 8, 10 ), Stats_Html::scale_lines( 9.5, in_tenths: true ) );
+		$this->assertSame( array(), Stats_Html::scale_lines( 0.0, in_tenths: true ) );
+	}
+
+	public function test_plain_counts_never_step_in_tenths(): void {
+		$this->assertSame( array( 1 ), Stats_Html::scale_lines( 1 ) );
+		$this->assertSame( array( 1, 2 ), Stats_Html::scale_lines( 2 ) );
+	}
+
 	public function test_in_all_time_a_month_column_opens_that_month_of_every_year_on_the_catches_page(): void {
 		$this->assertSame( 'https://example.org/catches/?month=7', Stats_Html::column_address( 'https://example.org/catches/', 0, months: array( 7 ) ) );
 	}

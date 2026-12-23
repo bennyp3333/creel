@@ -66,6 +66,11 @@ final class Assets {
 	public const GEAR_CARD = 'creel-gear-card';
 
 	/**
+	 * The Stats block's sidebar in the block editor and the Site Editor (blocks/stats).
+	 */
+	public const STATS_BLOCK = 'creel-stats-block';
+
+	/**
 	 * The Catches page's filters, on the site: they fetch each new address and swap the list in,
 	 * as a Session list's Load more does on the Sessions page.
 	 */
@@ -155,6 +160,7 @@ final class Assets {
 		self::CATCH_LIST      => 'catch-list',
 		self::SESSION_LIST    => 'session-list',
 		self::GEAR_CARD       => 'gear-card',
+		self::STATS_BLOCK     => 'stats-block',
 		self::CATCH_FILTERS   => 'catch-filters',
 		self::MAP_BLOCK       => 'map-block',
 		self::MAP_SETTINGS    => 'map-settings',
@@ -182,6 +188,7 @@ final class Assets {
 		self::CATCH_LIST     => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::SESSION_LIST   => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::GEAR_CARD      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
+		self::STATS_BLOCK    => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::MAP_BLOCK      => array( 'wp-blocks', 'wp-block-editor', 'wp-server-side-render' ),
 		self::MENU_ICONS     => array( 'wp-hooks', 'wp-compose', 'wp-block-editor', 'wp-data' ),
 		self::STORY_MEDIA    => array( 'media-models', 'wp-plupload' ),
@@ -191,7 +198,7 @@ final class Assets {
 	 * The editors' block scripts, which register their blocks, or add settings to WordPress's, before
 	 * an editor reads the blocks in what it opens, so they aren't deferred.
 	 */
-	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK, self::SESSION_LIST, self::GEAR_CARD, self::MENU_ICONS );
+	private const BLOCK_EDITOR = array( self::CATCH_LIST, self::MAP_BLOCK, self::SESSION_LIST, self::GEAR_CARD, self::STATS_BLOCK, self::MENU_ICONS );
 
 	/**
 	 * WordPress styles a built style goes over, by handle.

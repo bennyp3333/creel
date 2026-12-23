@@ -32,20 +32,28 @@ final class Stats_Html {
 	 * that month of the year in view (see column_address()). A stub, a month still to come and, with
 	 * no Catches page, every column stay plain.
 	 *
+	 * With the block's Count on Catches a day fished (decided in #225), each column is its month's
+	 * catches over its days fished instead, and its tooltip gives both numbers (see column()). A
+	 * month with no catches is still a stub, however many days were fished in it.
+	 *
 	 * @param array[] $months       The months, as Public_Stats::months() gives them.
 	 * @param int     $year         The year in view, or 0 for all time.
 	 * @param int[]   $years        Each year with catches, as Public_Stats::years() gives them.
 	 * @param string  $catches_page The Catches page's address, or '' for none.
+	 * @param bool    $a_day_fished Whether the columns are catches a day fished, not catches.
 	 */
-	public static function months_graph( array $months, int $year, array $years, string $catches_page ): string {
+	public static function months_graph( array $months, int $year, array $years, string $catches_page, bool $a_day_fished ): string {
 		global $wp_locale;
 
-		$lines = self::scale_lines( max( 0, ...array_column( $months, 'caught' ) ) );
-		$span  = self::span_of( $years );
+		// Each month's days fished, counting catches a day fished, or null to count catches.
+		$days    = array_map( static fn( array $month ): ?int => $a_day_fished ? $month['days_fished'] : null, $months );
+		$heights = array_map( array( self::class, 'value_of' ), array_column( $months, 'caught' ), $days );
+		$lines   = self::scale_lines( max( 0, ...$heights ), $a_day_fished );
+		$span    = self::span_of( $years );
 
 		$columns = '';
 		$names   = '';
-		foreach ( $months as $month ) {
+		foreach ( $months as $at => $month ) {
 			$name   = $wp_locale->get_month( $month['month'] );
 			$names .= '<span' . ( $month['to_come'] ? ' class="is-to-come"' : '' ) . '><span class="creel-stats-month-name">' . esc_html( $wp_locale->get_month_abbrev( $name ) ) . '</span><span class="creel-stats-month-initial">' . esc_html( self::month_initial( $month['month'] ) ) . '</span></span>';
 			if ( $month['to_come'] ) {
@@ -63,8 +71,9 @@ final class Stats_Html {
 			}
 
 			$columns .= self::column(
-				self::share( $month['caught'], $lines ),
+				self::share( $heights[ $at ], $lines ),
 				$month['caught'],
+				$days[ $at ],
 				$when,
 				self::column_address( $catches_page, $year, months: array( $month['month'] ) )
 			);
@@ -113,6 +122,7 @@ final class Stats_Html {
 			$columns .= self::column(
 				self::share( $phase['caught'], $lines ),
 				$phase['caught'],
+				null,
 				'' === $span
 					? $name
 					/* translators: 1: a moon phase's name, 2: the year in view, or the years its catches are summed over, such as Full moon and 2025, or Full moon and 2023–2026. */
@@ -128,30 +138,40 @@ final class Stats_Html {
 	}
 
 	/**
-	 * A graph's plot: its faint lines at round numbers, each with its number, which screen readers
-	 * skip as the columns give their counts, behind its columns.
+	 * A graph's plot: its faint lines at round numbers, each with its number, in tenths only where
+	 * it isn't whole, which screen readers skip as the columns give their values, behind its columns.
 	 *
-	 * @param int[]  $lines   The lines, as scale_lines() gives them.
-	 * @param string $columns The columns, as column() draws them.
+	 * @param array<int|float> $lines   The lines, as scale_lines() gives them.
+	 * @param string           $columns The columns, as column() draws them.
 	 */
 	private static function plot( array $lines, string $columns ): string {
 		$plot = '';
 		foreach ( $lines as $line ) {
-			$plot .= '<span class="creel-stats-line" style="' . esc_attr( '--creel-stats-at:' . self::share( $line, $lines ) ) . '" aria-hidden="true">' . esc_html( number_format_i18n( $line ) ) . '</span>';
+			$plot .= '<span class="creel-stats-line" style="' . esc_attr( '--creel-stats-at:' . self::share( $line, $lines ) ) . '" aria-hidden="true">' . esc_html( number_format_i18n( $line, floor( $line ) === (float) $line ? 0 : 1 ) ) . '</span>';
 		}
 
 		return '<div class="creel-stats-plot">' . $plot . '<ol class="creel-stats-columns">' . $columns . '</ol></div>';
 	}
 
 	/**
-	 * A count's height up a graph, as a share of its top line, the last of its scale.
+	 * A column's value: how many were caught, or with its days fished, how many a day fished.
 	 *
-	 * @param int   $count The count.
-	 * @param int[] $lines The graph's lines, as scale_lines() gives them.
+	 * @param int      $caught      How many catches it counts.
+	 * @param int|null $days_fished Its days fished, or null to count catches.
+	 */
+	private static function value_of( int $caught, ?int $days_fished ): float {
+		return null === $days_fished ? $caught : $caught / max( 1, $days_fished );
+	}
+
+	/**
+	 * A value's height up a graph, as a share of its top line, the last of its scale.
+	 *
+	 * @param float            $value The value, such as a count.
+	 * @param array<int|float> $lines The graph's lines, as scale_lines() gives them.
 	 * @return string The share, such as 50%.
 	 */
-	private static function share( int $count, array $lines ): string {
-		return round( 100 * $count / ( $lines ? end( $lines ) : 1 ), 2 ) . '%';
+	private static function share( float $value, array $lines ): string {
+		return round( 100 * $value / ( $lines ? end( $lines ) : 1 ), 2 ) . '%';
 	}
 
 	/**
@@ -172,30 +192,78 @@ final class Stats_Html {
 	}
 
 	/**
-	 * A graph's column: its bar, as high as its share of the graph's top, and its tooltip, its count
+	 * A graph's column: its bar, as high as its share of the graph's top, and its tooltip, its value
 	 * then what it counts. One with no catches is a stub, which links nowhere. With an address, a
 	 * column with catches links there, the link holding its bar and its tooltip, whose text names it
 	 * for screen readers; without, the column itself is a step for the keyboard, for its tooltip.
 	 *
-	 * @param string $height  Its bar's height, as a share of the graph's top, such as 50%.
-	 * @param int    $caught  How many catches it counts.
-	 * @param string $when    What it counts, such as "June 2026" or "Full moon, 2025".
-	 * @param string $address Where it links, or '' for nowhere.
+	 * Counting catches a day fished, its tooltip gives both numbers: "2.4 catches a day fished /
+	 * June 2026 · 12 catches in 5 days", the value to one decimal place in the site's locale. A
+	 * stub's names its days fished, if any: "No catches / August 2026 · 1 day fished".
+	 *
+	 * @param string   $height      Its bar's height, as a share of the graph's top, such as 50%.
+	 * @param int      $caught      How many catches it counts.
+	 * @param int|null $days_fished Its days fished, counting catches a day fished, or null to count
+	 *                              catches.
+	 * @param string   $when        What it counts, such as "June 2026" or "Full moon, 2025".
+	 * @param string   $address     Where it links, or '' for nowhere.
 	 */
-	private static function column( string $height, int $caught, string $when, string $address ): string {
+	private static function column( string $height, int $caught, ?int $days_fished, string $when, string $address ): string {
 		$is_stub = 0 === $caught;
 		$address = $is_stub ? '' : $address;
 		$inside  = '<span class="creel-stats-column-bar"></span>'
-			. '<span class="creel-stats-tip"><strong>' . esc_html(
-				$is_stub
-					? __( 'No catches', 'creel' )
-					/* translators: %s: how many catches. */
-					: sprintf( _n( '%s catch', '%s catches', $caught, 'creel' ), number_format_i18n( $caught ) )
-			) . '</strong> <span>' . esc_html( $when ) . '</span></span>';
+			. '<span class="creel-stats-tip"><strong>' . esc_html( self::tip_value( $caught, $days_fished ) ) . '</strong> <span>' . esc_html( self::tip_counts( $caught, $days_fished, $when ) ) . '</span></span>';
 
 		return '<li class="' . esc_attr( 'creel-stats-column' . ( $is_stub ? ' is-empty' : '' ) ) . '"' . ( '' === $address ? ' tabindex="0"' : '' ) . ' style="' . esc_attr( '--creel-stats-height:' . $height ) . '">'
 			. ( '' === $address ? $inside : '<a class="creel-stats-column-link" href="' . esc_url( $address ) . '">' . $inside . '</a>' )
 			. '</li>';
+	}
+
+	/**
+	 * A column's tooltip's first line, its value: how many were caught, or how many a day fished.
+	 *
+	 * @param int      $caught      How many catches it counts.
+	 * @param int|null $days_fished Its days fished, or null to count catches.
+	 */
+	private static function tip_value( int $caught, ?int $days_fished ): string {
+		if ( 0 === $caught ) {
+			return __( 'No catches', 'creel' );
+		}
+		if ( null === $days_fished ) {
+			/* translators: %s: how many catches. */
+			return sprintf( _n( '%s catch', '%s catches', $caught, 'creel' ), number_format_i18n( $caught ) );
+		}
+
+		/* translators: %s: how many catches a day fished, to one decimal place, such as 2.4. */
+		return sprintf( __( '%s catches a day fished', 'creel' ), number_format_i18n( self::value_of( $caught, $days_fished ), 1 ) );
+	}
+
+	/**
+	 * A column's tooltip's second line: what it counts, then, counting catches a day fished, the
+	 * catches and the days behind its value, or a stub's days fished.
+	 *
+	 * @param int      $caught      How many catches it counts.
+	 * @param int|null $days_fished Its days fished, or null to count catches.
+	 * @param string   $when        What it counts, such as "June 2026".
+	 */
+	private static function tip_counts( int $caught, ?int $days_fished, string $when ): string {
+		if ( null === $days_fished || ( 0 === $caught && 0 === $days_fished ) ) {
+			return $when;
+		}
+		$counts = 0 === $caught
+			/* translators: %s: how many days fished. */
+			? sprintf( _n( '%s day fished', '%s days fished', $days_fished, 'creel' ), number_format_i18n( $days_fished ) )
+			: sprintf(
+				/* translators: 1: how many catches, such as 12 catches. 2: in how many days fished, such as 5 days. */
+				_x( '%1$s in %2$s', 'catches in days fished', 'creel' ),
+				/* translators: %s: how many catches. */
+				sprintf( _n( '%s catch', '%s catches', $caught, 'creel' ), number_format_i18n( $caught ) ),
+				/* translators: %s: how many days fished. */
+				sprintf( _n( '%s day', '%s days', $days_fished, 'creel' ), number_format_i18n( $days_fished ) )
+			);
+
+		/* translators: 1: what a graph's column counts, such as June 2026. 2: its catches and days fished, such as 12 catches in 5 days. */
+		return sprintf( _x( '%1$s · %2$s', 'a graph column\'s month, then its catches and days fished', 'creel' ), $when, $counts );
 	}
 
 	/**
@@ -241,21 +309,27 @@ final class Stats_Html {
 	/**
 	 * A Stats graph's scale: the round numbers its faint lines are drawn at, the last topping the
 	 * graph. They step at 1, 2 or 5 times a power of ten, the smallest step giving five lines or
-	 * fewer, up to the first at or over the most caught: three to five lines, or one a catch for
-	 * five or fewer. Pure.
+	 * fewer, up to the first at or over the tallest column: three to five lines, or one a catch for
+	 * five catches or fewer. Catches a day fished step from a tenth, so they step in tenths where
+	 * they need them (0.5, 1, 1.5…); plain counts step from 1. Pure.
 	 *
-	 * @param int $most The most caught in a month, or in a moon phase.
-	 * @return int[] The lines, from the lowest; none for none caught.
+	 * @param float $most      The tallest column: the most caught in a month or a moon phase, or the
+	 *                         most catches a day fished.
+	 * @param bool  $in_tenths Whether the columns are catches a day fished, which may step in tenths.
+	 * @return array<int|float> The lines, from the lowest: whole numbers where the step is whole,
+	 *                          else tenths as floats; none for none caught.
 	 */
-	public static function scale_lines( int $most ): array {
-		if ( $most < 1 ) {
+	public static function scale_lines( float $most, bool $in_tenths = false ): array {
+		if ( $most <= 0 ) {
 			return array();
 		}
-		for ( $power = 1; ; $power *= 10 ) {
+		// Steps in tenths of a catch, rounded off before ceil() so a float's error never adds a line.
+		for ( $power = $in_tenths ? 1 : 10; ; $power *= 10 ) {
 			foreach ( array( 1, 2, 5 ) as $times ) {
-				$step = $times * $power;
-				if ( ceil( $most / $step ) <= 5 ) {
-					return range( $step, (int) ceil( $most / $step ) * $step, $step );
+				$step  = $times * $power;
+				$lines = (int) ceil( round( $most * 10 / $step, 6 ) );
+				if ( $lines <= 5 ) {
+					return array_map( static fn( int $line ): int|float => 0 === $step % 10 ? intdiv( $line * $step, 10 ) : round( $line * $step / 10, 1 ), range( 1, $lines ) );
 				}
 			}
 		}

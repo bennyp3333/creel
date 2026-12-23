@@ -241,6 +241,13 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	private int $stats_page;
 
 	/**
+	 * A page holding a Stats block whose month graph counts catches a day fished.
+	 *
+	 * @var int
+	 */
+	private int $a_day_fished_page;
+
+	/**
 	 * A page holding Gear cards, as a post about gear would.
 	 *
 	 * @var int
@@ -635,6 +642,18 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			new Position( 23.4071357, -36.9141357 ),
 			'draft'
 		);
+		// A draft session on a day with nothing published, which is no day fished.
+		$this->seed_session(
+			'Draft on a day of its own',
+			array(
+				'title'      => 'Unshared outing',
+				'local_date' => wp_date( 'Y-m-d', strtotime( '-60 days' ) ),
+				'location'   => $this->locations['Driftwood Cove'],
+			),
+			array(),
+			new Position( 27.6401357, -32.4851357 ),
+			'draft'
+		);
 		$this->seed_session(
 			'Trashed',
 			array(
@@ -826,6 +845,14 @@ final class Leak_Check_Test extends Journal_Test_Case {
 				'post_type'    => 'page',
 				'post_title'   => 'Mapcheck: every source',
 				'post_content' => implode( '', array_map( static fn( array $map ): string => '<!-- wp:creel/map ' . wp_json_encode( $map ) . ' /-->', $maps ) ),
+			)
+		);
+		// The Stats page, its month graph counting catches a day fished.
+		$this->a_day_fished_page = self::factory()->post->create(
+			array(
+				'post_type'    => 'page',
+				'post_title'   => 'Statscheck: catches a day fished',
+				'post_content' => '<!-- wp:creel/stats {"catchesByMonthCount":"catches-a-day-fished"} /-->',
 			)
 		);
 
@@ -1778,6 +1805,15 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			'page'  => get_permalink( $this->stats_page ) . '?year=' . $this_year,
 			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'creel-stats-months', 'creel-stats-moon-phases', 'creel-stats-table' ),
 		);
+		// And counting catches a day fished by month, each month's catches over its days fished.
+		$outputs['the Stats page, a day fished']                = array(
+			'page'  => get_permalink( $this->a_day_fished_page ),
+			'shows' => array( 'creel-stats-totals', 'all years together, a day fished', 'catches a day fished</strong>' ),
+		);
+		$outputs['the Stats page, a day fished, for this year'] = array(
+			'page'  => get_permalink( $this->a_day_fished_page ) . '?year=' . $this_year,
+			'shows' => array( 'creel-stats-totals', "value=\"{$this_year}\" selected", 'catches a day fished</strong>' ),
+		);
 
 		$catches        = array_map( array( Catches::class, 'get' ), $this->published );
 		$fished         = array_map( array( Sessions::class, 'get' ), $this->published_sessions );
@@ -1805,16 +1841,34 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		foreach ( $figures as $figure => $counts ) {
 			$this->secrets[ "a draft in the Stats page's {$figure}" ] = '@creel-stats-' . $figure . '\\\\?">' . $gap . '<dt>(?:(?!</dt>).)*+</dt>' . $gap . '<dd>(?:<a [^>]*>)?+(?!(?:' . implode( '|', array_unique( $counts ) ) . ')<)@s';
 		}
-		// So are its graph's months, for all time and this year: each month's count, before its name.
+		// So are its graph's months, for all time and this year: each month's count, before its name,
+		// or counting catches a day fished, its catches over its days fished, then after its name its
+		// catches and days fished, or a stub's days fished. The draft session, on a day with nothing
+		// published, is no day fished.
+		$draft_day = Sessions::get( $this->unpublished_sessions['Draft on a day of its own'] )->local_date;
+		$this->assertNotContains( $draft_day, array( ...array_column( $catches, 'local_date' ), ...array_column( $fished, 'local_date' ) ), 'The draft session should be on a day with nothing published: the check has to reach it.' );
+		$plural = static fn( int $count, string $one, string $more ): string => 1 === $count ? "1 {$one}" : "{$count} {$more}";
 		foreach ( range( 1, 12 ) as $month ) {
 			$name   = gmdate( 'F', gmmktime( 0, 0, 0, $month, 1 ) );
-			$counts = array();
+			$words  = array();
+			$behind = array();
 			foreach ( array( 0, $this_year ) as $year ) {
-				$counts[] = count( array_filter( $catches, static fn( Catch_Fields $fields ): bool => ( 0 === $year || (int) substr( $fields->local_date, 0, 4 ) === $year ) && (int) substr( $fields->local_date, 5, 2 ) === $month ) );
+				$in_month = static fn( Catch_Fields|Session_Fields $fields ): bool => ( 0 === $year || (int) substr( $fields->local_date, 0, 4 ) === $year ) && (int) substr( $fields->local_date, 5, 2 ) === $month;
+				$caught   = count( array_filter( $catches, $in_month ) );
+				$days     = count( array_unique( array( ...array_column( array_filter( $catches, $in_month ), 'local_date' ), ...array_column( array_filter( $fished, $in_month ), 'local_date' ) ) ) );
+				$words[]  = 0 === $caught ? 'No catches' : $plural( $caught, 'catch', 'catches' );
+				if ( $caught ) {
+					$words[]  = number_format_i18n( $caught / $days, 1 ) . ' catches a day fished';
+					$behind[] = $plural( $caught, 'catch', 'catches' ) . ' in ' . $plural( $days, 'day', 'days' );
+				} elseif ( $days ) {
+					$behind[] = $plural( $days, 'day fished', 'days fished' );
+				}
 			}
-			$words = array_map( static fn( int $count ): string => 0 === $count ? 'No catches' : ( 1 === $count ? '1 catch' : "{$count} catches" ), array_unique( $counts ) );
+			$words  = array_map( static fn( string $word ): string => preg_quote( $word, '@' ), array_unique( $words ) );
+			$behind = array_map( static fn( string $word ): string => preg_quote( $word, '@' ), array_unique( $behind ) );
 
-			$this->secrets[ "a draft in the Stats page's catches in {$name}" ] = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,]@';
+			$this->secrets[ "a draft in the Stats page's catches in {$name}" ]                 = '@<strong>(?!(?:' . implode( '|', $words ) . ')</strong>)[^<]*+</strong> <span>' . $name . '[ ,]@';
+			$this->secrets[ "a draft in the Stats page's catches and days fished in {$name}" ] = '@</strong> <span>' . $name . '[^<]*? · (?!(?:' . implode( '|', $behind ) . ')</span>)@';
 		}
 		// And its moon phases, for all time and this year: each phase's count, before its name. The
 		// Draft catch shares a published catch's day and phase, so a count of more holds it.
@@ -2184,7 +2238,7 @@ final class Leak_Check_Test extends Journal_Test_Case {
 	 */
 	private function rest_routes_filled_in(): array {
 		$sessions = array( ...array_values( $this->published_sessions ), ...array_values( $this->unpublished_sessions ) );
-		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->catches_page, $this->sessions_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->stats_page, $this->every_block_post, $this->owner ) );
+		$values   = array_map( 'strval', array( ...array_values( $this->published ), ...array_values( $this->unpublished ), ...$sessions, ...array_values( $this->photos ), ...array_values( $this->videos ), ...array_map( array( Videos::class, 'poster_of' ), array_values( $this->videos ) ), ...array_values( $this->session_photos ), ...array_values( $this->gear ), ...array_values( $this->gear_photos ), ...array_values( $this->species_photos ), $this->list_page, $this->session_list_page, $this->catch_lists_page, $this->session_lists_page, $this->catches_page, $this->sessions_page, $this->gear_page, $this->gear_cards_page, $this->map_page, $this->maps_page, $this->stats_page, $this->a_day_fished_page, $this->every_block_post, $this->owner ) );
 		foreach ( array( ...$sessions, ...array_values( $this->gear ) ) as $post_id ) {
 			$values[] = get_post_field( 'post_name', $post_id );
 		}

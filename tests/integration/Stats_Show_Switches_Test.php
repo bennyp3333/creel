@@ -30,23 +30,23 @@ final class Stats_Show_Switches_Test extends Journal_Test_Case {
 		$switches = array();
 		foreach ( array( 'showTotals', 'showCatchesByMonth', 'showCatchesByMoonPhase', 'showSpecies' ) as $name ) {
 			$switch            = $block_type->get_data()['attributes'][ $name ] ?? array();
-			$switches[ $name ] = array( $switch['type'] ?? null, $switch['default'] ?? null, $switch['label'] ?? null, $switch['autoGenerateControl'] ?? null );
+			$switches[ $name ] = array( $switch['type'] ?? null, $switch['default'] ?? null );
 		}
 
 		$this->assertSame(
 			array(
-				'showTotals'             => array( 'boolean', true, 'Show totals', true ),
-				'showCatchesByMonth'     => array( 'boolean', true, 'Show catches by month', true ),
-				'showCatchesByMoonPhase' => array( 'boolean', true, 'Show catches by moon phase', true ),
-				'showSpecies'            => array( 'boolean', true, 'Show species', true ),
+				'showTotals'             => array( 'boolean', true ),
+				'showCatchesByMonth'     => array( 'boolean', true ),
+				'showCatchesByMoonPhase' => array( 'boolean', true ),
+				'showSpecies'            => array( 'boolean', true ),
 			),
 			$switches,
-			'Each is on at first, and the editor\'s sidebar shows it.'
+			'Each is on at first. The editor\'s sidebar (src/stats-block.js) shows them, as stats-editor.spec.js checks.'
 		);
 		$this->assertSame(
 			array( 'showTotals', 'showCatchesByMonth', 'showCatchesByMoonPhase', 'showSpecies' ),
 			array_values( array_filter( array_keys( $block_type->get_data()['attributes'] ), static fn( string $name ): bool => str_starts_with( $name, 'show' ) ) ),
-			'The sidebar lists them in the parts\' order.'
+			'They\'re in the parts\' order.'
 		);
 		$this->assertStringContainsString( 'a graph of catches by month, then a graph of catches by moon phase, then a table of each species', $block_type->get_data()['description'], 'The block\'s description names all four parts.' );
 	}

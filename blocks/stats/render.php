@@ -21,7 +21,9 @@
  * Under it, a card of its own holds a graph of catches by month, headed "Catches by month" (see
  * Stats_Html::months_graph()): the year's twelve months, or in All time each calendar month summed
  * over every year, a stub for each month with none caught. Each month with catches opens them on
- * the Catches page, for the year in view.
+ * the Catches page, for the year in view. The block's Count setting, under its Show switch, can
+ * show catches a day fished instead (decided in #225), which the header adds: "· a day fished", or
+ * in All time "· all years together, a day fished".
  *
  * Then a card holds a graph of catches by moon phase, headed "Catches by moon phase" (decided in
  * #225; see Stats_Html::moon_phases_graph()): the eight phases in the moon's order, each counting
@@ -103,6 +105,15 @@ $creel_figures = $creel_show_totals ? array(
 	array( 'creel-stats-sessions', 'dawn', _n( 'fishing session', 'fishing sessions', $creel_totals['sessions'], 'creel' ), $creel_number( $creel_totals['sessions'] ) ),
 	array( 'creel-stats-days', 'calendar', _n( 'day fished', 'days fished', $creel_totals['days_fished'], 'creel' ), $creel_number( $creel_totals['days_fished'] ) ),
 ) : array();
+
+// The month graph's Count: catches, or catches a day fished; and the words its header adds.
+$creel_months_a_day_fished = 'catches-a-day-fished' === ( $attributes['catchesByMonthCount'] ?? '' );
+$creel_months_note         = match ( true ) {
+	! $creel_year && $creel_months_a_day_fished => __( 'all years together, a day fished', 'creel' ),
+	! $creel_year                               => __( 'all years together', 'creel' ),
+	$creel_months_a_day_fished                  => __( 'a day fished', 'creel' ),
+	default                                     => '',
+};
 
 // The species table's rows, each with the species as the public sees it, and the most caught,
 // which each count's bar is a share of. With none, there's no table.
@@ -194,11 +205,11 @@ $creel_year_row = (string) ob_get_clean();
 			<h2 class="<?php echo 'months' === $creel_year_heads ? '' : 'creel-card-head '; ?>creel-stats-months-head">
 				<?php echo Creel\Icons::svg( 'bar-graph' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Creel's own drawing. ?>
 				<span><?php esc_html_e( 'Catches by month', 'creel' ); ?></span>
-				<?php if ( ! $creel_year ) : ?>
-					<span class="creel-stats-months-note"><span aria-hidden="true">·</span> <?php esc_html_e( 'all years together', 'creel' ); ?></span>
+				<?php if ( '' !== $creel_months_note ) : ?>
+					<span class="creel-stats-months-note"><span aria-hidden="true">·</span> <?php echo esc_html( $creel_months_note ); ?></span>
 				<?php endif; ?>
 			</h2>
-			<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years, $creel_catches_page ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
+			<?php echo Creel\Stats_Html::months_graph( $creel_stats->months( $creel_year, wp_date( 'Y-m-d' ) ), $creel_year, $creel_years, $creel_catches_page, $creel_months_a_day_fished ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Stats_Html escapes it. ?>
 		</div>
 	<?php endif; ?>
 	<?php if ( $creel_show_moon ) : ?>
