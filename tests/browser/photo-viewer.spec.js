@@ -294,6 +294,10 @@ test.describe( 'A catch\'s big photo', () => {
 			await expect( shown ).toHaveText( `${ count - 1 } / ${ count }` );
 			await expect( squares.nth( count - 2 ) ).toHaveAttribute( 'aria-current', 'true' );
 			await expect( next ).toBeEnabled();
+			// The count follows the slide halfway, so the big photo is waited for at rest: a scroll
+			// started while it still slides could snap back to this photo, as a swipe could (see
+			// swipeLeft()).
+			await expectAtRestOn( media.locator( '.creel-media-item' ).nth( count - 2 ) );
 			expect( await scrolled( page ) ).toBe( before );
 		} );
 
