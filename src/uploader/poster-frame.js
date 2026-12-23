@@ -4,7 +4,11 @@
  * such as an iPhone's HEVC clip where it lacks HEVC, draws nothing on a canvas, with no error: the
  * canvas stays blank, and there's no frame.
  *
- * isRealFrame() knows nothing of the page, so it's tested on its own; the rest needs a browser.
+ * A browser can also say a seek is done before the frame it went to is there to draw, so a clip
+ * that drew nothing is drawn once more when it shows a frame (found in #220).
+ *
+ * isRealFrame(), drawnAgainWhenShown() and nextFrameShown() know nothing of the page, so they're
+ * tested on their own; the rest needs a browser.
  *
  * License: GPL-2.0-or-later
  */
@@ -26,6 +30,13 @@ const CHECKED_SIZE = 16;
 const GIVE_UP_AFTER = 10000;
 
 /**
+ * How long to wait, once drawing a clip's frame at once has found none, for the clip to show the
+ * frame it has gone to before drawing it once more, in milliseconds: a clip the browser can't
+ * show never does.
+ */
+const WAIT_FOR_FRAME = 1000;
+
+/**
  * Whether a canvas holds a frame: a canvas starts with every pixel see-through, and a frame drawn
  * on it, a dark one too, is opaque.
  *
@@ -41,6 +52,45 @@ export function isRealFrame( pixels ) {
 	}
 
 	return false;
+}
+
+/**
+ * A frame drawn at once, or, where that found none, drawn again once the video shows a frame or a
+ * time has gone by, whichever comes first: a browser can say a seek is done before the frame it
+ * went to is there to draw.
+ *
+ * @param {() => Promise<Blob|null>} draw   Draws the frame, as frameOf() does.
+ * @param {Promise<void>}            shown  Resolves once the video shows a frame (see nextFrameShown()).
+ * @param {number}                   within How long to wait for it at most, in milliseconds, from when
+ *                                          the first draw found none.
+ * @return {Promise<Blob|null>} The frame, or null if neither draw found one.
+ */
+export async function drawnAgainWhenShown( draw, shown, within ) {
+	const frame = await draw();
+	if ( frame ) {
+		return frame;
+	}
+	let timer;
+	await Promise.race( [
+		shown,
+		new Promise( ( resolve ) => ( timer = setTimeout( resolve, within ) ) ),
+	] );
+	clearTimeout( timer );
+
+	return draw();
+}
+
+/**
+ * The next frame a video shows.
+ *
+ * @param {HTMLVideoElement} video The video.
+ * @return {Promise<void>} Resolves once it shows one; never, in a browser that can't tell, as
+ *                         Firefox before 132.
+ */
+export function nextFrameShown( video ) {
+	return new Promise( ( resolve ) =>
+		video.requestVideoFrameCallback?.( () => resolve() )
+	);
 }
 
 /**
@@ -108,10 +158,16 @@ export async function frameOfFile( file, at ) {
 		video.src = url;
 		await loaded;
 		const seeked = until( video, 'seeked', deadline );
+		// Watched for from the seek on, as the frame it goes to can show just after it's done.
+		const shown = nextFrameShown( video );
 		video.currentTime = at < video.duration ? at : 0;
 		await seeked;
 
-		return await frameOf( video );
+		return await drawnAgainWhenShown(
+			() => frameOf( video ),
+			shown,
+			WAIT_FOR_FRAME
+		);
 	} catch {
 		return null;
 	} finally {
