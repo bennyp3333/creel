@@ -185,8 +185,9 @@ export function cardsOutOfLine( rows ) {
 }
 
 /**
- * The Photos & videos block's strip as it's laid out: its block's left and right edges (the
- * column's), its first square's size, and the squares it shows in rows, each its box.
+ * A big photo's strip as it's laid out, a catch's or a story gallery's: its big photo's left and
+ * right edges (the column's), its first square's size, and the squares it shows in rows, each its
+ * box.
  *
  * @param {import('@playwright/test').Locator} strip The strip (.creel-media-strip).
  * @return {Promise<{left: number, right: number, size: number, rows: Object[][]}>} The layout.
@@ -198,7 +199,7 @@ export async function stripRows( strip ) {
 			return { top, bottom, left: start, right: end };
 		};
 		return {
-			...box( element.closest( '.wp-block-creel-photos-and-videos' ) ),
+			...box( element.closest( '.creel-media' ) ),
 			squares: [ ...element.querySelectorAll( 'button' ) ]
 				.filter( ( button ) => button.getClientRects().length > 0 )
 				.map( box ),

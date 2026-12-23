@@ -7,14 +7,15 @@
  * strip fills the row, 4 across on a PC and 3 on a phone, in up to 3 rows: past them, the last
  * square shown says how many more there are, is outlined while any photo it stands for shows, and
  * opens the viewer at its own photo.
- * And a fishing session's story: its gallery as a square grid, and every photo in it opening the
- * viewer on every photo and video in the story, a photo or video of a catch linking to it.
+ * And a fishing session's story: its gallery as such a big photo and strip, stepping through its
+ * own photos, and every photo in the story opening the viewer on every photo and video in it, a
+ * photo or video of a catch linking to it.
  * Wherever a video plays, a browser that can't play it shows its poster saying so.
  *
  * The full catch has a wide photo (its cover), a tall one, then a video; another catch has 14
  * photos, more than 3 rows hold on a PC (12) or a phone (9). The fishing session's
- * story places the full catch's wide photo, then a gallery of its own photos past nine, then the
- * full catch's video.
+ * story places the full catch's wide photo, then a gallery of 11 of its own photos, which a PC's
+ * 3 rows hold and a phone's don't, then the full catch's video.
  *
  * License: GPL-2.0-or-later
  */
@@ -570,28 +571,66 @@ test.describe( 'A fishing session\'s story', () => {
 		await page.goto( journal.session.url );
 	} );
 
-	test( 'draws its gallery as a square grid, the first photo twice the size and the last saying how many more', async ( {
+	test( 'draws its gallery as a big photo and strip, 4 across in 3 rows, stepping through the gallery\'s photos alone @pc', async ( {
 		page,
 		journal,
 	} ) => {
-		const { gallery } = journal.session.story;
-		const grid = page.locator( '.creel-story .creel-story-grid' );
-		const squares = grid.getByRole( 'button' );
+		const { gallery, photos, videos } = journal.session.story;
+		const count = photos + videos;
+		const { frame, shown, previous, next, squares, viewer } = bigPhoto( page, STORY_GALLERY );
+		await squares.last().scrollIntoViewIfNeeded();
 
-		await expect( squares ).toHaveCount( 9 );
-		await expect( squares.last() ).toContainText( `+${ gallery - 9 }` );
-		const big = await squares.first().boundingBox();
-		const small = await squares.nth( 1 ).boundingBox();
-		expect( big.width ).toBeCloseTo( big.height, 0 );
-		expect( small.width ).toBeCloseTo( small.height, 0 );
-		expect( big.width ).toBeGreaterThan( small.width * 2 );
-		await loadWholePage( page );
-		expect(
-			await grid
-				.locator( 'li:not([hidden]) img' )
-				.evaluateAll( ( photos ) => photos.map( ( photo ) => photo.naturalWidth > 0 ) ),
-		).toEqual( Array( 9 ).fill( true ) );
-		expect( await spillingSideways( page ) ).toEqual( [] );
+		await test.step( 'Its strip fills the row 4 across, its 3 rows holding every photo', async () => {
+			await expect( squares ).toHaveCount( gallery );
+			await expect( squares.last() ).not.toContainText( '+' );
+			const layout = await stripRows( page.locator( `${ STORY_GALLERY } .creel-media-strip` ) );
+			expect( squaresOutOfLine( layout, 4 ) ).toEqual( [] );
+			expect( layout.rows ).toHaveLength( 3 );
+			expect( await spillingSideways( page ) ).toEqual( [] );
+			await loadWholePage( page );
+			expect(
+				await squares
+					.locator( 'img' )
+					.evaluateAll( ( pictures ) => pictures.map( ( photo ) => photo.naturalWidth > 0 ) ),
+			).toEqual( Array( gallery ).fill( true ) );
+		} );
+
+		await test.step( 'Its right edge steps on, in place', async () => {
+			await frame.scrollIntoViewIfNeeded();
+			const before = await scrolled( page );
+			await expect( shown ).toHaveText( `1 / ${ gallery }` );
+			await expect( previous ).toBeDisabled();
+			await frame.hover();
+			await next.click();
+			await expect( shown ).toHaveText( `2 / ${ gallery }` );
+			await expect( frame.getByRole( 'button', { name: /photo 2 of/ } ) ).toBeInViewport( { ratio: 0.99 } );
+			await expect( squares.nth( 1 ) ).toHaveAttribute( 'aria-current', 'true' );
+			expect( await scrolled( page ) ).toBe( before );
+		} );
+
+		await test.step( 'It stops at the gallery\'s last photo, not going on to the story\'s video', async () => {
+			await squares.last().click();
+			await expect( shown ).toHaveText( `${ gallery } / ${ gallery }` );
+			await frame.getByRole( 'button', { name: new RegExp( `photo ${ gallery } of` ) } ).focus();
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( shown ).toHaveText( `${ gallery } / ${ gallery }` );
+			await expect( next ).toBeDisabled();
+		} );
+
+		await test.step( 'Its middle opens the photo viewer at that photo, in the story\'s order, and → goes on to the video', async () => {
+			await page.keyboard.press( 'Enter' );
+			await expect( viewer ).toBeVisible();
+			await expect( viewer.locator( '.creel-viewer-count' ) ).toHaveText( `${ 1 + gallery } / ${ count }` );
+			await page.keyboard.press( 'ArrowRight' );
+			await expect( viewer.locator( '.creel-viewer-count' ) ).toHaveText( `${ count } / ${ count }` );
+			await expectAtStoryVideo( viewer, journal );
+		} );
+
+		await test.step( 'Esc closes it, the focus back on the big photo', async () => {
+			await page.keyboard.press( 'Escape' );
+			await expect( viewer ).toBeHidden();
+			await expect( frame.getByRole( 'button', { name: new RegExp( `photo ${ gallery } of` ) } ) ).toBeFocused();
+		} );
 	} );
 
 	test( 'opens the photo viewer on every photo and video in it, swiped through on a phone @phone', async ( {
@@ -628,8 +667,18 @@ test.describe( 'A fishing session\'s story', () => {
 			expect( await scrolled( page ) ).toBe( before );
 		} );
 
-		await test.step( 'The last square opens the viewer at its photo, and swipes on past those it hides to the video', async () => {
-			await press( story.locator( '.creel-story-grid' ).getByRole( 'button' ).last() );
+		await test.step( 'A swipe on the gallery\'s big photo steps through its photos in place', async () => {
+			const { frame, shown: inPlace } = bigPhoto( page, STORY_GALLERY );
+			await frame.scrollIntoViewIfNeeded();
+			await swipeLeft( page, frame );
+			await expect( inPlace ).toHaveText( `2 / ${ journal.session.story.gallery }` );
+			await expect( viewer ).toBeHidden();
+		} );
+
+		await test.step( 'Its 9th square says how many more, opening the viewer at its photo, which swipes on past those it hides to the video', async () => {
+			const more = lastSquare( story );
+			await expect( more ).toHaveText( `+${ journal.session.story.gallery - 9 }` );
+			await press( more );
 			await expect( shown ).toHaveText( `10 / ${ count }` );
 			for ( let at = 11; at <= count; at++ ) {
 				await swipeLeft( page, viewer );
@@ -645,18 +694,18 @@ test.describe( 'A fishing session\'s story', () => {
 	} ) => {
 		const { photos, videos } = journal.session.story;
 		const count = photos + videos;
-		const { story, viewer, shown, slides, before } = await storyPartwayDown( page, lastSquare );
-		const last = lastSquare( story );
+		const { story, viewer, shown, slides, before } = await storyPartwayDown( page, galleryPhoto );
+		const first = galleryPhoto( story );
 
-		await test.step( 'Enter on the last square opens the viewer at its photo', async () => {
-			await last.focus();
+		await test.step( 'Enter on the gallery\'s big photo opens the viewer at its photo, after the one placed before it', async () => {
+			await first.focus();
 			await page.keyboard.press( 'Enter' );
 			await expect( viewer ).toBeVisible();
-			await expect( shown ).toHaveText( `10 / ${ count }` );
+			await expect( shown ).toHaveText( `2 / ${ count }` );
 		} );
 
-		await test.step( '→ goes on past the photos it hides to the video, which links to its catch', async () => {
-			for ( let at = 11; at <= count; at++ ) {
+		await test.step( '→ goes on through the gallery\'s photos to the video, which links to its catch', async () => {
+			for ( let at = 3; at <= count; at++ ) {
 				await page.keyboard.press( 'ArrowRight' );
 				await expect( shown ).toHaveText( `${ at } / ${ count }` );
 			}
@@ -667,7 +716,7 @@ test.describe( 'A fishing session\'s story', () => {
 			await page.keyboard.press( 'Escape' );
 			await expect( viewer ).toBeHidden();
 			expect( await scrolled( page ) ).toBe( before );
-			await expect( last ).toBeFocused();
+			await expect( first ).toBeFocused();
 		} );
 
 		await test.step( 'The link under a photo of a catch goes to the catch', async () => {
@@ -761,14 +810,17 @@ test.describe( 'A video the browser can\'t play', () => {
 } );
 
 /**
- * A catch's Photos & videos block and its big photo's parts.
+ * A big photo's parts: a catch's Photos & videos block's, or a story gallery's.
  *
- * @param {import('@playwright/test').Page} page The catch's page.
- * @return {Object<string, import('@playwright/test').Locator>} The block, its frame, count, edges
- *                                                              and squares, and the photo viewer.
+ * @param {import('@playwright/test').Page} page     The page.
+ * @param {string}                          [within] A selector for what holds it: the catch's
+ *                                                   block if left out.
+ * @return {Object<string, import('@playwright/test').Locator>} What holds it, its frame, count,
+ *                                                              edges and squares, and the photo
+ *                                                              viewer.
  */
-function bigPhoto( page ) {
-	const media = page.locator( '.wp-block-creel-photos-and-videos' );
+function bigPhoto( page, within = '.wp-block-creel-photos-and-videos' ) {
+	const media = page.locator( within );
 	const frame = media.locator( '.creel-media-frame' );
 
 	return {
@@ -868,13 +920,29 @@ async function expectCantPlay( box ) {
 }
 
 /**
- * The last square a story's grid shows, which says how many more there are.
+ * What holds the story's gallery's big photo and strip.
+ */
+const STORY_GALLERY = '.creel-story .creel-media';
+
+/**
+ * The last square a story gallery's strip shows: on a phone, one saying how many more there are.
  *
  * @param {import('@playwright/test').Locator} story The story.
  * @return {import('@playwright/test').Locator} The square.
  */
 const lastSquare = ( story ) =>
-	story.locator( '.creel-story-grid' ).getByRole( 'button' ).last();
+	story.locator( '.creel-media-strip' ).getByRole( 'button' ).last();
+
+/**
+ * The story gallery's big photo, at its first photo: the button opening the photo viewer.
+ *
+ * @param {import('@playwright/test').Locator} story The story.
+ * @return {import('@playwright/test').Locator} The button.
+ */
+const galleryPhoto = ( story ) =>
+	story
+		.locator( '.creel-media-frame' )
+		.getByRole( 'button', { name: /photo 1 of/ } );
 
 /**
  * Scrolls a fishing session's page partway down, a photo of its story near the top, so coming

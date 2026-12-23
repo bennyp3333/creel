@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * A catch's photos and videos as the Photos & videos block prints them: the cover and strip, and
- * the photo viewer they open (blocks/photos-and-videos/style.css and src/photo-viewer.js).
+ * the photo viewer they open (blocks/photos-and-videos/style.css and src/photo-viewer.js). Each
+ * gallery in a fishing session's story takes the same big photo and strip (Story_Html).
  *
  * The cover shows big and whole, in a frame of its own shape held between 4:5 and 16:9. The frame
  * holds every photo and video in a sideways track, the others hidden until the photo-viewer script
@@ -50,43 +51,82 @@ final class Photos_Html {
 	private const STRIP_MOST_SQUARES = array( 9, 12 );
 
 	/**
-	 * A catch's photos and videos: the frame, showing the catch's cover, the strip under it when it
-	 * has more than one, and the photo viewer when it has a photo to open it, or a "+N" square.
+	 * A catch's photos and videos: the big photo, showing the catch's cover, the strip under it
+	 * when it has more than one, and the photo viewer when it has a photo to open it, or a "+N"
+	 * square.
 	 *
 	 * @param Public_Catch $item The catch, with at least one photo or video.
 	 * @return string Their HTML.
 	 */
 	public static function cover_and_strip( Public_Catch $item ): string {
-		$media     = array_values( $item->media );
-		$count     = count( $media );
-		$cover     = self::cover_index( $item );
-		$is_video  = array_map( static fn( int $file ): bool => wp_attachment_is( 'video', $file ), $media );
-		$frame     = '';
-		$strip     = '';
-		$has_photo = in_array( false, $is_video, true );
-		foreach ( $media as $index => $file ) {
-			$poster = $is_video[ $index ] ? (int) ( $item->posters[ $file ] ?? 0 ) : 0;
-			$alt    = self::alt( $item, $file, $index, $is_video[ $index ] );
-			$frame .= self::frame_item( $file, $poster, $alt, $is_video[ $index ], $cover === $index );
+		$cover  = self::cover_index( $item );
+		$slides = array();
+		foreach ( array_values( $item->media ) as $index => $file ) {
+			$is_video = wp_attachment_is( 'video', $file );
+			$alt      = self::alt( $item, $file, $index, $is_video );
+			$slides[] = array(
+				'file'   => $file,
+				'poster' => $is_video ? (int) ( $item->posters[ $file ] ?? 0 ) : 0,
+				'video'  => $is_video,
+				'alt'    => $alt,
+				'image'  => $is_video ? '' : wp_get_attachment_image( $file, 'large', false, array( 'alt' => $alt ) + ( $cover === $index ? array() : array( 'loading' => 'lazy' ) ) ),
+			);
+		}
+		$has_photo = in_array( false, array_column( $slides, 'video' ), true );
+
+		return self::big_photo( $slides, $cover )
+			. ( $has_photo || count( $slides ) > min( self::STRIP_MOST_SQUARES ) ? self::viewer() : '' );
+	}
+
+	/**
+	 * A big photo, holding photos and videos in a sideways track that its edges, a swipe or the
+	 * strip of squares under it step through, and that strip when there's more than one: a catch's
+	 * (cover_and_strip()), or a gallery's in a fishing session's story (Story_Html). Its middle and
+	 * the strip's "+N" squares open the photo viewer, which whoever prints it brings.
+	 *
+	 * @param array<int, array{file: int, poster: int, video: bool, alt: string, image: string}> $slides Each photo or video,
+	 *                                                                                                   in order: its
+	 *                                                                                                   attachment ID, a
+	 *                                                                                                   video's poster's (or
+	 *                                                                                                   0), whether it's a
+	 *                                                                                                   video, what it shows,
+	 *                                                                                                   and a photo's img for
+	 *                                                                                                   the frame ('' for a
+	 *                                                                                                   video).
+	 * @param int                                                                                $shown  Which shows first,
+	 *                                                                                                   from 0, such as a
+	 *                                                                                                   catch's cover: the
+	 *                                                                                                   frame takes its
+	 *                                                                                                   shape.
+	 * @return string Its HTML: a .creel-media, for the Photos & videos block's style.css.
+	 */
+	public static function big_photo( array $slides, int $shown ): string {
+		$count    = count( $slides );
+		$is_video = array_column( $slides, 'video' );
+		$frame    = '';
+		$strip    = '';
+		foreach ( $slides as $index => $slide ) {
+			$frame .= self::frame_item( $slide, $shown === $index );
 			$place  = $index + 1;
 			$strip .= '<li>'
 				. ( in_array( $place, self::STRIP_MOST_SQUARES, true ) && $count > $place
-					? self::more_square( $is_video[ $index ] ? $poster : $file, $alt, array_slice( $is_video, $place ), $cover >= $index )
+					? self::more_square( $slide['video'] ? $slide['poster'] : $slide['file'], $slide['alt'], array_slice( $is_video, $place ), $shown >= $index )
 					: '' )
-				. self::square( $file, $poster, $alt, $is_video[ $index ], $cover === $index )
+				. self::square( $slide, $shown === $index )
 				. '</li>';
 		}
 		if ( $count > 1 ) {
 			$frame = self::edge( 'previous' ) . $frame . self::edge( 'next' );
 		}
 
-		return '<div class="creel-media-frame" style="--creel-frame-shape:' . esc_attr( self::frame_shape( $media[ $cover ], (int) ( $item->posters[ $media[ $cover ] ] ?? 0 ) ) ) . '">'
+		return '<div class="creel-media">'
+			. '<div class="creel-media-frame" style="--creel-frame-shape:' . esc_attr( self::frame_shape( $slides[ $shown ]['file'], $slides[ $shown ]['poster'] ) ) . '">'
 			. '<div class="creel-media-track">' . $frame . '</div>'
 			// Which shows, of how many, such as "2 / 7": figures only, as the script writes it.
-			. ( $count > 1 ? '<span class="creel-media-count">' . ( $cover + 1 ) . ' / ' . $count . '</span>' : '' )
+			. ( $count > 1 ? '<span class="creel-media-count">' . ( $shown + 1 ) . ' / ' . $count . '</span>' : '' )
 			. '</div>'
 			. ( $count > 1 ? '<ul class="creel-media-strip">' . $strip . '</ul>' : '' )
-			. ( $has_photo || $count > min( self::STRIP_MOST_SQUARES ) ? self::viewer() : '' );
+			. '</div>';
 	}
 
 	/**
@@ -106,6 +146,16 @@ final class Photos_Html {
 		return '<button type="button" class="creel-media-edge creel-media-' . $way . '" aria-label="' . esc_attr( $name ) . '" hidden>'
 			. '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' . $arrow . '"/></svg>'
 			. '</button>';
+	}
+
+	/**
+	 * The handle of the look big_photo() takes: the Photos & videos block's style.css, which a page
+	 * printing it outside that block loads.
+	 *
+	 * @return string The style's handle.
+	 */
+	public static function style_handle(): string {
+		return generate_block_asset_handle( 'creel/photos-and-videos', 'style' );
 	}
 
 	/**
@@ -179,24 +229,23 @@ final class Photos_Html {
 	 * A photo or video as the frame holds it: a photo is a button that opens the photo viewer, and
 	 * a video plays where it sits.
 	 *
-	 * @param int    $file     The photo's or video's attachment ID.
-	 * @param int    $poster   A video's poster's attachment ID, or 0.
-	 * @param string $alt      What it shows.
-	 * @param bool   $is_video Whether it's a video.
-	 * @param bool   $shown    Whether it shows now: the cover. The others wait hidden, their photos
-	 *                         loading only once they show.
+	 * @param array{file: int, poster: int, video: bool, alt: string, image: string} $slide The photo or video, as
+	 *                                                                                     big_photo() takes it.
+	 * @param bool                                                                   $shown Whether it shows now:
+	 *                                                                                     the cover. The others
+	 *                                                                                     wait hidden.
 	 * @return string Its HTML.
 	 */
-	private static function frame_item( int $file, int $poster, string $alt, bool $is_video, bool $shown ): string {
-		if ( $is_video ) {
-			$inside = '<video src="' . esc_url( (string) wp_get_attachment_url( $file ) ) . '"'
-				. ( $poster ? ' poster="' . esc_url( (string) wp_get_attachment_image_url( $poster, 'large' ) ) . '"' : '' )
-				. ' preload="none" controls playsinline aria-label="' . esc_attr( $alt ) . '" ' . self::CANT_PLAY_ATTRIBUTE . '="' . esc_attr( self::cant_play() ) . '"></video>';
+	private static function frame_item( array $slide, bool $shown ): string {
+		if ( $slide['video'] ) {
+			$inside = '<video src="' . esc_url( (string) wp_get_attachment_url( $slide['file'] ) ) . '"'
+				. ( $slide['poster'] ? ' poster="' . esc_url( (string) wp_get_attachment_image_url( $slide['poster'], 'large' ) ) . '"' : '' )
+				. ' preload="none" controls playsinline aria-label="' . esc_attr( $slide['alt'] ) . '" ' . self::CANT_PLAY_ATTRIBUTE . '="' . esc_attr( self::cant_play() ) . '"></video>';
 		} else {
 			$inside = '<button type="button" class="creel-media-open" aria-haspopup="dialog" aria-label="'
 				/* translators: %s: what the photo shows, such as Smallmouth Bass · 17.25 in, photo 2 of 7. */
-				. esc_attr( sprintf( __( 'Open %s full screen', 'creel' ), $alt ) ) . '">'
-				. wp_get_attachment_image( $file, 'large', false, array( 'alt' => $alt ) + ( $shown ? array() : array( 'loading' => 'lazy' ) ) )
+				. esc_attr( sprintf( __( 'Open %s full screen', 'creel' ), $slide['alt'] ) ) . '">'
+				. $slide['image']
 				. '</button>';
 		}
 
@@ -207,19 +256,18 @@ final class Photos_Html {
 	 * A photo or video as a square of the strip: a button that swaps it into the frame, showing
 	 * the photo, or the video's poster with a ▶ badge.
 	 *
-	 * @param int    $file     The photo's or video's attachment ID.
-	 * @param int    $poster   A video's poster's attachment ID, or 0.
-	 * @param string $alt      What it shows.
-	 * @param bool   $is_video Whether it's a video.
-	 * @param bool   $current  Whether it's the one the frame shows.
+	 * @param array{file: int, poster: int, video: bool, alt: string, image: string} $slide   The photo or video, as
+	 *                                                                                       big_photo() takes it.
+	 * @param bool                                                                   $current Whether it's the one the
+	 *                                                                                       frame shows.
 	 * @return string Its HTML.
 	 */
-	private static function square( int $file, int $poster, string $alt, bool $is_video, bool $current ): string {
+	private static function square( array $slide, bool $current ): string {
 		return '<button type="button" class="creel-media-pick" aria-current="' . ( $current ? 'true' : 'false' ) . '" aria-label="'
 			/* translators: %s: what the photo or video shows, such as Smallmouth Bass · 17.25 in, photo 2 of 7. */
-			. esc_attr( sprintf( __( 'Show %s', 'creel' ), $alt ) ) . '">'
-			. self::square_picture( $is_video ? $poster : $file )
-			. ( $is_video ? '<span class="creel-media-play" aria-hidden="true"><svg viewBox="0 0 10 10" focusable="false"><path d="M2 1l7 4-7 4z"/></svg></span>' : '' )
+			. esc_attr( sprintf( __( 'Show %s', 'creel' ), $slide['alt'] ) ) . '">'
+			. self::square_picture( $slide['video'] ? $slide['poster'] : $slide['file'] )
+			. ( $slide['video'] ? '<span class="creel-media-play" aria-hidden="true"><svg viewBox="0 0 10 10" focusable="false"><path d="M2 1l7 4-7 4z"/></svg></span>' : '' )
 			. '</button>';
 	}
 

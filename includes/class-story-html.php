@@ -12,18 +12,15 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * A fishing session's story as its page shows it, in the Notes block: filtered as any post's
- * content is, with each [gallery] drawn as a square grid (blocks/notes/style.css), and every photo
- * placed in it opening the photo viewer (src/photo-viewer.js), which swipes through every photo and
- * video in the story in the order they appear.
+ * content is, with each [gallery] drawn as a catch's photos are, a big photo and strip
+ * (Photos_Html::big_photo()), and every photo placed in it opening the photo viewer
+ * (src/photo-viewer.js), which swipes through every photo and video in the story in the order they
+ * appear.
  *
- * Feeds and other posts keep WordPress's own galleries: only a story being drawn here gets grids.
+ * Feeds and other posts keep WordPress's own galleries: only a story being drawn here gets the big
+ * photo and strip.
  */
 final class Story_Html {
-
-	/**
-	 * How many photos a grid shows: past these, its last square says how many more there are.
-	 */
-	private const GRID_SHOWS = 9;
 
 	/**
 	 * The sessions whose story is being drawn, by ID, so a story that holds the Notes block doesn't
@@ -37,7 +34,8 @@ final class Story_Html {
 	 * A fishing session's story as a page shows it, filtered as any post's content is (paragraphs,
 	 * embeds, shortcodes and blocks), as the Notes block draws it. With a photo to open it, it
 	 * brings the photo viewer, closed. With a photo or a video, it loads the photo viewer's script
-	 * and look, which also say where the browser can't play a video.
+	 * and look, which also say where the browser can't play a video, and with a gallery, the look of
+	 * a catch's photos (the Photos & videos block's style.css).
 	 *
 	 * @param Public_Session $session The session.
 	 * @return string The story's HTML, or '' with no story, or inside itself.
@@ -55,23 +53,28 @@ final class Story_Html {
 		}
 
 		$html         = self::placed_photos_open_viewer( $html );
-		$opens_viewer = str_contains( $html, 'creel-story-open' );
+		$has_gallery  = str_contains( $html, 'creel-media-open' );
+		$opens_viewer = $has_gallery || str_contains( $html, 'creel-story-open' );
 		if ( ! $opens_viewer && ! str_contains( $html, Photos_Html::CANT_PLAY_ATTRIBUTE ) ) {
 			return $html;
 		}
 		if ( ! Output_Context::is_editor_preview() ) {
 			wp_enqueue_script( Assets::PHOTO_VIEWER );
 			wp_enqueue_style( Assets::PHOTO_VIEWER );
+			if ( $has_gallery ) {
+				wp_enqueue_style( Photos_Html::style_handle() );
+			}
 		}
 
 		return $opens_viewer ? $html . Photos_Html::viewer() : $html;
 	}
 
 	/**
-	 * Draws a [gallery] in a session's story as a square grid: square crops, the first photo twice
-	 * the size, or two or four sharing the width evenly, each opening the photo viewer. Past nine,
-	 * the last square says how many more there are, and the rest wait hidden for the viewer. One
-	 * photo shows whole. Anywhere else, WordPress draws it. Hooked to post_gallery.
+	 * Draws a [gallery] in a session's story as a catch's photos are drawn: a big photo, stepping
+	 * through the gallery's photos alone by its edges, a swipe or the strip of squares under it,
+	 * which fills the row in up to 3 rows (Photos_Html::big_photo()). Each photo opens the photo
+	 * viewer, as does the strip's "+N" square. One photo shows whole, as if placed on its own.
+	 * Anywhere else, WordPress draws it. Hooked to post_gallery.
 	 *
 	 * @param string               $output   The gallery's HTML so far: '' for WordPress's own.
 	 * @param array<string, mixed> $attr     The shortcode's attributes, its ids as include.
@@ -91,17 +94,28 @@ final class Story_Html {
 			return '<p>' . self::opener( wp_get_attachment_image( $photos[0], 'large' ), $photos[0] ) . '</p>';
 		}
 
-		// Two or four photos share the width evenly, with none twice the size.
-		$evenly  = in_array( count( $photos ), array( 2, 4 ), true );
-		$squares = '';
-		$more    = count( $photos ) - self::GRID_SHOWS;
+		$slides = array();
 		foreach ( $photos as $index => $photo_id ) {
-			$squares .= '<li' . ( 0 === $index && ! $evenly ? ' class="creel-story-big"' : '' ) . ( $index >= self::GRID_SHOWS ? ' hidden' : '' ) . '>'
-				. self::opener( wp_get_attachment_image( $photo_id, 'large', false, array( 'loading' => 'lazy' ) ), $photo_id, self::GRID_SHOWS - 1 === $index ? $more : 0 )
-				. '</li>';
+			$photo = new \WP_HTML_Tag_Processor( wp_get_attachment_image( $photo_id, 'large', false, array( 'loading' => 'lazy' ) ) );
+			$photo->next_tag( 'img' );
+			$catch    = self::link_to_catch( $photo, $photo_id );
+			$shows    = trim( (string) $photo->get_attribute( 'alt' ) );
+			$slides[] = array(
+				'file'   => $photo_id,
+				'poster' => 0,
+				'video'  => false,
+				'alt'    => match ( true ) {
+					'' !== $shows => $shows,
+					/* translators: 1: a catch's title, such as Smallmouth Bass · 17.25 in. 2: which photo. 3: how many photos. */
+					null !== $catch => sprintf( __( '%1$s, photo %2$d of %3$d', 'creel' ), $catch->title, $index + 1, count( $photos ) ),
+					/* translators: 1: which photo of a gallery. 2: how many photos it has. */
+					default => sprintf( __( 'photo %1$d of %2$d', 'creel' ), $index + 1, count( $photos ) ),
+				},
+				'image'  => $photo->get_updated_html(),
+			);
 		}
 
-		return '<ul class="creel-story-grid' . ( $evenly ? ' creel-story-grid-even' : '' ) . '">' . $squares . '</ul>';
+		return Photos_Html::big_photo( $slides, 0 );
 	}
 
 	/**
@@ -193,17 +207,15 @@ final class Story_Html {
 	}
 
 	/**
-	 * A photo of the story as a button that opens the photo viewer, named for what it shows: the
-	 * angler's words for it (its alt text), or else the catch it's of. The photo carries its link to
-	 * that catch, and the button takes its alignment.
+	 * A photo placed in the story, or a gallery's only photo, as a button that opens the photo
+	 * viewer, named for what it shows: the angler's words for it (its alt text), or else the catch
+	 * it's of. The photo carries its link to that catch, and the button takes its alignment.
 	 *
 	 * @param string $image    The photo's img element.
 	 * @param int    $photo_id The photo's attachment ID.
-	 * @param int    $more     How many more photos its grid holds than it shows, for its last
-	 *                         square to say, or 0.
 	 * @return string Its HTML.
 	 */
-	private static function opener( string $image, int $photo_id, int $more = 0 ): string {
+	private static function opener( string $image, int $photo_id ): string {
 		$photo = new \WP_HTML_Tag_Processor( $image );
 		$photo->next_tag( 'img' );
 		$catch = self::link_to_catch( $photo, $photo_id );
@@ -221,14 +233,9 @@ final class Story_Html {
 				$classes[] = $alignment;
 			}
 		}
-		if ( $more > 0 ) {
-			/* translators: 1: such as Open the photo full screen. 2: how many more photos there are than show. */
-			$label = sprintf( _n( '%1$s: %2$d more photo', '%1$s: %2$d more photos', $more, 'creel' ), $label, $more );
-		}
 
 		return '<button type="button" class="' . esc_attr( implode( ' ', $classes ) ) . '" aria-haspopup="dialog" aria-label="' . esc_attr( $label ) . '">'
 			. $photo->get_updated_html()
-			. ( $more > 0 ? '<span class="creel-story-more" aria-hidden="true">+' . esc_html( number_format_i18n( $more ) ) . '</span>' : '' )
 			. '</button>';
 	}
 

@@ -1,7 +1,7 @@
 <?php
 /**
  * Tests for the photos and videos in a fishing session's story, as visitors see them: galleries
- * as square grids, and the photo viewer every photo opens.
+ * as a catch's photos are drawn, a big photo and strip, and the photo viewer every photo opens.
  *
  * @package Creel
  * @license GPL-2.0-or-later
@@ -9,13 +9,15 @@
 
 use Creel\Assets;
 use Creel\Catches;
+use Creel\Photos_Html;
 use Creel\Sessions;
 use Creel\Videos;
 
 /**
- * A [gallery] in a session's story is drawn as a square grid: square crops, the first photo twice
- * the size, two or four photos sharing the width evenly, and past nine the last square saying how
- * many more there are. Every photo in the story, placed on its own or in a grid, opens the photo
+ * A [gallery] in a session's story is drawn as a catch's photos are: a big photo, holding the
+ * gallery's photos with its edges to step by, and the strip of squares under it, filling the row in
+ * up to 3 rows, past which the last square shown says how many more there are. A gallery of one
+ * photo shows whole. Every photo in the story, placed on its own or in a gallery, opens the photo
  * viewer, which swipes through every photo and video in the story in the order they appear. Under
  * a photo or video of a published catch, the viewer links to that catch; a catch the public can't
  * see gets no link.
@@ -29,54 +31,66 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 		$this->sign_in_as( 'editor' );
 	}
 
-	public function test_a_gallery_in_the_story_is_drawn_as_a_square_grid_its_first_photo_twice_the_size(): void {
+	public function test_a_gallery_in_the_story_is_drawn_as_a_big_photo_with_its_edges_and_strip(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
 		$photos     = $this->photos_of( $session_id, 5 );
 		$this->tell_story( $session_id, "Fog until nine.\n\n" . $this->gallery( $photos ) . "\n\nHome by noon." );
 		wp_set_current_user( 0 );
 		wp_dequeue_script( Assets::PHOTO_VIEWER );
 		wp_dequeue_style( Assets::PHOTO_VIEWER );
+		wp_dequeue_style( Photos_Html::style_handle() );
 
 		$story = $this->story( $session_id );
 
-		$grid = $this->find( $story, './/ul[' . $this->has_class( 'creel-story-grid' ) . ']' );
-		$this->assertCount( 1, $grid, 'The gallery is drawn as a grid.' );
-		$this->assertMatchesRegularExpression( '/Fog until nine\..*creel-story-grid.*Home by noon\./s', $this->html_of( $story ), 'It sits where it was placed.' );
-		$squares = $this->squares( $grid[0] );
-		$this->assertSame( array( 'story-photo-1', 'story-photo-2', 'story-photo-3', 'story-photo-4', 'story-photo-5' ), array_map( fn( DOMElement $square ): string => $this->file_shown( $square ), $squares ) );
-		$this->assertSame( array( true, false, false, false, false ), array_map( fn( DOMElement $square ): bool => in_array( 'creel-story-big', $this->classes( $square ), true ), $squares ), 'The first photo is twice the size.' );
-		$this->assertNotContains( 'creel-story-grid-even', $this->classes( $grid[0] ) );
-		foreach ( $squares as $square ) {
-			$this->assertFalse( $square->hasAttribute( 'hidden' ) );
-			$opener = $this->find( $square, './button[' . $this->has_class( 'creel-story-open' ) . ']' );
-			$this->assertCount( 1, $opener, 'Each square opens the photo viewer.' );
+		$galleries = $this->galleries( $story );
+		$this->assertCount( 1, $galleries, 'The gallery is drawn as a big photo and strip.' );
+		$this->assertMatchesRegularExpression( '/Fog until nine\..*creel-media-frame.*Home by noon\./s', $this->html_of( $story ), 'It sits where it was placed.' );
+
+		$items = $this->frame_items( $galleries[0] );
+		$names = array( 'story-photo-1', 'story-photo-2', 'story-photo-3', 'story-photo-4', 'story-photo-5' );
+		$this->assertSame( $names, array_map( fn( DOMElement $item ): string => $this->file_shown( $item ), $items ), 'The big photo holds the gallery\'s photos, in its order.' );
+		$this->assertSame( array( false, true, true, true, true ), array_map( static fn( DOMElement $item ): bool => $item->hasAttribute( 'hidden' ), $items ), 'The first shows; the others wait for the page\'s script.' );
+		foreach ( $items as $item ) {
+			$opener = $this->find( $item, './button[' . $this->has_class( 'creel-media-open' ) . ']' );
+			$this->assertCount( 1, $opener, 'Each photo opens the photo viewer.' );
 			$this->assertSame( 'dialog', $opener[0]->getAttribute( 'aria-haspopup' ) );
-			$this->assertNotSame( '', $opener[0]->getAttribute( 'aria-label' ), 'Each says what it opens.' );
 		}
+		$this->assertSame( 'Open photo 2 of 5 full screen', $this->find( $items[1], './button' )[0]->getAttribute( 'aria-label' ), 'Each says what it opens: with no description or catch, which photo it is.' );
+		$this->assertSame( '1 / 5', $this->text_of( $this->find( $galleries[0], './/*[' . $this->has_class( 'creel-media-count' ) . ']' )[0] ) );
+		$this->assertSame( array( 'Previous photo', 'Next photo' ), array_map( static fn( DOMElement $edge ): string => $edge->getAttribute( 'aria-label' ), $this->edges( $galleries[0] ) ), 'Its edges step back and on.' );
+
+		$squares = $this->squares( $galleries[0] );
+		$this->assertSame( $names, array_map( fn( DOMElement $square ): string => $this->file_shown( $square ), $squares ), 'The strip holds a square for each.' );
+		$this->assertSame( array( 'true', 'false', 'false', 'false', 'false' ), array_map( static fn( DOMElement $square ): string => $square->getAttribute( 'aria-current' ), $squares ), 'The first is the current one.' );
+		$this->assertSame( 'Show photo 3 of 5', $squares[2]->getAttribute( 'aria-label' ) );
+		$this->assertSame( array(), $this->more_squares( $galleries[0] ), 'All five fit in 3 rows.' );
+
 		$viewer = $this->find( $story, './/dialog[' . $this->has_class( 'creel-viewer' ) . ']' );
-		$this->assertCount( 1, $viewer, 'The story brings the photo viewer, closed until a photo opens it.' );
+		$this->assertCount( 1, $viewer, 'The story brings one photo viewer, closed until a photo opens it.' );
 		$this->assertFalse( $viewer[0]->hasAttribute( 'open' ) );
 		$this->assertTrue( wp_script_is( Assets::PHOTO_VIEWER, 'enqueued' ), 'The page loads the photo viewer\'s script.' );
 		$this->assertTrue( wp_style_is( Assets::PHOTO_VIEWER, 'enqueued' ), 'And its look.' );
+		$this->assertTrue( wp_style_is( Photos_Html::style_handle(), 'enqueued' ), 'And the look of a catch\'s photos.' );
 	}
 
-	public function test_two_or_four_photos_share_the_width_evenly(): void {
+	public function test_each_gallery_in_the_story_holds_its_own_photos_only(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
-		$photos     = $this->photos_of( $session_id, 4 );
-		$this->tell_story( $session_id, $this->gallery( array_slice( $photos, 0, 2 ) ) . "\n\n" . $this->gallery( array_slice( $photos, 0, 3 ) ) . "\n\n" . $this->gallery( $photos ) );
+		$photos     = $this->photos_of( $session_id, 5 );
+		$this->tell_story( $session_id, $this->gallery( array_slice( $photos, 0, 2 ) ) . "\n\nLater:\n\n" . $this->gallery( array_slice( $photos, 2 ) ) );
 		wp_set_current_user( 0 );
 
-		$grids = $this->find( $this->story( $session_id ), './/ul[' . $this->has_class( 'creel-story-grid' ) . ']' );
+		$galleries = $this->galleries( $this->story( $session_id ) );
 
-		$this->assertCount( 3, $grids );
-		$evenly = array();
-		$big    = array();
-		foreach ( $grids as $grid ) {
-			$evenly[] = in_array( 'creel-story-grid-even', $this->classes( $grid ), true );
-			$big[]    = count( $this->find( $grid, './li[' . $this->has_class( 'creel-story-big' ) . ']' ) );
-		}
-		$this->assertSame( array( true, false, true ), $evenly, 'Two and four photos share the width evenly; three don\'t.' );
-		$this->assertSame( array( 0, 1, 0 ), $big, 'So none of them is twice the size.' );
+		$this->assertSame(
+			array(
+				array( 'story-photo-1', 'story-photo-2' ),
+				array( 'story-photo-3', 'story-photo-4', 'story-photo-5' ),
+			),
+			array_map( fn( DOMElement $gallery ): array => array_map( fn( DOMElement $item ): string => $this->file_shown( $item ), $this->frame_items( $gallery ) ), $galleries ),
+			'Each big photo steps through its own gallery\'s photos.'
+		);
+		$this->assertSame( array( 2, 3 ), array_map( fn( DOMElement $gallery ): int => count( $this->squares( $gallery ) ), $galleries ), 'And each strip too.' );
+		$this->assertSame( array( '1 / 2', '1 / 3' ), array_map( fn( DOMElement $gallery ): string => $this->text_of( $this->find( $gallery, './/*[' . $this->has_class( 'creel-media-count' ) . ']' )[0] ), $galleries ) );
 	}
 
 	public function test_a_gallery_of_one_photo_shows_it_whole_as_if_placed_on_its_own(): void {
@@ -86,7 +100,7 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 
 		$story = $this->story( $session_id );
 
-		$this->assertSame( array(), $this->find( $story, './/ul[' . $this->has_class( 'creel-story-grid' ) . ']' ), 'One photo makes no grid.' );
+		$this->assertSame( array(), $this->galleries( $story ), 'One photo makes no big photo and strip.' );
 		$openers = $this->find( $story, './p/button[' . $this->has_class( 'creel-story-open' ) . ']' );
 		$this->assertSame( array( 'story-photo-1' ), array_map( fn( DOMElement $opener ): string => $this->file_shown( $opener ), $openers ), 'It opens the photo viewer, in a paragraph of its own.' );
 	}
@@ -99,9 +113,9 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 		$this->tell_story( $session_id, "[gallery]\n\n[gallery id=\"{$draft}\"]\n\n" . $this->gallery( array( $own[2], $own[0] ) ) );
 		wp_set_current_user( 0 );
 
-		$grids = $this->find( $this->story( $session_id ), './/ul[' . $this->has_class( 'creel-story-grid' ) . ']' );
+		$galleries = $this->galleries( $this->story( $session_id ) );
 
-		$shown = array_map( fn( DOMElement $grid ): array => array_map( fn( DOMElement $square ): string => $this->file_shown( $square ), $this->squares( $grid ) ), $grids );
+		$shown = array_map( fn( DOMElement $gallery ): array => array_map( fn( DOMElement $item ): string => $this->file_shown( $item ), $this->frame_items( $gallery ) ), $galleries );
 		$this->assertSame(
 			array(
 				array( 'story-photo-1', 'story-photo-2', 'story-photo-3' ),
@@ -113,21 +127,33 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 		);
 	}
 
-	public function test_past_nine_photos_the_last_square_says_how_many_more(): void {
+	public function test_past_three_rows_the_last_square_shown_says_how_many_more_at_each_cut_off(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
-		$this->tell_story( $session_id, $this->gallery( $this->photos_of( $session_id, 12 ) ) );
+		$this->tell_story( $session_id, $this->gallery( $this->photos_of( $session_id, 14 ) ) );
 		wp_set_current_user( 0 );
 
-		$squares = $this->squares( $this->find( $this->story( $session_id ), './/ul[' . $this->has_class( 'creel-story-grid' ) . ']' )[0] );
+		$gallery = $this->galleries( $this->story( $session_id ) )[0];
 
-		$this->assertCount( 12, $squares, 'The grid holds every photo, for the photo viewer.' );
-		$this->assertSame( array_merge( array_fill( 0, 9, false ), array_fill( 0, 3, true ) ), array_map( static fn( DOMElement $square ): bool => $square->hasAttribute( 'hidden' ), $squares ), 'It shows nine.' );
-		$this->assertSame( array( '+3' ), array_map( fn( DOMElement $more ): string => $this->text_of( $more ), $this->find( $squares[8], './/*[' . $this->has_class( 'creel-story-more' ) . ']' ) ), 'The last says how many more there are.' );
-		$this->assertStringContainsString( '3 more', $this->find( $squares[8], './button' )[0]->getAttribute( 'aria-label' ) );
-		$this->assertSame( array(), $this->find( $squares[7], './/*[' . $this->has_class( 'creel-story-more' ) . ']' ) );
+		$this->assertCount( 14, $this->frame_items( $gallery ), 'The big photo holds every photo.' );
+		$this->assertCount( 14, $this->squares( $gallery ), 'The strip prints every photo\'s square: its style shows those that fit.' );
+		$mores = $this->more_squares( $gallery );
+		$this->assertSame(
+			array(
+				9  => '+5',
+				12 => '+2',
+			),
+			array_combine(
+				array_map( fn( DOMElement $more ): int => 1 + count( $this->find( $more, './parent::li/preceding-sibling::li' ) ), $mores ),
+				array_map( fn( DOMElement $more ): string => $this->text_of( $more ), $mores )
+			),
+			'Both cut-offs are printed: the 9th square, the last of a phone\'s 3 rows, and the 12th, the last of a computer\'s.'
+		);
+		$this->assertSame( 'story-photo-9', $this->file_shown( $mores[0] ), 'Each shows its own photo, dimmed.' );
+		$this->assertSame( 'dialog', $mores[0]->getAttribute( 'aria-haspopup' ), 'It opens the photo viewer.' );
+		$this->assertSame( 'Open photo 9 of 14 full screen: 5 more photos', $mores[0]->getAttribute( 'aria-label' ) );
 	}
 
-	public function test_only_a_sessions_story_draws_its_galleries_as_grids(): void {
+	public function test_only_a_sessions_story_draws_its_galleries_as_a_big_photo_and_strip(): void {
 		$session_id = $this->publish_session( array( 'local_date' => '2026-12-11' ) );
 		$gallery    = $this->gallery( $this->photos_of( $session_id, 3 ) );
 		$this->tell_story( $session_id, "Fog until nine.\n\n{$gallery}" );
@@ -138,7 +164,7 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 		$this->assertMatchesRegularExpression( '/class=[\'"]gallery\b/', $page, 'A post shows WordPress\'s own gallery.' );
 		$this->assertStringContainsString( 'story-photo-1', $feed, 'The session\'s feed item shows the gallery as WordPress does in feeds.' );
 		foreach ( array( $page, $feed ) as $html ) {
-			$this->assertStringNotContainsString( 'creel-story-grid', $html );
+			$this->assertStringNotContainsString( 'creel-media', $html );
 			$this->assertStringNotContainsString( 'creel-story-open', $html );
 		}
 	}
@@ -191,7 +217,7 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 				array( 'published-catch', $link ),
 			),
 			$linked,
-			'A photo of a published catch links to it, placed on its own or in a grid. A draft never links, nor does a catch that hides where it was made, which its session would tell, nor the session\'s own photo.'
+			'A photo of a published catch links to it, placed on its own or in a gallery. A draft never links, nor does a catch that hides where it was made, which its session would tell, nor the session\'s own photo.'
 		);
 	}
 
@@ -256,7 +282,7 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 	 */
 	private function catch_links( DOMElement $story ): array {
 		$links = array();
-		foreach ( $this->find( $story, './/button[' . $this->has_class( 'creel-story-open' ) . ']/img | .//video' ) as $shown ) {
+		foreach ( $this->find( $story, './/button[' . $this->has_class( 'creel-story-open' ) . ']/img | .//*[' . $this->has_class( 'creel-media-item' ) . ']//img | .//video' ) as $shown ) {
 			$links[] = array(
 				$this->file_shown( $shown ),
 				$shown->hasAttribute( 'data-creel-catch-link' ) ? array( $shown->getAttribute( 'data-creel-catch-link' ), $shown->getAttribute( 'data-creel-catch-text' ) ) : null,
@@ -316,13 +342,53 @@ final class Session_Story_Photos_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * A grid's squares, in order.
+	 * The story's galleries drawn as a big photo and strip, in order.
 	 *
-	 * @param DOMElement $grid The grid.
+	 * @param DOMElement $story The story.
 	 * @return array<int, DOMElement>
 	 */
-	private function squares( DOMElement $grid ): array {
-		return $this->find( $grid, './li' );
+	private function galleries( DOMElement $story ): array {
+		return $this->find( $story, './/div[' . $this->has_class( 'creel-media' ) . ']' );
+	}
+
+	/**
+	 * A gallery's photos, as its big photo holds them, in order.
+	 *
+	 * @param DOMElement $gallery The gallery.
+	 * @return array<int, DOMElement>
+	 */
+	private function frame_items( DOMElement $gallery ): array {
+		return $this->find( $gallery, './/*[' . $this->has_class( 'creel-media-frame' ) . ']//*[' . $this->has_class( 'creel-media-item' ) . ']' );
+	}
+
+	/**
+	 * A gallery's big photo's edges, the ‹ then the ›.
+	 *
+	 * @param DOMElement $gallery The gallery.
+	 * @return array<int, DOMElement>
+	 */
+	private function edges( DOMElement $gallery ): array {
+		return $this->find( $gallery, './/*[' . $this->has_class( 'creel-media-frame' ) . ']//button[' . $this->has_class( 'creel-media-edge' ) . ']' );
+	}
+
+	/**
+	 * A gallery's strip's squares, in order.
+	 *
+	 * @param DOMElement $gallery The gallery.
+	 * @return array<int, DOMElement>
+	 */
+	private function squares( DOMElement $gallery ): array {
+		return $this->find( $gallery, './/ul[' . $this->has_class( 'creel-media-strip' ) . ']/li/button[' . $this->has_class( 'creel-media-pick' ) . ']' );
+	}
+
+	/**
+	 * A gallery's strip's "+N" squares, in order.
+	 *
+	 * @param DOMElement $gallery The gallery.
+	 * @return array<int, DOMElement>
+	 */
+	private function more_squares( DOMElement $gallery ): array {
+		return $this->find( $gallery, './/ul[' . $this->has_class( 'creel-media-strip' ) . ']/li/button[' . $this->has_class( 'creel-media-more' ) . ']' );
 	}
 
 	/**

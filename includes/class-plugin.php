@@ -297,7 +297,7 @@ final class Plugin {
 		add_action( 'init', array( Patterns::class, 'register' ) );
 		add_filter( 'display_post_states', array( Journal_Pages::class, 'add_states' ), 10, 2 );
 		add_filter( 'the_content', array( Plain_Text::class, 'catch_content' ), 0 );
-		// A session's story: its galleries as square grids, and every photo opening the photo viewer.
+		// A session's story: its galleries as big photos and strips, every photo opening the photo viewer.
 		add_filter( 'post_gallery', array( Story_Html::class, 'gallery' ), 10, 2 );
 		add_filter( 'wp_video_shortcode_library', array( Story_Html::class, 'video_player' ) );
 		add_filter( 'wp_video_shortcode', array( Story_Html::class, 'prepare_video' ), 15, 2 );

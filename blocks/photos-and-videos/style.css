@@ -1,15 +1,16 @@
 /**
- * The Photos & videos block (Photos_Html): the cover big and whole, in a frame
- * of its own shape, whose edges step through the photos and videos in place,
- * and under it a strip of squares filling the row, the current one outlined,
- * that shows each in the frame. The same on a phone and a computer, at the
- * column's width, bar the edges' arrows (a phone swipes instead) and the
- * strip's squares: 4 across, or 3 where the block is narrower than about
- * 480 px.
+ * The Photos & videos block's big photo and strip (Photos_Html::big_photo()),
+ * which a fishing session's story's galleries take too (Story_Html loads this):
+ * the cover, or a gallery's first photo, big and whole, in a frame of its own
+ * shape, whose edges step through the photos and videos in place, and under it
+ * a strip of squares filling the row, the current one outlined, that shows
+ * each in the frame. The same on a phone and a computer, at the column's
+ * width, bar the edges' arrows (a phone swipes instead) and the strip's
+ * squares: 4 across, or 3 where it's narrower than about 480 px.
  *
  * License: GPL-2.0-or-later
  */
-.wp-block-creel-photos-and-videos {
+.creel-media {
 	--creel-media-tint: color-mix(in srgb, currentcolor 6%, transparent);
 	container: creel-photos / inline-size;
 }
@@ -21,7 +22,7 @@
  * Its track holds them side by side in a sideways scroller that snaps to each,
  * so a finger swipes and a trackpad scrolls through them natively.
  */
-.wp-block-creel-photos-and-videos .creel-media-frame {
+.creel-media .creel-media-frame {
 	position: relative;
 	box-sizing: border-box;
 	width: 100%;
@@ -32,7 +33,7 @@
 	aspect-ratio: var(--creel-frame-shape, 3 / 2);
 }
 
-.wp-block-creel-photos-and-videos .creel-media-track {
+.creel-media .creel-media-track {
 	position: absolute;
 	inset: 0;
 	display: flex;
@@ -44,11 +45,11 @@
 	scrollbar-width: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-track::-webkit-scrollbar {
+.creel-media .creel-media-track::-webkit-scrollbar {
 	display: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-item {
+.creel-media .creel-media-item {
 	position: relative;
 	flex: 0 0 100%;
 	height: 100%;
@@ -56,12 +57,12 @@
 	scroll-snap-stop: always;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-item[hidden] {
+.creel-media .creel-media-item[hidden] {
 	display: none;
 }
 
 /* The big photo opens the photo viewer. */
-.wp-block-creel-photos-and-videos .creel-media-open {
+.creel-media .creel-media-open {
 	display: block;
 	width: 100%;
 	height: 100%;
@@ -75,8 +76,8 @@
 	cursor: zoom-in;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-frame img,
-.wp-block-creel-photos-and-videos .creel-media-frame video {
+.creel-media .creel-media-frame img,
+.creel-media .creel-media-frame video {
 	display: block;
 	width: 100%;
 	height: 100%;
@@ -85,12 +86,12 @@
 	object-fit: contain;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-frame video {
+.creel-media .creel-media-frame video {
 	background: #000;
 }
 
 /* "2 / 7", on the frame. */
-.wp-block-creel-photos-and-videos .creel-media-count {
+.creel-media .creel-media-count {
 	position: absolute;
 	top: 10px;
 	right: 10px;
@@ -112,7 +113,7 @@
  * trackpad's sideways scroll over them still slides it. At either end, the
  * edge that goes no further gives way to the photo.
  */
-.wp-block-creel-photos-and-videos .creel-media-edge {
+.creel-media .creel-media-edge {
 	position: sticky;
 	z-index: 1;
 	box-sizing: border-box;
@@ -131,28 +132,28 @@
 	cursor: pointer;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-edge[hidden] {
+.creel-media .creel-media-edge[hidden] {
 	display: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-edge:disabled {
+.creel-media .creel-media-edge:disabled {
 	pointer-events: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-previous {
+.creel-media .creel-media-previous {
 	left: 0;
 	justify-content: flex-start;
 	margin-right: -25%;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-next {
+.creel-media .creel-media-next {
 	right: 0;
 	justify-content: flex-end;
 	margin-left: -25%;
 }
 
 /* A dark shadow fades in over the edge the pointer is on. */
-.wp-block-creel-photos-and-videos .creel-media-edge::before {
+.creel-media .creel-media-edge::before {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -161,15 +162,15 @@
 	pointer-events: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-previous::before {
+.creel-media .creel-media-previous::before {
 	background: linear-gradient(to right, rgb(0 0 0 / 42%), transparent);
 }
 
-.wp-block-creel-photos-and-videos .creel-media-next::before {
+.creel-media .creel-media-next::before {
 	background: linear-gradient(to left, rgb(0 0 0 / 42%), transparent);
 }
 
-.wp-block-creel-photos-and-videos .creel-media-edge:is(:hover, :focus-visible)::before {
+.creel-media .creel-media-edge:is(:hover, :focus-visible)::before {
 	opacity: 1;
 }
 
@@ -177,7 +178,7 @@
  * A big white ‹ or ›, with a soft drop shadow, while the pointer is over the
  * frame or it has keyboard focus.
  */
-.wp-block-creel-photos-and-videos .creel-media-edge svg {
+.creel-media .creel-media-edge svg {
 	position: relative;
 	box-sizing: border-box;
 	width: 44px;
@@ -194,26 +195,26 @@
 	transition: opacity 0.2s;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-frame:is(:hover, :has(:focus-visible)) .creel-media-edge:enabled svg {
+.creel-media .creel-media-frame:is(:hover, :has(:focus-visible)) .creel-media-edge:enabled svg {
 	opacity: 0.95;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-edge:focus-visible {
+.creel-media .creel-media-edge:focus-visible {
 	outline: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-edge:focus-visible svg {
+.creel-media .creel-media-edge:focus-visible svg {
 	outline: 2px solid #fff;
 	outline-offset: 2px;
 	box-shadow: 0 0 0 4px #111;
 }
 
 /* Over a video, the edges stop above its play bar, and leave its picture be. */
-.wp-block-creel-photos-and-videos .creel-on-video .creel-media-edge {
+.creel-media .creel-on-video .creel-media-edge {
 	height: calc(100% - 64px);
 }
 
-.wp-block-creel-photos-and-videos .creel-on-video .creel-media-edge::before {
+.creel-media .creel-on-video .creel-media-edge::before {
 	display: none;
 }
 
@@ -222,18 +223,18 @@
  * when the pointer moves over it (photo-viewer/big-photo.js) or an edge has
  * keyboard focus.
  */
-.wp-block-creel-photos-and-videos .creel-playing:not(.creel-awake, :has(.creel-media-edge:focus-visible)) :is(.creel-media-edge svg, .creel-media-count) {
+.creel-media .creel-playing:not(.creel-awake, :has(.creel-media-edge:focus-visible)) :is(.creel-media-edge svg, .creel-media-count) {
 	opacity: 0;
 }
 
-.wp-block-creel-photos-and-videos .creel-playing:not(.creel-awake, :has(.creel-media-edge:focus-visible)) .creel-media-edge {
+.creel-media .creel-playing:not(.creel-awake, :has(.creel-media-edge:focus-visible)) .creel-media-edge {
 	pointer-events: none;
 }
 
 /* A touch screen swipes instead. */
 @media (hover: none) {
 
-	.wp-block-creel-photos-and-videos .creel-media-edge {
+	.creel-media .creel-media-edge {
 		display: none;
 	}
 }
@@ -246,7 +247,7 @@
  * 12th, where 3 rows end on a phone and on a computer: this shows the one that
  * applies, in place of its square.
  */
-.wp-block-creel-photos-and-videos .creel-media-strip {
+.creel-media .creel-media-strip {
 	display: grid;
 	grid-template-columns: repeat(4, minmax(0, 1fr));
 	gap: 8px;
@@ -255,36 +256,36 @@
 	list-style: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-strip li {
+.creel-media .creel-media-strip li {
 	min-width: 0;
 	margin: 0;
 	padding: 0;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-strip li:nth-child(n + 13),
-.wp-block-creel-photos-and-videos .creel-media-strip li:nth-child(12) .creel-media-more + .creel-media-pick,
-.wp-block-creel-photos-and-videos .creel-media-strip li:not(:nth-child(12)) .creel-media-more {
+.creel-media .creel-media-strip li:nth-child(n + 13),
+.creel-media .creel-media-strip li:nth-child(12) .creel-media-more + .creel-media-pick,
+.creel-media .creel-media-strip li:not(:nth-child(12)) .creel-media-more {
 	display: none;
 }
 
 /* A phone's: 3 across, the 9th saying "+N". */
 @container creel-photos (width < 480px) {
 
-	.wp-block-creel-photos-and-videos .creel-media-strip {
+	.creel-media .creel-media-strip {
 		grid-template-columns: repeat(3, minmax(0, 1fr));
 	}
 
-	.wp-block-creel-photos-and-videos .creel-media-strip li:nth-child(n + 10),
-	.wp-block-creel-photos-and-videos .creel-media-strip li:nth-child(9) .creel-media-more + .creel-media-pick {
+	.creel-media .creel-media-strip li:nth-child(n + 10),
+	.creel-media .creel-media-strip li:nth-child(9) .creel-media-more + .creel-media-pick {
 		display: none;
 	}
 
-	.wp-block-creel-photos-and-videos .creel-media-strip li:nth-child(9) .creel-media-more {
+	.creel-media .creel-media-strip li:nth-child(9) .creel-media-more {
 		display: block;
 	}
 }
 
-.wp-block-creel-photos-and-videos :is(.creel-media-pick, .creel-media-more) {
+.creel-media :is(.creel-media-pick, .creel-media-more) {
 	position: relative;
 	display: block;
 	box-sizing: border-box;
@@ -302,11 +303,11 @@
 	aspect-ratio: 1;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-more {
+.creel-media .creel-media-more {
 	cursor: zoom-in;
 }
 
-.wp-block-creel-photos-and-videos :is(.creel-media-pick, .creel-media-more):hover {
+.creel-media :is(.creel-media-pick, .creel-media-more):hover {
 	filter: brightness(1.08);
 }
 
@@ -314,12 +315,12 @@
  * The current square, outlined in the text colour, none dimmed: a "+N" square
  * while its photo or any after it shows.
  */
-.wp-block-creel-photos-and-videos :is(.creel-media-pick, .creel-media-more)[aria-current="true"] {
+.creel-media :is(.creel-media-pick, .creel-media-more)[aria-current="true"] {
 	outline: 3px solid currentcolor;
 	outline-offset: 2px;
 }
 
-.wp-block-creel-photos-and-videos :is(.creel-media-pick, .creel-media-more) img {
+.creel-media :is(.creel-media-pick, .creel-media-more) img {
 	display: block;
 	width: 100%;
 	height: 100%;
@@ -329,7 +330,7 @@
 }
 
 /* "+N", over the last square shown, dimmed. */
-.wp-block-creel-photos-and-videos .creel-media-more-count {
+.creel-media .creel-media-more-count {
 	position: absolute;
 	inset: 0;
 	display: grid;
@@ -342,7 +343,7 @@
 }
 
 /* A video's square: its poster, with a ▶ badge. */
-.wp-block-creel-photos-and-videos .creel-media-play {
+.creel-media .creel-media-play {
 	position: absolute;
 	bottom: 4px;
 	left: 4px;
@@ -354,7 +355,7 @@
 	pointer-events: none;
 }
 
-.wp-block-creel-photos-and-videos .creel-media-play svg {
+.creel-media .creel-media-play svg {
 	width: 9px;
 	height: 9px;
 	fill: currentcolor;
@@ -362,8 +363,8 @@
 
 @media (prefers-reduced-motion: reduce) {
 
-	.wp-block-creel-photos-and-videos :is(.creel-media-count, .creel-media-edge svg),
-	.wp-block-creel-photos-and-videos .creel-media-edge::before {
+	.creel-media :is(.creel-media-count, .creel-media-edge svg),
+	.creel-media .creel-media-edge::before {
 		transition: none;
 	}
 }

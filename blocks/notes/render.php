@@ -5,7 +5,8 @@
  *
  * A catch's notes are plain text: a blank line starts a paragraph and a web address becomes a
  * link. A session's story is the angler's classic editor text, filtered as any post's content is,
- * its galleries drawn as square grids and every photo opening the photo viewer (Story_Html).
+ * its galleries drawn as a catch's photos are, a big photo and strip, and every photo opening the
+ * photo viewer (Story_Html).
  * In an editor's preview with no catch or session, such as the Site Editor's, it shows what goes
  * there instead. Anywhere else without notes it prints nothing.
  *

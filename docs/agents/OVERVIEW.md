@@ -67,7 +67,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- sessions
   class-session{s,-fields}.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
   class-session-{rest,list-screen}.php   its REST fields (the editor's too); All Sessions
-  class-story-{files,html}.php   a story's placed files, taking one out (pure); its page's grids, viewer
+  class-story-{files,html}.php   a story's placed files, taking one out (pure); its galleries, viewer
   class-story-media-window.php  the story's Add Media window
   -- species
   class-species{,-fields}.php   the species data layer (duplicates, named(), merge()) and read model

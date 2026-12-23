@@ -1,44 +1,17 @@
 /**
  * The Notes block's fishing session story (Story_Html): each [gallery] as a
- * square grid, the first photo twice the size or two and four sharing the
- * width evenly, and past nine the last square saying how many more. Every
- * photo, in a grid or placed on its own, opens the photo viewer. A video plays
- * where it sits, with the browser's controls.
+ * catch's photos are drawn, a big photo and strip (in the Photos & videos
+ * block's style.css, which the story loads). Every photo, in a gallery or
+ * placed on its own, opens the photo viewer. A video plays where it sits, with
+ * the browser's controls.
  *
  * License: GPL-2.0-or-later
  */
-.wp-block-creel-notes .creel-story-grid {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 6px;
-	padding: 0;
-	list-style: none;
+.wp-block-creel-notes .creel-media {
+	margin-block: 1em;
 }
 
-.wp-block-creel-notes .creel-story-grid-even {
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.wp-block-creel-notes .creel-story-grid li {
-	position: relative;
-	margin: 0;
-	padding: 0;
-	overflow: hidden;
-	border-radius: 10px;
-	background-color: color-mix(in srgb, currentcolor 6%, transparent);
-	aspect-ratio: 1;
-}
-
-.wp-block-creel-notes .creel-story-grid li[hidden] {
-	display: none;
-}
-
-.wp-block-creel-notes .creel-story-grid .creel-story-big {
-	grid-row: span 2;
-	grid-column: span 2;
-}
-
-/* A photo opens the photo viewer. */
+/* A photo placed on its own opens the photo viewer. */
 .wp-block-creel-notes .creel-story-open {
 	display: inline-block;
 	max-width: 100%;
@@ -63,34 +36,6 @@
 	display: block;
 	max-width: 100%;
 	height: auto;
-}
-
-/* In a grid, a square crop. */
-.wp-block-creel-notes .creel-story-grid .creel-story-open {
-	position: absolute;
-	inset: 0;
-	display: block;
-}
-
-.wp-block-creel-notes .creel-story-grid img {
-	width: 100%;
-	height: 100%;
-	max-width: none;
-	margin: 0;
-	object-fit: cover;
-}
-
-/* "+3", over the last square shown. */
-.wp-block-creel-notes .creel-story-more {
-	position: absolute;
-	inset: 0;
-	display: grid;
-	place-items: center;
-	background: rgb(0 0 0 / 50%);
-	color: #fff;
-	font-size: 1.6rem;
-	font-weight: 600;
-	pointer-events: none;
 }
 
 /*
