@@ -331,7 +331,7 @@ jobs:
             creel/blocks/like/block.json creel/blocks/like/render.php creel/blocks/like/style.css \
             creel/templates/single-creel_catch.html creel/templates/single-creel_session.html \
             creel/templates/taxonomy-creel_location.html creel/templates/taxonomy-creel_species.html \
-            creel/templates/creel-map-page.html \
+            creel/templates/creel-map-page.html creel/templates/creel-session-long-story.html \
             creel/patterns/journal-home.php creel/patterns/creel-credit.php \
             creel/data/species-list.json creel/data/standard-weights.json \
             creel/images/placeholder-poster.jpg; do

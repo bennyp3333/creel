@@ -26,6 +26,13 @@ final class Layouts {
 	public const MAP_PAGE = 'creel-map-page';
 
 	/**
+	 * The name of the layout of a fishing session with a long story (decided in #184), which creel
+	 * picks for such a session itself (see pick_session_layout()): it names no post types, so it's
+	 * never given to a session by hand.
+	 */
+	public const LONG_STORY = 'creel-session-long-story';
+
+	/**
 	 * The names of creel's layouts, which a theme's own templates for them share too.
 	 */
 	private const NAMES = array(
@@ -34,6 +41,7 @@ final class Layouts {
 		'taxonomy-' . Species::TAXONOMY,
 		'taxonomy-' . Locations::TAXONOMY,
 		self::MAP_PAGE,
+		self::LONG_STORY,
 	);
 
 	/**
@@ -90,8 +98,17 @@ final class Layouts {
 			'creel//single-' . Sessions::POST_TYPE,
 			array(
 				'title'       => __( 'Fishing session', 'creel' ),
-				'description' => __( 'The page of one fishing session.', 'creel' ),
+				'description' => __( 'The page of a fishing session without a long story, or with no story at all. creel picks it for such a session itself.', 'creel' ),
 				'content'     => self::markup( 'single-' . Sessions::POST_TYPE ),
+			)
+		);
+
+		register_block_template(
+			'creel//' . self::LONG_STORY,
+			array(
+				'title'       => __( 'Fishing session with a long story', 'creel' ),
+				'description' => __( 'The page of a fishing session with a long story: over about 100 words, or with a photo or video placed in it. creel picks it for such a session itself.', 'creel' ),
+				'content'     => self::markup( self::LONG_STORY ),
 			)
 		);
 
@@ -122,6 +139,25 @@ final class Layouts {
 				'post_types'  => array( 'page' ),
 			)
 		);
+	}
+
+	/**
+	 * Puts the long-story layout before the session layout in a session's page's template hierarchy
+	 * when its story, as the public sees it, is long (Long_Story). Hooked to single_template_hierarchy.
+	 *
+	 * @param string[] $templates The page's templates, the first found used.
+	 * @return string[]
+	 */
+	public static function pick_session_layout( array $templates ): array {
+		$session = is_singular( Sessions::POST_TYPE ) ? Public_View::session( get_queried_object_id() ) : null;
+		if ( ! $session || ! Long_Story::is_long( $session->story ) ) {
+			return $templates;
+		}
+
+		$at = array_search( 'single-' . Sessions::POST_TYPE . '.php', $templates, true );
+		array_splice( $templates, false === $at ? 0 : $at, 0, array( self::LONG_STORY . '.php' ) );
+
+		return $templates;
 	}
 
 	/**

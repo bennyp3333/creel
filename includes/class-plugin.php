@@ -294,6 +294,7 @@ final class Plugin {
 		add_filter( 'block_type_metadata', array( Blocks::class, 'label_settings' ) );
 		add_action( 'enqueue_block_editor_assets', array( Map_Html::class, 'enqueue_editor_assets' ) );
 		add_action( 'init', array( Layouts::class, 'register' ) );
+		add_filter( 'single_template_hierarchy', array( Layouts::class, 'pick_session_layout' ) );
 		// A page layout's two columns: each block's place in one column, and one column when a
 		// column has nothing to show.
 		add_filter( 'render_block_data', array( Page_Columns::class, 'place_blocks' ) );

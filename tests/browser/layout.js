@@ -22,6 +22,55 @@ export async function loadWholePage( page ) {
 }
 
 /**
+ * Where a part of the page is on it, scrolled or not.
+ *
+ * @param {import('@playwright/test').Locator} part The part.
+ * @return {Promise<{x: number, y: number, width: number, height: number}>} Its box, from the page's top.
+ */
+export function onThePage( part ) {
+	return part.evaluate( ( element ) => {
+		const box = element.getBoundingClientRect();
+		return { x: box.x, y: box.y + window.scrollY, width: box.width, height: box.height };
+	} );
+}
+
+/**
+ * What's out of one column, of a page's blocks in the order they should take there: each block
+ * should be under the one before it, starting where one block does and as wide as it, such as
+ * ".wp-block-creel-map: not under .wp-block-creel-notes". An empty list means they're in order,
+ * in one column.
+ *
+ * @param {import('@playwright/test').Page} page        The page.
+ * @param {string[]}                        blocks      Selectors for the blocks, in order.
+ * @param {string}                          alignedWith A selector for the block whose start and
+ *                                                      width every block's should be, such as
+ *                                                      Like's.
+ * @return {Promise<string[]>} What's out of the column.
+ */
+export async function outOfOneColumn( page, blocks, alignedWith ) {
+	const boxes = [];
+	for ( const block of blocks ) {
+		boxes.push( await onThePage( page.locator( block ).first() ) );
+	}
+	const column = await onThePage( page.locator( alignedWith ).first() );
+
+	const found = [];
+	for ( const [ index, box ] of boxes.entries() ) {
+		const above = boxes[ index - 1 ];
+		if ( above && box.y < above.y + above.height ) {
+			found.push( `${ blocks[ index ] }: not under ${ blocks[ index - 1 ] }` );
+		}
+		if ( Math.abs( box.x - column.x ) >= 0.5 ) {
+			found.push( `${ blocks[ index ] }: starts ${ Math.round( box.x - column.x ) } px from where ${ alignedWith } does` );
+		}
+		if ( Math.abs( box.width - column.width ) >= 0.5 ) {
+			found.push( `${ blocks[ index ] }: ${ Math.round( box.width - column.width ) } px wider than ${ alignedWith }` );
+		}
+	}
+	return found;
+}
+
+/**
  * What spills sideways out of the window, such as "img.wp-image-12: 40 px past the right edge",
  * or "the page: it scrolls sideways". What a box clips, such as a map's base map beyond its edges, is
  * left out, as only the box shows. An empty list means nothing spills.

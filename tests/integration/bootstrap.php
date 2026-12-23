@@ -57,6 +57,7 @@ require __DIR__ . '/List_Screen_Reading.php';
 require __DIR__ . '/Fact_Card_Reading.php';
 require __DIR__ . '/Chip_Reading.php';
 require __DIR__ . '/Menu_Reading.php';
+require __DIR__ . '/Page_Columns_Reading.php';
 require __DIR__ . '/Test_Upgrade_Step.php';
 require dirname( __DIR__ ) . '/support/Sample_Image.php';
 require dirname( __DIR__ ) . '/support/Sample_Video.php';

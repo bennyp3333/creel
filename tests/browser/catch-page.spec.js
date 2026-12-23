@@ -11,6 +11,8 @@ import { test, expect } from './fixtures';
 import {
 	factTileRows,
 	loadWholePage,
+	onThePage,
+	outOfOneColumn,
 	spillingSideways,
 	squaresOutOfLine,
 	stripRows,
@@ -345,18 +347,6 @@ test.describe( 'A catch page\'s columns', () => {
 		'.wp-block-comments',
 	];
 
-	/**
-	 * Where a part of the page is on it, scrolled or not.
-	 *
-	 * @param {import('@playwright/test').Locator} part The part.
-	 * @return {Promise<{x: number, y: number, width: number, height: number}>} Its box, from the page's top.
-	 */
-	const onThePage = ( part ) =>
-		part.evaluate( ( element ) => {
-			const box = element.getBoundingClientRect();
-			return { x: box.x, y: box.y + window.scrollY, width: box.width, height: box.height };
-		} );
-
 	test.describe( 'at a computer\'s width', () => {
 		test.use( { viewport: { width: 1440, height: 900 } } );
 
@@ -457,22 +447,8 @@ test.describe( 'A catch page\'s columns', () => {
 		await page.goto( journal.catches.full.url );
 		await loadWholePage( page );
 
-		const boxes = [];
-		for ( const block of TODAYS_ORDER ) {
-			boxes.push( await onThePage( page.locator( block ).first() ) );
-		}
-		for ( let index = 1; index < boxes.length; index++ ) {
-			expect(
-				boxes[ index ].y,
-				`${ TODAYS_ORDER[ index ] } should be under ${ TODAYS_ORDER[ index - 1 ] }.`,
-			).toBeGreaterThanOrEqual( boxes[ index - 1 ].y + boxes[ index - 1 ].height );
-		}
 		// The like button's width is the content width, as every block's is.
-		const like = boxes.at( -2 );
-		for ( const [ index, box ] of boxes.entries() ) {
-			expect( box.x, `${ TODAYS_ORDER[ index ] } should start where Like does.` ).toBeCloseTo( like.x, 0 );
-			expect( box.width, `${ TODAYS_ORDER[ index ] } should be as wide as Like.` ).toBeCloseTo( like.width, 0 );
-		}
+		expect( await outOfOneColumn( page, TODAYS_ORDER, '.wp-block-creel-like' ) ).toEqual( [] );
 		expect( await spillingSideways( page ) ).toEqual( [] );
 	} );
 } );

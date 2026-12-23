@@ -22,19 +22,11 @@ use Creel\Position;
  */
 final class Catch_Page_Columns_Test extends Journal_Test_Case {
 
+	use Page_Columns_Reading;
+
 	public function test_a_catch_page_sets_its_photos_notes_and_map_on_the_left_its_title_facts_conditions_gear_and_session_on_the_right_and_posts_like_and_comments_under_both(): void {
 		$catch_id = $this->publish_full_catch();
-		// A post linking to the catch, so the catch page lists it under Posts.
-		$post = $this->rest(
-			'POST',
-			'/wp/v2/posts',
-			array(
-				'title'   => 'Walleye season',
-				'content' => '<!-- wp:paragraph --><p>The <a href="' . esc_url( get_permalink( $catch_id ) ) . '">first walleye</a>.</p><!-- /wp:paragraph -->',
-				'status'  => 'publish',
-			)
-		);
-		$this->assertSame( 201, $post->get_status(), $this->refusal( $post ) );
+		$this->post_linking_to( $catch_id );
 
 		$page = $this->columns_of( $this->page_as_visitor( $catch_id ) );
 
@@ -46,19 +38,7 @@ final class Catch_Page_Columns_Test extends Journal_Test_Case {
 	}
 
 	public function test_in_the_site_editor_the_columns_are_wordpresss_columns_block_across_the_wide_width_in_even_halves_48_px_apart(): void {
-		$this->sign_in_as( 'administrator' );
-		$layout = current( wp_list_filter( $this->rest( 'GET', '/wp/v2/templates' )->get_data(), array( 'slug' => 'single-creel_catch' ) ) );
-
-		$main    = current( wp_list_filter( parse_blocks( $layout['content']['raw'] ), array( 'blockName' => 'core/group' ) ) );
-		$columns = current( wp_list_filter( $main['innerBlocks'], array( 'blockName' => 'core/columns' ) ) );
-
-		$this->assertNotFalse( $columns, 'The layout\'s main part should hold a Columns block.' );
-		$this->assertSame( 'creel-page-columns', $columns['attrs']['className'] );
-		$this->assertSame( 'wide', $columns['attrs']['align'] );
-		$this->assertSame( array( 'left' => '48px' ), $columns['attrs']['style']['spacing']['blockGap'] );
-		$this->assertSame( array( 'core/column', 'core/column' ), array_column( $columns['innerBlocks'], 'blockName' ) );
-		// Neither has a width of its own, so they share the width evenly.
-		$this->assertSame( array( array(), array() ), array_column( $columns['innerBlocks'], 'attrs' ) );
+		$this->assert_creels_columns( $this->columns_in_site_editor( 'single-creel_catch' ) );
 	}
 
 	public function test_in_one_column_the_blocks_take_todays_order(): void {
@@ -155,22 +135,6 @@ final class Catch_Page_Columns_Test extends Journal_Test_Case {
 	}
 
 	/**
-	 * The blocks of the columns in the order their places give them in one column: as a flexbox
-	 * orders its items, by place, then as they come.
-	 *
-	 * @param array<int, array{string, int|null}> $places Each block's name and place, in the order the columns hold them.
-	 * @return string[]
-	 */
-	private function in_one_column( array $places ): array {
-		foreach ( $places as list( $name, $place ) ) {
-			$this->assertNotNull( $place, "{$name} should have its place in one column." );
-		}
-		usort( $places, fn( array $one, array $other ): int => $one[1] <=> $other[1] );
-
-		return array_column( $places, 0 );
-	}
-
-	/**
 	 * A catch with every section: notes, a photo, an exact position and a time (so Conditions has
 	 * the sun stage and moon), gear and a fishing session.
 	 *
@@ -208,53 +172,5 @@ final class Catch_Page_Columns_Test extends Journal_Test_Case {
 		}
 
 		return $catch_id;
-	}
-
-	/**
-	 * The page's two columns, as creel's catch layout draws them: the Columns block's classes, the
-	 * blocks in each column, the blocks under them in the page's main part, and each block's place
-	 * in one column (each named as its wp-block- class is, without creel-).
-	 *
-	 * @param string $html The page.
-	 * @return array{classes: string[], left: string[], right: string[], under: string[], places: array<int, array{string, int|null}>}
-	 */
-	private function columns_of( string $html ): array {
-		$document = new DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR | LIBXML_NOWARNING );
-		$main    = $document->getElementsByTagName( 'main' )->item( 0 );
-		$columns = $this->find( $main, './/*[' . $this->has_class( 'creel-page-columns' ) . ']' );
-		$this->assertCount( 1, $columns, 'The page should have creel\'s two columns.' );
-		$sides = $this->find( $columns[0], './*[' . $this->has_class( 'wp-block-column' ) . ']' );
-		$this->assertCount( 2, $sides, 'The columns should be two.' );
-
-		$names  = fn( array $blocks ): array => array_map( array( $this, 'block_name' ), $blocks );
-		$under  = $this->find( $columns[0], 'following-sibling::*' );
-		$places = array();
-		foreach ( array( ...$this->find( $sides[0], './*' ), ...$this->find( $sides[1], './*' ) ) as $block ) {
-			$places[] = array( $this->block_name( $block ), preg_match( '/--creel-place:\s*(\d+)/', $block->getAttribute( 'style' ), $place ) ? (int) $place[1] : null );
-		}
-
-		return array(
-			'classes' => $this->classes( $columns[0] ),
-			'left'    => $names( $this->find( $sides[0], './*' ) ),
-			'right'   => $names( $this->find( $sides[1], './*' ) ),
-			'under'   => $names( $under ),
-			'places'  => $places,
-		);
-	}
-
-	/**
-	 * A block's name, as its wp-block- class says it, without creel-: catch-facts, post-title.
-	 *
-	 * @param DOMElement $block The block's element.
-	 */
-	private function block_name( DOMElement $block ): string {
-		foreach ( $this->classes( $block ) as $class_name ) {
-			if ( str_starts_with( $class_name, 'wp-block-' ) ) {
-				return preg_replace( '/^wp-block-(creel-)?/', '', $class_name );
-			}
-		}
-
-		return $block->tagName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM's own.
 	}
 }

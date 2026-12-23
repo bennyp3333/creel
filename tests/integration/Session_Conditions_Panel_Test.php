@@ -31,12 +31,18 @@ final class Session_Conditions_Panel_Test extends Journal_Test_Case {
 	 */
 	private const AT_SEA = array( 45.0012345, -125.0012345 );
 
-	public function test_the_panel_joins_the_session_layout_under_its_catch_list_before_posts_and_like(): void {
+	public function test_the_panel_joins_both_session_layouts_before_posts_and_like(): void {
 		$this->sign_in_as( 'administrator' );
 
+		// In two columns: beside the catch list, or under the map with a long story. In one column,
+		// under the catch list (Session_Page_Columns_Test).
 		$this->assertSame(
-			array( 'session-details', 'notes', 'map', 'catch-list', 'conditions', 'posts', 'like' ),
+			array( 'session-details', 'notes', 'catch-list', 'conditions', 'map', 'posts', 'like' ),
 			$this->layout_blocks( 'single-creel_session' )
+		);
+		$this->assertSame(
+			array( 'session-details', 'notes', 'map', 'conditions', 'catch-list', 'posts', 'like' ),
+			$this->layout_blocks( 'creel-session-long-story' )
 		);
 	}
 

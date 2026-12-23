@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * A page layout's two columns (decided in #184): WordPress's own Columns block with creel's class,
- * in creel's catch layout, so the angler can drag blocks between them, change the split or the gap,
- * or take them out in the Site Editor.
+ * in creel's catch and session layouts, so the angler can drag blocks between them, change the
+ * split or the gap, or take them out in the Site Editor.
  *
  * On a computer the two sit side by side, the shorter staying in view as the page scrolls (its
  * script, Assets::PAGE_COLUMNS, sets how far from the window's top it holds). Below 1024 px they
@@ -39,7 +39,7 @@ final class Page_Columns {
 	 * Each kind of page's blocks in today's order, the order they take in one column.
 	 */
 	private const ORDER = array(
-		Catches::POST_TYPE => array(
+		Catches::POST_TYPE  => array(
 			'core/post-title',
 			'creel/catch-facts',
 			'creel/notes',
@@ -48,6 +48,14 @@ final class Page_Columns {
 			'creel/map',
 			'creel/gear-used',
 			'creel/fishing-session',
+		),
+		Sessions::POST_TYPE => array(
+			'core/post-title',
+			'creel/session-details',
+			'creel/notes',
+			'creel/map',
+			'creel/catch-list',
+			'creel/conditions',
 		),
 	);
 

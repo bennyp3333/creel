@@ -318,6 +318,8 @@ final class Lifecycle_Test extends Journal_Test_Case {
 		$this->assertSame( 200, $layout->get_status() );
 		$map_layout = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//creel-map-page', array( 'content' => '<!-- wp:post-content /-->' ) );
 		$this->assertSame( 200, $map_layout->get_status() );
+		$long_story_layout = $this->rest( 'POST', '/wp/v2/templates/' . get_stylesheet() . '//creel-session-long-story', array( 'content' => '<!-- wp:creel/notes /-->' ) );
+		$this->assertSame( 200, $long_story_layout->get_status() );
 		// And one of a layout creel no longer has, the Catches page's before it was an ordinary page.
 		$retired_layout = self::factory()->post->create(
 			array(

@@ -13,6 +13,7 @@ use Creel\Ffmpeg;
 use Creel\Gear;
 use Creel\Journal_Export;
 use Creel\Locations;
+use Creel\Long_Story;
 use Creel\Position;
 use Creel\Private_Map_Screen;
 use Creel\Session_Fields;
@@ -612,6 +613,18 @@ final class Leak_Check_Test extends Journal_Test_Case {
 			array( $this->published['At a Hidden location'] ),
 			new Position( 22.8521357, -37.5381357 )
 		);
+		// A session with a long story, by its words alone, whose page takes the long-story layout (the
+		// Published session's does too, by the photos placed in its story).
+		$this->seed_session(
+			'With a long story',
+			array(
+				'location' => $this->locations['Breakwater Light'],
+				'story'    => str_repeat( "The story of the With a long story session: worked the breakline as the fog lifted, then drifted the flats until noon.\n\n", 6 ),
+			),
+			array(),
+			new Position( 25.3141357, -34.8261357 )
+		);
+		$this->assertTrue( Long_Story::is_long( Sessions::get( $this->published_sessions['With a long story'] )->story ), 'The check has to reach a session with a long story.' );
 		$this->seed_session(
 			'Draft',
 			array(
@@ -1307,6 +1320,8 @@ final class Leak_Check_Test extends Journal_Test_Case {
 		// links nowhere.
 		array_push( $outputs['the Published session\'s page']['shows'], 'Breakwater Light', 'story of the Published session', 'Exact walleye →' );
 		$outputs['the Exact catch\'s page']['shows'][] = get_the_title( $this->published_sessions['Published'] );
+		// The session with a long story shows it, on the long-story layout.
+		$outputs['the With a long story session\'s page']['shows'][] = 'drifted the flats until noon';
 		// Session details counts only the catches the public sees: 1 here, the Exact catch, and None
 		// in the session at a Hidden location. Any other count holds the draft in this session, or a
 		// Hidden catch.

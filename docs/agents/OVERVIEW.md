@@ -67,7 +67,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   -- sessions
   class-session{s,-fields}.php   the session data layer (/sessions/<date>/, grouping catches, times) and read model
   class-session-{rest,list-screen}.php   its REST fields (the editor's too); All Sessions
-  class-story-{files,html}.php   a story's placed files, taking one out (pure); its galleries, viewer
+  class-{story-files,story-html,long-story}.php  placed files, taking out (pure); galleries, viewer; Long story (pure)
   class-story-media-window.php  the story's Add Media window
   -- species
   class-species{,-fields}.php   the species data layer (duplicates, named(), merge()) and read model
@@ -132,7 +132,7 @@ includes/              PHP classes in the Creel namespace, one per file (autoloa
   class-units.php, class-plain-text.php   imperial and metric display; notes to safe HTML
 blocks/                a folder each (block.json, render.php, some a style.css), in Blocks::BLOCKS
 templates/             Site Editor layouts: single-creel_{catch,session}.html, taxonomy-creel_{species,location}.html,
-                       creel-map-page.html (pages)
+                       creel-map-page.html (pages), creel-session-long-story.html
 patterns/journal-home.php  the Journal home pattern (read lazily, once a request)
 patterns/creel-credit.php  the creel credit pattern, a footer line
 data/species-list.json the species list, built by bin/species-list/, never by hand
@@ -165,7 +165,7 @@ tests/
     Journal_Test_Case.php, *_Reading.php  base class, helpers: read first
     fixtures/themes/       page tests' themes (the block one's index.html: a bare Post Content)
   upgrade/               the upgrade check: load-sample-journal.php, check-journal.php, router.php
-  browser/               browser tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press(), ffmpeg: false…), layout.js;
+  browser/               tests (*.spec.js): sample-journal.php (WP-CLI), global-setup.js, fixtures.js (test(), journal, press(), ffmpeg: false…), layout.js;
                          map-look.spec.js: screenshots over saved tiles (tiles/)
   live/                  tiles, Open-Meteo, USGS (composer test:live; Mondays in CI)
 bin/                   install-wp-tests.sh (+ WordPress Importer), build-zip.sh (lists what ships), set-version.sh, check-upgrade.sh, species-list/,
@@ -234,7 +234,7 @@ From the repo root, after `composer install` and `npm install`.
 - **A rewrite build keeps permastructs' rules in `extra_rules_top` for the request,** so `deactivate()` deletes `rewrite_rules`.
 - **A block's Site Editor preview has no post:** blocks show what goes where (`Output_Context::is_editor_preview()`).
 - **The Catch list, Session list, Gear card and Map blocks aren't `autoRegister`** (their sidebars would clash): their `src/` scripts register them, on `wp.*` globals (`Assets::ALSO_NEEDS`).
-- **A Site Editor copy of a layout hides creel's changes to it** (the dev site's catch layout); Reset loads `?source=plugin`.
+- **A Site Editor copy of a layout hides creel's changes to it;** Reset loads `?source=plugin`.
 - **A trashed post's files keep its old status;** `Record_Files::status_of_file()` trashes them. A file with no parent is public.
 - **A video is hidden until its web version is ready, and has no page of its own** (`status_of_file()`). Tests run it by `run_background_jobs()`; nginx denies `uploads/creel-originals/`. Without ffmpeg it plays as uploaded at once (`without_ffmpeg()`).
 - **A poster is its video's attachment,** a level down (`Record_Files::record_of()`); Media Library lists hide it (`Videos::hide_posters()`).
@@ -249,6 +249,6 @@ From the repo root, after `composer install` and `npm install`.
 - **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Terms` hooks `request` and `terms_clauses`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
-- **Browser tests:** Finish catches' run last (Publish all ready publishes every test's drafts); all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
+- **Browser tests:** Finish catches' run last (Publish all ready publishes all drafts); all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so the loader keeps working with its release's data layer.
 - **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT HEIC and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).
