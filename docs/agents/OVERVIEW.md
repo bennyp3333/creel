@@ -1,7 +1,7 @@
 # creel: Overview
 Last verified: 2026-12-19
 
-A map, not documentation: where things are, not how they behave. Under 25 KB; a task edits only its lines.
+A map, not documentation: where things are, not how they behave. Under 25 KB; a task edits only its lines (a new file a line, a real surprise a gotcha).
 
 ## What it does
 creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's sessions, catches, gear and catch maps. Not multi-user or social.
@@ -249,6 +249,6 @@ From the repo root, after `composer install` and `npm install`.
 - **A 404 query still says it's a feed, and the Terms Query block skips `get_terms`,** so `Public_Terms` hooks `request` and `terms_clauses`.
 - **`edit-tags.php` fires `load-edit-tags.php` before its capability check,** so the handler checks `manage_terms` and the nonce itself.
 - **Species, locations and gear in use can't be deleted by any route.** Whatever deletes a whole journal must delete its catches first.
-- **Browser tests:** Finish catches' (Publish all ready), filters-offered's (filter off) and sticky-header's (header Sticky) run last; all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
+- **Browser tests:** those that change the site (Finish catches', filters-offered's, sticky-header's) run last; all sign in once (two at once can drop one); `@phone`/`@pc` or `testIgnore` pick a device.
 - **The upgrade check runs the last release's own loader** (at its tag), so it keeps to that release's data layer.
 - **The repo is public.** Test images and clips are made up (`tests/support/`), bar one MIT HEIC and credited lake tiles (`tests/browser/tiles/`). Never commit the owner's photos, a real position or personal data (locations, gear, species).

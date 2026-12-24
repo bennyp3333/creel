@@ -22,6 +22,18 @@ export async function loadWholePage( page ) {
 }
 
 /**
+ * Waits for two frames, by when a script that watches sizes, such as the one holding columns, has
+ * worked out what it shows again.
+ *
+ * @param {import('@playwright/test').Page} page The page.
+ */
+export function twoFrames( page ) {
+	return page.evaluate(
+		() => new Promise( ( done ) => window.requestAnimationFrame( () => window.requestAnimationFrame( done ) ) ),
+	);
+}
+
+/**
  * Where a part of the page is on it, scrolled or not.
  *
  * @param {import('@playwright/test').Locator} part The part.
@@ -69,20 +81,20 @@ export async function shorterOutOfHold( page, columns, shorter, longer, covering
 			wrong.push( `what covers the window's top is ${ Math.round( cover.y ) }px from it, scrolled away` );
 		}
 	}
-	const holdsAt = Math.min( covered + 24 + held.height, view - 24 );
-	if ( short.y + short.height - scrolled >= holdsAt ) {
+	const heldFoot = Math.min( covered + 24 + held.height, view - 24 );
+	if ( short.y + short.height - scrolled >= heldFoot ) {
 		wrong.push( `the longer column is ${ Math.round( long.height ) }px tall: too short for the window to tell, as the shorter needn't hold` );
-	} else if ( Math.abs( held.y + held.height - holdsAt ) >= 1 ) {
-		wrong.push( `the shorter's foot is ${ Math.round( held.y + held.height ) }px from the window's top, not ${ Math.round( holdsAt ) }px` );
+	} else if ( Math.abs( held.y + held.height - heldFoot ) >= 1 ) {
+		wrong.push( `the shorter's foot is ${ Math.round( held.y + held.height ) }px from the window's top, not ${ Math.round( heldFoot ) }px` );
 	}
 	if ( Math.abs( gone.y - ( long.y - scrolled ) ) >= 1 ) {
 		wrong.push( 'the longer didn\'t go up with the page' );
 	}
 
 	// Scrolled on past where the longer's foot passes the shorter's, as far as the page goes.
-	await page.evaluate( ( top ) => window.scrollTo( 0, top ), longerFoot - holdsAt + 50 );
+	await page.evaluate( ( top ) => window.scrollTo( 0, top ), longerFoot - heldFoot + 50 );
 	const [ after, end ] = [ await shorter.boundingBox(), await columns.boundingBox() ];
-	const foot = Math.min( holdsAt, end.y + end.height );
+	const foot = Math.min( heldFoot, end.y + end.height );
 	if ( Math.abs( after.y + after.height - foot ) >= 1 ) {
 		wrong.push( `scrolled on, the shorter's foot is ${ Math.round( after.y + after.height ) }px from the window's top, not ${ Math.round( foot ) }px, held or at the columns' foot` );
 	}

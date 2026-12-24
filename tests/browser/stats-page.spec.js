@@ -23,6 +23,7 @@ import {
 	putInPalette,
 	shorterOutOfHold,
 	spillingSideways,
+	twoFrames,
 } from './layout';
 
 /**
@@ -579,7 +580,7 @@ test.describe( 'The Stats page\'s columns', () => {
 					caught.forEach( ( row ) => rows.append( row.cloneNode( true ) ) );
 				}
 			} );
-			await page.evaluate( () => new Promise( ( done ) => window.requestAnimationFrame( () => window.requestAnimationFrame( done ) ) ) );
+			await twoFrames( page );
 			expect( await shorterOutOfHold( page, block, left, right ) ).toEqual( [] );
 		} );
 	} );

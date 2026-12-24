@@ -10,7 +10,7 @@
  * License: GPL-2.0-or-later
  */
 import { test, expect } from './fixtures';
-import { loadWholePage, shorterOutOfHold } from './layout';
+import { loadWholePage, shorterOutOfHold, twoFrames } from './layout';
 
 /**
  * Sets the site's header to Sticky, as the angler can in the Site Editor: the theme's header in a
@@ -18,7 +18,7 @@ import { loadWholePage, shorterOutOfHold } from './layout';
  *
  * @param {Object} requestUtils WordPress's test utilities' REST requests.
  */
-async function stickHeader( requestUtils ) {
+async function setHeaderSticky( requestUtils ) {
 	const [ theme ] = await requestUtils.rest( {
 		path: '/wp/v2/themes',
 		params: { status: 'active' },
@@ -63,17 +63,6 @@ async function shorterFirst( columns ) {
 }
 
 /**
- * Waits for two frames, by when the columns' script has worked out their hold again.
- *
- * @param {import('@playwright/test').Page} page The page.
- */
-function twoFrames( page ) {
-	return page.evaluate(
-		() => new Promise( ( done ) => window.requestAnimationFrame( () => window.requestAnimationFrame( done ) ) ),
-	);
-}
-
-/**
  * Opens the Stats page for the year of the Catches page's catches, whose few species are shorter
  * than the totals and graphs.
  *
@@ -105,16 +94,16 @@ async function openCatch( page, journal ) {
 	const [ shorter, longer ] = await shorterFirst( columns.locator( '> .wp-block-column' ) );
 
 	const header = await stickyHeader( page ).boundingBox();
-	const bar = header.y;
+	const headerTop = header.y;
 	const height = ( await shorter.boundingBox() ).height;
 	await page.setViewportSize( {
 		width: 1440,
-		height: Math.ceil( height + 48 + bar + ( header.height / 2 ) ),
+		height: Math.ceil( height + 48 + headerTop + ( header.height / 2 ) ),
 	} );
 	await twoFrames( page );
 	const room = page.viewportSize().height - ( ( await shorter.boundingBox() ).height + 48 );
-	expect( room, 'The shorter column fits the window below the admin bar.' ).toBeGreaterThanOrEqual( bar );
-	expect( room, 'It doesn\'t fit below the header.' ).toBeLessThan( bar + header.height );
+	expect( room, 'The shorter column fits the window below the admin bar.' ).toBeGreaterThanOrEqual( headerTop );
+	expect( room, 'It doesn\'t fit below the header.' ).toBeLessThan( headerTop + header.height );
 
 	return [ columns, shorter, longer ];
 }
@@ -124,7 +113,7 @@ test.describe( 'Below a site header set to Sticky', () => {
 	// theme's header as it was.
 	test.beforeAll( async ( { requestUtils } ) => {
 		await requestUtils.deleteAllTemplates( 'wp_template_part' );
-		await stickHeader( requestUtils );
+		await setHeaderSticky( requestUtils );
 	} );
 
 	test.afterAll( ( { requestUtils } ) => requestUtils.deleteAllTemplates( 'wp_template_part' ) );

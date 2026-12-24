@@ -20,31 +20,40 @@ import { holdsAt } from './stick';
 const STICKY_BLOCKS = '.is-position-sticky';
 
 /**
- * Whether an element stays in the window while the columns scroll past it: it's fixed, or sticky
- * within something that holds the columns, or within something that stays. A block set to Sticky
- * in a wrapper no taller than itself, as a theme's header can be, goes up with the page.
+ * What keeps a block set to Sticky in the window while the columns scroll past: the block itself,
+ * or the box around it that stays, as a theme can make a header sticky for a block in it. A box
+ * stays if it's fixed, or sticky within something that holds the columns. Only a block before the
+ * columns can stay over them: not one in them or after them. A block set to Sticky in a wrapper no
+ * taller than itself goes up with the page, and nothing keeps it.
  *
- * @param {Element} element The element.
- * @param {Element} column  One of the columns.
- * @return {boolean} Whether it stays.
+ * @param {Element} block  The block.
+ * @param {Element} column One of the columns.
+ * @return {?Element} What stays, or null.
  */
-function staysOver( element, column ) {
-	for ( let held = element; held.parentElement; held = held.parentElement ) {
-		const { position } = window.getComputedStyle( held );
+function keeperOf( block, column ) {
+	// Exactly PRECEDING: a block around the columns is CONTAINS too; one in or after them, not.
+	if (
+		column.compareDocumentPosition( block ) !==
+		window.Node.DOCUMENT_POSITION_PRECEDING
+	) {
+		return null;
+	}
+	for ( let box = block; box.parentElement; box = box.parentElement ) {
+		const { position } = window.getComputedStyle( box );
 		if (
 			position === 'fixed' ||
-			( position === 'sticky' && held.parentElement.contains( column ) )
+			( position === 'sticky' && box.parentElement.contains( column ) )
 		) {
-			return true;
+			return box;
 		}
 	}
-	return false;
+	return null;
 }
 
 /**
  * How much of the window's top stays covered as the page scrolls: by WordPress's admin bar, for a
- * signed-in visitor, and by a block set to Sticky that stays, such as a site header, which holds
- * under the bar.
+ * signed-in visitor, and by what keeps a block set to Sticky there, such as a site header, which
+ * holds under the bar.
  *
  * @param {Element} column One of the columns.
  * @return {number} How far down from the window's top it's covered, in px, or 0.
@@ -56,11 +65,13 @@ function coveredTop( column ) {
 			? bar.offsetHeight
 			: 0;
 	for ( const block of document.querySelectorAll( STICKY_BLOCKS ) ) {
-		const top = parseFloat( window.getComputedStyle( block ).top );
-		if ( ! Number.isNaN( top ) && staysOver( block, column ) ) {
+		const keeper = keeperOf( block, column );
+		const top =
+			keeper && parseFloat( window.getComputedStyle( keeper ).top );
+		if ( keeper && ! Number.isNaN( top ) ) {
 			covered = Math.max(
 				covered,
-				top + block.getBoundingClientRect().height
+				top + keeper.getBoundingClientRect().height
 			);
 		}
 	}
@@ -87,10 +98,15 @@ export function holdShorter( columns ) {
 		}
 	};
 	hold();
-	// Their whole boxes, padding and borders too, as a sticky block's covers the window.
+	// The columns, each block set to Sticky and what keeps it: their whole boxes, padding and
+	// borders too, as a header's covers the window.
+	const watched = new Set( columns );
+	for ( const block of document.querySelectorAll( STICKY_BLOCKS ) ) {
+		watched.add( block ).add( keeperOf( block, columns[ 0 ] ) ?? block );
+	}
 	const resized = new window.ResizeObserver( hold );
-	[ ...columns, ...document.querySelectorAll( STICKY_BLOCKS ) ].forEach(
-		( element ) => resized.observe( element, { box: 'border-box' } )
+	watched.forEach( ( element ) =>
+		resized.observe( element, { box: 'border-box' } )
 	);
 	window.addEventListener( 'resize', hold );
 }
