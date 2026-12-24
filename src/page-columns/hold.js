@@ -1,11 +1,12 @@
 /**
  * Keeps the shorter of two columns in view as the page scrolls, as a page layout's columns
  * (page-columns.js) and the Stats block's (stats.js) do. Each column is sticky in its style; this
- * says how far from the window's top it holds: near the top if it fits the window, else with its
- * foot just above the window's foot (see stick.js). The longer column fills the columns' height,
- * so only the shorter moves. It's worked out again whenever a column's height or the window
- * changes, as when photos load, a map draws or a fold opens. Without this script, neither column
- * moves.
+ * says how far from the window's top it holds: near the top, below whatever stays there (WordPress's
+ * admin bar, a site header set to Sticky), if it fits the window below that, else with its foot
+ * just above the window's foot (see stick.js). The longer column fills the columns' height, so only
+ * the shorter moves. It's worked out again whenever a column's height, a sticky block's or the
+ * window changes, as when photos load, a map draws, a fold opens or the header's menu wraps.
+ * Without this script, neither column moves.
  *
  * Plain JavaScript with no WordPress scripts, as the site's visitors load it.
  *
@@ -14,20 +15,61 @@
 import { holdsAt } from './stick';
 
 /**
- * How much of the window's top WordPress's admin bar covers, for a signed-in visitor.
- *
- * @return {number} Its height, in px, or 0.
+ * Blocks set to Sticky in the Site Editor (Position), as WordPress marks them.
  */
-function adminBar() {
+const STICKY_BLOCKS = '.is-position-sticky';
+
+/**
+ * Whether an element stays in the window while the columns scroll past it: it's fixed, or sticky
+ * within something that holds the columns, or within something that stays. A block set to Sticky
+ * in a wrapper no taller than itself, as a theme's header can be, goes up with the page.
+ *
+ * @param {Element} element The element.
+ * @param {Element} column  One of the columns.
+ * @return {boolean} Whether it stays.
+ */
+function staysOver( element, column ) {
+	for ( let held = element; held.parentElement; held = held.parentElement ) {
+		const { position } = window.getComputedStyle( held );
+		if (
+			position === 'fixed' ||
+			( position === 'sticky' && held.parentElement.contains( column ) )
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * How much of the window's top stays covered as the page scrolls: by WordPress's admin bar, for a
+ * signed-in visitor, and by a block set to Sticky that stays, such as a site header, which holds
+ * under the bar.
+ *
+ * @param {Element} column One of the columns.
+ * @return {number} How far down from the window's top it's covered, in px, or 0.
+ */
+function coveredTop( column ) {
 	const bar = document.getElementById( 'wpadminbar' );
-	return bar && window.getComputedStyle( bar ).position === 'fixed'
-		? bar.offsetHeight
-		: 0;
+	let covered =
+		bar && window.getComputedStyle( bar ).position === 'fixed'
+			? bar.offsetHeight
+			: 0;
+	for ( const block of document.querySelectorAll( STICKY_BLOCKS ) ) {
+		const top = parseFloat( window.getComputedStyle( block ).top );
+		if ( ! Number.isNaN( top ) && staysOver( block, column ) ) {
+			covered = Math.max(
+				covered,
+				top + block.getBoundingClientRect().height
+			);
+		}
+	}
+	return covered;
 }
 
 /**
  * Sets where each column holds as the page scrolls, as its style's --creel-holds-at, and again
- * whenever a column's height or the window changes.
+ * whenever a column's height, a sticky block's or the window changes.
  *
  * @param {NodeList|HTMLElement[]} columns The columns, side by side while their style holds them.
  */
@@ -36,7 +78,7 @@ export function holdShorter( columns ) {
 		return;
 	}
 	const hold = () => {
-		const under = adminBar();
+		const under = coveredTop( columns[ 0 ] );
 		for ( const column of columns ) {
 			column.style.setProperty(
 				'--creel-holds-at',
@@ -45,7 +87,10 @@ export function holdShorter( columns ) {
 		}
 	};
 	hold();
+	// Their whole boxes, padding and borders too, as a sticky block's covers the window.
 	const resized = new window.ResizeObserver( hold );
-	columns.forEach( ( column ) => resized.observe( column ) );
+	[ ...columns, ...document.querySelectorAll( STICKY_BLOCKS ) ].forEach(
+		( element ) => resized.observe( element, { box: 'border-box' } )
+	);
 	window.addEventListener( 'resize', hold );
 }

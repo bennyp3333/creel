@@ -26,4 +26,19 @@ describe( 'A column', () => {
 		expect( holdsAt( 821, 900, 32 ) ).toBe( 55 );
 		expect( holdsAt( 1500, 900, 32 ) ).toBe( -624 );
 	} );
+
+	test( 'holds 24 px below a sticky site header, with the room above it counted below the header', () => {
+		// A 55 px header, signed out.
+		expect( holdsAt( 500, 900, 55 ) ).toBe( 79 );
+		expect( holdsAt( 797, 900, 55 ) ).toBe( 79 );
+		expect( holdsAt( 798, 900, 55 ) ).toBe( 78 );
+	} );
+
+	test( 'holds 24 px below a sticky site header under the admin bar, fitting below both or not', () => {
+		// The 55 px header under the 32 px admin bar: 87 px covered.
+		expect( holdsAt( 500, 900, 87 ) ).toBe( 111 );
+		expect( holdsAt( 765, 900, 87 ) ).toBe( 111 );
+		expect( holdsAt( 766, 900, 87 ) ).toBe( 110 );
+		expect( holdsAt( 1500, 900, 87 ) ).toBe( -624 );
+	} );
 } );

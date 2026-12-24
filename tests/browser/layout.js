@@ -35,6 +35,63 @@ export function onThePage( part ) {
 }
 
 /**
+ * What's wrong with the shorter of two columns staying in view, a page layout's (Page_Columns) or
+ * the Stats block's: scrolled until the longer column's foot is just under the window's, the
+ * shorter holds 24px below the window's top, or below what covers it there, such as a site header
+ * set to Sticky; or, too tall to fit the window below that, its foot 24px above the window's. The
+ * longer goes up with the page. Scrolled on, the shorter goes with the page once the columns' foot
+ * reaches its own.
+ *
+ * @param {import('@playwright/test').Page}    page       The page, scrolled to its top.
+ * @param {import('@playwright/test').Locator} columns    Both columns' block.
+ * @param {import('@playwright/test').Locator} shorter    The column that should hold.
+ * @param {import('@playwright/test').Locator} longer     The column that should scroll.
+ * @param {import('@playwright/test').Locator} [covering] What stays at the window's top as the page scrolls, if anything.
+ * @return {Promise<string[]>} What's wrong; none when the shorter holds as it should.
+ */
+export async function shorterOutOfHold( page, columns, shorter, longer, covering ) {
+	const [ short, long ] = [ await onThePage( shorter ), await onThePage( longer ) ];
+	if ( long.height - short.height < 200 ) {
+		return [ `the columns are ${ Math.round( short.height ) } and ${ Math.round( long.height ) }px tall: too close to tell` ];
+	}
+	const view = page.viewportSize().height;
+	const longerFoot = long.y + long.height;
+	const wrong = [];
+
+	const scrolled = longerFoot - view - 20;
+	await page.evaluate( ( top ) => window.scrollTo( 0, top ), scrolled );
+	const [ held, gone ] = [ await shorter.boundingBox(), await longer.boundingBox() ];
+	let covered = 0;
+	if ( covering ) {
+		const cover = await covering.boundingBox();
+		covered = cover.y + cover.height;
+		if ( cover.y < -0.5 || covered < 1 ) {
+			wrong.push( `what covers the window's top is ${ Math.round( cover.y ) }px from it, scrolled away` );
+		}
+	}
+	const holdsAt = Math.min( covered + 24 + held.height, view - 24 );
+	if ( short.y + short.height - scrolled >= holdsAt ) {
+		wrong.push( `the longer column is ${ Math.round( long.height ) }px tall: too short for the window to tell, as the shorter needn't hold` );
+	} else if ( Math.abs( held.y + held.height - holdsAt ) >= 1 ) {
+		wrong.push( `the shorter's foot is ${ Math.round( held.y + held.height ) }px from the window's top, not ${ Math.round( holdsAt ) }px` );
+	}
+	if ( Math.abs( gone.y - ( long.y - scrolled ) ) >= 1 ) {
+		wrong.push( 'the longer didn\'t go up with the page' );
+	}
+
+	// Scrolled on past where the longer's foot passes the shorter's, as far as the page goes.
+	await page.evaluate( ( top ) => window.scrollTo( 0, top ), longerFoot - holdsAt + 50 );
+	const [ after, end ] = [ await shorter.boundingBox(), await columns.boundingBox() ];
+	const foot = Math.min( holdsAt, end.y + end.height );
+	if ( Math.abs( after.y + after.height - foot ) >= 1 ) {
+		wrong.push( `scrolled on, the shorter's foot is ${ Math.round( after.y + after.height ) }px from the window's top, not ${ Math.round( foot ) }px, held or at the columns' foot` );
+	}
+	await page.evaluate( () => window.scrollTo( 0, 0 ) );
+
+	return wrong;
+}
+
+/**
  * What's out of one column, of a page's blocks in the order they should take there: each block
  * should be under the one before it, starting where one block does and as wide as it, such as
  * ".wp-block-creel-map: not under .wp-block-creel-notes". An empty list means they're in order,

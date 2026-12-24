@@ -17,7 +17,9 @@
  * once the others are done, and never two at once: on the PC, then on the phone, then Publish all
  * ready, on the phone, last. The test of a filter switched off switches it off for every page, so
  * it too waits for the PC's and phone's tests, then runs on the PC, then on the phone, beside
- * Finish catches, which never opens the Catches or Map page.
+ * Finish catches, which never opens the Catches or Map page. The test of a site header set to
+ * Sticky sets it for every page, so it runs after that, on the PC only, beside Finish catches,
+ * which never opens the site's pages.
  *
  * License: GPL-2.0-or-later
  */
@@ -34,6 +36,11 @@ const PUBLISH_ALL_READY = 'finish-catches-publish.spec.js';
  * The test of a filter switched off in Settings › creel.
  */
 const FILTERS_OFFERED = 'filters-offered.spec.js';
+
+/**
+ * The test of a site header set to Sticky.
+ */
+const STICKY_HEADER = 'sticky-header.spec.js';
 
 // Where WordPress's test utilities keep the admin's sign-in, among the test results.
 process.env.STORAGE_STATE_PATH ??= path.resolve(
@@ -60,6 +67,7 @@ export default defineConfig( {
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
 				FILTERS_OFFERED,
+				STICKY_HEADER,
 			],
 		},
 		{
@@ -80,6 +88,7 @@ export default defineConfig( {
 				FINISH_CATCHES,
 				PUBLISH_ALL_READY,
 				FILTERS_OFFERED,
+				STICKY_HEADER,
 			],
 		},
 		{
@@ -93,6 +102,12 @@ export default defineConfig( {
 			use: { ...devices[ 'Galaxy S24' ] },
 			testMatch: FILTERS_OFFERED,
 			dependencies: [ 'Filters offered PC' ],
+		},
+		{
+			name: 'Sticky header PC',
+			use: { ...devices[ 'Desktop Chrome' ] },
+			testMatch: STICKY_HEADER,
+			dependencies: [ 'Filters offered Galaxy S23' ],
 		},
 		{
 			name: 'Finish catches PC',

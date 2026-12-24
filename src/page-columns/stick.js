@@ -14,7 +14,7 @@ const ROOM = 24;
  *
  * @param {number} height  The column's height, in px.
  * @param {number} view    The window's height, in px.
- * @param {number} [under] How much of the window's top is covered, as by WordPress's admin bar, in px.
+ * @param {number} [under] How much of the window's top is covered, as by WordPress's admin bar and a site header set to Sticky, in px.
  * @return {number} The column's distance from the window's top, in px: below 0 when taller than the window.
  */
 export function holdsAt( height, view, under = 0 ) {

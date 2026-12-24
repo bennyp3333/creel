@@ -17,11 +17,11 @@ import {
 	darkStyles,
 	iconsOutOfStyle,
 	loadWholePage,
-	onThePage,
 	outOfOneColumn,
 	pickCardStyle,
 	putInIconStyle,
 	putInPalette,
+	shorterOutOfHold,
 	spillingSideways,
 } from './layout';
 
@@ -818,50 +818,6 @@ function cellsPastTheCard( page ) {
 				} )
 				.map( ( cell ) => cell.textContent.trim() );
 		} );
-}
-
-/**
- * What's wrong with the Stats block's shorter column staying in view: scrolled until the longer
- * column's foot is just under the window's, the shorter holds 24px from the window's top, or,
- * taller than the window, its foot 24px above the window's, while the longer goes up with the page;
- * scrolled on, the shorter goes with the page once the block's foot reaches its own.
- *
- * @param {import('@playwright/test').Page}    page    The page, scrolled to its top.
- * @param {import('@playwright/test').Locator} block   The Stats block.
- * @param {import('@playwright/test').Locator} shorter The column that should hold.
- * @param {import('@playwright/test').Locator} longer  The column that should scroll.
- * @return {Promise<string[]>} What's wrong; none when the shorter holds as it should.
- */
-async function shorterOutOfHold( page, block, shorter, longer ) {
-	const [ short, long ] = [ await onThePage( shorter ), await onThePage( longer ) ];
-	if ( long.height - short.height < 200 ) {
-		return [ `the columns are ${ Math.round( short.height ) } and ${ Math.round( long.height ) }px tall: too close to tell` ];
-	}
-	const view = page.viewportSize().height;
-	const longerFoot = long.y + long.height;
-	const wrong = [];
-
-	const scrolled = longerFoot - view - 20;
-	await page.evaluate( ( top ) => window.scrollTo( 0, top ), scrolled );
-	const [ held, gone ] = [ await shorter.boundingBox(), await longer.boundingBox() ];
-	const holdsAt = Math.min( 24 + held.height, view - 24 );
-	if ( Math.abs( held.y + held.height - holdsAt ) >= 1 ) {
-		wrong.push( `the shorter's foot is ${ Math.round( held.y + held.height ) }px from the window's top, not ${ Math.round( holdsAt ) }px` );
-	}
-	if ( Math.abs( gone.y - ( long.y - scrolled ) ) >= 1 ) {
-		wrong.push( 'the longer didn\'t go up with the page' );
-	}
-
-	// Scrolled on past where the longer's foot passes the shorter's, as far as the page goes.
-	await page.evaluate( ( top ) => window.scrollTo( 0, top ), longerFoot - holdsAt + 50 );
-	const [ after, end ] = [ await shorter.boundingBox(), await block.boundingBox() ];
-	const foot = Math.min( holdsAt, end.y + end.height );
-	if ( Math.abs( after.y + after.height - foot ) >= 1 ) {
-		wrong.push( `scrolled on, the shorter's foot is ${ Math.round( after.y + after.height ) }px from the window's top, not ${ Math.round( foot ) }px, held or at the block's foot` );
-	}
-	await page.evaluate( () => window.scrollTo( 0, 0 ) );
-
-	return wrong;
 }
 
 /**
