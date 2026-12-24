@@ -3,7 +3,7 @@
  * Plugin Name:       creel
  * Plugin URI:        https://github.com/bennyp3333/creel
  * Description:       A self-hosted fishing journal: log your fishing sessions and catches, map them and publish them on your own site.
- * Version:           0.0.0
+ * Version:           0.1.0
  * Requires at least: 7.0
  * Requires PHP:      8.2
  * Author:            creel contributors
