@@ -10,99 +10,40 @@ An open-source, self-hosted fishing journal for WordPress. Log catches and fishi
 
 <!-- The WordPress and PHP badges are fixed text: change them with readme.txt's "Requires at least" and "Requires PHP". -->
 
-<!-- Screenshot slots: each shows nothing until filled. To fill one, add its file to docs/screenshots/, then delete the slot's first line and its last. docs/screenshots/README.md lists the shots. -->
-
-<!-- Shot 1, the big shot: a catch's page on a computer, in two columns, with a personal best, conditions and gear.
 <img src="docs/screenshots/catch-page.jpg" width="800" alt="A catch's page on a computer. On the left, its photos, notes and a map; on the right, the fish's title, its facts with a personal-best ribbon, the conditions, the gear used and its fishing session.">
--->
 
-<!-- Shot 2: a fishing session's page with a long story, photos placed in it, on a computer.
 <img src="docs/screenshots/session-page.jpg" width="800" alt="A fishing session's page on a computer. On the left, its date and details and a long story with photos in it; on the right, a map, the conditions and the session's catches.">
--->
 
-<!-- Shot 3: the Map page on a computer, with one map square's popup open.
 <img src="docs/screenshots/map-page.jpg" width="800" alt="The Map page: shaded squares where catches were made, filters over the map, and one square's popup listing its catches.">
--->
 
-<!-- Shot 4: a catch's page and the Stats page on a phone, side by side.
-<p>
-  <img src="docs/screenshots/phone-catch.jpg" width="260" alt="A catch's page on a phone, in one column.">
-  <img src="docs/screenshots/phone-stats.png" width="260" alt="The Stats page on a phone: the season's totals, graphs of catches by month and by moon phase, and each species with its best fish.">
-</p>
--->
-
-<!-- Shot 5: photo import in wp-admin (Catches › Import photos), a batch of photos becoming catches.
 <img src="docs/screenshots/photo-import.png" width="800" alt="Importing photos in wp-admin: each photo becomes a catch, with its date, time and place read from the photo and a location suggested.">
--->
 
-<!-- Shot 6: the catch editor in wp-admin, a catch's species, size, conditions and gear filled in.
 <img src="docs/screenshots/catch-editor.png" width="800" alt="The catch editor in wp-admin: the species, the size with its estimate, kept or released, the conditions and the gear used.">
--->
 
-<!-- The gallery's start: with the gallery's first shot, delete this line and this slot's last.
 <details>
 <summary>More screenshots</summary>
 <br>
--->
 
-<!-- Shot 7: Journal home on a computer, with menu icons.
 <img src="docs/screenshots/journal-home.jpg" width="400" alt="Journal home: a photo behind the site's title, featured catches, the latest fishing sessions and links to the journal's pages.">
--->
-<!-- Shot 8: the Catches page on a computer, filters set and sorted by Biggest.
 <img src="docs/screenshots/catches-page.jpg" width="400" alt="The Catches page: catches as photo cards, with filters by species, year and time of day.">
--->
-<!-- Shot 9: the Catches page as List rows on a phone, filtered to one species.
 <img src="docs/screenshots/phone-catches-list.jpg" width="200" alt="The Catches page on a phone, as a list of one species' catches.">
--->
-<!-- Shot 10: the Gear page on a computer, with catch counts, an affiliate link and the disclosure.
 <img src="docs/screenshots/gear-page.jpg" width="400" alt="The Gear page: combos with their parts, baits and terminal tackle, each with how many fish it caught.">
--->
-<!-- Shot 11: a species' page on a computer.
 <img src="docs/screenshots/species-page.jpg" width="400" alt="A species' page: its details, a map and its catches.">
--->
-<!-- Shot 12: a fishing session's page without a long story, on a computer.
 <img src="docs/screenshots/session-page-short.jpg" width="400" alt="A fishing session's page with short notes: its details and catches on the left, the conditions and a map on the right.">
--->
-<!-- Shot 13: the Sessions page on a computer.
 <img src="docs/screenshots/sessions-page.jpg" width="400" alt="The Sessions page: a card for each fishing session, with its cover, date, location and catches.">
--->
-<!-- Shot 14: the photo viewer on a phone, opened from a catch's page.
 <img src="docs/screenshots/phone-photo-viewer.jpg" width="200" alt="The photo viewer on a phone: a catch's photo filling the screen, with its count.">
--->
-<!-- Shot 15: a post on a computer, a season recap with a Catch list, a Map and a Gear card.
 <img src="docs/screenshots/post.jpg" width="400" alt="A post: a season recap with a list of catches, a map and a gear card in it.">
--->
-<!-- Shot 16: Finish catches in wp-admin (Catches › Finish catches).
 <img src="docs/screenshots/finish-catches.png" width="400" alt="Finish catches in wp-admin: unpublished catches waiting to be filled in, with Publish all ready.">
--->
-<!-- Shot 17: the session editor in wp-admin, a photo placed in the story from Add Media.
 <img src="docs/screenshots/session-editor.png" width="400" alt="The session editor in wp-admin: the story being written, with a catch's photo placed in it.">
--->
-<!-- Shot 18: the gear editor in wp-admin, a combo with shop links.
 <img src="docs/screenshots/gear-editor.png" width="400" alt="The gear editor in wp-admin: a combo's rod, reel and line, and its shop links.">
--->
-<!-- Shot 19: Settings › creel's Privacy and Maps sections, with the map preview.
 <img src="docs/screenshots/settings-privacy-maps.png" width="400" alt="creel's settings for privacy and maps: the default privacy level, the exact period and the map's look, with a preview.">
--->
-<!-- Shot 20: Settings › creel's Look section.
 <img src="docs/screenshots/settings-look.png" width="400" alt="creel's settings for its look: the icon style, the icon colour and the ribbon colour.">
--->
-<!-- Shot 21: the private map in wp-admin (Catches › Private map), made-up positions only.
 <img src="docs/screenshots/private-map.jpg" width="400" alt="The private map in wp-admin: every catch at its place, near ones merged into numbered bubbles.">
--->
-<!-- Shot 22: Catches › Locations, the list and a location's Gauge.
 <img src="docs/screenshots/locations.png" width="400" alt="Locations in wp-admin: the list with each location's privacy level, and a location with its river gauge picked.">
--->
-<!-- Shot 23: Catches › Species, with Add species and Merge into.
 <img src="docs/screenshots/species-screen.png" width="400" alt="Species in wp-admin: adding a species, merging one into another and its other names.">
--->
-<!-- Shot 24: the Catch list block's sidebar in the Site Editor.
 <img src="docs/screenshots/site-editor-block.png" width="400" alt="The Catch list block in the Site Editor, with its settings: which catches it shows, its layout and its card style.">
--->
 
-<!-- The gallery's end: with the gallery's first shot, delete this line and this slot's last.
 </details>
--->
 
 ## Installing
 
