@@ -38,7 +38,7 @@ The big shot and the five core shots, in the README's order:
 
 | # | File | What it shows | Device |
 |---|---|---|---|
-| 1 | `catch-page.jpg` | **The big shot: a catch's page,** in two columns. On the left, its photos and videos, notes and a map at the catch's position. On the right, its made title, Catch facts with the personal-best ribbon and a size estimate, Conditions (sky, wind, pressure, moon, sun stage, water from a gauge), Gear used with a shop link and the disclosure, and its fishing session. The Like button and comments below. | Computer |
+| 1 | `catch-page.jpg` | **The big shot: a catch's page,** in two columns. On the left, its photos, notes and a map at the catch's position. On the right, its made title, Catch facts with a size estimate, Conditions (sky, wind, pressure, moon, sun stage, water from a gauge), Gear used with a shop link and the disclosure, and its fishing session with the other catches in it, one wearing the personal-best ribbon. The Like button and comments below. | Computer |
 | 2 | `session-page.jpg` | **A fishing session's page with a long story.** On the left, its title, Session details and the story, with photos placed in it. On the right, a Map, Conditions and the Catch list. | Computer |
 | 3 | `map-page.jpg` | **The Map page:** map squares of every catch filling the window under the site's header, the Catches page's filters over it, and one square's popup open with its catches and "See all N in the list". | Computer |
 | 4 | `phone-catch.jpg`, `phone-stats.png` | **A catch's page and the Stats page, side by side:** the catch's page in one column; Stats' totals, its catches by month and by moon phase, and each species with its best fish. | Phone, two shots |

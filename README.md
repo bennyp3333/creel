@@ -10,7 +10,7 @@ An open-source, self-hosted fishing journal for WordPress. Log catches and fishi
 
 <!-- The WordPress and PHP badges are fixed text: change them with readme.txt's "Requires at least" and "Requires PHP". -->
 
-<img src="docs/screenshots/catch-page.jpg" width="800" alt="A catch's page on a computer. On the left, its photos, notes and a map; on the right, the fish's title, its facts with a personal-best ribbon, the conditions, the gear used and its fishing session.">
+<img src="docs/screenshots/catch-page.jpg" width="800" alt="A catch's page on a computer. On the left, its photos, notes and a map; on the right, the fish's title, its facts, the conditions, the gear used and its fishing session with the other catches in it.">
 
 <img src="docs/screenshots/session-page.jpg" width="800" alt="A fishing session's page on a computer. On the left, its date and details and a long story with photos in it; on the right, a map, the conditions and the session's catches.">
 
