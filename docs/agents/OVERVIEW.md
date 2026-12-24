@@ -7,7 +7,7 @@ A map, not documentation: where things are, not how they behave. Under 25 KB; a 
 creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's sessions, catches, gear and catch maps. Not multi-user or social.
 
 ## Where the truth lives
-- **What to build:** specs #36, #122 (map #86), #191: rounds 1 to 3.
+- **What to build:** specs #36, #122 (map #86), #191, #227.
 - **Words:** [`GLOSSARY.md`](../../GLOSSARY.md): its terms, not those it avoids.
 - **Decisions:** [`docs/adr/`](../adr/).
 - **Behaviour and history:** the code, its tests; git, closed issues, [`CHANGELOG.md`](CHANGELOG.md).

@@ -27,7 +27,7 @@ An open-source, self-hosted fishing journal for WordPress. Log catches and fishi
 <!-- Shot 4: a catch's page and the Stats page on a phone, side by side.
 <p>
   <img src="docs/screenshots/phone-catch.jpg" width="260" alt="A catch's page on a phone, in one column.">
-  <img src="docs/screenshots/phone-stats.png" width="260" alt="The Stats page on a phone: the season's totals, a graph of catches by month and each species with its best fish.">
+  <img src="docs/screenshots/phone-stats.png" width="260" alt="The Stats page on a phone: the season's totals, graphs of catches by month and by moon phase, and each species with its best fish.">
 </p>
 -->
 
@@ -273,6 +273,8 @@ They're yours to rename, move, edit or delete: creel never makes one again, and 
 **A menu you built by hand,** a Navigation block holding its own links, doesn't change when Pages are added. To add creel's pages to it, edit it in Appearance › Editor › Navigation, or select it in your site's header, then add a Page Link for each page, finding it by its title. Or add a Page List, which lists every published Page.
 
 **Icons in your menu:** select a menu item in the Site Editor and pick one of creel's icons under Icon ("from creel"). Each menu block's Icons panel shows or hides them, and sets their size, the gap before the words and where they sit. A Page List has no items to give icons: select it in the Site Editor and press Edit, which turns it into a link per page. After that, a new page joins the menu only when you add it by hand.
+
+**Reviews and recaps are ordinary WordPress posts,** written in Posts › Add Post, so creel adds nothing for them. To list them all on one page, add an empty Page in Pages › Add Page, such as "Reviews and recaps", then pick it as the Posts page in Settings › Reading, under "Your homepage displays" with "A static page" chosen, leaving Homepage as it is: WordPress lists your posts there, newest first, in place of the Page's text. Add it to your menu as above, and give its item the Newspaper icon, under Other pages. A post that mentions a catch or fishing session, by linking to its page or by showing it in a Catch list, Map or Session list you picked it for, is listed in that one's Posts section, so a visitor who finds the catch finds the post.
 
 **Your site's footer is your theme's,** and creel never changes it. Edit it in Appearance › Editor › Patterns › Footer, where you can also take out the theme's own lines, such as "Designed with WordPress", and its icons. To say your journal is made with creel, add the creel credit pattern there from the block inserter's Patterns tab, under Fishing journal: an ordinary line, "Fishing journal made with creel", with creel linking to its page on GitHub, which you can edit.
 
