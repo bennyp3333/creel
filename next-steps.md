@@ -5,9 +5,8 @@ What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Cod
 ## Where things stand
 
 - **creel v0.1.0 is released and live** on the owner's server, with rounds 1 to 4 built. The backlog's photos are imported, and over 300 draft catches are being filled in, so nothing may lose or change what's in that journal.
-- **v0.1.1 comes next:** one ticket, [#243](https://github.com/bennyp3333/creel/issues/243), for what blocks the backlog.
+- **v0.1.1 is built:** [#243](https://github.com/bennyp3333/creel/issues/243), for what blocks the backlog. It's left to publish and install (step 1).
 - **Round 5 is charted:** [Map: creel round 5](https://github.com/bennyp3333/creel/issues/244) (#244) has five tickets, #245 to #249, and ends in one spec for the release after v0.1.1.
-- **CI on main is red** since the v0.1.0 release commit: the upgrade check fails, most likely by a false alarm. #243 fixes it, and no release can be made until it passes.
 - **Two small tickets are ready to build,** outside round 5: [#240](https://github.com/bennyp3333/creel/issues/240) (drop Debian 12, PHP 8.3 as the minimum) and [#241](https://github.com/bennyp3333/creel/issues/241) (the README's clone command and Cloudflare steps).
 
 ## Before every session
@@ -18,13 +17,9 @@ What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Cod
 - **If creating or reading issues fails** with "not found" or a permission error, the wrong GitHub account is active: run `gh auth switch --user bennyp3333`.
 - **If you get lost,** run `/mattpocock-skills:ask-matt` and say where you are.
 
-## 1. Build and release v0.1.1
+## 1. Release v0.1.1
 
-- [ ] Run `/clear`, then `/mattpocock-skills:implement 243`. It covers:
-  - **Notes in the bait and terminal tackle pickers,** such as `Zman TRD Crawz 2.5" - Color: Mudbug`, with typing that finds words in the note. All Catches shows them too.
-  - **Stills from one video** no longer refused as duplicates of each other.
-  - **The upgrade check's** false alarm.
-- [ ] Once CI is green on main, run Actions › Release with version `0.1.1`. It drafts the release (no checklist issue: only X.Y.0 releases open one). Look the draft over and publish it.
+- [ ] Look the drafted release over on GitHub and publish it. If there's no draft yet, run Actions › Release with version `0.1.1` once CI is green on main (no checklist issue: only X.Y.0 releases open one), and say in its notes that it changes no stored data.
 - [ ] On the live site, update creel from wp-admin's Plugins screen. The data version stays 1, and the draft catches aren't touched.
 - [ ] Add the 13 refused stills, kept in the backlog photos' `duplicates` folder, each from its catch's editor, so it joins the catch that has its video. Photo import would make a new catch of a still picked without its video.
 - [ ] Go on filling in the backlog.

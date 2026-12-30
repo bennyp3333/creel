@@ -1,7 +1,7 @@
 # creel: Overview
 Last verified: 2026-12-19
 
-A map, not documentation: where things are, not how they behave. Under 25 KB; a task edits only its lines (a new file a line, a real surprise a gotcha).
+Where things are, not how they behave. Under 25 KB; a task edits only its lines (a new file a line, a real surprise a gotcha).
 
 ## What it does
 creel is an open-source, self-hosted fishing journal: a WordPress plugin for one angler's sessions, catches, gear and catch maps. Not multi-user or social.
@@ -14,7 +14,7 @@ creel is an open-source, self-hosted fishing journal: a WordPress plugin for one
 - **[`OVERVIEW-ARCHIVE.md`](OVERVIEW-ARCHIVE.md):** the 2026-12-14 overview (#1 to #50). Frozen: grep it.
 
 ## Project facts
-- **Repo:** GitHub `bennyp3333/creel`, branch `main`; issues: GitHub Issues ([`issue-tracker.md`](issue-tracker.md)).
+- **Repo:** GitHub `bennyp3333/creel`, branch `main`; issues there too ([`issue-tracker.md`](issue-tracker.md)).
 - **License:** GPL-2.0-or-later. The "or later" goes in the plugin and file headers, not in `LICENSE`.
 - **Platform:** WordPress 7.0+, PHP 8.2+, MariaDB 10.11+ or MySQL 8.0+. Code must run on PHP 8.2 to 8.4 (the install script's Debian 12, until June 2028).
 - **Dev site:** Local, `http://creel.local` (`%USERPROFILE%\Local Sites\creel`): WordPress 7.2, PHP 8.4, MariaDB 10.11, nginx.
@@ -185,11 +185,11 @@ research/, prototype/  unmerged branches, linked from tickets
 ```
 
 ## Commands
-From the repo root, after `composer install` and `npm install`.
-- **Tests:** `composer test` (PHP unit), `npm test` (**Vitest 5**, not Jest).
+From the root, after `composer install`, `npm install`.
+- **Tests:** `composer test` (PHP unit), `npm test` (**Vitest 5**, not Jest; every file fails from `d:/`, not `D:/`).
 - **Lint:** `composer lint` (PHPCS; `vendor/bin/phpcbf` fixes) and `npm run lint` (`npx wp-scripts lint-js --fix` fixes).
 - **Licences:** `npm run check-licenses`. **Build:** `npm run build`, `npm start` (watch).
-- **Integration tests:** `composer test:integration` (`-- --filter 'A|B'` from Git Bash), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: the tests empty it.
+- **Integration tests:** `composer test:integration` (`-- --filter 'A|B'` from Git Bash), on Local's MariaDB's `creel_tests` (port 10004 while the site runs, `root`/`root`). Never `local`: tests empty it.
   - Setup, once, in Git Bash: `bin/install-wp-tests.sh creel_tests root root 127.0.0.1:10004 7.0`. Moved? Set `WP_CORE_DIR`, `WP_TESTS_DIR` to `C:/...` paths.
   - Site stopped: run Local's MariaDB 10.11 (`mariadb-install-db`, `mariadbd`) on a spare port.
 - **Quick checks:** `bin/check-quick.sh` (CI's PHP and JS jobs; pre-push via `core.hooksPath .githooks`). **Docker's:** `bin/wsl-check.sh browser [args]|install|integration` (WSL).
