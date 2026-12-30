@@ -252,6 +252,25 @@ final class Gear_Rest_Test extends Journal_Test_Case {
 		$this->assertArrayNotHasKey( 'catches_using', $this->rest( 'GET', "/wp/v2/gear/{$grub}" )->get_data(), 'Only in the edit context.' );
 	}
 
+	public function test_retired_gear_a_catch_holds_is_read_as_the_pick_lists_show_it(): void {
+		$label = fn( string $kind ): string => $this->read(
+			$this->gear(
+				'Sample Item',
+				array(
+					'kind'    => $kind,
+					'note'    => "Color: Mudbug\r\nScented",
+					'retired' => true,
+				)
+			)
+		)['label'];
+
+		$this->assertSame( 'Sample Item - Color: Mudbug, Scented', $label( 'bait' ) );
+		$this->assertSame( 'Sample Item - Color: Mudbug, Scented', $label( 'tackle' ) );
+		foreach ( array( 'combo', 'rod', 'reel', 'line' ) as $kind ) {
+			$this->assertSame( 'Sample Item', $label( $kind ), "A {$kind} goes by its name alone." );
+		}
+	}
+
 	public function test_the_photo_is_picked_as_the_featured_image_and_read_as_a_picture(): void {
 		$gear_id  = $this->gear( 'Glow Grub' );
 		$uploaded = $this->upload_to_media_library( Sample_Image::jpeg( 300, 200 )->bytes(), 'glow-grub.jpg', $gear_id );

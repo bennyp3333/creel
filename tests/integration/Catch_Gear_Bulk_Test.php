@@ -98,6 +98,40 @@ final class Catch_Gear_Bulk_Test extends Journal_Test_Case {
 		$this->assertStringContainsString( 'Split Shot set as the terminal tackle of 1 catch.', $this->list_notices( $back_to ) );
 	}
 
+	public function test_baits_and_tackle_of_the_same_name_are_told_apart_by_their_gear_notes(): void {
+		$this->sign_in_as( 'editor' );
+		$pumpkin = $this->gear( 'Sample Craw 2.5"', 'bait', array( 'note' => "Color: Green Pumpkin\n\n  Scented \n" ) );
+		$mudbug  = $this->gear( 'Sample Craw 2.5"', 'bait', array( 'note' => 'Color: Mudbug' ) );
+		wp_update_post(
+			array(
+				'ID'            => $pumpkin,
+				'post_date'     => '2020-01-01 08:00:00',
+				'post_date_gmt' => '2020-01-01 08:00:00',
+				'edit_date'     => true,
+			)
+		);
+		$hook     = $this->gear( 'Sample Hook', 'tackle', array( 'note' => 'Size: 1/0 <wide gap> & up' ) );
+		$combo    = $this->gear( 'Combo 4', 'combo', array( 'note' => "7' medium\nFast action" ) );
+		$catch_id = $this->catch_at( '2026-06-14' );
+
+		$offered = $this->bulk_actions( $this->catch_list() );
+
+		$this->assertSame(
+			array(
+				'creel_set_bait-' . $pumpkin => 'Sample Craw 2.5" - Color: Green Pumpkin, Scented',
+				'creel_set_bait-' . $mudbug  => 'Sample Craw 2.5" - Color: Mudbug',
+			),
+			$offered['Set bait'] ?? null,
+			'Baits of the same name are listed by their notes.'
+		);
+		$this->assertSame( array( 'creel_set_tackle-' . $hook => 'Sample Hook - Size: 1/0 <wide gap> & up' ), $offered['Set terminal tackle'] ?? null );
+		$this->assertSame( array( 'creel_set_combo-' . $combo => 'Combo 4' ), $offered['Set combo'] ?? null, 'A combo\'s note can be a whole spec sheet.' );
+
+		$notice = fn( string $action ): string => html_entity_decode( $this->list_notices( $this->bulk_action( $action, array( $catch_id ) ) ), ENT_QUOTES );
+		$this->assertStringContainsString( 'Sample Craw 2.5" - Color: Mudbug set as the bait of 1 catch.', $notice( 'creel_set_bait-' . $mudbug ) );
+		$this->assertStringContainsString( 'Sample Hook - Size: 1/0 <wide gap> & up set as the terminal tackle of 1 catch.', $notice( 'creel_set_tackle-' . $hook ) );
+	}
+
 	public function test_gear_not_of_the_actions_kind_is_never_set_in_bulk(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id = $this->catch_at( '2026-06-14' );

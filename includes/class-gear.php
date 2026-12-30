@@ -396,7 +396,7 @@ final class Gear {
 	/**
 	 * The gear the angler fishes with now: published, and not retired.
 	 *
-	 * @return Gear_Fields[] The items, A to Z by name.
+	 * @return Gear_Fields[] The items, A to Z by name, then by label.
 	 */
 	public static function current(): array {
 		return self::not_retired( 'publish' );
@@ -407,7 +407,7 @@ final class Gear {
 	 * gear left out.
 	 *
 	 * @param string $kind One of KINDS.
-	 * @return Gear_Fields[] The items, A to Z by name.
+	 * @return Gear_Fields[] The items, A to Z by name, then by label.
 	 */
 	public static function of_kind( string $kind ): array {
 		return self::not_retired( self::IN_CATALOG, self::of_kind_query( $kind ) );
@@ -418,7 +418,7 @@ final class Gear {
 	 *
 	 * @param string|string[]      $statuses The statuses.
 	 * @param array<string, mixed> $clause   A meta query clause, or none.
-	 * @return Gear_Fields[] The items, A to Z by name.
+	 * @return Gear_Fields[] The items, A to Z by name, then by label.
 	 */
 	private static function not_retired( string|array $statuses, array $clause = array() ): array {
 		$meta_query = array( self::retired_query( false ) );
@@ -441,7 +441,14 @@ final class Gear {
 				)
 			)
 		);
-		usort( $items, static fn( Gear_Fields $a, Gear_Fields $b ): int => strnatcasecmp( $a->name, $b->name ) );
+		usort(
+			$items,
+			static function ( Gear_Fields $a, Gear_Fields $b ): int {
+				$by_name = strnatcasecmp( $a->name, $b->name );
+
+				return 0 !== $by_name ? $by_name : strnatcasecmp( $a->label(), $b->label() );
+			}
+		);
 
 		return $items;
 	}

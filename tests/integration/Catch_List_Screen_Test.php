@@ -108,6 +108,7 @@ final class Catch_List_Screen_Test extends Journal_Test_Case {
 					array(
 						'name' => 'Glow Grub',
 						'kind' => 'bait',
+						'note' => 'Color: Chartreuse',
 					)
 				),
 			)
@@ -138,7 +139,7 @@ final class Catch_List_Screen_Test extends Journal_Test_Case {
 				'creel_caught'            => 'June 14, 2026 at 10:15 pm',
 				'creel_size'              => '18 in · ~3 lb 4 oz',
 				'creel_kept'              => 'Released',
-				'creel_bait'              => 'Glow Grub',
+				'creel_bait'              => 'Glow Grub - Color: Chartreuse',
 			),
 			$shown
 		);

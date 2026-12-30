@@ -239,8 +239,10 @@ test.describe( 'Photo import: Fill in', () => {
 			await expect( app.getByLabel( 'Combo' ) ).toHaveValue( 'Sample Surf Combo' );
 			await pickGear( app.getByLabel( 'Bait' ), press, 'Sample Paddle Tail' );
 			await expect( app.getByLabel( 'Bait' ) ).toHaveValue( 'Sample Paddle Tail' );
-			await pickGear( app.getByLabel( 'Add terminal tackle' ), press, 'Sample Jig Head' );
-			await expect( app.getByLabel( 'Terminal tackle 1' ) ).toHaveValue( 'Sample Jig Head' );
+			// Terminal tackle is listed and shown with its gear note, its paragraphs on one line.
+			const jigHead = 'Sample Jig Head - A round head with a strong wire hook, for soft plastics bounced slowly along a sandy bottom in the surf., The paint chips after a few rocks, so carry spares.';
+			await pickGear( app.getByLabel( 'Add terminal tackle' ), press, jigHead );
+			await expect( app.getByLabel( 'Terminal tackle 1' ) ).toHaveValue( jigHead );
 			await expect( app.getByLabel( 'Add terminal tackle' ) ).toHaveValue( '' );
 		} );
 

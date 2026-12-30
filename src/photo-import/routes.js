@@ -51,7 +51,7 @@ const SESSION_UNPUBLISHED = [ 'draft', 'pending' ];
  * Makes the routes.
  *
  * @return {Object} merge, split, move, remove, sessionsOn and linkSessions; readCatch,
- *                  saveCatch, prefill, makePoster, deleteFile, gearName, sessionTitle and
+ *                  saveCatch, prefill, makePoster, deleteFile, gearItem, sessionTitle and
  *                  sessionsToPick; publishCatch, trashCatch and unpublishedPage; and
  *                  makeSession and publishSession.
  */
@@ -99,10 +99,20 @@ export function createImportRoutes() {
 				path: `/wp/v2/media/${ attachmentId }?force=true`,
 				method: 'DELETE',
 			} ),
-		gearName: ( gearId ) =>
+		/**
+		 * A gear item that isn't offered, such as retired gear a catch holds.
+		 *
+		 * @param {number} gearId Its ID.
+		 * @return {Promise<import('../combobox/options').Option>} The item, as those offered are given.
+		 */
+		gearItem: ( gearId ) =>
 			apiFetch( {
-				path: `/wp/v2/gear/${ gearId }?context=edit&_fields=title`,
-			} ).then( ( item ) => item.title.raw ),
+				path: `/wp/v2/gear/${ gearId }?context=edit&_fields=title,label`,
+			} ).then( ( { title, label } ) => ( {
+				id: gearId,
+				name: title.raw,
+				label,
+			} ) ),
 		sessionTitle: ( sessionId ) =>
 			apiFetch( {
 				path: `/wp/v2/sessions/${ sessionId }?context=edit&_fields=title`,

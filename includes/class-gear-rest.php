@@ -18,8 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * WordPress's route writes the item's post: its name is the title, its photo the featured image.
  * creel adds the item's kind, type, parts, note, shop links and whether it's retired, declares them
  * to the data layer before WordPress saves, and refuses to publish an item without a name. Read
- * only, in the edit context, it adds the photo as the editor shows it, and how many catches use
- * the item, which keep it out of the Trash.
+ * only, in the edit context, it adds the item's label, the photo as the editor shows it, and how
+ * many catches use the item, which keep it out of the Trash.
  */
 final class Gear_Rest {
 
@@ -78,6 +78,14 @@ final class Gear_Rest {
 				'schema' => array(
 					'description' => __( 'The note shown with it on the Gear page, as plain text.', 'creel' ),
 					'type'        => 'string',
+				),
+			),
+			'label'         => array(
+				'get'    => static fn( array $item ): string => Gear::get( (int) $item['id'] )->label(),
+				'schema' => array(
+					'description' => __( 'What a catch\'s gear fields call it: its name, with a bait\'s or terminal tackle\'s note on the same line. Only in the edit context.', 'creel' ),
+					'type'        => 'string',
+					'readonly'    => true,
 				),
 			),
 			'retired'       => array(

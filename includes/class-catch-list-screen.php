@@ -272,7 +272,7 @@ final class Catch_List_Screen {
 			foreach ( self::set_groups() as $field => $group ) {
 				$choices = array();
 				foreach ( self::set_choices( $field ) as $id => $name ) {
-					$choices[ self::SET . $field . '-' . $id ] = $name;
+					$choices[ self::SET . $field . '-' . $id ] = esc_html( $name ); // WordPress prints it as it is.
 				}
 				if ( $choices ) {
 					$ours[ $group ] = $choices;
@@ -551,8 +551,8 @@ final class Catch_List_Screen {
 	 * gear of the field's kind, or Kept, Released and Not recorded.
 	 *
 	 * @param string $field The field, one of set_groups()'s.
-	 * @return array<int|string, string> Names, by term or gear item ID, or by what Set kept or
-	 *                                   released sends.
+	 * @return array<int|string, string> Names (gear's labels), by term or gear item ID, or by what
+	 *                                   Set kept or released sends.
 	 */
 	private static function set_choices( string $field ): array {
 		$choices = array();
@@ -573,7 +573,7 @@ final class Catch_List_Screen {
 			}
 		} else {
 			foreach ( Gear::of_kind( Catches::GEAR_FIELDS[ $field ] ) as $item ) {
-				$choices[ $item->id ] = $item->name;
+				$choices[ $item->id ] = $item->label();
 			}
 		}
 
@@ -1035,7 +1035,7 @@ final class Catch_List_Screen {
 	private static function bait_cell( int $bait_id ): string {
 		$bait = $bait_id ? Gear::get( $bait_id ) : null;
 
-		return $bait ? esc_html( $bait->name ) : self::empty_cell( __( 'No bait', 'creel' ) );
+		return $bait ? esc_html( $bait->label() ) : self::empty_cell( __( 'No bait', 'creel' ) );
 	}
 
 	/**

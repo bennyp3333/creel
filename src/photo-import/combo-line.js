@@ -24,12 +24,12 @@ import { PART_KINDS, partsOf } from './fill-in';
 /**
  * The combo line of a catch.
  *
- * @param {import('./fill-in').Form}                                          form  The form.
- * @param {Object<string, Array<{id: number, name: string, parts?: Object}>>} gear  The gear offered, by kind, each combo with its own parts.
- * @param {Object<number, string>}                                            names Names of gear the form holds that isn't offered.
+ * @param {import('./fill-in').Form}                                          form      The form.
+ * @param {Object<string, Array<{id: number, name: string, parts?: Object}>>} gear      The gear offered, by kind, each combo with its own parts.
+ * @param {Object<number, {name: string}>}                                    unoffered Gear the form holds that isn't offered, by ID.
  * @return {ComboLine|null} The line, or null for a catch with no combo.
  */
-export function comboLine( form, gear, names ) {
+export function comboLine( form, gear, unoffered ) {
 	if ( ! form.combo ) {
 		return null;
 	}
@@ -49,14 +49,14 @@ export function comboLine( form, gear, names ) {
 				? nameOf(
 						held[ part ],
 						gear[ PART_KINDS[ part ] ] ?? [],
-						names
+						unoffered
 					)
 				: takenOff( part ),
 			changed: changed.includes( part ),
 		} ) );
 
 	return {
-		name: combo?.name ?? names[ form.combo ] ?? '…',
+		name: combo?.name ?? unoffered[ form.combo ]?.name ?? '…',
 		own,
 		held,
 		changed,
@@ -67,17 +67,18 @@ export function comboLine( form, gear, names ) {
 }
 
 /**
- * A gear item's name: as it's offered, or as given for gear held but not offered, or … until
- * it's read.
+ * A gear item's name: as it's offered, or as read for gear held but not offered, or … until it's
+ * read.
  *
- * @param {number}                            id      Its gear ID.
- * @param {Array<{id: number, name: string}>} offered The items of its kind offered.
- * @param {Object<number, string>}            names   Names of gear held but not offered.
+ * @param {number}                            id        Its gear ID.
+ * @param {Array<{id: number, name: string}>} offered   The items of its kind offered.
+ * @param {Object<number, {name: string}>}    unoffered Gear held but not offered, by ID.
  * @return {string} Its name.
  */
-function nameOf( id, offered, names ) {
+function nameOf( id, offered, unoffered ) {
 	return (
-		offered.find( ( item ) => item.id === id )?.name ?? names[ id ] ?? '…'
+		( offered.find( ( item ) => item.id === id ) ?? unoffered[ id ] )
+			?.name ?? '…'
 	);
 }
 

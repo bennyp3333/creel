@@ -48,6 +48,21 @@ final class Gear_Fields {
 	) {}
 
 	/**
+	 * What a catch's gear fields and All Catches call it: its name, and for a bait or terminal
+	 * tackle its gear note too, on one line, as items that share a name differ by their notes. The
+	 * other kinds' notes can be whole spec sheets, so they go by name alone.
+	 *
+	 * @return string Such as Craw 2.5" - Color: Mudbug.
+	 */
+	public function label(): string {
+		$lines = in_array( $this->kind, array( 'bait', 'tackle' ), true )
+			? array_filter( array_map( 'trim', explode( "\n", str_replace( "\r", "\n", $this->note ) ) ), 'strlen' )
+			: array();
+
+		return $lines ? $this->name . ' - ' . implode( ', ', $lines ) : $this->name;
+	}
+
+	/**
 	 * A combo's parts, by part: rod, reel, main_line and leader, each 0 for none.
 	 *
 	 * @return array<string, int>

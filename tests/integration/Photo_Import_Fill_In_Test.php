@@ -163,20 +163,21 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 
 	public function test_the_screen_prints_the_gear_locations_and_units_fill_in_offers(): void {
 		$this->sign_in_as( 'administrator' );
-		$rod     = Gear::create(
+		$rod   = Gear::create(
 			array(
 				'name' => 'Sample Surf Rod',
 				'kind' => 'rod',
+				'note' => 'Medium heavy, fast action',
 			)
 		);
-		$combo   = Gear::create(
+		$combo = Gear::create(
 			array(
 				'name' => 'Sample Surf Combo',
 				'kind' => 'combo',
 				'rod'  => $rod,
 			)
 		);
-		$retired = Gear::create(
+		Gear::create(
 			array(
 				'name'    => 'Old Paddle Tail',
 				'kind'    => 'bait',
@@ -184,7 +185,14 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 				'retired' => true,
 			)
 		);
-		$pier    = Locations::create( 'Rock & Pier' );
+		$mudbug = Gear::create(
+			array(
+				'name' => 'Sample Craw',
+				'kind' => 'bait',
+				'note' => 'Color: Mudbug',
+			)
+		);
+		$pier   = Locations::create( 'Rock & Pier' );
 
 		$settings = $this->import_settings();
 
@@ -193,6 +201,7 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 				array(
 					'id'    => $combo,
 					'name'  => 'Sample Surf Combo',
+					'label' => 'Sample Surf Combo',
 					'parts' => array(
 						'rod'       => $rod,
 						'reel'      => 0,
@@ -207,14 +216,25 @@ final class Photo_Import_Fill_In_Test extends Journal_Test_Case {
 		$this->assertSame(
 			array(
 				array(
-					'id'   => $rod,
-					'name' => 'Sample Surf Rod',
+					'id'    => $rod,
+					'name'  => 'Sample Surf Rod',
+					'label' => 'Sample Surf Rod',
 				),
 			),
 			$settings['gear']['rod'],
 			'A combo\'s parts are changed for a catch from the rods, reels and lines.'
 		);
-		$this->assertNotContains( $retired, array_column( $settings['gear']['bait'], 'id' ), 'Retired gear isn\'t offered.' );
+		$this->assertSame(
+			array(
+				array(
+					'id'    => $mudbug,
+					'name'  => 'Sample Craw',
+					'label' => 'Sample Craw - Color: Mudbug',
+				),
+			),
+			$settings['gear']['bait'],
+			'A bait is offered with its gear note. Retired gear isn\'t offered.'
+		);
 		$this->assertSame( array( 'combo', 'rod', 'reel', 'line', 'bait', 'tackle' ), array_keys( $settings['gear'] ) );
 		$this->assertSame(
 			array(

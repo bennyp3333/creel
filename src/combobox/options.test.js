@@ -41,6 +41,19 @@ describe( 'matching', () => {
 	it( 'lists nothing when no name holds it', () => {
 		expect( matching( listed, 'Jetty' ) ).toEqual( [] );
 	} );
+
+	it( 'finds an option by the words of its label its name leaves out', () => {
+		const craws = [
+			{ id: 1, name: 'Craw', label: 'Craw - Color: Green Pumpkin' },
+			{ id: 2, name: 'Craw', label: 'Craw - Color: Mudbug' },
+			{ id: 3, name: 'Mudbug Crank' },
+		];
+		const ids = ( found ) => found.map( ( option ) => option.id );
+
+		expect( ids( matching( craws, 'mudbug' ) ) ).toEqual( [ 2, 3 ] );
+		expect( ids( matching( craws, 'craw - color: m' ) ) ).toEqual( [ 2 ] );
+		expect( ids( matching( craws, 'craw' ) ) ).toEqual( [ 1, 2 ] );
+	} );
 } );
 
 describe( 'stepped', () => {
@@ -161,5 +174,38 @@ describe( 'leftHolding', () => {
 
 		expect( leftHolding( 'Sample Surf Combo', 9, twins ) ).toBe( 9 );
 		expect( leftHolding( 'Sample Surf Combo', 7, twins ) ).toBe( 4 );
+	} );
+
+	describe( 'with options told apart by their labels', () => {
+		const craws = [
+			{ id: 1, name: 'Craw', label: 'Craw - Color: Green Pumpkin' },
+			{ id: 2, name: 'Craw', label: 'Craw - Color: Mudbug' },
+			{ id: 3, name: 'Craw', label: 'Craw' },
+		];
+
+		it( 'keeps the one held for its label or its bare name', () => {
+			expect( leftHolding( 'Craw - Color: Mudbug', 2, craws ) ).toBe( 2 );
+			expect( leftHolding( 'craw', 2, craws ) ).toBe( 2 );
+			expect( leftHolding( 'Craw - Color: Mud', 2, craws ) ).toBe( 2 );
+		} );
+
+		it( 'keeps one not among them, whatever is typed, as it may share the name', () => {
+			expect( leftHolding( 'Craw', 9, craws ) ).toBe( 9 );
+			expect( leftHolding( 'Craw - Color: Mudbug', 9, craws ) ).toBe( 9 );
+			expect( leftHolding( '', 9, craws ) ).toBe( 0 );
+		} );
+
+		it( 'takes the one whose whole label is typed', () => {
+			expect( leftHolding( 'craw - color: mudbug', 1, craws ) ).toBe( 2 );
+			expect( leftHolding( 'Craw - Color: Mudbug', 0, craws ) ).toBe( 2 );
+		} );
+
+		it( 'takes the one that is its bare name before one with a note', () => {
+			expect( leftHolding( 'Craw', 0, craws ) ).toBe( 3 );
+		} );
+
+		it( 'takes the first by a bare name they share when none is held', () => {
+			expect( leftHolding( 'Craw', 0, craws.slice( 0, 2 ) ) ).toBe( 1 );
+		} );
 	} );
 } );

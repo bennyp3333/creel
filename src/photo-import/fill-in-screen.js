@@ -203,7 +203,7 @@ export function FillInScreen( {
 	// Why the catch's fishing session stayed a draft as the catch was published, if it did.
 	const [ sessionRefusal, setSessionRefusal ] = useState( '' );
 	const [ mine, setMine ] = useState( null );
-	const [ gearNames, setGearNames ] = useState( {} );
+	const [ unofferedGear, setUnofferedGear ] = useState( {} );
 	const [ sessionTitles, setSessionTitles ] = useState( {} );
 	// Every fishing session, for the when line's Fishing session field, read once it first opens.
 	const [ sessionChoices, setSessionChoices ] = useState( null );
@@ -289,8 +289,8 @@ export function FillInScreen( {
 		fetchMine().then( setMine, () => setMine( [] ) );
 	}, [] );
 
-	// The names of gear the form holds that isn't offered: retired gear, which may also come from
-	// another catch.
+	// The gear the form holds that isn't offered: retired gear, which may also come from another
+	// catch.
 	const gearHeld = form
 		? [
 				form.combo,
@@ -306,11 +306,16 @@ export function FillInScreen( {
 				.map( ( item ) => item.id )
 		);
 		gearHeld
-			.filter( ( id ) => id && ! offered.has( id ) && ! gearNames[ id ] )
+			.filter(
+				( id ) => id && ! offered.has( id ) && ! unofferedGear[ id ]
+			)
 			.forEach( ( id ) =>
-				server.gearName( id ).then(
-					( name ) =>
-						setGearNames( ( now ) => ( { ...now, [ id ]: name } ) ),
+				server.gearItem( id ).then(
+					( item ) =>
+						setUnofferedGear( ( now ) => ( {
+							...now,
+							[ id ]: item,
+						} ) ),
 					() => {}
 				)
 			);
@@ -1157,7 +1162,7 @@ export function FillInScreen( {
 								)
 							}
 							gear={ settings.gear }
-							names={ gearNames }
+							unoffered={ unofferedGear }
 						/>
 						{ broughtOut.position && (
 							<PositionField

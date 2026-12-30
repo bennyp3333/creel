@@ -100,9 +100,10 @@ final class Photo_Import_Screen {
 	 *                              (Finish catches, which the last catch's Next opens), unpublished
 	 *                              (the statuses Finish catches lists) and the reasons it gives for
 	 *                              files it refuses; and what Fill in offers: the angler's gear (each
-	 *                              combo with its own parts) and locations (each with whether it's
-	 *                              Hidden, as is a new one by newLocationsHidden, which a title
-	 *                              suggested from it leaves out), the unit system, the species
+	 *                              with its label, a combo with its own parts too) and locations
+	 *                              (each with whether it's Hidden, as is a new one by
+	 *                              newLocationsHidden, which a title suggested from it leaves
+	 *                              out), the unit system, the species
 	 *                              list's address, the privacy levels a catch can have, kept or
 	 *                              released, the personal best's trophy (as SVG), whether the
 	 *                              user sees exact positions, and the names the Conditions box
@@ -128,8 +129,9 @@ final class Photo_Import_Screen {
 			'gear'               => array_map(
 				static fn( string $kind ): array => array_map(
 					static fn( Gear_Fields $item ): array => array(
-						'id'   => $item->id,
-						'name' => $item->name,
+						'id'    => $item->id,
+						'name'  => $item->name,
+						'label' => $item->label(),
 					) + ( 'combo' === $kind ? array( 'parts' => $item->parts() ) : array() ),
 					Gear::of_kind( $kind )
 				),

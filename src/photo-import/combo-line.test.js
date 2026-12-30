@@ -136,7 +136,7 @@ describe( 'comboLine', () => {
 		const line = comboLine(
 			{ combo: 10, parts: { rod: 7, reel: 8, main_line: 3, leader: 4 } },
 			GEAR,
-			{ 7: 'Old surf rod' }
+			{ 7: { name: 'Old surf rod' } }
 		);
 
 		expect( read( line ) ).toBe(
@@ -149,7 +149,7 @@ describe( 'comboLine', () => {
 		const line = comboLine(
 			{ combo: 20, parts: { rod: 1, reel: 2, main_line: 3, leader: 5 } },
 			GEAR,
-			{ 20: 'Old combo' }
+			{ 20: { name: 'Old combo' } }
 		);
 
 		expect( read( line ) ).toBe(

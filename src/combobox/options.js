@@ -7,10 +7,28 @@
  */
 
 /**
- * The options whose name holds what's typed, in the order they came, whatever the case and
- * accents. With nothing typed, every option.
+ * An option a field takes only from its list. Its label, where it has one, is what the list and the
+ * field show in place of its name, as for a bait with its gear note: options that share a name are
+ * told apart by it.
  *
- * @template {{name: string}} T
+ * @typedef {{id: number, name: string, label?: string}} Option
+ */
+
+/**
+ * What an option is shown as: its label, or else its name, or '' for none.
+ *
+ * @param {{name: string, label?: string}|undefined} option The option, if there's one.
+ * @return {string} The text.
+ */
+export function labelOf( option ) {
+	return option?.label ?? option?.name ?? '';
+}
+
+/**
+ * The options whose name, or label, holds what's typed, in the order they came, whatever the case
+ * and accents. With nothing typed, every option.
+ *
+ * @template {{name: string, label?: string}} T
  * @param {T[]}    listed The options.
  * @param {string} typed  What the field holds.
  * @return {T[]} The options to offer.
@@ -21,7 +39,7 @@ export function matching( listed, typed ) {
 	return '' === wanted
 		? listed
 		: listed.filter( ( option ) =>
-				folded( option.name ).includes( wanted )
+				folded( labelOf( option ) ).includes( wanted )
 			);
 }
 
@@ -66,13 +84,31 @@ export function enterPick( { expanded, active, count, pickTop } ) {
 }
 
 /**
- * What a field that takes only an option holds once it's left: nothing once it's emptied, the
- * option whose whole name was typed (the one held first, if two share it), and otherwise the one
- * it held, so a name half typed or typed wrong never takes it off.
+ * Whether what's typed is the whole of an option's label or name, whatever the case and accents.
  *
- * @param {string}                            typed  What the field holds.
- * @param {number}                            held   The option it held, by ID, or 0 for none.
- * @param {Array<{id: number, name: string}>} listed The options, the one held among them.
+ * @param {Option} option The option.
+ * @param {string} typed  What the field holds.
+ * @return {boolean} Whether it is.
+ */
+export function isCalled( option, typed ) {
+	const wanted = folded( typed.trim() );
+
+	return (
+		folded( option.name ) === wanted ||
+		folded( labelOf( option ) ) === wanted
+	);
+}
+
+/**
+ * What a field that takes only an option holds once it's left: nothing once it's emptied, the
+ * option whose whole label or name was typed (the one held first, if several share it, then one
+ * whose label it is), and otherwise the one it held, so a name half typed or typed wrong never
+ * takes it off. One held that isn't among the options, as gear not read yet, stays until the field
+ * is emptied: the name typed may be its own.
+ *
+ * @param {string}   typed  What the field holds.
+ * @param {number}   held   The option it held, by ID, or 0 for none.
+ * @param {Option[]} listed The options, the one held among them once it's known.
  * @return {number} The option it holds, by ID, or 0 for none.
  */
 export function leftHolding( typed, held, listed ) {
@@ -80,14 +116,18 @@ export function leftHolding( typed, held, listed ) {
 	if ( '' === wanted ) {
 		return 0;
 	}
-	const named = listed.filter(
-		( option ) => folded( option.name ) === wanted
-	);
-	if ( named.some( ( option ) => option.id === held ) ) {
+	if ( held && ! listed.some( ( option ) => option.id === held ) ) {
 		return held;
 	}
+	const called = listed.filter( ( option ) => isCalled( option, typed ) );
+	if ( called.some( ( option ) => option.id === held ) ) {
+		return held;
+	}
+	const labelled = called.find(
+		( option ) => folded( labelOf( option ) ) === wanted
+	);
 
-	return named[ 0 ]?.id ?? held;
+	return ( labelled ?? called[ 0 ] )?.id ?? held;
 }
 
 /**

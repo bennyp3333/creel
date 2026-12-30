@@ -16,7 +16,7 @@ import {
 } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Combobox } from '../combobox/combobox';
-import { leftHolding, matching } from '../combobox/options';
+import { isCalled, labelOf, leftHolding, matching } from '../combobox/options';
 import { createMap, pinIcon, PIN_ZOOM, L } from '../map/base-map';
 import { comboLine } from './combo-line';
 import { PART_KINDS } from './fill-in';
@@ -167,22 +167,22 @@ export function PersonalBestTick( {
 /**
  * The gear: the combo, which brings its rod, reel and lines with it on the server, its combo line,
  * the bait, and the terminal tackle in order. Each lists the angler's current gear of its kind
- * under it as it's typed (combobox/); an item the catch holds that isn't offered (retired gear)
- * shows by its name all the same. The tackle ends with an empty field that adds an item, and
- * emptying an item's field takes it off. What picking a combo changes is the screen's to say
- * (combo recall).
+ * under it as it's typed (combobox/), a bait or terminal tackle with its gear note; an item the
+ * catch holds that isn't offered (retired gear) shows the same way. The tackle ends with an empty
+ * field that adds an item, and emptying an item's field takes it off. What picking a combo changes
+ * is the screen's to say (combo recall).
  *
- * @param {Object}                                            props
- * @param {Object}                                            props.form    The form.
- * @param {(changes: Object) => void}                         props.set     Changes it.
- * @param {(combo: number) => void}                           props.onCombo Takes the combo picked, or 0.
- * @param {Object<string, Array<{id: number, name: string}>>} props.gear    The angler's gear by kind, each combo with its own parts.
- * @param {Object<number, string>}                            props.names   Names of gear the form holds that isn't offered.
+ * @param {Object}                                                      props
+ * @param {Object}                                                      props.form      The form.
+ * @param {(changes: Object) => void}                                   props.set       Changes it.
+ * @param {(combo: number) => void}                                     props.onCombo   Takes the combo picked, or 0.
+ * @param {Object<string, Array<import('../combobox/options').Option>>} props.gear      The angler's gear by kind, each combo with its own parts.
+ * @param {Object<number, import('../combobox/options').Option>}        props.unoffered Gear the form holds that isn't offered, by ID.
  * @return {Element} The gear.
  */
-export function GearFields( { form, set, onCombo, gear, names } ) {
+export function GearFields( { form, set, onCombo, gear, unoffered } ) {
 	const tackle = [ ...form.tackle, 0 ];
-	const combo = comboLine( form, gear, names );
+	const combo = comboLine( form, gear, unoffered );
 
 	return (
 		<fieldset className="creel-import-field creel-import-gear">
@@ -193,7 +193,7 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
 				label={ __( 'Combo', 'creel' ) }
 				value={ form.combo }
 				items={ gear.combo }
-				names={ names }
+				unoffered={ unoffered }
 				onChange={ onCombo }
 			/>
 			{ combo && (
@@ -202,7 +202,7 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
 					key={ form.combo }
 					combo={ combo }
 					gear={ gear }
-					names={ names }
+					unoffered={ unoffered }
 					onChange={ ( parts ) => set( { parts } ) }
 				/>
 			) }
@@ -210,7 +210,7 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
 				label={ __( 'Bait', 'creel' ) }
 				value={ form.bait }
 				items={ gear.bait }
-				names={ names }
+				unoffered={ unoffered }
 				onChange={ ( bait ) => set( { bait } ) }
 			/>
 			{ tackle.map( ( item, at ) => (
@@ -229,7 +229,7 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
 					}
 					value={ item }
 					items={ gear.tackle }
-					names={ names }
+					unoffered={ unoffered }
 					onChange={ ( picked ) => {
 						const next = [ ...form.tackle ];
 						if ( ! item ) {
@@ -263,14 +263,14 @@ export function GearFields( { form, set, onCombo, gear, names } ) {
  * Leader, each labelled "changed" when it differs, with Done and "Back to <combo>'s parts". A part
  * changed is the catch's own, which the next catch in its session carries over.
  *
- * @param {Object}                                            props
- * @param {import('./combo-line').ComboLine}                  props.combo    The combo and its parts, as the line shows them.
- * @param {Object<string, Array<{id: number, name: string}>>} props.gear     The angler's gear by kind.
- * @param {Object<number, string>}                            props.names    Names of gear the form holds that isn't offered.
- * @param {(parts: import('./fill-in').Parts) => void}        props.onChange Takes the catch's parts.
+ * @param {Object}                                                      props
+ * @param {import('./combo-line').ComboLine}                            props.combo     The combo and its parts, as the line shows them.
+ * @param {Object<string, Array<import('../combobox/options').Option>>} props.gear      The angler's gear by kind.
+ * @param {Object<number, import('../combobox/options').Option>}        props.unoffered Gear the form holds that isn't offered, by ID.
+ * @param {(parts: import('./fill-in').Parts) => void}                  props.onChange  Takes the catch's parts.
  * @return {Element} The line, or its fields while they're open.
  */
-function ComboParts( { combo, gear, names, onChange } ) {
+function ComboParts( { combo, gear, unoffered, onChange } ) {
 	const id = useId();
 	const [ open, setOpen ] = useState( false );
 	const opener = useRef();
@@ -363,7 +363,7 @@ function ComboParts( { combo, gear, names, onChange } ) {
 					}
 					value={ combo.held[ part ] }
 					items={ gear[ kind ] ?? [] }
-					names={ names }
+					unoffered={ unoffered }
 					onChange={ ( picked ) =>
 						onChange( { ...combo.held, [ part ]: picked } )
 					}
@@ -405,35 +405,44 @@ function ComboParts( { combo, gear, names, onChange } ) {
 }
 
 /**
- * One gear field. It holds an item only by a pick, or by the item's whole name typed: leaving it
- * with a name that's no item's brings back the one it held, and leaving it empty takes the item
- * off. Enter takes the top match for a name typed, or what the field holds once left, before it
- * means Next.
+ * One gear field. It shows an item by its label, and holds one only by a pick, or by the item's
+ * whole label or name typed: leaving it with text that's no item's brings back the one it held,
+ * and leaving it empty takes the item off. Enter takes the top match for what's typed, or what the
+ * field holds once left, before it means Next.
  *
- * @param {Object}                            props
- * @param {string|Element}                    props.label    Its label.
- * @param {number}                            props.value    The item chosen, or 0.
- * @param {Array<{id: number, name: string}>} props.items    The items offered.
- * @param {Object<number, string>}            props.names    Names of items held but not offered.
- * @param {(id: number) => void}              props.onChange Takes the item chosen, or 0.
+ * @param {Object}                                               props
+ * @param {string|Element}                                       props.label     Its label.
+ * @param {number}                                               props.value     The item chosen, or 0.
+ * @param {Array<import('../combobox/options').Option>}          props.items     The items offered.
+ * @param {Object<number, import('../combobox/options').Option>} props.unoffered Items held but not offered, by ID.
+ * @param {(id: number) => void}                                 props.onChange  Takes the item chosen, or 0.
  * @return {Element} The field.
  */
-function GearChoice( { label, value, items, names, onChange } ) {
+function GearChoice( { label, value, items, unoffered, onChange } ) {
 	const id = useId();
-	const held = items.find( ( item ) => item.id === value );
-	const heldName = value ? ( held?.name ?? names[ value ] ?? '…' ) : '';
-	const [ text, setText ] = useState( heldName );
-	// The item held, and the one not offered among the items a name can take.
-	const listed =
-		value && ! held ? [ ...items, { id: value, name: heldName } ] : items;
-	const typed = '' !== text.trim() && text !== heldName;
+	const offered = items.find( ( item ) => item.id === value );
+	// The item held: none, or one not offered that isn't read yet, which shows as ….
+	const held = offered ?? unoffered[ value ];
+	const unread = Boolean( value && ! held );
+	const heldLabel = unread ? '…' : labelOf( held );
+	const [ text, setText ] = useState( heldLabel );
+	// The items a name can take: those offered, and the one held.
+	const listed = held && ! offered ? [ ...items, held ] : items;
+	// The bare name of the item held isn't a search: its top match may be another item of that name.
+	// Nor is anything typed over one not read yet, as it may be that name.
+	const typed =
+		'' !== text.trim() && ! unread && ! ( held && isCalled( held, text ) );
 
-	// An item picked, carried over or copied shows its name.
-	useEffect( () => setText( heldName ), [ heldName ] );
+	// An item picked, carried over or copied shows its label.
+	useEffect( () => setText( heldLabel ), [ heldLabel ] );
 
 	const leave = () => {
 		const kept = leftHolding( text, value, listed );
-		setText( kept ? listed.find( ( item ) => item.id === kept ).name : '' );
+		setText(
+			kept === value
+				? heldLabel
+				: labelOf( listed.find( ( item ) => item.id === kept ) )
+		);
 		if ( kept !== value ) {
 			onChange( kept );
 		}
@@ -453,13 +462,15 @@ function GearChoice( { label, value, items, names, onChange } ) {
 						( item ) => ( {
 							key: String( item.id ),
 							id: item.id,
-							label: item.name,
+							label: labelOf( item ),
 						} )
 					)
 				}
 				onPick={ ( option ) => {
 					setText(
-						items.find( ( item ) => item.id === option.id ).name
+						labelOf(
+							items.find( ( item ) => item.id === option.id )
+						)
 					);
 					onChange( option.id );
 				} }

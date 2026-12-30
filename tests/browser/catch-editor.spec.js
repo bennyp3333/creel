@@ -7,7 +7,8 @@
  * made up by tests/browser/sample-journal.php on a day of each device's own, and each device has a
  * draft of its own to publish, in a draft fishing session. New… makes a fishing session from a new
  * catch, on a day and at a location of each device's own. The Personal best tick is tried on a
- * species of each device's own: a published catch and a heavier draft.
+ * species of each device's own: a published catch and a heavier draft. The Bait field is tried on
+ * baits of each device's own that share a name, which the test makes and deletes.
  *
  * License: GPL-2.0-or-later
  */
@@ -565,6 +566,80 @@ test( 'the Personal best tick under Size: creel’s pick greyed and ticked, the 
 		await expect( tick ).not.toBeChecked();
 		await expect( field ).toHaveClass( /\bis-none\b/ );
 	} );
+} );
+
+test( 'baits that share a name are told apart by their gear notes, and leaving the field never swaps them', async ( {
+	page,
+	admin,
+	requestUtils,
+	hasTouch,
+}, testInfo ) => {
+	const { editor, bar } = editorOn( page );
+	const press = pressing( page, hasTouch );
+	const read = reading( requestUtils );
+	const bait = editor.getByRole( 'combobox', { name: 'Bait' } );
+	const options = page.getByRole( 'listbox', { name: 'Suggestions' } ).getByRole( 'option' );
+	const name = `Sample Craw ${ testInfo.project.name }`;
+	const make = ( path, data ) =>
+		requestUtils.rest( { method: 'POST', path, data: { status: 'draft', ...data } } ).then( ( { id } ) => id );
+	const craw = ( note, retired = false ) => make( '/wp/v2/gear', { title: name, kind: 'bait', note, retired } );
+	const pumpkin = await craw( 'Color: Green Pumpkin' );
+	const mudbug = await craw( 'Color: Mudbug\n\nScented' );
+	const chartreuse = await craw( 'Color: Chartreuse', true );
+	const catchId = await make( '/wp/v2/catches', { local_date: '2019-05-04', bait: chartreuse } );
+
+	await test.step( 'Retired gear that couldn’t be read isn’t swapped for another of the name typed', async () => {
+		const itsRoute = new RegExp( `gear(/|%2F)${ chartreuse }\\b` );
+		await page.route( itsRoute, ( route ) => route.abort() );
+		await admin.visitAdminPage( 'post.php', `post=${ catchId }&action=edit` );
+		await expect( bait ).toHaveValue( '…' );
+		for ( const key of [ 'Tab', 'Enter' ] ) {
+			await bait.fill( name );
+			await expect( options ).toHaveCount( 2 );
+			await bait.press( key );
+			await expect( bait ).toHaveValue( '…' );
+		}
+		await page.unroute( itsRoute );
+	} );
+
+	await test.step( 'Retired gear the catch holds shows its note, and its bare name typed keeps it', async () => {
+		await admin.visitAdminPage( 'post.php', `post=${ catchId }&action=edit` );
+		await expect( bait ).toHaveValue( `${ name } - Color: Chartreuse` );
+		await bait.fill( name );
+		await expect( options, 'Retired gear isn’t offered.' ).toHaveText( [
+			`${ name } - Color: Green Pumpkin`,
+			`${ name } - Color: Mudbug, Scented`,
+		] );
+		await bait.press( 'Tab' );
+		await expect( bait ).toHaveValue( `${ name } - Color: Chartreuse` );
+	} );
+
+	await test.step( 'A word of the note finds the bait, which then shows its note', async () => {
+		await bait.fill( 'mudbug' );
+		await expect( options.filter( { hasText: name } ) ).toHaveText( [ `${ name } - Color: Mudbug, Scented` ] );
+		const found = options.filter( { hasText: name } );
+		if ( hasTouch ) {
+			await found.tap();
+		} else {
+			await bait.fill( `${ name } - color: mud` );
+			await bait.press( 'Enter' );
+		}
+		await expect( bait ).toHaveValue( `${ name } - Color: Mudbug, Scented` );
+	} );
+
+	await test.step( 'Enter on its bare name keeps it too, though another of that name is listed first', async () => {
+		await bait.fill( name );
+		await expect( options.first() ).toHaveText( `${ name } - Color: Green Pumpkin` );
+		await bait.press( 'Enter' );
+		await expect( bait ).toHaveValue( `${ name } - Color: Mudbug, Scented` );
+		await press( bar.getByRole( 'button', { name: 'Save draft' } ) );
+		await expect.poll( () => read( 'catches', catchId, 'bait' ) ).toBe( mudbug );
+	} );
+
+	// The catch first, as gear in use can't be deleted.
+	for ( const path of [ `catches/${ catchId }`, ...[ pumpkin, mudbug, chartreuse ].map( ( id ) => `gear/${ id }` ) ] ) {
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/${ path }`, params: { force: true } } );
+	}
 } );
 
 /**

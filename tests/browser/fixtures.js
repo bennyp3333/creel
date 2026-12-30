@@ -274,18 +274,18 @@ export async function catchesOn( requestUtils, day ) {
 }
 
 /**
- * Picks a gear item in a gear field of the catch editor or Fill in: types its name, and presses
- * it in the list under the field. A field then holds the item's name, but an "Add …" field
- * hands it to a new field and empties.
+ * Picks a gear item in a gear field of the catch editor or Fill in: types its label (its name, and
+ * for a bait or terminal tackle its gear note), and presses it in the list under the field. A field
+ * then holds the item's label, but an "Add …" field hands it to a new field and empties.
  *
  * @param {import('@playwright/test').Locator}                            field The gear field.
  * @param {(target: import('@playwright/test').Locator) => Promise<void>} press Presses as the
  *                                                                              device would.
- * @param {string}                                                        name  The item's name.
+ * @param {string}                                                        label The item's label.
  */
-export async function pickGear( field, press, name ) {
-	await field.fill( name );
-	await press( field.page().getByRole( 'option', { name, exact: true } ) );
+export async function pickGear( field, press, label ) {
+	await field.fill( label );
+	await press( field.page().getByRole( 'option', { name: label, exact: true } ) );
 }
 
 /**
