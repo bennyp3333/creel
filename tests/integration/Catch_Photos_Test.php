@@ -288,6 +288,41 @@ final class Catch_Photos_Test extends Journal_Test_Case {
 		$this->assertSame( $first, $again['attachment'] );
 	}
 
+	public function test_a_still_joins_a_catch_that_has_another_still_of_the_same_clip(): void {
+		$this->sign_in_as( 'editor' );
+		$catch_id = Catches::create( array() );
+		$first    = $this->upload_file( $this->still( 400 ), 'still-1.jpg', array( 'record' => $catch_id ) )->get_data()['added']['attachment'];
+
+		$second = $this->upload_file( $this->still( 300 ), 'still-2.jpg', array( 'record' => $catch_id ) )->get_data()['added'];
+
+		$this->assertFalse( $second['duplicate'] );
+		$this->assertSame( array( $first, $second['attachment'] ), $this->media_of( $catch_id ) );
+	}
+
+	public function test_a_still_with_the_same_camera_id_is_the_same_photo(): void {
+		$this->sign_in_as( 'editor' );
+		$catch_id = Catches::create( array() );
+		$camera   = 'D00DD00DD00DD00DD00DD00DD00DD00D';
+		$first    = $this->upload_file( $this->still( 400, $camera ), 'still.jpg', array( 'record' => $catch_id ) )->get_data()['added']['attachment'];
+
+		$resized = $this->upload_file( $this->still( 300, $camera ), 'still.jpg', array( 'record' => $catch_id ) )->get_data()['added'];
+
+		$this->assertTrue( $resized['duplicate'] );
+		$this->assertSame( $first, $resized['attachment'] );
+	}
+
+	public function test_a_recompressed_photo_is_the_same_photo_by_its_fraction_of_a_second(): void {
+		$this->sign_in_as( 'editor' );
+		$catch_id = Catches::create( array() );
+		$taken    = static fn( int $width ): string => Sample_Image::jpeg( $width, 200 )->taken( '2026:06:14 07:32:10', '47', '-04:00' )->bytes();
+		$first    = $this->upload_file( $taken( 400 ), 'photo.jpg', array( 'record' => $catch_id ) )->get_data()['added']['attachment'];
+
+		$recompressed = $this->upload_file( $taken( 300 ), 'photo.jpg', array( 'record' => $catch_id ) )->get_data()['added'];
+
+		$this->assertTrue( $recompressed['duplicate'] );
+		$this->assertSame( $first, $recompressed['attachment'] );
+	}
+
 	public function test_a_file_creel_already_has_sent_for_a_new_catch_makes_none(): void {
 		$this->sign_in_as( 'editor' );
 		$catch_id   = Catches::create( array() );

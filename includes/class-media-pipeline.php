@@ -263,7 +263,10 @@ final class Media_Pipeline {
 	/**
 	 * The files creel already has that are the same photo or video as another: of the same kind,
 	 * taken at the same moment (to the hundredth of a second), with the same camera ID, or with
-	 * identical contents. A file that says none of these matches nothing.
+	 * identical contents. A file that says none of these matches nothing. A photo's whole second
+	 * alone doesn't count: a phone gives every still grabbed from a clip the clip's second, with no
+	 * sub-seconds. A clip's does, as many phones time clips to the second, and telling clips apart
+	 * by their contents would mean sending each whole again.
 	 *
 	 * @param string $kind           image or video: a photo and a clip started in the same moment
 	 *                               are two files.
@@ -273,9 +276,10 @@ final class Media_Pipeline {
 	 * @return int[] The files' attachment IDs, oldest first.
 	 */
 	public static function copies( string $kind, string $capture_moment, string $image_id, string $content_hash ): array {
-		$matches = array( 'relation' => 'OR' );
-		$facts   = array(
-			'capture_moment' => $capture_moment,
+		$matches            = array( 'relation' => 'OR' );
+		$whole_second_photo = 'image' === $kind && str_ends_with( $capture_moment, '.00' );
+		$facts              = array(
+			'capture_moment' => $whole_second_photo ? '' : $capture_moment,
 			'image_id'       => $image_id,
 			'content_hash'   => $content_hash,
 		);

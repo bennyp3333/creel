@@ -73,6 +73,60 @@ final class Photo_Import_Test extends Journal_Test_Case {
 		$this->assertEqualsWithDelta( 12.3456, Catches::position( $from_phone )?->latitude, 0.0000001, 'Its position should fill the catch that has it.' );
 	}
 
+	public function test_two_stills_of_one_clip_imported_together_are_both_kept(): void {
+		$this->sign_in_as( 'administrator' );
+		$first  = $this->upload_file( $this->still( 400 ), 'still-1.jpg', array( 'new_catch' => true ) )->get_data()['added'];
+		$import = array(
+			'record' => $first['record'],
+			'import' => true,
+		);
+
+		$second = $this->upload_file( $this->still( 300 ), 'still-2.jpg', $import )->get_data()['added'];
+
+		$this->assertFalse( $second['duplicate'], 'A phone gives every still of a clip the same whole second.' );
+		$this->assertSame( array( $first['attachment'], $second['attachment'] ), Catches::get( $first['record'] )->media );
+
+		$again = $this->upload_file( $this->still( 300 ), 'still-2.jpg', $import )->get_data()['added'];
+
+		$this->assertTrue( $again['duplicate'], 'The very same still is known by its contents once they arrive.' );
+		$this->assertSame( $second['attachment'], $again['attachment'] );
+		$this->assertCount( 2, Catches::get( $first['record'] )->media );
+	}
+
+	public function test_the_check_asks_for_another_still_of_a_clip_but_not_for_a_clip_creel_has(): void {
+		$this->needs_ffmpeg();
+		$this->sign_in_as( 'editor' );
+		$catch_id = Catches::create( array() );
+		$this->upload_file( $this->still( 400 ), 'still-1.jpg', array( 'record' => $catch_id ) );
+		$clip = Sample_Video::clip()->recorded_until( '2026-06-14T11:32:15Z' )->as_samsung( '-0400' )->bytes();
+		$clip = $this->upload_file( $clip, 'clip.mp4', array( 'record' => $catch_id ) )->get_data()['added']['attachment'];
+
+		$existing = array_column(
+			$this->rest(
+				'POST',
+				'/creel/v1/uploads/check',
+				array(
+					'files' => array(
+						array(
+							'name'           => 'still-2.jpg',
+							'size'           => 1000,
+							'capture_moment' => '2026-06-14 07:32:10.00',
+						),
+						array(
+							'name'           => 'clip.mp4',
+							'size'           => 1000,
+							'capture_moment' => '2026-06-14 07:32:13.00',
+						),
+					),
+				)
+			)->get_data()['files'],
+			'existing'
+		);
+
+		$this->assertNull( $existing[0], 'A whole second alone doesn\'t say a photo is one creel has.' );
+		$this->assertSame( $clip, $existing[1]['attachment'] ?? null, 'A clip is known by its start, so it isn\'t sent again whole.' );
+	}
+
 	public function test_the_uploader_is_told_what_the_server_read_from_a_photo(): void {
 		$this->sign_in_as( 'administrator' );
 

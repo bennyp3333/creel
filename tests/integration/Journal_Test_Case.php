@@ -674,6 +674,19 @@ abstract class Journal_Test_Case extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A still the owner's phone grabbed from a clip: its time has no sub-seconds, so every still
+	 * of a clip says the same whole second.
+	 *
+	 * @param int    $width    Its width, which sets one still's contents apart from another's.
+	 * @param string $image_id The camera's ID for it, or '' for none.
+	 */
+	protected function still( int $width, string $image_id = '' ): string {
+		$still = Sample_Image::jpeg( $width, 200 )->taken( '2026:06:14 07:32:10', '', '-04:00' );
+
+		return ( '' !== $image_id ? $still->with_image_id( $image_id ) : $still )->bytes();
+	}
+
+	/**
 	 * Adds a catch through creel's data layer and publishes it.
 	 *
 	 * @param array<string, mixed> $fields The catch's fields, as Catches::create() takes them.
