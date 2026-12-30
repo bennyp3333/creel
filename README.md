@@ -71,7 +71,7 @@ Clone creel at a release's tag, then run the script as root. If the [releases](h
 
 ```sh
 apt install git        # if the machine doesn't have it
-git clone --depth 1 --branch v0.1.0 https://github.com/bennyp3333/creel.git
+git clone --depth 1 --branch v0.1.1 https://github.com/bennyp3333/creel.git
 bash creel/install/install.sh
 ```
 
@@ -181,7 +181,7 @@ zcat /srv/creel/backups/creel-2026-12-30-030000.sql.gz | mariadb creel
 Then, if creel was updated, reinstall the release you had, with its tag in place of the one here:
 
 ```sh
-wp plugin install https://github.com/bennyp3333/creel/releases/download/v0.1.0/creel.zip --force
+wp plugin install https://github.com/bennyp3333/creel/releases/download/v0.1.1/creel.zip --force
 ```
 
 **To move the whole site** to a new machine, or restore it onto one:

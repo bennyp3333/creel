@@ -6,7 +6,7 @@
 #
 # Run it as root from a clone of a release's tag, the newest in place of this one:
 #
-#   git clone --depth 1 --branch v0.1.0 https://github.com/bennyp3333/creel.git
+#   git clone --depth 1 --branch v0.1.1 https://github.com/bennyp3333/creel.git
 #   sudo bash creel/install/install.sh
 #
 # It asks all its questions first, then shows a summary and asks once whether to go ahead. The
