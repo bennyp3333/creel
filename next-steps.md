@@ -1,16 +1,14 @@
 # creel: next steps
 
-What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Code plugin) and this repo's own `/dispatch`. Updated 2026-12-21.
+What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Code plugin) and this repo's own `/dispatch`. Updated 2026-12-30.
 
 ## Where things stand
 
-- Round 2 is built (spec [#122](https://github.com/bennyp3333/creel/issues/122), map #86). Nothing is released yet. No zip goes onto the server until round 3 is built.
-- The fourteen tickets built before round 3's spec (#162 to #175, grouped under [#181](https://github.com/bennyp3333/creel/issues/181)) are closed.
-- The round 3 map ([#176](https://github.com/bennyp3333/creel/issues/176)) is worked through: its tickets #177 to #190 are closed, and nothing is left under "Not yet specified".
-- Round 3's spec is posted: [Spec: creel's first release, round 3](https://github.com/bennyp3333/creel/issues/191) (#191). Its 26 build tickets, #192 to #217, are ready to build:
-  - **#192 to #198:** videos on a site without ffmpeg, first, since that code hasn't been tried on real clips;
-  - **#199 to #216:** fact cards, chips and the heart, the likes limit and update check, photos, Stats, menu icons, then the two-column pages;
-  - **#217:** the README, last.
+- **creel v0.1.0 is released and live** on the owner's server, with rounds 1 to 4 built. The backlog's photos are imported, and over 300 draft catches are being filled in, so nothing may lose or change what's in that journal.
+- **v0.1.1 comes next:** one ticket, [#243](https://github.com/bennyp3333/creel/issues/243), for what blocks the backlog.
+- **Round 5 is charted:** [Map: creel round 5](https://github.com/bennyp3333/creel/issues/244) (#244) has five tickets, #245 to #249, and ends in one spec for the release after v0.1.1.
+- **CI on main is red** since the v0.1.0 release commit: the upgrade check fails, most likely by a false alarm. #243 fixes it, and no release can be made until it passes.
+- **Two small tickets are ready to build,** outside round 5: [#240](https://github.com/bennyp3333/creel/issues/240) (drop Debian 12, PHP 8.3 as the minimum) and [#241](https://github.com/bennyp3333/creel/issues/241) (the README's clone command and Cloudflare steps).
 
 ## Before every session
 
@@ -20,37 +18,42 @@ What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Cod
 - **If creating or reading issues fails** with "not found" or a permission error, the wrong GitHub account is active: run `gh auth switch --user bennyp3333`.
 - **If you get lost,** run `/mattpocock-skills:ask-matt` and say where you are.
 
-## 1. Set the Map page's starting view (by hand, if not done yet)
+## 1. Build and release v0.1.1
 
-On `creel.local`, open the Map page in the editor and select the Map block. In the sidebar, set **Starting view** to **A view I choose**, click **Choose starting view**, frame the river, and save.
+- [ ] Run `/clear`, then `/mattpocock-skills:implement 243`. It covers:
+  - **Notes in the bait and terminal tackle pickers,** such as `Zman TRD Crawz 2.5" - Color: Mudbug`, with typing that finds words in the note. All Catches shows them too.
+  - **Stills from one video** no longer refused as duplicates of each other.
+  - **The upgrade check's** false alarm.
+- [ ] Once CI is green on main, run Actions › Release with version `0.1.1`. It drafts the release (no checklist issue: only X.Y.0 releases open one). Look the draft over and publish it.
+- [ ] On the live site, update creel from wp-admin's Plugins screen. The data version stays 1, and the draft catches aren't touched.
+- [ ] Add the 13 refused stills, kept in the backlog photos' `duplicates` folder, each from its catch's editor, so it joins the catch that has its video. Photo import would make a new catch of a still picked without its video.
+- [ ] Go on filling in the backlog.
 
-## 2. Build round 3
+## 2. Work the round 5 map
 
-- [ ] Run `/clear`, then `/dispatch 191`. It builds #192 to #217 one at a time, taking the lowest-numbered ticket whose blockers are done, each in a fresh subagent, and lands each on main once CI is green.
+One ticket per session: run `/clear`, then `/mattpocock-skills:wayfinder <ticket>`. The first four can go in any order. If misgrouped drafts are slowing the backlog down, take #247 first.
+
+- [ ] [#245](https://github.com/bennyp3333/creel/issues/245) **Gear notes** (prototype): how a note longer than one line folds, and where.
+- [ ] [#246](https://github.com/bennyp3333/creel/issues/246) **Finish catches** (grilling): which missing details show beside Ready, and who chooses them.
+- [ ] [#247](https://github.com/bennyp3333/creel/issues/247) **Regrouping** (grilling): how to get back to grouping for draft catches after leaving an import.
+- [ ] [#248](https://github.com/bennyp3333/creel/issues/248) **Grouping time** (grilling): what happens to fixes already made when it's changed in Groups.
+- [ ] [#249](https://github.com/bennyp3333/creel/issues/249) **Photo import's Upload and Groups screens** (prototype): larger previews and many files. It waits for #247 and #248, which decide what's on the Groups screen.
+
+"See these on the map" fitting its catches needed no decision: it's in the map's Notes and goes straight into the spec.
+
+## 3. Write the spec and build round 5
+
+- [ ] Once every ticket on the map is closed and nothing is left under "Not yet specified", run `/mattpocock-skills:to-spec` on #244, then `/mattpocock-skills:to-tickets` in the same session.
+- [ ] Run `/clear`, then `/dispatch <spec>`. It builds the spec's tickets one at a time, each in a fresh subagent, and lands each on main once CI is green.
   - It asks you once at the start for a go-ahead to push and close tickets, then sends a push notification only when it needs you.
   - Keep VS Code open, the PC awake, and your hands off the working copy while it runs.
-  - If the session ends, run `/dispatch 191` again: it carries on from the next open ticket.
-- [ ] Or, one ticket at a time: run `/mattpocock-skills:implement <ticket>`, from #192 to #217, then `/clear` between tickets.
-- [ ] Optionally, at the end of a build session, run `/mattpocock-skills:retro` **before** clearing. It suggests changes to the setup so the next build goes better.
+  - If the session ends, run `/dispatch <spec>` again: it carries on from the next open ticket.
+- [ ] Build #240 and #241 whenever it suits, after v0.1.1: `/mattpocock-skills:implement <ticket>`, one per session.
 
-Some video tickets (#192, #193, #198) check cleaned clips against public sample files kept out of the repo, and write the results in the ticket. If no public sample can be found, the run asks you.
+## 4. Try it and release it
 
-At the end, the run lists any **Dev site:** steps. Each ticket's Notes say them too:
-
-- **Videos without ffmpeg (#192 to #198):** add `define( 'CREEL_FFMPEG', '' );` to `wp-config.php` to try the hosted path, and put ffmpeg's path back afterwards.
-- **Two columns (#215, #216):** reset the catch and session layouts' Site Editor copies (`?source=plugin`), or they hide the new layouts.
-- **Menu icons (#213, #214):** the header's menu is a Page List. Select it in the Site Editor and press **Edit**, turning it into links, before picking icons.
-
-## 3. Try it, then take the README's screenshots
-
-- [ ] Try the build on the dev site. If you have more notes, start another round the same way: run `/mattpocock-skills:wayfinder` with the notes.
-- [ ] Have Claude fill the dev site with a made-up journal (never real data: the repo is public), then take the shots listed in `docs/screenshots/README.md` (written by #217) and drop them into the README's slots.
-- [ ] On GitHub, tick **Sponsorships** under the repo's Settings › General › Features, for the Sponsor ♥ button.
-- [ ] Once the shots exist, set the repo's social preview (Settings › General › Social preview) to a 1280 × 640 crop of the big shot.
-
-## 4. Release
-
-- [ ] When you're happy, make the release zip (Actions › Release, see the README) and set up the server with the install script.
+- [ ] Try the build on the dev site. Rebuild first if it looks unchanged: `npm run build`.
+- [ ] Run Actions › Release, go through the checklist issue it opens, and publish the draft. If the release has an upgrade step, back up the live site before updating it.
 
 ## Rules of thumb
 

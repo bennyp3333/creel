@@ -238,6 +238,10 @@ _Avoid_: Lure, for bait in general
 The gear between the line and the bait: jig heads, hooks, snaps, sinkers and swivels.
 _Avoid_: Hardware
 
+**Gear note**:
+What the angler writes about a gear item, such as a bait's colour, a hook's size or a reel's specs, shown to visitors with it. Two items may share a name and differ only by their gear notes.
+_Avoid_: Description, specs, variant
+
 **Shop link**:
 A link to where a gear item can be bought, labelled with the shop's name ("Bass Pro Shops"). It's often an affiliate link.
 _Avoid_: Buy link, product link
