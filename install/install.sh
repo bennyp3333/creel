@@ -4,9 +4,9 @@
 # site through a proxy or tunnel on another machine, at a domain with a Let's Encrypt certificate,
 # or on the home network only. It hardens the site, keeps it updated and dumps its database nightly.
 #
-# Run it as root from a clone of a release tag:
+# Run it as root from a clone of a release's tag, the newest in place of this one:
 #
-#   git clone --depth 1 --branch <tag> https://github.com/bennyp3333/creel.git
+#   git clone --depth 1 --branch v0.1.0 https://github.com/bennyp3333/creel.git
 #   sudo bash creel/install/install.sh
 #
 # It asks all its questions first, then shows a summary and asks once whether to go ahead. The

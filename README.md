@@ -67,13 +67,15 @@ The script turns a fresh machine into a WordPress site running creel. It works o
 
 For hardware, give an LXC or virtual machine 2 vCPU, 2 GB of memory and 32 GB of disk or more, as photos and videos fill it. A Raspberry Pi 5 with 4 GB runs it well, from an SSD rather than a memory card. The script warns, but goes on, below 2 GB of memory or 10 GB of free disk.
 
-Clone the tag of the [release](https://github.com/bennyp3333/creel/releases) you want, then run the script as root:
+Clone creel at a release's tag, then run the script as root. If the [releases](https://github.com/bennyp3333/creel/releases) list a newer one than the tag here, put its tag in place of this one, without brackets:
 
 ```sh
 apt install git        # if the machine doesn't have it
-git clone --depth 1 --branch <tag> https://github.com/bennyp3333/creel.git
+git clone --depth 1 --branch v0.1.0 https://github.com/bennyp3333/creel.git
 bash creel/install/install.sh
 ```
+
+A plain `git clone`, without `--branch` and a tag, installs the latest release too, but with the install script as it is on `main`, which may hold changes no release has yet.
 
 It asks its questions first: the site's address, how visitors reach it, its title, your admin username and email, your time zone, whether to install an email plugin, and how the machine updates itself. Each has a default. Then it shows a summary and asks once whether to go ahead, and the rest needs nothing from you. At the end it shows the admin password. That's the only time it's shown, and it's also saved in `/root/creel-credentials.txt`, which only root can read.
 
@@ -96,11 +98,15 @@ The script asks how visitors reach the site, and sets up nginx to match:
 
 #### Behind a Cloudflare Tunnel
 
-A Cloudflare Tunnel needs a domain on Cloudflare, but no open ports on your router. Its connector, `cloudflared`, runs on another machine on your network, such as a small LXC of its own:
+A Cloudflare Tunnel needs a domain on Cloudflare, but no open ports on your router. Its connector, `cloudflared`, runs on another machine on your network, such as a small LXC of its own. Make that machine first, as the install script asks for its IP address. Give it and the creel machine fixed addresses, such as by reserving them in your router, as each is set up with the other's:
 
-1. In Cloudflare's Zero Trust dashboard, create a tunnel (under Networks › Tunnels), and install its connector on that machine as the dashboard shows.
-2. Give the tunnel a public hostname, such as `journal.example.com`, whose service is `HTTP` at the creel machine's address, such as `192.168.1.20:80`.
-3. Run the install script with the site address `https://journal.example.com`. Choose `proxy`, and give the connector machine's IP address.
+1. In Cloudflare's dashboard, go to Networking › Tunnels, choose Create a tunnel, and install its connector on the connector's machine as the dashboard shows.
+2. On the tunnel's Routes tab, choose Add route › Published application. Give it the hostname visitors use, such as `journal.example.com`, and the creel machine's address as its service URL, such as `http://192.168.1.20:80`.
+3. On the creel machine, run the install script with the site address `https://journal.example.com`. Choose `proxy`, and give the connector machine's IP address.
+
+**If you already have a tunnel**, a second one on the same account is fine. Set up each connector with its own tunnel's token: one token on two machines makes them replicas of the same tunnel, so both serve all of its hostnames.
+
+**If the sign-in page redirects to itself without end** while other pages load, the script has the wrong address for the connector's machine. Correct `proxy_addresses` in `/etc/creel/install.conf`, then run the script again.
 
 Know Cloudflare's catches before you choose it:
 
@@ -166,22 +172,26 @@ rsync -a root@creel-machine:/srv/creel/wordpress/wp-content/ creel-wp-content/
 systemctl start creel-backup
 ```
 
-**To restore a dump** onto the site, such as after an update that went wrong:
+**To restore a dump** onto the site, such as after an update that went wrong, find it with `ls /srv/creel/backups`. Each is named for the date and time it was made. Put its name in place of the one here:
 
 ```sh
-zcat /srv/creel/backups/creel-<date>.sql.gz | mariadb creel
+zcat /srv/creel/backups/creel-2026-12-30-030000.sql.gz | mariadb creel
 ```
 
-Then, if creel was updated, reinstall the release you had: `wp plugin install https://github.com/bennyp3333/creel/releases/download/<tag>/creel.zip --force`.
+Then, if creel was updated, reinstall the release you had, with its tag in place of the one here:
+
+```sh
+wp plugin install https://github.com/bennyp3333/creel/releases/download/v0.1.0/creel.zip --force
+```
 
 **To move the whole site** to a new machine, or restore it onto one:
 
 1. On the old machine, take a dump: `systemctl start creel-backup`.
 2. Run the install script on the new machine.
-3. Copy the dump and `/srv/creel/wordpress/wp-content/` from the old machine to the new one, then on the new one:
+3. Copy the dump and `/srv/creel/wordpress/wp-content/` from the old machine to the new one, then on the new one, with your dump's name in place of the one here:
 
    ```sh
-   zcat creel-<date>.sql.gz | mariadb creel
+   zcat creel-2026-12-30-030000.sql.gz | mariadb creel
    rsync -a creel-wp-content/ /srv/creel/wordpress/wp-content/
    chown -R www-data:www-data /srv/creel/wordpress/wp-content
    bash creel/install/install.sh
@@ -302,7 +312,7 @@ creel's standard-weight formulas (`data/standard-weights.json`, for size estimat
 
 The integration tests use WordPress's own test suite and an empty database that they wipe on every run: set them up with `bin/install-wp-tests.sh <db-name> <db-user> <db-pass> [db-host] [wp-version]`, then run `composer test:integration`. GitHub Actions runs every check, the integration tests on three server set-ups and the release zip build on every push. It also runs the install script unattended on throwaway Debian 12 and 13 containers, amd64 and arm64, with `bin/check-install.sh <12|13> <creel.zip>`, which needs Docker.
 
-To release, run **Actions › Release** on `main` with the new version, such as `0.3.0`. It sets the version in `creel.php`, `readme.txt` and `package.json`, tags it `v0.3.0` and runs every check on the tag. Once they pass, it moves `main` to the tagged commit and makes a draft release with `creel.zip` and GitHub's generated notes. Edit the notes (with **Back up first** if the release adds an upgrade step), then publish the draft. A minor or major release (one ending in `.0`) also opens a "Release v0.3.0" checklist issue for the checks done by hand. If a check fails, `main` is left as it was: re-run the failed jobs, or delete the tag (`git push origin :refs/tags/v0.3.0`) and release again once it's fixed.
+To release, run **Actions › Release** on `main` with the new version, such as `0.3.0`. It sets the version in `creel.php`, `readme.txt`, `package.json` and the commands above that hold a release's tag, tags it `v0.3.0` and runs every check on the tag. Once they pass, it moves `main` to the tagged commit and makes a draft release with `creel.zip` and GitHub's generated notes. Edit the notes (with **Back up first** if the release adds an upgrade step), then publish the draft. A minor or major release (one ending in `.0`) also opens a "Release v0.3.0" checklist issue for the checks done by hand. If a check fails, `main` is left as it was: re-run the failed jobs, or delete the tag (`git push origin :refs/tags/v0.3.0`) and release again once it's fixed.
 
 ## Supporting creel
 
