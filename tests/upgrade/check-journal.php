@@ -40,6 +40,26 @@ if ( ! is_array( $journal ) || empty( $journal['catches'] ) ) {
 }
 
 /**
+ * Whether two values are the same. Numbers are compared as numbers, inside arrays too: the
+ * journal's have been through JSON, which writes 345.0 as 345, so a float may come back an int.
+ *
+ * @param mixed $expected The value expected.
+ * @param mixed $found    The value found.
+ */
+$same = static function ( mixed $expected, mixed $found ) use ( &$same ): bool {
+	if ( is_array( $expected ) && is_array( $found ) ) {
+		return array_keys( $expected ) === array_keys( $found )
+			&& ! in_array( false, array_map( $same, array_values( $expected ), array_values( $found ) ), true );
+	}
+	if ( is_float( $expected ) || is_float( $found ) ) {
+		return ( is_int( $expected ) || is_float( $expected ) ) && ( is_int( $found ) || is_float( $found ) )
+			&& abs( $expected - $found ) < 0.0001;
+	}
+
+	return $expected === $found;
+};
+
+/**
  * Notes a problem if two values differ.
  *
  * @param string   $what     What's compared.
@@ -47,11 +67,8 @@ if ( ! is_array( $journal ) || empty( $journal['catches'] ) ) {
  * @param mixed    $found    The value found.
  * @param string[] $problems The problems so far.
  */
-$expect = static function ( string $what, mixed $expected, mixed $found, array &$problems ): void {
-	$same = is_float( $expected ) || is_float( $found )
-		? null !== $found && abs( (float) $expected - (float) $found ) < 0.0001
-		: $expected === $found;
-	if ( ! $same ) {
+$expect = static function ( string $what, mixed $expected, mixed $found, array &$problems ) use ( $same ): void {
+	if ( ! $same( $expected, $found ) ) {
 		$problems[] = sprintf( '%s: expected %s, found %s', $what, wp_json_encode( $expected ), wp_json_encode( $found ) );
 	}
 };
@@ -60,7 +77,10 @@ $expect = static function ( string $what, mixed $expected, mixed $found, array &
 $expect( 'The data version', Upgrades::code_version(), Upgrades::data_version(), $problems );
 $expect( 'Where the data stands', Upgrade_Status::CURRENT, Upgrades::status()->state, $problems );
 
-$private = array();
+// What no page may show, and by address, what only the page there may: an Exact catch's position.
+$private         = array();
+$only_there      = array();
+$location_levels = array_column( $journal['locations'] ?? array(), 'privacy_level', 'name' );
 
 // Species with their names, list fish, descriptions, photos and size-estimate formulas (the one
 // picked, and the one each takes), which loaders of releases before them didn't make, and the
@@ -198,13 +218,22 @@ foreach ( $journal['catches'] as $name => $made ) {
 		$expect( "The {$name} catch's longitude", (float) $made['position'][1], $position->longitude, $problems );
 	}
 
-	// What no page may show: private notes, and positions as whole degrees with three decimals.
+	// What no page may show: private notes, and positions as whole degrees with three decimals. The
+	// page of an Exact catch is the one place its own position may be. The sample journal's site has
+	// no exact period, so a catch there is Exact when its location is set to Exact and the catch to
+	// nothing more private.
 	if ( '' !== ( $given['private_note'] ?? '' ) ) {
 		$private[] = $given['private_note'];
 	}
+	$is_exact = 'exact' === ( $location_levels[ $made['location'] ?? '' ] ?? '' ) && in_array( $given['privacy_level'] ?? '', array( '', 'exact' ), true );
 	foreach ( (array) $made['position'] as $degrees ) {
-		$written   = sprintf( '%.7F', abs( (float) $degrees ) );
-		$private[] = substr( $written, 0, strpos( $written, '.' ) + 4 );
+		$written = sprintf( '%.7F', abs( (float) $degrees ) );
+		$secret  = substr( $written, 0, strpos( $written, '.' ) + 4 );
+		if ( $is_exact ) {
+			$only_there[ get_permalink( $catch_id ) ][] = $secret;
+		} else {
+			$private[] = $secret;
+		}
 	}
 
 	// The stored photos hold no GPS, and the stored videos no position. Each video has its poster.
@@ -408,7 +437,7 @@ foreach ( $page_shows as $url => $shows ) {
 	if ( str_contains( $html, 'critical error' ) ) {
 		$problems[] = "{$url} shows a critical error.";
 	}
-	foreach ( $private as $secret ) {
+	foreach ( array_merge( $private, ...array_values( array_diff_key( $only_there, array( $url => true ) ) ) ) as $secret ) {
 		if ( str_contains( $html, $secret ) ) {
 			$problems[] = "{$url} shows {$secret}.";
 		}
