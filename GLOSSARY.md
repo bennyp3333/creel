@@ -239,7 +239,7 @@ The gear between the line and the bait: jig heads, hooks, snaps, sinkers and swi
 _Avoid_: Hardware
 
 **Gear note**:
-What the angler writes about a gear item, such as a bait's colour, a hook's size or a reel's specs, shown to visitors with it. Two items may share a name and differ only by their gear notes.
+What the angler writes about a gear item, such as a bait's colour, a hook's size or a reel's specs, shown to visitors with it. Two items may share a name and differ only by their gear notes. A long one, typed on two or more lines or over 70 characters, folds under a label, "Details" unless the angler words it otherwise, wherever visitors see it.
 _Avoid_: Description, specs, variant
 
 **Shop link**:
