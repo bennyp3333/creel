@@ -6,7 +6,7 @@ What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Cod
 
 - **creel v0.1.0 is released and live** on the owner's server, with rounds 1 to 4 built. The backlog's photos are imported, and over 300 draft catches are being filled in, so nothing may lose or change what's in that journal.
 - **v0.1.1 is released and on the live site:** [#243](https://github.com/bennyp3333/creel/issues/243), for what blocked the backlog. Step 1 has what's left of it.
-- **Round 5 is charted:** [Map: creel round 5](https://github.com/bennyp3333/creel/issues/244) (#244) has six tickets, #245 to #250, and ends in one spec for the release after v0.1.1.
+- **Round 5 is charted:** [Map: creel round 5](https://github.com/bennyp3333/creel/issues/244) (#244) has seven tickets, #245 to #251, and ends in one spec for the release after v0.1.1.
 - **One small ticket is ready to build,** outside round 5: [#240](https://github.com/bennyp3333/creel/issues/240) (drop Debian 12, PHP 8.3 as the minimum).
 
 ## Before every session
@@ -26,14 +26,15 @@ What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Cod
 
 ## 2. Work the round 5 map
 
-One ticket per session: run `/clear`, then `/mattpocock-skills:wayfinder <ticket>`. All but #249 can go in any order. If misgrouped drafts are slowing the backlog down, take #247 first.
+One ticket per session: run `/clear`, then `/mattpocock-skills:wayfinder <ticket>`. All but #249 can go in any order.
 
 - [x] [#245](https://github.com/bennyp3333/creel/issues/245) **Gear notes** (prototype): a long note folds under a "Details" label, everywhere gear notes show.
 - [ ] [#246](https://github.com/bennyp3333/creel/issues/246) **Finish catches** (grilling): which missing details show beside Ready, and who chooses them.
-- [ ] [#247](https://github.com/bennyp3333/creel/issues/247) **Regrouping** (grilling): how to get back to grouping for draft catches after leaving an import.
+- [x] [#247](https://github.com/bennyp3333/creel/issues/247) **Regrouping** (grilling): Groups opens on drafts from Finish catches, a day at a time, and the grouping time can be changed after an import.
 - [ ] [#248](https://github.com/bennyp3333/creel/issues/248) **Grouping time** (grilling): what happens to fixes already made when it's changed in Groups.
-- [ ] [#249](https://github.com/bennyp3333/creel/issues/249) **Photo import's Upload and Groups screens** (prototype): larger previews and many files. It waits for #247 and #248, which decide what's on the Groups screen.
+- [ ] [#249](https://github.com/bennyp3333/creel/issues/249) **Photo import's Upload and Groups screens** (prototype): larger previews and many files. It waits for #248, which decides the rest of what's on the Groups screen.
 - [ ] [#250](https://github.com/bennyp3333/creel/issues/250) **Retired gear** (grilling): whether it can still be picked for a catch, and how it's told apart.
+- [ ] [#251](https://github.com/bennyp3333/creel/issues/251) **Joining and splitting filled-in catches** (grilling): which details survive when it's done by hand in Groups.
 
 "See these on the map" fitting its catches needed no decision: it's in the map's Notes and goes straight into the spec.
 

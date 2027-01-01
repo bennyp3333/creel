@@ -96,6 +96,14 @@ _Avoid_: Location, spot, coordinates
 Making catches from photos, with each catch's date, time and position read from its photos. One fish after a fishing session and hundreds of past catches when back-filling are both photo imports.
 _Avoid_: Back-fill (that's one use of it), bulk upload, logging
 
+**Grouping time**:
+How close together photos and videos must have been taken to make one catch: 5 minutes unless the angler changes it, for a photo import or, later, for its untouched drafts. A still goes with its video whatever the grouping time.
+_Avoid_: Gap, interval, threshold
+
+**Untouched draft**:
+A draft catch that holds only what its photos and videos gave it (its date, time and position) and its fishing session. Once the angler saves anything else on it, or changes one of those by hand, it's filled in, and a new grouping time leaves it as it is.
+_Avoid_: Empty draft, blank draft, new draft
+
 **Still**:
 A photo grabbed afterwards from a video of a catch, such as a frame of a fish too big to hold for a selfie. It belongs with the video it came from.
 _Avoid_: Screenshot, frame grab
