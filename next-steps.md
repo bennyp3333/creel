@@ -22,21 +22,21 @@ What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Cod
 - [x] Look the drafted release over on GitHub and publish it. If there's no draft yet, run Actions › Release with version `0.1.1` once CI is green on main (no checklist issue: only X.Y.0 releases open one), and say in its notes that it changes no stored data.
 - [x] On the live site, update creel from wp-admin's Plugins screen. The data version stays 1, and the draft catches aren't touched.
 - [ ] Add the 13 refused stills, kept in the backlog photos' `duplicates` folder, each from its catch's editor, so it joins the catch that has its video. Photo import would make a new catch of a still picked without its video.
-- [ ] Go on filling in the backlog.
+- [ ] Go on filling in the backlog. **Until round 5 is released, never pick photos in Import photos that are already in creel as drafts:** it groups those drafts again, which can merge two filled-in ones and delete one for good (found in #248). Picking only new photos is safe.
 
 ## 2. Work the round 5 map
 
-One ticket per session: run `/clear`, then `/mattpocock-skills:wayfinder <ticket>`. All but #249 can go in any order.
+One ticket per session: run `/clear`, then `/mattpocock-skills:wayfinder <ticket>`, in any order.
 
 - [x] [#245](https://github.com/bennyp3333/creel/issues/245) **Gear notes** (prototype): a long note folds under a "Details" label, everywhere gear notes show.
 - [x] [#246](https://github.com/bennyp3333/creel/issues/246) **Finish catches** (grilling): a grey line names the missing details the angler ticks, and a menu narrows the list to them.
 - [x] [#247](https://github.com/bennyp3333/creel/issues/247) **Regrouping** (grilling): Groups opens on drafts from Finish catches, a day at a time, and the grouping time can be changed after an import.
-- [ ] [#248](https://github.com/bennyp3333/creel/issues/248) **Grouping time** (grilling): what happens to fixes already made when it's changed in Groups.
-- [ ] [#249](https://github.com/bennyp3333/creel/issues/249) **Photo import's Upload and Groups screens** (prototype): larger previews and many files. It waits for #248, which decides the rest of what's on the Groups screen.
+- [x] [#248](https://github.com/bennyp3333/creel/issues/248) **Grouping time** (grilling): splits and joins made by hand hold when it's changed, for the whole import or one day, and creel remembers the last one used.
+- [ ] [#249](https://github.com/bennyp3333/creel/issues/249) **Photo import's Upload and Groups screens** (prototype): larger previews and many files. #247 and #248 settled what's on the Groups screen.
 - [ ] [#250](https://github.com/bennyp3333/creel/issues/250) **Retired gear** (grilling): whether it can still be picked for a catch, and how it's told apart.
 - [ ] [#251](https://github.com/bennyp3333/creel/issues/251) **Joining and splitting filled-in catches** (grilling): which details survive when it's done by hand in Groups.
 
-"See these on the map" fitting its catches needed no decision: it's in the map's Notes and goes straight into the spec.
+Two things need no ticket, as the map's Notes settle them and they go straight into the spec: "See these on the map" fitting its catches, and picking photos already in creel leaving their drafts alone.
 
 ## 3. Write the spec and build round 5
 

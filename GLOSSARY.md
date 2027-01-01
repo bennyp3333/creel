@@ -97,8 +97,12 @@ Making catches from photos, with each catch's date, time and position read from 
 _Avoid_: Back-fill (that's one use of it), bulk upload, logging
 
 **Grouping time**:
-How close together photos and videos must have been taken to make one catch: 5 minutes unless the angler changes it, for a photo import or, later, for its untouched drafts. A still goes with its video whatever the grouping time.
+How close together photos and videos must have been taken to make one catch: 5 minutes until the angler changes it, then whatever they last used. It's set for a whole photo import or, later, for its untouched drafts, and a day can have its own, which it keeps when the time for the rest changes. A still goes with its video whatever the grouping time.
 _Avoid_: Gap, interval, threshold
+
+**Group fix**:
+A change the angler makes by hand to which photos and videos make a catch: splitting a catch, joining two, or moving a photo to another. It holds when the grouping time changes: what was joined stays together, and what was split stays apart, unless the angler asks to undo their fixes too. Deleting a photo isn't one.
+_Avoid_: Correction, override, manual grouping
 
 **Untouched draft**:
 A draft catch that holds only what its photos and videos gave it (its date, time and position) and its fishing session. Once the angler saves anything else on it, or changes one of those by hand, it's filled in, and a new grouping time leaves it as it is.
