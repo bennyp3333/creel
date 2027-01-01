@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gear notes prototype</title>
+<meta name="claude:search" content="A throwaway design prototype for a fishing journal: four ways a long gear note, such as a rod's or reel's spec sheet, folds away on the Gear page, a catch's page and a post, against today's look. Switch ways from the bar at the bottom, and try computer and phone widths, card styles and what counts as long.">
+<!--
+  PROTOTYPE, throwaway: never merged. Wayfinder ticket #245, "Gear notes: how does a note longer than one
+  line fold, and where?" (map #244).
+
+  Plan: four ways a long note folds, switchable from the bar at the bottom (← and → cycle), on the three
+  places that print gear notes (the Gear page, a catch's Gear used, a post's Gear card):
+    A  Label       a small "Details" under the name opens the note; its look: words, or a chip beside the shop chips
+    B  First line  the note's first typed line stays; the rest opens under it
+    C  Run-on      every line on one line, cut with an ellipsis; it unfolds in place
+    D  Name        nothing of the note shows; a chevron after the gear's name opens it
+    T  Today       notes whole in combos and Gear used; cut at two lines, for good, everywhere else
+  Every fold is a <details>, so each works without JavaScript (only the "wraps" rule would need it).
+
+  creel's own stylesheets are pasted in below, unchanged, and the markup is Gear_Html's. The site around
+  them mocks the live site's theme (Ipsum). All gear is made up, its notes as long as real ones.
+  The hash picks the view: #b-catch-phone. Test-only: ?notes=open&rule=typed&style=accent and so on.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style id="creel-look">
+/**
+ * The public look every one of creel's card blocks shares (see Look):
+ * the cards in their card styles, and chips, such as shop links and lists'
+ * Load more, in them, fact cards' tiles, creel's icons in the icon style,
+ * on its blocks and as the site's menu icons, the rows the gear blocks draw
+ * their gear in, and size estimates.
+ *
+ * Every tint, line and hairline is mixed from the text colour, so a card
+ * reads on light and dark styles alike. The block's own colour, border,
+ * padding and type settings go on top.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+/* A card: Tint, the default, a faint tint of the text colour, no border. */
+.creel-card {
+	box-sizing: border-box;
+	container-type: inline-size;
+	border-radius: 16px;
+	background-color: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+/* Outline: see-through, with a hairline in the text colour. */
+.creel-card.is-style-outline {
+	background-color: transparent;
+	border: 1px solid color-mix(in srgb, currentcolor 22%, transparent);
+}
+
+/*
+ * A card's header, such as Catch facts' species, in the heading font, with the
+ * card's top corners (each box between them inherits the card's).
+ */
+.creel-card .creel-card-head {
+	border-radius: inherit;
+	border-bottom-left-radius: 0;
+	border-bottom-right-radius: 0;
+	font-family: var(--creel-heading-font, inherit);
+	font-weight: var(--creel-heading-weight, 500);
+}
+
+/*
+ * Accent: the header filled with the theme's accent colour, its text in the
+ * theme's base colour. A theme without them gets a deeper tint.
+ */
+.creel-card.is-style-accent .creel-card-head {
+	--creel-deeper-tint: color-mix(in srgb, currentcolor 14%, transparent);
+	background-color: var(--creel-accent, var(--creel-deeper-tint));
+	color: var(--creel-on-accent, inherit);
+}
+
+/*
+ * Its links too, unless the block has a link colour of its own (WordPress's
+ * wp-elements- class).
+ */
+.creel-card.is-style-accent:not([class*="wp-elements-"]) .creel-card-head a {
+	color: inherit;
+}
+
+/*
+ * A fact card's tiles (Fact_Tiles), such as Catch facts': each fact its icon,
+ * about two lines tall, beside its label, small and muted, over its value in
+ * bold, sized from the card's text. The tiles sit in bands across the card, a
+ * band's tiles sharing its width: the list is six columns, and each tile spans
+ * its band's share. A hairline is drawn above and left of every tile and the
+ * list clips those at its edges, so lines fall only between tiles, however
+ * they wrap. Under a header heading the list, which draws its own line, the
+ * first band draws none above it.
+ *
+ * Under 30rem, as on a phone or in a sidebar, two tiles sit across, a band of
+ * three wrapping its third across the card, and the icon goes small beside the
+ * label, with the value under both.
+ */
+.creel-fact-tiles {
+	--creel-tile-line: color-mix(in srgb, currentcolor 14%, transparent);
+	display: grid;
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	border-radius: inherit;
+}
+
+.creel-fact-tiles > .creel-card-head {
+	grid-column: 1 / -1;
+}
+
+.creel-fact-tiles > .creel-fact {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	grid-column: span 3;
+	gap: 0.15rem;
+	min-width: 0;
+	padding: 0.7rem 0.85rem 0.75rem;
+	box-shadow: -1px -1px 0 var(--creel-tile-line);
+}
+
+.creel-fact-tiles > .creel-band-of-1 {
+	grid-column: 1 / -1;
+}
+
+/* The first band under a header: as many tiles as it says it has. */
+.creel-fact-tiles > :is(
+	.creel-card-head + .creel-fact,
+	.creel-card-head + .creel-band-of-2 + .creel-band-of-2,
+	.creel-card-head + .creel-band-of-3 + .creel-band-of-3,
+	.creel-card-head + .creel-band-of-3 + .creel-band-of-3 + .creel-band-of-3
+) {
+	box-shadow: -1px 0 0 var(--creel-tile-line);
+}
+
+/*
+ * Under 30rem, a band of three's third tile goes across the card, under the
+ * other two, with a hairline above it even in the first band.
+ */
+@container not (min-width: 30rem) {
+
+	.creel-fact-tiles > :nth-child(3n of .creel-band-of-3) {
+		grid-column: 1 / -1;
+	}
+
+	.creel-fact-tiles > .creel-card-head + .creel-band-of-3 + .creel-band-of-3 + .creel-band-of-3 {
+		box-shadow: -1px -1px 0 var(--creel-tile-line);
+	}
+}
+
+.creel-fact-tiles > .creel-fact > dt {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.creel-fact-tiles > .creel-fact > dt > span {
+	font-size: 0.72em;
+	line-height: 1.3;
+	opacity: 0.72;
+}
+
+.creel-fact-tiles > .creel-fact > dt > .creel-icon {
+	font-size: 1.05em;
+}
+
+/*
+ * A value stays on one line: one too long for its tile is cut with "…". The
+ * tiles' script (src/fact-tiles.js) first shrinks it, down to 70%, and gives a
+ * cut one its whole text as its tooltip. Its box reaches 3px past its text on
+ * every side, so a focused link's outline shows inside the clip.
+ */
+.creel-fact-tiles > .creel-fact > dd {
+	min-width: 0;
+	margin: -3px;
+	padding: 3px;
+	overflow: hidden;
+	font-weight: 600;
+	line-height: 1.35;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+/*
+ * Accent on a fact card with no header to fill, such as Session details: each
+ * label in the accent colour, unless the card has a background of its own.
+ */
+.creel-card.is-style-accent:not(.has-background) > .creel-fact-tiles:not(:has(> .creel-card-head)) > .creel-fact > dt > span {
+	color: var(--creel-accent, inherit);
+	opacity: 1;
+}
+
+@container (min-width: 30rem) {
+
+	.creel-fact-tiles > .creel-fact {
+		justify-content: center;
+		padding: 0.8rem 1rem 0.85rem;
+		padding-inline-start: calc(1.9rem + 1.55em);
+	}
+
+	.creel-fact-tiles > .creel-band-of-3 {
+		grid-column: span 2;
+	}
+
+	.creel-fact-tiles > .creel-fact > dt > .creel-icon {
+		position: absolute;
+		top: 50%;
+		inset-inline-start: 1.25rem;
+		font-size: 1.55em;
+		transform: translateY(-50%);
+	}
+}
+
+/* Icons on a picked background, or an Accent header, take the text colour. */
+.creel-card.has-background .creel-icon,
+.creel-card.is-style-accent .creel-card-head .creel-icon {
+	--creel-icon-colour: currentcolor;
+}
+
+/*
+ * A chip (decided in #178 and #182; see Look::chip()), such as a shop link,
+ * Where to buy, a list's Load more or "See these on the map": a rounded link
+ * in the card style of the nearest of creel's cards or blocks it's in, mixed
+ * from the text colour, or Tint in a block with none, as the Map's "List
+ * them" is. In Tint a faint tint of it, a little stronger on a card's own
+ * tint; in Outline see-through, with a hairline; in Accent filled with the
+ * theme's accent colour, its words and Line and Two-tone icons in the theme's
+ * base colour, as an Accent card's header is. Hover deepens each one. Its
+ * border is see-through but in Outline, so it's the same size in every style.
+ * The chip keeps the text colour, which its focus outline takes, so the
+ * outline shows on the page in every style: its words are in a box inside it,
+ * and may wrap there.
+ */
+.creel-chip {
+	--creel-chip-fill: color-mix(in srgb, currentcolor 6%, transparent);
+	--creel-chip-hover: color-mix(in srgb, currentcolor 12%, transparent);
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45em;
+	box-sizing: border-box;
+	max-width: 100%;
+	padding: 0.32em 0.9em;
+	border: 1px solid transparent;
+	border-radius: 1.1em;
+	background: var(--creel-chip-fill);
+	color: inherit;
+	line-height: 1.3;
+	text-decoration: none;
+}
+
+.creel-chip:hover {
+	background: var(--creel-chip-hover);
+}
+
+.creel-chip:focus-visible {
+	outline: 2px solid currentcolor;
+	outline-offset: 2px;
+}
+
+.creel-chip > span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Its icon, such as a shop link's price tag, leading it. */
+.creel-chip > .creel-icon {
+	font-size: 1.2em;
+}
+
+.creel-card .creel-chip {
+	--creel-chip-fill: color-mix(in srgb, currentcolor 9%, transparent);
+	--creel-chip-hover: color-mix(in srgb, currentcolor 15%, transparent);
+}
+
+:where(.creel-card, [class*="wp-block-creel-"]).is-style-outline .creel-chip {
+	--creel-chip-fill: transparent;
+	--creel-chip-hover: color-mix(in srgb, currentcolor 8%, transparent);
+	border-color: color-mix(in srgb, currentcolor 35%, transparent);
+}
+
+/*
+ * Accent's fill, or a deeper tint on a theme without an accent colour (its
+ * words then the text colour). Hovered, the text colour shades it.
+ */
+:where(.creel-card, [class*="wp-block-creel-"]).is-style-accent .creel-chip {
+	--creel-deeper-tint: color-mix(in srgb, currentcolor 14%, transparent);
+	--creel-chip-fill: var(--creel-accent, var(--creel-deeper-tint));
+	--creel-chip-hover: linear-gradient(color-mix(in srgb, currentcolor 15%, transparent) 0 0) var(--creel-accent, var(--creel-deeper-tint));
+}
+
+:where(.creel-card, [class*="wp-block-creel-"]).is-style-accent .creel-chip > span {
+	color: var(--creel-on-accent, inherit);
+}
+
+/* On a picked background too: it's on the accent's fill. */
+:where(.creel-card, [class*="wp-block-creel-"]).is-style-accent .creel-chip .creel-icon {
+	--creel-icon-colour: var(--creel-on-accent, currentcolor);
+}
+
+/*
+ * A list's Load more, the Catches and Sessions pages' (Catch_Filters_Html,
+ * Session_List_Html): a bigger chip.
+ */
+:where(.wp-block-creel-catch-list, .wp-block-creel-session-list) :is(.creel-catch-more-link, .creel-session-more-link) {
+	padding: 0.5em 1.5em;
+	border-radius: 1.5em;
+	line-height: inherit;
+}
+
+/*
+ * creel's icons (see Icons): lines and dots in the icon colour, or Colour's
+ * ink, and fill regions in the icon style's fill, or each icon's own colours.
+ */
+.creel-icon {
+	flex: none;
+	width: 1em;
+	height: 1em;
+	overflow: visible;
+	vertical-align: -0.15em;
+	color: var(--creel-icon-colour, currentcolor);
+	fill: none;
+	stroke: var(--creel-icon-ink, currentcolor);
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.creel-icon .f {
+	fill: var(--creel-icon-fill, var(--creel-icon-c1));
+}
+
+.creel-icon .f2 {
+	fill: var(--creel-icon-fill, var(--creel-icon-c2));
+}
+
+.creel-icon .d {
+	fill: var(--creel-icon-ink, currentcolor);
+	stroke: none;
+}
+
+/*
+ * A size estimate, such as "~3 lb 4 oz" (Units::estimate_html()): slightly
+ * greyed, on any card or photo. A best fish never measured too
+ * (Stats_Html::best()).
+ */
+.creel-estimate,
+.creel-not-measured {
+	opacity: 0.7;
+}
+
+/* The moon's dark side, so its phase shows in every icon style. */
+.creel-icon .sh {
+	fill: var(--creel-icon-ink, currentcolor);
+	fill-opacity: 0.5;
+	stroke: none;
+}
+
+/*
+ * Menu icons (Site_Menu_Icons): before a menu item's words, as big as its
+ * menu block's Icons panel says, with the gap it says before the words (at
+ * first as big as the words, and 45% of their size), both in ems so they
+ * scale with the menu's text. Centred on the words, whatever its size.
+ */
+.creel-menu-icon {
+	align-self: center;
+	width: var(--creel-menu-icon-size, 1em);
+	height: var(--creel-menu-icon-size, 1em);
+	margin-inline-end: var(--creel-menu-icon-gap, 0.45em);
+	vertical-align: calc(0.35em - var(--creel-menu-icon-size, 1em) / 2);
+}
+
+/*
+ * Above the words: centred over them, with half the gap, as the line's own
+ * spacing already parts them.
+ */
+.wp-block-navigation .wp-block-navigation-item__content:has(> .creel-menu-icon-above) {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+}
+
+.creel-menu-icon.creel-menu-icon-above {
+	margin-inline-end: 0;
+	margin-block-end: calc(var(--creel-menu-icon-gap, 0.45em) / 2);
+}
+
+/*
+ * On a menu with a background of its own, such as a menu block with one, an
+ * open phone menu with one, or a group round the menu with one, their lines
+ * take the menu's text colour, Colour's too. A closed phone menu's background
+ * is the menu block's, whatever its class says.
+ */
+:is(.has-background:not(.wp-block-navigation__responsive-container), .wp-block-navigation__responsive-container.is-menu-open.has-background) .creel-menu-icon {
+	--creel-icon-colour: currentcolor;
+	--creel-icon-ink: currentcolor;
+}
+
+/*
+ * An icon on a ribbon (Icons::ribbon()), such as the personal best's trophy:
+ * a solid shape in the ribbon colour (by default the icon colour, or Colour's
+ * blue; or the theme's accent, or one the angler picks), behind the icon drawn
+ * in the page's background colour (its lines in Line, with a light fill in
+ * Two-tone; Colour keeps its own). A light shadow sets it off a photo, on
+ * the outer box, as the shape would clip it. Each block hangs it from an edge.
+ */
+.creel-ribbon {
+	display: inline-block;
+	line-height: 0;
+	filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3));
+}
+
+.creel-ribbon-shape {
+	display: inline-grid;
+	box-sizing: border-box;
+	justify-items: center;
+	align-content: start;
+	width: 1.2em;
+	height: 1.6em;
+	padding-top: 0.17em;
+	background-color: var(--creel-ribbon, var(--creel-icon-colour, currentcolor));
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+}
+
+/*
+ * As specific as an icon on a picked background's, so it keeps its colours
+ * there.
+ */
+.creel-ribbon .creel-ribbon-shape .creel-icon {
+	--creel-icon-colour: var(--creel-on-accent, canvas);
+	font-size: 0.86em;
+	vertical-align: 0;
+}
+
+/*
+ * On an Accent header's card, the ribbon turns the page's colour and its icon
+ * the accent colour, whatever the icon style, so it never vanishes into the
+ * header. A Custom ribbon colour keeps its colour there
+ * (Look::custom_properties()), with the same icon.
+ */
+.creel-card.is-style-accent .creel-ribbon {
+	--creel-ribbon: var(--creel-ribbon-in-accent, var(--creel-on-accent, canvas));
+}
+
+.creel-card.is-style-accent .creel-ribbon .creel-icon {
+	--creel-icon-colour: var(--creel-accent, currentcolor);
+}
+
+/*
+ * A piece of gear as a row (Gear_Html::item()): a small square photo, or its
+ * kind's icon, then its part label above its name, its note and its shop
+ * links. A combo's parts follow, indented under it on a line.
+ */
+.creel-gear-items,
+.creel-gear-parts,
+.creel-shop-links {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.creel-gear-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.95rem;
+}
+
+.creel-gear-picture {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 4.25rem;
+	height: 4.25rem;
+	overflow: hidden;
+	border-radius: 12px;
+	background-color: color-mix(in srgb, currentcolor 6%, transparent);
+}
+
+/* Cropped square from the centre, whatever shape the site's thumbnails are. */
+.creel-gear-picture img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.creel-gear-picture .creel-icon {
+	font-size: 1.7rem;
+}
+
+.creel-gear-about {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.creel-gear-about > *,
+.creel-gear-note > * {
+	margin: 0;
+}
+
+.creel-gear-name {
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+/* The part label, above the name. */
+.creel-gear-part {
+	display: block;
+	font-size: 0.78em;
+	font-weight: 400;
+	opacity: 0.72;
+}
+
+/* A catch count, under the name: the fish icon, then "14 catches". */
+.creel-gear-catches {
+	display: flex;
+	align-items: center;
+	gap: 0.3rem;
+	margin-top: 0.1rem;
+	font-size: 0.8em;
+	opacity: 0.75;
+}
+
+.creel-gear-catches .creel-icon {
+	font-size: 1rem;
+}
+
+.creel-gear-note,
+.creel-gear-unpublished {
+	margin-top: 0.15rem;
+	font-size: 0.9em;
+	opacity: 0.8;
+}
+
+.creel-gear-note > * + * {
+	margin-top: 0.4em;
+}
+
+/* Shop links: chips in a row, wrapping (Gear_Html::shop_links()). */
+.creel-shop-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 0.5rem;
+	margin-top: 0.5rem;
+	font-size: 0.85em;
+}
+
+.creel-shop-links > li {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+}
+
+/*
+ * An affiliate link's label, inside its chip after the shop's name: smaller
+ * and muted, but always there. It moves to a line of its own whole, where
+ * there's room for it there.
+ */
+.creel-paid-link {
+	display: inline-block;
+	font-size: 0.85em;
+	opacity: 0.75;
+}
+
+/* A combo's parts: indented under its photo on a line, pictures smaller. */
+.creel-gear-parts {
+	display: grid;
+	gap: 0.7rem;
+	margin: 0.8rem 0 0 2.1rem;
+	padding-left: 1rem;
+	border-left: 2px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.creel-gear-parts .creel-gear-picture {
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 9px;
+}
+
+.creel-gear-parts .creel-gear-picture .creel-icon {
+	font-size: 1.15rem;
+}
+
+/*
+ * A combo's parts folded (a <details>, closed at first): on the same line,
+ * its summary names them and ends in a chevron that points down while it's
+ * folded; open, the parts hang under it.
+ */
+.creel-gear-parts-fold {
+	margin: 0.6rem 0 0 2.1rem;
+}
+
+.creel-gear-parts-fold > summary {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	width: fit-content;
+	max-width: 100%;
+	padding: 0.3rem 0 0.3rem 1rem;
+	border-left: 2px solid color-mix(in srgb, currentcolor 14%, transparent);
+	font-size: 0.85em;
+	line-height: 1.3;
+	list-style: none;
+	cursor: pointer;
+}
+
+.creel-gear-parts-fold > summary::-webkit-details-marker {
+	display: none;
+}
+
+.creel-gear-parts-fold > summary::after {
+	content: "";
+	flex: none;
+	width: 0.45em;
+	height: 0.45em;
+	margin-top: -0.25em;
+	border-right: 2px solid;
+	border-bottom: 2px solid;
+	opacity: 0.6;
+	transform: rotate(45deg);
+}
+
+.creel-gear-parts-fold[open] > summary::after {
+	margin-top: 0.25em;
+	transform: rotate(-135deg);
+}
+
+.creel-gear-parts-fold > .creel-gear-parts {
+	margin: 0;
+	padding-top: 0.5rem;
+}
+
+/* Rows in a card, a hairline between each. */
+.creel-card .creel-gear-items > li {
+	padding: 0.95rem 1.25rem;
+}
+
+.creel-card .creel-gear-items > li + li,
+.creel-card > .creel-gear-disclosure,
+.creel-card > .creel-gear-where-to-buy {
+	border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+/* The disclosure, or where to buy the gear, at the card's foot. */
+.creel-card > .creel-gear-disclosure,
+.creel-card > .creel-gear-where-to-buy {
+	margin: 0;
+	padding: 0.75rem 1.25rem;
+	font-size: 0.85em;
+}
+</style>
+<style id="creel-gear-list">
+/**
+ * The Gear list, like a tackle box, in the cards and rows of blocks/look.css:
+ * combo cards two to a row, compartments up to three to a row, then Also in
+ * the bag's card, its rows in columns. The columns, and which cards start
+ * folded, go by the block's own width, not the window's.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.wp-block-creel-gear-list {
+	container: creel-gear-list / inline-size;
+}
+
+.wp-block-creel-gear-list > * {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+.wp-block-creel-gear-list > * + * {
+	margin-top: 2.25rem;
+}
+
+/* The disclosure tops the list, before any shop link. */
+.wp-block-creel-gear-list > .creel-gear-disclosure {
+	font-size: 0.9em;
+}
+
+.wp-block-creel-gear-list > .creel-gear-disclosure + * {
+	margin-top: 1rem;
+}
+
+.wp-block-creel-gear-list .creel-gear-heading {
+	margin: 0 0 0.9rem;
+	font-size: 1.4375em;
+	line-height: 1.2;
+}
+
+/*
+ * Combos, two to a row when there's room, and compartments, three: a card
+ * each, read across.
+ */
+.wp-block-creel-gear-list :is(.creel-gear-cards, .creel-gear-compartments) {
+	display: grid;
+	align-items: start;
+	gap: 1rem;
+}
+
+/* Also in the bag: one card, its rows in columns when there's room. */
+.wp-block-creel-gear-list .creel-gear-bag .creel-gear-items {
+	display: grid;
+}
+
+/*
+ * A card that folds (a <details>): its summary, with no marker of the
+ * browser's, ends in a chevron that points down while it's folded.
+ */
+.wp-block-creel-gear-list .creel-gear-box {
+	position: relative;
+}
+
+.wp-block-creel-gear-list .creel-gear-box > summary {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	list-style: none;
+	cursor: pointer;
+}
+
+.wp-block-creel-gear-list .creel-gear-box > summary::-webkit-details-marker {
+	display: none;
+}
+
+.wp-block-creel-gear-list .creel-gear-box > summary::after {
+	content: "";
+	flex: none;
+	width: 0.45em;
+	height: 0.45em;
+	margin: -0.25em 0.2rem 0 0;
+	border-right: 2px solid;
+	border-bottom: 2px solid;
+	opacity: 0.6;
+	transform: rotate(45deg);
+}
+
+.wp-block-creel-gear-list .creel-gear-box[open] > summary::after {
+	margin-top: 0.25em;
+	transform: rotate(-135deg);
+}
+
+/*
+ * A compartment's header: its icon, name and count, then, folded, a peek at
+ * up to three of its photos. The card clips it to its corners, which it can't
+ * inherit from inside the <details>, and its focus ring is drawn inside it.
+ */
+.wp-block-creel-gear-list .creel-gear-compartment {
+	overflow: hidden;
+}
+
+.wp-block-creel-gear-list .creel-gear-compartment-head:focus-visible {
+	outline-offset: -3px;
+}
+
+.wp-block-creel-gear-list .creel-gear-compartment-head {
+	padding: 0.8rem 1.25rem;
+	font-size: 1.15em;
+	line-height: 1.3;
+}
+
+.wp-block-creel-gear-list .creel-gear-compartment[open] > .creel-gear-compartment-head {
+	border-bottom: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+}
+
+.wp-block-creel-gear-list .creel-gear-compartment-head .creel-icon {
+	font-size: 1.35rem;
+}
+
+.wp-block-creel-gear-list .creel-gear-compartment-count {
+	margin-right: auto;
+	font-size: 0.8em;
+	opacity: 0.6;
+}
+
+.wp-block-creel-gear-list .creel-gear-peek {
+	display: flex;
+	gap: 0.25rem;
+}
+
+.wp-block-creel-gear-list .creel-gear-compartment[open] .creel-gear-peek {
+	display: none;
+}
+
+.wp-block-creel-gear-list .creel-gear-peek img {
+	display: block;
+	width: 1.9rem;
+	height: 1.9rem;
+	border-radius: 6px;
+	object-fit: cover;
+}
+
+/* Rows in compartments and the bag: closer, pictures and notes smaller. */
+.wp-block-creel-gear-list :is(.creel-gear-compartment, .creel-gear-bag) .creel-gear-items > li {
+	padding: 0.7rem 1.25rem;
+}
+
+.wp-block-creel-gear-list :is(.creel-gear-compartment, .creel-gear-bag) .creel-gear-picture {
+	width: 3rem;
+	height: 3rem;
+	border-radius: 10px;
+}
+
+.wp-block-creel-gear-list :is(.creel-gear-compartment, .creel-gear-bag) .creel-gear-picture .creel-icon {
+	font-size: 1.3rem;
+}
+
+.wp-block-creel-gear-list :is(.creel-gear-compartment, .creel-gear-bag) .creel-gear-note {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: 0.85em;
+}
+
+/*
+ * A combo card: folded, a line of its photo and name; open, its row as Gear
+ * used draws it, with only the chevron left, in the card's corner.
+ */
+.wp-block-creel-gear-list .creel-gear-combo > summary {
+	padding: 0.7rem 1.25rem;
+}
+
+.wp-block-creel-gear-list .creel-gear-fold .creel-gear-picture {
+	width: 2.5rem;
+	height: 2.5rem;
+	border-radius: 9px;
+}
+
+.wp-block-creel-gear-list .creel-gear-fold .creel-gear-picture .creel-icon {
+	font-size: 1.15rem;
+}
+
+.wp-block-creel-gear-list .creel-gear-fold-name {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.wp-block-creel-gear-list .creel-gear-combo[open] > summary {
+	position: absolute;
+	top: 0;
+	right: 0;
+	padding: 1.1rem 1rem;
+}
+
+.wp-block-creel-gear-list .creel-gear-combo[open] > summary .creel-gear-picture {
+	display: none;
+}
+
+/* Heard, not seen: what the chevron folds. */
+.wp-block-creel-gear-list .creel-gear-combo[open] > summary .creel-gear-fold-name {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.wp-block-creel-gear-list .creel-gear-combo .creel-gear-items > li {
+	padding-right: 2.75rem;
+}
+
+/* On a phone: one column, and the cards start folded (src/gear-folds.js). */
+@container creel-gear-list (width < 40rem) {
+
+	.wp-block-creel-gear-list .creel-gear-box {
+		--creel-gear-starts: folded;
+	}
+}
+
+@container creel-gear-list (width >= 40rem) {
+
+	.wp-block-creel-gear-list .creel-gear-compartments {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.wp-block-creel-gear-list .creel-gear-bag .creel-gear-items {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	/* Rows side by side need no line between them. */
+	.wp-block-creel-gear-list .creel-gear-bag .creel-gear-items > li {
+		border-top: 0;
+	}
+}
+
+@container creel-gear-list (width >= 50rem) {
+
+	.wp-block-creel-gear-list .creel-gear-cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@container creel-gear-list (width >= 60rem) {
+
+	.wp-block-creel-gear-list .creel-gear-compartments {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.wp-block-creel-gear-list .creel-gear-bag .creel-gear-items {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+}
+</style>
+<style id="creel-gear-used">
+/**
+ * Gear used: a card of gear rows (blocks/look.css), its heading above the
+ * card, or heading it in the Accent style.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.wp-block-creel-gear-used > h2 {
+	margin: 0 0 0.75rem;
+}
+
+.wp-block-creel-gear-used .creel-card-head {
+	margin: 0;
+	padding: 0.85rem 1.25rem;
+	font-size: 1.3rem;
+	line-height: 1.2;
+}
+</style>
+<style id="creel-gear-card">
+/**
+ * The Gear card: the gear picked for a post as tiles, each a card of
+ * blocks/look.css. A tile is its photo on top, cropped square from the centre,
+ * then what it is, its name, its catch count, its note cut to two lines, a
+ * combo's parts as small rows, and its shop links at its foot.
+ *
+ * Two tiles to a row on a phone, three in the content column, and four or six
+ * in a wide block, where a combo spans half the row (two tiles in the content
+ * column). The columns go by the block's own width, not the window's. The
+ * disclosure sits under the tiles.
+ *
+ * License: GPL-2.0-or-later
+ */
+
+.wp-block-creel-gear-card {
+	container: creel-gear-card / inline-size;
+}
+
+.wp-block-creel-gear-card > * {
+	margin-top: 0;
+	margin-bottom: 0;
+}
+
+.wp-block-creel-gear-card > * + * {
+	margin-top: 0.9rem;
+}
+
+.wp-block-creel-gear-card :is(.creel-gear-disclosure, .creel-gear-where-to-buy) {
+	font-size: 0.85em;
+}
+
+.wp-block-creel-gear-card .creel-gear-tiles {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.75rem;
+	padding: 0;
+	list-style: none;
+}
+
+/* A tile: its photo flush with the card's top corners, links at its foot. */
+.wp-block-creel-gear-card .creel-gear-tile {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	overflow: hidden;
+}
+
+.wp-block-creel-gear-card .creel-gear-combo-tile {
+	grid-column: span 2;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-picture {
+	position: relative;
+	width: auto;
+	height: auto;
+	aspect-ratio: 1;
+	border-radius: 0;
+}
+
+/* A combo's photo is a band as tall as the other tiles' squares. */
+.wp-block-creel-gear-card .creel-gear-combo-tile > .creel-gear-picture {
+	aspect-ratio: 2;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-picture img {
+	position: absolute;
+	inset: 0;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-picture .creel-icon {
+	font-size: 3rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: 0.1rem;
+	padding: 0.7rem 0.85rem 0.9rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about > .creel-gear-note {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+	font-size: 0.85em;
+}
+
+/* Its shop chips, at its foot. */
+.wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about > .creel-shop-links {
+	margin-top: auto;
+	padding-top: 0.55rem;
+}
+
+/*
+ * In the Accent style, what a tile is takes the theme's accent colour, as a
+ * tile has no header to fill, unless the tile has a background of its own.
+ */
+.wp-block-creel-gear-card .creel-gear-tile.is-style-accent:not(.has-background) > .creel-gear-about > .creel-gear-name > .creel-gear-part {
+	color: var(--creel-accent, inherit);
+	font-weight: 600;
+	opacity: 1;
+}
+
+/* A combo's parts: small rows under a line, two to a row when there's room. */
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts {
+	gap: 0.55rem 1rem;
+	margin: 0.6rem 0 0.2rem;
+	padding: 0.8rem 0 0;
+	border-top: 1px solid color-mix(in srgb, currentcolor 14%, transparent);
+	border-left: 0;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-row {
+	gap: 0.6rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-picture {
+	width: 2.25rem;
+	height: 2.25rem;
+	border-radius: 8px;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-picture .creel-icon {
+	font-size: 1.1rem;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-gear-name {
+	font-size: 0.88em;
+}
+
+.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts .creel-shop-links {
+	gap: 0.3rem 0.4rem;
+	margin-top: 0.35rem;
+	font-size: 0.8em;
+}
+
+/* The tile is a container too (blocks/look.css): its parts go by its width. */
+@container (width >= 28rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tile .creel-gear-parts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* The content column: three to a row, a combo two tiles wide. */
+@container creel-gear-card (width >= 30rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tiles {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 1rem;
+	}
+}
+
+/* A wide block: four to a row, then six, a combo half the row. */
+@container creel-gear-card (width >= 56rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tiles {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+}
+
+@container creel-gear-card (width >= 72rem) {
+
+	.wp-block-creel-gear-card .creel-gear-tiles {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	.wp-block-creel-gear-card .creel-gear-combo-tile {
+		grid-column: span 3;
+	}
+
+	.wp-block-creel-gear-card .creel-gear-combo-tile > .creel-gear-picture {
+		aspect-ratio: 3;
+	}
+}
+</style>
+<style>
+/* ======== The four folds: what this prototype is about ======== */
+
+.nf > summary { list-style: none; cursor: pointer; }
+.nf > summary::-webkit-details-marker { display: none; }
+.nf > summary:focus-visible { outline: 2px solid currentcolor; outline-offset: 2px; border-radius: 4px; }
+/* The chevron every creel fold ends in, down while folded. */
+.nf-chev::after { content: ""; display: inline-block; flex: none; width: .42em; height: .42em; margin: -.25em 0 0 .5em; vertical-align: middle; border-right: 2px solid; border-bottom: 2px solid; opacity: .7; transform: rotate(45deg); }
+.nf[open] > summary .nf-chev::after, .nf[open] > summary.nf-chev::after { margin-top: .2em; transform: rotate(-135deg); }
+
+/* A: a label. */
+.nf-a { margin-top: .15rem; }
+.nf-a > summary { width: fit-content; font-size: .85em; line-height: 1.5; opacity: .8; }
+.nf-a > summary:hover { opacity: 1; text-decoration: underline; text-underline-offset: .2em; }
+/* A as a chip: in the row of shop chips; open, it takes a row of its own, its note under it. */
+.nf-foot { display: flex; flex-wrap: wrap; gap: .4rem .5rem; margin-top: .5rem; font-size: .85em; }
+.nf-foot > .creel-shop-links { margin-top: 0; font-size: 1em; }
+.nf-foot .nf-chip[open] { flex: 1 0 100%; }
+.nf-foot .nf-chip > summary { display: inline-flex; }
+.is-style-accent .nf-chip > summary { color: var(--creel-on-accent); }
+.nf-foot .nf-chip > .creel-gear-note { margin: .4rem 0 .3rem; font-size: 1.05em; }
+
+/* B: the first line, then the rest. */
+.nf-b > summary { display: flex; align-items: baseline; }
+.nf-b > summary > .nf-first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-b[open] > summary > .nf-first { white-space: normal; }
+.nf-b > summary::after { align-self: center; }
+.nf-b[open] > summary::after { align-self: flex-start; margin-top: .75em !important; }
+.nf-b .nf-rest { margin: 0; }
+
+/* C: every line run together, unfolding in place. */
+.nf-c > summary { display: flex; align-items: flex-start; }
+.nf-c > summary > .nf-all { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nf-c:not([open]) .nf-l + .nf-l::before { content: " · "; opacity: .6; }
+.nf-c[open] > summary > .nf-all { white-space: normal; }
+.nf-c[open] .nf-l { display: block; }
+.nf-c > summary::after { margin-top: .5em; }
+.nf-c[open] > summary::after { display: none; }
+.nf-c[open] .nf-l:first-child::after { content: ""; display: inline-block; width: .42em; height: .42em; margin: .2em 0 0 .5em; vertical-align: middle; border-right: 2px solid; border-bottom: 2px solid; opacity: .7; transform: rotate(-135deg); }
+
+/* The parts' rows may shrink, or C's long line widens the card. */
+.creel-gear-parts > li { min-width: 0; }
+
+/* D: the name opens it. */
+.nf-d > summary { width: fit-content; max-width: 100%; }
+.nf-d > summary > .creel-gear-name { display: block; }
+.nf-d > summary:hover .nf-name { text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+.nf-d .nf-last { white-space: nowrap; }
+
+/* With a fold, nothing is cut for good: the two-line cut goes. */
+.folds .wp-block-creel-gear-list :is(.creel-gear-compartment, .creel-gear-bag) .creel-gear-note,
+.folds .wp-block-creel-gear-card .creel-gear-tile > .creel-gear-about .creel-gear-note { display: block; overflow: visible; -webkit-line-clamp: none; line-clamp: none; }
+.folds .wp-block-creel-gear-list :is(.creel-gear-compartment, .creel-gear-bag) .creel-gear-note { font-size: .85em; }
+.folds .wp-block-creel-gear-card .creel-gear-note { font-size: .85em; }
+.wp-block-creel-gear-card .nf-foot { margin-top: auto; padding-top: .55rem; }
+.wp-block-creel-gear-card .creel-gear-parts .nf-foot { padding-top: 0; margin-top: .35rem; font-size: .8em; }
+
+/* Marks each fold, to see what folds */
+.mark .nf { outline: 2px dashed #e0457b; outline-offset: 2px; }
+
+/* ======== The mock site: Ipsum's look ======== */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: #cfd3d7; overflow-x: clip; }
+:root { --creel-icon-colour: var(--accent-1); --creel-icon-ink: #263238; --creel-accent: var(--accent-1); --creel-on-accent: var(--base); --creel-heading-weight: 500; }
+#frame { margin: 12px auto 0; }
+#measure { position: absolute; left: -30000px; top: 0; visibility: hidden; pointer-events: none; }
+.site { --pad: 32px; background: var(--base); color: var(--contrast); font: 400 1.125rem/1.6 Inter, sans-serif; min-height: 100vh; padding-bottom: 22rem; }
+.site.phone { --pad: 24px; box-shadow: 0 0 0 1px rgb(0 0 0/.1), 0 12px 40px rgb(0 0 0/.15); }
+.site .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.site h1, .site h2 { font-weight: 500; line-height: calc(1em + .5rem); letter-spacing: -.02rem; }
+.site h1 { font-size: 2.1875rem; } .site h2 { font-size: 1.75rem; }
+.site.phone h1 { font-size: 1.7rem; } .site.phone h2 { font-size: 1.5rem; }
+.hdr { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; justify-content: space-between; padding: 2.5rem var(--pad) 1rem; font-size: 1rem; }
+.hdr nav { display: flex; gap: 1.5rem; } .site.phone .hdr nav { display: none; }
+main { padding: 0 var(--pad); margin-top: 2.5rem; }
+main > * { max-width: 640px; margin-left: auto; margin-right: auto; }
+main > .alignwide { max-width: 1280px; }
+main > * + * { margin-top: 1.6rem; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px; align-items: start; }
+.site.phone .two { grid-template-columns: minmax(0, 1fr); gap: 1.6rem; }
+.two > div > * + * { margin-top: 1.6rem; } .two h1 { margin: 0; }
+.ph { display: grid; place-items: center; border-radius: 16px; background: color-mix(in srgb, currentcolor 7%, transparent); font-size: .9rem; color: color-mix(in srgb, currentcolor 55%, transparent); }
+.ph.photo { aspect-ratio: 4/3; background: linear-gradient(#b9d3df 0 46%, #6f9aa8 46% 52%, #47707f 52%); color: #fff; border-radius: 16px; }
+.pic { width: 100%; height: 100%; display: block; }
+
+/* ======== The prototype's bar ======== */
+#bar { position: fixed; z-index: 50; left: 50%; bottom: 12px; transform: translateX(-50%); width: min(1060px, calc(100vw - 16px)); padding: 10px 14px 12px; border-radius: 16px; background: #15181c; color: #f4f5f6; font: 14px/1.45 system-ui, sans-serif; box-shadow: 0 10px 40px rgb(0 0 0/.4); }
+#bar p { margin: 6px 0 0; } #bar button, #bar select { font: inherit; color: inherit; background: #2a2f36; border: 1px solid #454c55; border-radius: 9px; min-height: 34px; padding: 3px 10px; cursor: pointer; }
+#bar :focus-visible { outline: 2px solid #8fd0ff; outline-offset: 1px; }
+#bar .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#bar .tabs { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#bar .tabs [aria-pressed=true] { background: #f4f5f6; color: #15181c; border-color: #f4f5f6; font-weight: 600; }
+#bar label { display: inline-flex; align-items: center; gap: 6px; color: #b9c0c8; } #bar label select { color: #f4f5f6; }
+#bar .ctl { margin-top: 8px; } #state { color: #b9c0c8; font-size: 13px; }
+#bar.min .more { display: none; }
+@media (max-width: 700px) { #bar { font-size: 13px; } #bar label span { display: none; } #desc { max-height: 5.8em; overflow: auto; } }
+</style>
+</head>
+<body>
+<div id="frame"><div id="site" class="site"></div></div>
+<div id="measure" aria-hidden="true"><div id="msite" class="site"></div></div>
+
+<div id="bar" role="region" aria-label="Prototype controls">
+  <div class="row"><button id="prev" aria-label="Previous way">←</button><div class="tabs" id="tabs"></div><button id="next" aria-label="Next way">→</button><button id="min" aria-expanded="true">Hide</button></div>
+  <div class="more">
+    <p id="desc"></p>
+    <div class="row ctl" id="ctl"></div>
+    <p id="state"></p>
+  </div>
+</div>
+
+<script>
+{
+const ICONS = {"fish":{"s":"<path class=\"f\" d=\"M2.5 12c2.2-3.5 5.5-5.4 9-5.4 3.2 0 5.6 1.9 6.9 5.4-1.3 3.5-3.7 5.4-6.9 5.4-3.5 0-6.8-1.9-9-5.4z\"/><path class=\"f2\" d=\"M18.4 12 22 8.4l-1.2 3.6 1.2 3.6z\"/><path class=\"f2\" d=\"M9.4 6.9 11.4 4c1.5.4 2.6 1.4 3.3 2.9\"/><path d=\"M8.8 9.3c.8 1.8.8 3.6 0 5.4\"/><circle class=\"d\" cx=\"5.9\" cy=\"11.2\" r=\"1.1\"/>","c":["#4fb3bf","#2f8f9b"]},"price-tag":{"s":"<path class=\"f\" d=\"M3.5 11.6V4.9a1.4 1.4 0 0 1 1.4-1.4h6.7l8.6 8.6a1.5 1.5 0 0 1 0 2.1l-6.5 6.5a1.5 1.5 0 0 1-2.1 0z\"/><circle cx=\"8.2\" cy=\"8.2\" r=\"1.5\"/>","c":["#ffca28"]},"combo":{"s":"<path class=\"f2\" d=\"M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z\"/><path d=\"M8.2 15.8 20.6 3.4M10.6 13.4l1.4 1.4\"/><circle class=\"f\" cx=\"14\" cy=\"16.8\" r=\"2.9\"/><circle class=\"d\" cx=\"14\" cy=\"16.8\" r=\".9\"/>","c":["#b0bec5","#8d6e63"]},"rod":{"s":"<path class=\"f\" d=\"M2.55 19.75 6.55 15.75l1.7 1.7-4 4a1.2 1.2 0 0 1-1.7-1.7z\"/><path d=\"M8.2 15.8 20.6 3.4c.9 4.6.7 8.7-.4 12.4v1.4a1.5 1.5 0 0 1-3 0\"/>","c":["#8d6e63"]},"reel":{"s":"<path d=\"M6.5 3.5h8M10.5 3.5v3.3\"/><circle class=\"f\" cx=\"10.5\" cy=\"13\" r=\"6.2\"/><circle class=\"f2\" cx=\"10.5\" cy=\"13\" r=\"2.2\"/><path d=\"M12.7 13H20v3\"/><circle class=\"d\" cx=\"20\" cy=\"17.3\" r=\"1.3\"/>","c":["#b0bec5","#78909c"]},"line":{"s":"<path class=\"f2\" d=\"M5.8 6.5h8.4v11H5.8z\"/><rect class=\"f\" x=\"4\" y=\"3.5\" width=\"12\" height=\"3\" rx=\"1.2\"/><rect class=\"f\" x=\"4\" y=\"17.5\" width=\"12\" height=\"3\" rx=\"1.2\"/><path d=\"M14.2 9c3.3 0 5.8 1.7 5.8 5v6.5\"/>","c":["#66bb6a","#c5e1a5"]},"bait":{"s":"<path class=\"f\" d=\"M3 11.5c3.2-3.6 8.6-4.6 13.5-2.6-1 3.2-4.3 5.9-8.6 5.9-2 0-3.7-1.2-4.9-3.3z\"/><path class=\"f2\" d=\"m16.5 8.9 3.6-1.5-1.1 3.3z\"/><path d=\"M8.5 14.7v3.5a1.6 1.6 0 0 0 3.2 0\"/><circle class=\"d\" cx=\"12.9\" cy=\"10.2\" r=\".9\"/>","c":["#ffa726","#ef6c00"]},"tackle":{"s":"<circle cx=\"10\" cy=\"3.9\" r=\"1.6\"/><path d=\"M10 5.5v10a3.8 3.8 0 0 1-7.6 0v-2l2.4 2.4\"/><path class=\"f\" d=\"M17.8 9.2c1.9 2.2 2.9 4 2.9 5.6a2.9 2.9 0 0 1-5.8 0c0-1.6 1-3.4 2.9-5.6z\"/><path d=\"M17.8 9.2V7.4\"/>","c":["#78909c"]},"other":{"s":"<rect class=\"f\" x=\"3\" y=\"9\" width=\"18\" height=\"11\" rx=\"2\"/><path class=\"f2\" d=\"M3 13h18v-2a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z\"/><path d=\"M9 9V6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5V9M10.5 13v2h3v-2\"/>","c":["#8d6e63","#bcaaa4"]}};
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const svg = n => `<svg class="creel-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="--creel-icon-c1:${ICONS[n].c[0]};--creel-icon-c2:${ICONS[n].c[1] || ICONS[n].c[0]}" aria-hidden="true">${ICONS[n].s}</svg>`;
+
+// ---- The made-up journal. A note's lines are as typed. ----
+const g = (kind, name, note = '', more = {}) => ({ kind, name, note, ...more });
+const green = 'Moss Green';
+const rod1 = g('rod', 'Harrow Creek 6\'6" Medium Spinning Rod', `Model Number: HCRK66M-S2\nRod Length: 6'6"\nRod Power: Medium\nLine Rating (lbs): 6 – 12 lb\nRod Action: Fast\nNumber of Pieces: 2`, { shops: ['Harrow'] });
+const reel1 = g('reel', 'Harrow Creek 30', 'Model Number: HCRK30X\nReel Size: 30\nReel Handle Position: Right/Left\nGear Ratio: 5.2:1\nMax Drag (lbs): 10lb\nMono Capacity (yds): 250/4 140/6 125/8\nBraid Capacity (yds/lbs): 270/6 185/8 155/10', { shops: ['Harrow'] });
+const rod2 = g('rod', 'Tern Pocket Telescopic 5\'6" Light Spinning Rod', `Model Number: TPKT-56L9\nExtended Length: 5'6"\nCollapsed Length: 17 inches\nPower: Light\nAction: Moderate\nLine Rating: Up to 10 lbs\nLure Weight Rating: Up to 3/8 oz`);
+const reel2 = g('reel', 'Tern Lite 2000', 'Model: TLT-S20WH\nSize: 2000\nGear Ratio: 5.2:1\nFrame: Graphite\nBall Bearings: 9+1\nMax Drag (LBS): 12\nMono Line Capacity (LBS/YDS): 6/310, 8/235\nBraid Line Capacity (LBS/YDS): 20/310, 30/235\nWeight (OZ): 8.6');
+const rod3 = g('rod', 'Tern Passage 6\'6" Medium Travel Spinning Rod', 'Model: TPSG-66MM4BK\nRod Action: Moderate Fast\nRod Power: Medium\nRod Material: IM7 Graphite\nLine Weight (LB): 8-12\nLure Weight (OZ): 1/4-5/8\nNumber Of Guides: 7+1\nNumber Of Pieces: 4+Extra\nRod Handle Material: 3A');
+const rod4 = g('rod', 'Northbank Elite 6\'6" Spinning Rod', `Model Number: NBEL662M\nRod Length: 6'6"\nRod Power: Medium\nRod Action: Fast\nLine Rating (lbs): 6 – 14 lb\nLure Rating: 1/4 – 5/8 oz\nNumber of Pieces: 2`);
+const reel4 = g('reel', 'Lakemere LT 2500', 'Model: LKLT2500D\nBearings: 6BB + 1\nGear Ratio: 6.2 : 1\nLine Per Crank (in): 34.5"\nWeight: 7.1\nMono Capacity: 8/240, 10/210\nBraid Capacity: 10/250, 15/185\nDrag Max: 22');
+const rod5 = g('rod', 'Lakemere Feather UL 6\'6" Spinning Rod', `SKU: FTHR66UL\nTotal Length: 6'6"\nAction: Fast\nPower: Ultra Light\nPieces: 1\nLure Weight (oz): 1/32-3/16\nMono Line (lbs): 2-6\nGrip Material: Cork\nGuide Type: Aluminum Oxide`);
+const reel5 = g('reel', 'Lakemere Brook 1000', 'Item Code: LB1000FG\nGear Ratio: 5\nDrag (kg): 3\nWeight (g): 205\nMono Line (mm/m): 0.18-170, 0.20-140, 0.25-90\nFluoro Line (no./m): 1.5-120, 2-85, 2.5-70\nPe Line (no./m): 0.8-240, 1-190\nBraid (lb/yd): 10-95, 15-85, 20-65\nRetrieve Per Crank (cm): 61\nBearings: 3/1');
+const braid = g('line', '15 lb Lakemere Braid', green), leader = n => g('line', `${n} lb Lakemere Fluorocarbon`);
+const combo = (name, catches, note, parts, more) => g('combo', name, note, { catches, parts, ...more });
+const parts = (r, l, m, le) => [['Rod', r], ['Reel', l], ['Main line', m], ...(le ? [['Leader', le]] : [])];
+const COMBOS = [
+  combo('Harrow Creek Combo', 7, 'Model Number: HCRKSP-6630M2', parts(rod1, reel1, braid, leader(12)), { shops: ['Harrow'] }),
+  combo('Travel Combo 1', 5, '', parts(rod2, reel2, braid, leader(8))),
+  combo('Travel Combo 2', 0, 'Lives in the trunk. Put together for the trip north, when the airline lost the good rod, and it has outfished the good rod ever since, which nobody at home wants to hear about.', parts(rod3, g('reel', 'Tern 2000', reel2.note.replace('TLT-S20WH', 'TRN-S20BK')), braid, leader(10))),
+  combo('Northbank Combo', 0, '', parts(rod4, reel4, braid, leader(12))),
+  combo('Ultralight Combo', 0, '', parts(rod5, reel5, g('line', '10 lb Lakemere Braid'), leader(8))),
+  combo('Spincast Combo', 15, 'Model: SPN562MLA', parts(g('rod', '5\'6" Medium Light Casting Rod', `Rod Pieces: 2\nRod Length (ft): 5'6"\nRod Power: Medium Light\nRod Action: Moderate Fast\nGuides: 4+TIP`), g('reel', 'Spincast 202', 'Gear Ratio: 2.8:1\nRecovery Per Turn (in): 15\nMono Line Capacity (Yards/Lbs): 110/10\nWeight (oz): 6.2\nRetrieve: Right\nSize: 30'), g('line', '10 lb mono'))),
+];
+const nedNote = 'Green Pumpkin/Black Flake. Best on a 1/10 oz head, dragged as slowly as you can stand, then slower. It tears after three or four fish, so keep the torn ones and bite off the front.';
+const BAITS = [
+  ['bait', 'Natural bait', [g('bait', 'Panfish nibbles', '', { catches: 7, shops: ['Bass Pro Shops'] }), g('bait', 'Worms', '', { catches: 4 }), g('bait', 'Cooked shrimp', '', { catches: 1 })]],
+  ['bait', 'Soft plastic', [g('bait', 'Mini beaver', '', { catches: 3 }), g('bait', 'Harrow Craw 2.5"', 'Color: Mudbug', { catches: 2 }), g('bait', 'Northbank Stick 3"', nedNote, { catches: 2, shops: ['Northbank'] }), g('bait', 'Tern Swimmer 2.5"', 'Clear Silver Glow')]],
+  ['bait', 'Crankbait', [g('bait', 'Lakemere Diver 5', 'Color: Perch\nDiving Depth: 4 – 6 ft\nLength: 2"\nWeight: 5/16 oz\nHooks: Two, size 6', { catches: 6, shops: ['Lakemere', 'Bass Pro Shops'] }), g('bait', 'Squarebill', 'Chartreuse with a black back, for stained water after rain', { catches: 1 })]],
+];
+const TACKLE = [
+  ['tackle', 'Hook', [g('tackle', 'Bait hook'), g('tackle', 'Micro finesse hook', 'Size #4')]],
+  ['tackle', 'Jig head', [g('tackle', 'Ned jig head', 'Chartreuse'), g('tackle', 'Jig head', '1/8th oz')]],
+];
+const BAG = [[g('rod', 'Old Faithful 7\' Casting Rod', `Model: OF70MH\nRod Length: 7'\nPower: Medium Heavy\nAction: Fast\nLine Rating: 10 – 20 lb`), 'Rod'], [g('line', '15 lb Lakemere Red Fluorocarbon', 'Spare leader'), 'Line'], [g('other', 'Rubber landing net', 'Folds flat. The rubber mesh is easy on the fish and hooks don\'t tangle in it the way they do in nylon.'), '']];
+
+// ---- The state ----
+const WAYS = {
+  a: ['Label', 'Only a small label shows under the name, and it opens the note. Every long note looks the same folded, whatever its first line is.'],
+  b: ['First line', 'The note\'s first line stays, and the rest opens under it. On a spec sheet the first line is usually the model number.'],
+  c: ['Run-on line', 'All the note\'s lines run together on one line, cut where the space ends, so some specs show without opening it. It unfolds in place.'],
+  d: ['Name', 'Nothing of the note shows. A chevron after the gear\'s name opens it, so a folded row is as short as one with no note.'],
+  t: ['Today', 'As the live site is now: notes print whole in combos and a catch\'s gear. In compartments, Also in the bag and Gear cards they stop at two lines, and the rest can\'t be read at all.'],
+};
+const CTL = {
+  page: ['Page', { gear: 'Gear page', catch: 'A catch\'s page', post: 'A post\'s Gear card' }],
+  width: ['Width', { pc: 'Computer, 1440', phone: 'Phone, 390' }],
+  rule: ['Long means', { length: '2+ typed lines, or over 70 characters', typed: '2+ typed lines only', wraps: 'wraps at this width' }],
+  word: ['A\'s label', { Details: 'Details', Specs: 'Specs', Note: 'Note', More: 'More' }],
+  look: ['A\'s look', { text: 'Words', chip: 'Chip by the shops' }],
+  style: ['Cards', { tint: 'Tint', outline: 'Outline', accent: 'Accent' }],
+  theme: ['Colours', { light: 'Light', dark: 'Dark' }],
+};
+const q = new URLSearchParams(location.search), S = { way: 'a', mark: false };
+for (const k in CTL) S[k] = q.get(k) in CTL[k][1] ? q.get(k) : Object.keys(CTL[k][1])[0];
+const open = new Map();   // what the viewer opened or folded, kept from way to way
+const readHash = () => { const [w, p, d] = location.hash.slice(1).split('-'); if (w in WAYS) S.way = w; if (p in CTL.page[1]) S.page = p; if (d in CTL.width[1]) S.width = d; };
+readHash();
+
+// ---- creel's markup, as Gear_Html prints it, with each way's fold ----
+let wrapped = new Set(), way = 'a', width = 'pc', folds = 0;
+const openAttr = (key, first = false) => `data-key="${esc(key)}"${(open.has(key) ? open.get(key) : first) ? ' open' : ''}`;
+const isLong = (item, key) => S.rule === 'wraps' ? item.note.includes('\n') || wrapped.has(key) : item.note.includes('\n') || (S.rule === 'length' && item.note.length > 70);
+const plain = (note, key) => `<div class="creel-gear-note" data-note="${esc(key)}"><p>${esc(note).replace(/\n/g, '<br>')}</p></div>`;
+const name = (item, part, tag = 'p') => `<${tag} class="creel-gear-name">${part ? `<span class="creel-gear-part">${esc(part)}<span class="screen-reader-text">:</span></span> ` : ''}${esc(item.name)}</${tag}>`;
+// D's name: its last word holds on to the chevron, so the chevron never wraps alone.
+const nameFold = (item, part) => { const w = item.name.split(' '), last = w.pop(); return name({ name: '@@' }, part, 'span').replace('@@', `<span class="nf-name">${esc(w.join(' '))} <span class="nf-last nf-chev">${esc(last)}</span></span>`); };
+const caught = item => item.catches ? `<p class="creel-gear-catches">${svg('fish')}${item.catches} ${item.catches === 1 ? 'catch' : 'catches'}</p>` : '';
+const shops = item => item.shops ? `<ul class="creel-shop-links">${item.shops.map(s => `<li><a class="creel-chip" href="#">${svg('price-tag')}<span>${esc(s)}</span></a></li>`).join('')}</ul>` : '';
+const picture = item => `<span class="creel-gear-picture">${svg(item.kind)}</span>`;
+
+// What a row or tile says, up to its shop links: [about, shop links], as some ways put the fold among the links.
+function about(item, part, counts, key) {
+  const count = counts ? caught(item) : '', of = `<span class="screen-reader-text"> of ${esc(item.name)}</span>`;
+  const head = name(item, part) + count;
+  if (!item.note) return [head, shops(item)];
+  if (way === 't' || !isLong(item, key)) return [head + plain(item.note, key), shops(item)];
+  folds++;
+  const k = openAttr('n:' + key), lines = item.note.split('\n');
+  if (way === 'a' && S.look === 'chip') return [head, `<div class="nf-foot"><details class="nf nf-chip" ${k}><summary class="creel-chip nf-chev">${esc(S.word)}${of}</summary>${plain(item.note, key)}</details>${shops(item)}</div>`];
+  if (way === 'a') return [head + `<details class="nf nf-a" ${k}><summary class="nf-chev">${esc(S.word)}${of}</summary>${plain(item.note, key)}</details>`, shops(item)];
+  if (way === 'b') return [head + `<details class="nf nf-b creel-gear-note" ${k}><summary class="nf-chev"><span class="nf-first">${esc(lines[0])}</span></summary><p class="nf-rest">${lines.slice(1).map(esc).join('<br>')}</p></details>`, shops(item)];
+  if (way === 'c') return [head + `<details class="nf nf-c creel-gear-note" ${k}><summary class="nf-chev"><span class="nf-all">${lines.map(l => `<span class="nf-l">${esc(l)}</span>`).join('')}</span></summary></details>`, shops(item)];
+  return [`<details class="nf nf-d" ${k}><summary>${nameFold(item, part)}</summary>${plain(item.note, key)}</details>${count}`, shops(item)];
+}
+function partsOf(item, key, fold) {
+  if (!item.parts) return '';
+  const ul = `<ul class="creel-gear-parts">${item.parts.map(([p, i]) => row(i, p, false, key + '/' + p)).join('')}</ul>`;
+  return fold ? `<details class="creel-gear-parts-fold" ${openAttr('p:' + key, true)}><summary>${item.parts.map(p => p[0]).join(', ')}</summary>${ul}</details>` : ul;
+}
+function row(item, part, counts, key, fold) {
+  const [a, l] = about(item, part, counts, key);
+  return `<li class="creel-gear-item"><div class="creel-gear-row">${picture(item)}<div class="creel-gear-about">${a}${l}</div></div>${partsOf(item, key, fold)}</li>`;
+}
+function tile(item, label, key) {
+  const [a, l] = about(item, label, true, key);
+  return `<li class="creel-card is-style-${S.style} creel-gear-tile${item.parts ? ' creel-gear-combo-tile' : ''}">${picture(item)}<div class="creel-gear-about">${a}${partsOf(item, key)}${l}</div></li>`;
+}
+const card = c => `class="creel-card is-style-${S.style} ${c}"`;
+// On a phone cards start folded, as built (gear-folds.js); the first is opened here, to see its notes.
+const starts = i => width === 'pc' || i === 0;
+const comboCard = (c, i) => `<details ${card('creel-gear-box creel-gear-combo')} ${openAttr(`c:${width}:${c.name}`, starts(i))}><summary class="creel-gear-fold">${picture(c)}<span class="creel-gear-fold-name">${esc(c.name)}</span></summary><ul class="creel-gear-items">${row(c, '', true, c.name)}</ul></details>`;
+const compartment = ([kind, title, items], i) => `<details ${card('creel-gear-box creel-gear-compartment')} ${openAttr(`c:${width}:${title}`, width === 'pc' || title === 'Soft plastic')}><summary class="creel-card-head creel-gear-compartment-head">${svg(kind)}<span class="creel-gear-compartment-name">${title}</span><span class="creel-gear-compartment-count">${items.length}</span></summary><ul class="creel-gear-items">${items.map(x => row(x, '', true, title + '/' + x.name)).join('')}</ul></details>`;
+const section = (h, c, inner) => `<section class="creel-gear-section ${c}"><h2 class="creel-gear-heading">${h}</h2>${inner}</section>`;
+
+const PAGES = {
+  gear: () => `<h1>Gear</h1><div class="alignwide wp-block-creel-gear-list">${section('Combos', 'creel-gear-combos', `<div class="creel-gear-cards">${COMBOS.map(comboCard).join('')}</div>`)}${section('Baits', 'creel-gear-tackle-box', `<div class="creel-gear-compartments">${BAITS.map(compartment).join('')}</div>`)}${section('Terminal tackle', 'creel-gear-tackle-box', `<div class="creel-gear-compartments">${TACKLE.map(compartment).join('')}</div>`)}${section('Also in the bag', 'creel-gear-bag', `<div ${card('')}><ul class="creel-gear-items">${BAG.map(([i, l]) => row(i, l, false, 'bag/' + i.name)).join('')}</ul></div>`)}</div>`,
+  catch: () => {
+    const head = `<h2${S.style === 'accent' ? ' class="creel-card-head"' : ''}>Gear used</h2>`, inCard = S.style === 'accent';
+    return `<div class="alignwide two"><div><div class="ph photo">The catch's photos</div><div class="ph" style="height:11rem">Notes</div><div class="ph" style="height:20rem">Map</div></div><div><h1>Smallmouth bass</h1><div class="ph" style="height:12rem">Catch facts</div><div class="wp-block-creel-gear-used">${inCard ? '' : head}<div ${card('')}>${inCard ? head : ''}<ul class="creel-gear-items">${row(COMBOS[0], 'Combo', false, 'used/combo', true)}${row(BAITS[1][2][2], 'Bait', false, 'used/bait')}${row(TACKLE[1][2][1], 'Terminal tackle', false, 'used/tackle')}</ul></div></div><div class="ph" style="height:8rem">Fishing session</div></div></div>`;
+  },
+  post: () => `<h1>What I fished this fall</h1><p>Three rods went on every trip, and one of them did most of the work. Here is what was in the boat when the smallmouth came good.</p><div class="wp-block-creel-gear-card"><ul class="creel-gear-tiles">${tile(COMBOS[0], 'Combo', 'post/combo')}${tile(BAITS[1][2][2], 'Soft plastic', 'post/ned')}${tile(BAITS[2][2][0], 'Crankbait', 'post/diver')}${tile(BAITS[1][2][1], 'Soft plastic', 'post/craw')}${tile(reel4, 'Reel', 'post/reel')}</ul></div><p>Next year I'd leave the heavy rod at home and bring a second spool for the light one.</p>`,
+};
+const sitePage = w => { way = w; width = S.width; folds = 0; return `<header class="hdr"><b>A fishing journal</b><nav><span>Catches</span><span>Sessions</span><span>Map</span><span>Gear</span><span>Stats</span></nav></header><main>${PAGES[S.page]()}</main>`; };
+
+// ---- Drawing ----
+const site = $('#site'), msite = $('#msite'), frame = $('#frame'), measure = $('#measure');
+const px = { pc: 1440, phone: 390 };
+function dress(el, w) { el.className = 'site' + (S.width === 'phone' ? ' phone' : '') + (w === 't' ? '' : ' folds') + (S.mark && el === site ? ' mark' : ''); }
+function render() {
+  const r = document.documentElement.style, dark = S.theme === 'dark';
+  r.setProperty('--base', dark ? '#17191c' : '#fcfcfc'); r.setProperty('--contrast', dark ? '#ffffffd9' : '#000000bf'); r.setProperty('--accent-1', dark ? '#8ea2ff' : '#3355ff'); r.setProperty('--creel-icon-ink', dark ? '#cfd8dc' : '#263238');
+  document.body.style.background = dark ? '#3a3d42' : '#cfd3d7';
+  const w = px[S.width], avail = document.documentElement.clientWidth - 16;
+  frame.style.width = measure.style.width = w + 'px';
+  frame.style.zoom = Math.min(1, avail / w);
+  // "Wraps" goes by the width: find the one-line notes that take more than a line here.
+  wrapped = new Set();
+  dress(msite, 'a'); measure.style.visibility = 'hidden';
+  if (S.rule === 'wraps') {
+    const keep = new Map(open); open.forEach((v, k) => open.set(k, true));
+    msite.innerHTML = sitePage('a');
+    for (const d of msite.querySelectorAll('details')) d.open = true;
+    for (const n of msite.querySelectorAll('[data-note]')) if (n.offsetHeight > parseFloat(getComputedStyle(n).lineHeight) * 1.5) wrapped.add(n.dataset.note);
+    open.clear(); keep.forEach((v, k) => open.set(k, v));
+  }
+  dress(msite, 't'); msite.innerHTML = sitePage('t');
+  dress(site, S.way); site.innerHTML = sitePage(S.way);
+  $('#tabs').innerHTML = Object.entries(WAYS).map(([k, v]) => `<button data-way="${k}" aria-pressed="${k === S.way}">${k === 't' ? '' : k.toUpperCase() + ': '}${v[0]}</button>`).join('');
+  $('#desc').textContent = WAYS[S.way][1];
+  for (const s of document.querySelectorAll('#ctl select')) { s.value = S[s.dataset.k]; s.parentElement.hidden = /word|look/.test(s.dataset.k) && S.way !== 'a' || s.dataset.k === 'rule' && S.way === 't'; if (s.parentElement.hidden) s.parentElement.style.display = 'none'; else s.parentElement.style.display = ''; }
+  const h = `#${S.way}-${S.page}-${S.width}`; if (location.hash !== h) history.replaceState(null, '', h);
+  state();
+}
+function state() {
+  const now = site.querySelector('main').offsetHeight, was = msite.querySelector('main').offsetHeight, n = site.querySelectorAll('.nf').length, o = site.querySelectorAll('.nf[open]').length;
+  const less = Math.round((1 - now / was) * 100);
+  $('#state').textContent = S.way === 't' ? `The page is ${was.toLocaleString('en-US')} px tall.` : `${n} notes fold, ${o} open. The page is ${now.toLocaleString('en-US')} px tall, ${less >= 0 ? less + '% shorter' : -less + '% taller'} than today (${was.toLocaleString('en-US')} px).`;
+  $('#all').textContent = n && o === n ? 'Fold all notes' : 'Open all notes'; $('#all').disabled = !n;
+  document.body.dataset.state = $('#state').textContent;
+}
+
+// ---- The controls ----
+$('#ctl').innerHTML = Object.entries(CTL).map(([k, [l, o]]) => `<label><span>${l}</span><select data-k="${k}" id="c-${k}" aria-label="${l}">${Object.entries(o).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`).join('') + '<button id="all"></button><button id="mark" aria-pressed="false">Mark folds</button>';
+const step = d => { const k = Object.keys(WAYS); S.way = k[(k.indexOf(S.way) + d + k.length) % k.length]; render(); };
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
+$('#tabs').onclick = e => { const b = e.target.closest('[data-way]'); if (b) { S.way = b.dataset.way; render(); } };
+$('#ctl').onchange = e => { if (e.target.dataset.k) { S[e.target.dataset.k] = e.target.value; if (e.target.dataset.k !== 'theme') scrollTo(0, scrollY); render(); } };
+const setAll = v => { for (const d of site.querySelectorAll('.nf')) { d.open = v; open.set(d.dataset.key, v); } };
+$('#all').onclick = () => { setAll(!$('#all').textContent.startsWith('Fold')); state(); };
+$('#mark').onclick = () => { S.mark = !S.mark; $('#mark').setAttribute('aria-pressed', S.mark); site.classList.toggle('mark', S.mark); };
+$('#min').onclick = () => { const m = $('#bar').classList.toggle('min'); $('#min').textContent = m ? 'Show' : 'Hide'; $('#min').setAttribute('aria-expanded', !m); };
+site.addEventListener('toggle', e => { if (e.target.dataset.key) { open.set(e.target.dataset.key, e.target.open); state(); } }, true);
+site.addEventListener('click', e => { if (e.target.closest('a')) e.preventDefault(); });
+document.addEventListener('keydown', e => { if (e.target.closest('input, textarea, select') || e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1); });
+addEventListener('hashchange', () => { readHash(); render(); });
+let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(render, 120); });
+render();
+if (q.get('notes') === 'open') { setAll(true); state(); }
+if (q.has('bar')) $('#bar').hidden = true;
+}
+</script>
+</body>
+</html>
