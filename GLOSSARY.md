@@ -104,6 +104,14 @@ _Avoid_: Gap, interval, threshold
 A draft catch that holds only what its photos and videos gave it (its date, time and position) and its fishing session. Once the angler saves anything else on it, or changes one of those by hand, it's filled in, and a new grouping time leaves it as it is.
 _Avoid_: Empty draft, blank draft, new draft
 
+**Ready**:
+Said of an unpublished catch that has what publishing needs: a species and a date. A ready catch may still have missing details.
+_Avoid_: Complete, finished, done
+
+**Missing detail**:
+An optional detail an unpublished catch doesn't have, such as its bait or its location, which Finish catches points out if the angler asks for it. It never stops the catch being published. A species or a date isn't one: a catch without them isn't ready.
+_Avoid_: Flag, warning, required field
+
 **Still**:
 A photo grabbed afterwards from a video of a catch, such as a frame of a fish too big to hold for a selfie. It belongs with the video it came from.
 _Avoid_: Screenshot, frame grab

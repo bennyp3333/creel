@@ -29,7 +29,7 @@ What to run next, using Matt Pocock's skills (the `mattpocock-skills` Claude Cod
 One ticket per session: run `/clear`, then `/mattpocock-skills:wayfinder <ticket>`. All but #249 can go in any order.
 
 - [x] [#245](https://github.com/bennyp3333/creel/issues/245) **Gear notes** (prototype): a long note folds under a "Details" label, everywhere gear notes show.
-- [ ] [#246](https://github.com/bennyp3333/creel/issues/246) **Finish catches** (grilling): which missing details show beside Ready, and who chooses them.
+- [x] [#246](https://github.com/bennyp3333/creel/issues/246) **Finish catches** (grilling): a grey line names the missing details the angler ticks, and a menu narrows the list to them.
 - [x] [#247](https://github.com/bennyp3333/creel/issues/247) **Regrouping** (grilling): Groups opens on drafts from Finish catches, a day at a time, and the grouping time can be changed after an import.
 - [ ] [#248](https://github.com/bennyp3333/creel/issues/248) **Grouping time** (grilling): what happens to fixes already made when it's changed in Groups.
 - [ ] [#249](https://github.com/bennyp3333/creel/issues/249) **Photo import's Upload and Groups screens** (prototype): larger previews and many files. It waits for #248, which decides the rest of what's on the Groups screen.
